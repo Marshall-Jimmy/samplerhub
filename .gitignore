@@ -50,3 +50,6 @@ drag-drop-audit/
 
 # 覆盖率报告
 coverage/
+
+# Rust accelerator build output
+rust-core/target/

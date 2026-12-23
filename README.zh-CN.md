@@ -1,79 +1,71 @@
-# electron-vite-react
+<div align="center">
 
-[![awesome-vite](https://awesome.re/mentioned-badge.svg)](https://github.com/vitejs/awesome-vite)
-![GitHub stars](https://img.shields.io/github/stars/electron-vite/electron-vite-react?color=fa6470)
-![GitHub issues](https://img.shields.io/github/issues/electron-vite/electron-vite-react?color=d8b22d)
-![GitHub license](https://img.shields.io/github/license/electron-vite/electron-vite-react)
-[![Required Node.js >= 20.19.0 || >= 22.12.0](https://img.shields.io/static/v1?label=node&message=%3E=20.19.0%20||%20%3E=22.12.0&logo=node.js&color=3f893e)](https://nodejs.org/about/releases)
+<img src="public/appIcon_256.png" width="120" alt="SamplerHub Logo">
 
-[English](README.md) | 简体中文
+# Jima's SamplerHub（中文说明）
 
-## 概览
+**为音乐制作人打造的 AI 智能采样管理工作站**
 
-- 开箱即用。
-- 基于官方的 [template-react-ts](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts)。
-- 支持在渲染进程中使用 Electron 和 Node.js API。
-- 支持 C/C++ 原生模块。
-- 包含调试配置。
-- 易于扩展为多窗口应用。
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron)](https://electronjs.org)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev)
 
-## 快速开始
+[English](README.md) · 简体中文
 
-```sh
-# 克隆项目
-git clone https://github.com/electron-vite/electron-vite-react.git
+</div>
 
-# 进入项目目录
-cd electron-vite-react
+## 核心特性
 
-# 安装依赖
+### 1. 原生 Rust 加速引擎
+- 并行目录扫描、MD5 指纹、解码与特征分析一体化，支持 WAV（8/16/24/32-bit）、MP3（CBR/VBR）、FLAC、OGG、M4A、AIFF。
+- 读取 ID3 / Vorbis 标签中的 BPM 与调性并归一化调性名（如 `Am` → `Amin`），损坏或截断文件自动标记不崩溃。
+- 通过 `pnpm rust:build` 编译；未编译或设置 `SAMPLERHUB_DISABLE_RUST=1` 时自动回退 TypeScript 实现。
+
+### 2. 本地与在线共用的底部全局播放栏
+- 在线采样（Splice / Freesound / Pixabay / Lotsofsounds / SND.dev）播放时，**底部播放栏直接显示「在线」徽标、文件名、均衡器律动、真实解码波形与播放进度**。
+- 播放栏播放/暂停、点击波形跳转（seek）、音量、倍速、循环、A-B 循环对在线音频完全可用。
+- 从在线页面切回本地采样库后音乐**继续在底部播放栏播放**；点击本地采样播放时自动停止在线音频并接管播放栏，不会重叠发声。
+
+### 3. Splice 直连采样渠道（Splicerr 协议 + 强制协议门禁）
+- 直连公开检索接口 `surfaces-graphql.splice.com`，无需账号或 Token；支持 **8 种排序**、升降序、随机重摇、**调性 + 大小调（37 项）**、BPM 区间、**标签聚合筛选**和**搜索自动补全**。
+- 在线去扰即时试听（内存 + 磁盘缓存加速二次试听）；下载与拖拽导出 **裁掉 1105 采样编码延迟、Loop 按 BPM 整拍对齐的 16-bit PCM WAV**，按包名子目录归档并自动重扫入库。
+- **协议强制门禁**：未勾选同意前，主进程拒绝该渠道的搜索、试听、波形、拖拽准备与下载请求（`AGREEMENT_REQUIRED`）。协议版本更新需重新同意，可随时撤销。
+
+### 4. 全场景原生拖拽进 DAW
+- **本地**：列表、网格、波形行、详情面板大波形与「拖到 DAW」按钮、多选批量拖拽均可直接拖入 DAW（保持原格式不重编码）。
+- **在线**：直接按住在线卡片（点阵手柄或非按钮区域）或底部播放栏的拖拽手柄，即可把在线音频拖进 Ableton Live、FL Studio、Logic Pro、Cubase 等 DAW。
+- 应用会提前把在线音频准备成本地文件（`userData/online-drag-cache`）；渲染进程仅通过 token 触发系统拖拽（`drag:start-prepared`），主进程负责校验路径和协议。
+
+### 5. 页面比例与布局自定义（拖拽实时预览）
+- 顶栏点击分栏布局图标，可调节界面缩放（80%–125%）、侧栏宽度、详情面板宽度、列表行高、播放栏高度与圆角。
+- 在预览画布中直接拖动彩色分隔手柄，预览与真实界面同步变化；支持 4 套预设、恢复默认、取消回滚与持久化保存。
+
+### 6. 其他特性
+- AI 智能分类（40+ 类）、标签管理、相似度推荐与去重检测。
+- 16 格打击垫、步进音序器、钢琴卷帘、MIDI 预览、混音台。
+- GSAP + Framer Motion 动效、纯内联 SVG 图标（无 emoji）、11 种语言界面。
+
+## 构建与测试
+
+```bash
 pnpm install
-
-# 启动开发环境
-pnpm dev
+pnpm rust:build   # 可选：编译 Rust 加速器（rust-core/）
+pnpm dev          # 开发模式
+pnpm typecheck    # TypeScript 类型检查
+pnpm test         # Vitest 单元测试
+pnpm build        # 生产打包（electron-builder）
 ```
 
-## 可用脚本
+## 安全与架构说明
 
-- `pnpm dev`：启动 Vite 开发服务器。
-- `pnpm build`：构建渲染进程并使用 electron-builder 打包应用。
-- `pnpm preview`：本地预览生产构建结果。
-- `pnpm test`：运行 Vitest 单元测试。
-- `pnpm test:e2e`：构建测试模式产物并运行 Playwright 测试。
-- `pnpm typecheck`：运行 TypeScript 类型检查。
+- 启用 `contextIsolation` 的沙箱化预加载桥接；`ipcRenderer.invoke` / `send` / `on` 均有白名单校验。
+- 自定义音频协议：`local-audio://`（限制在监视目录白名单内）与 `online-preview://`（预览内存缓存，支持 HTTP Range 206 流式播放）。
+- 可选的 Python 语义 sidecar 不会自动 pip 安装依赖；缺少依赖时优雅禁用语义搜索，不影响其他功能。
 
-## 项目结构
+## 在线音频质量与版权边界
 
-```tree
-├── build/            打包资源
-├── dist-electron/    编译后的 Electron 输出
-├── electron/         主进程和 preload 源码
-│   ├── main/
-│   └── preload/
-├── public/           静态资源
-├── src/              渲染进程源码
-│   ├── components/
-│   │   └── update/
-│   ├── demos/
-│   └── type/
-└── test/             单元测试和端到端测试
-    └── e2e/
-```
+在线 Splice 渠道获取的是 Splice 公开的 **128 kbps 预览编码**，导出的是该预览音频去延迟/对齐后的 **16-bit PCM WAV**，并非母带无损 WAV，不含任何官方授权或订阅权益。版权归原始创作者所有，请仅用于个人试听与选购评估，商用或发行前请向版权方取得授权。
 
-`electron/` 下的文件会被编译到 `dist-electron/`。
+## 开源协议
 
-## 安全说明
-
-`vite.config.ts` 里的 `renderer: {}` 只是给 Vite 用的适配器，用来在渲染进程中修复 Electron、Node.js API 和原生模块的使用，它本身并不等同于开启 Node integration。若确实需要在渲染进程中直接使用 Node.js，请在主进程创建 `BrowserWindow` 时开启 `nodeIntegration`，并谨慎评估安全影响。
-
-## 功能
-
-1. Electron 自动更新，文档见 [src/components/update/README.md](src/components/update/README.md)。
-2. Vitest 单元测试和 Playwright 端到端测试。
-3. TailwindCSS v4。
-
-## 资源
-
-- 自动更新文档：[English](src/components/update/README.md) | [简体中文](src/components/update/README.zh-CN.md)
-- [C/C++ addons, Node.js modules - Pre-Bundling](https://github.com/electron-vite/vite-plugin-electron-renderer#dependency-pre-bundling)
-- [dependencies vs devDependencies](https://github.com/electron-vite/vite-plugin-electron-renderer#dependencies-vs-devdependencies)
+基于 [MIT License](LICENSE) 开源。

@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { getDatabase, getSqlite, initDatabase } from './database';
 
+import { sql } from 'drizzle-orm';
 import { samples } from '../../../drizzle/schema';
 import { registerAnalysisIpcHandlers } from './ipcAnalysis';
 import type { IpcContext } from './ipcTypes';
@@ -14,6 +15,35 @@ import { registerAudioHandlers } from './ipcAudio';
 import { registerImportExportHandlers } from './ipcImportExport';
 import { registerBackupConfigHandlers } from './ipcBackupConfig';
 import { perfMonitor } from './performanceMonitor';
+
+// JSON 子查询解码器：列表接口用一条 SQL 带出用户标签数组与分类对象，
+// 避免 N+1 查询，也修复了前后端数据契约错位（前端 Sample.tags 期望 Tag[]，
+// 而 samples.tags 列实际是逗号分隔的“频谱推断标签”字符串）。
+const parseJsonArray = {
+  mapFromDriverValue(value: unknown): any[] {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'string' || value.length === 0) return [];
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+};
+
+const parseJsonObjectOrNull = {
+  mapFromDriverValue(value: unknown): any | null {
+    if (value == null) return null;
+    if (typeof value === 'object') return value;
+    if (typeof value !== 'string') return null;
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  },
+};
 
 export async function registerIpcHandlers(): Promise<void> {
   await initDatabase();
@@ -50,7 +80,12 @@ export async function registerIpcHandlers(): Promise<void> {
     midiNoteCount: samples.midiNoteCount,
     midiInstruments: samples.midiInstruments,
     midiTimeSignature: samples.midiTimeSignature,
-    tags: samples.tags,
+    // 频谱推断标签（逗号分隔字符串），对应前端 Sample.inferredTags
+    inferredTags: samples.tags,
+    // 用户自定义标签（Tag[]），来自 sample_tags 关联表
+    tags: sql`COALESCE((SELECT json_group_array(json_object('id', t.id, 'name', t.name, 'color', t.color)) FROM sample_tags st JOIN tags t ON t.id = st.tag_id WHERE st.sample_id = ${samples.id}), '[]')`.mapWith(parseJsonArray),
+    // 分类对象（Category | null），避免列表每行再查一次
+    category: sql`(SELECT json_object('id', c.id, 'name', c.name, 'parentId', c.parent_id, 'isSystem', c.is_system, 'sortOrder', c.sort_order) FROM categories c WHERE c.id = ${samples.categoryId})`.mapWith(parseJsonObjectOrNull),
   };
 
   const ctx: IpcContext = { db, sqlite, sampleListFields };

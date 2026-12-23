@@ -158,12 +158,70 @@ export interface AudioFileCacheOptions {
 }
 
 class AudioFileCache {
-  private helpers: Map<string, AudioFileHelper> = new Map();
-  private accessOrder: string[] = []; // LRU 访问顺序记录
-  private memoryThreshold: number; // 内存占用阈值（百分比）
+  /** Map insertion order is the LRU order: oldest first, O(1) touch/evict. */
+  private helpers = new Map<string, AudioFileHelper>();
+  private readonly memoryThresholdHigh: number; // 触发清理的高水位（%）
+  private readonly memoryThresholdLow: number;  // 清理后等待回落的低水位（%）
+  private readonly maxEntries: number;
+  private lastMemoryCheck = 0;
+  private pressureCooldownUntil = 0;
+  private lastMemoryPercent = 0;
 
-  constructor(options: AudioFileCacheOptions = {}) {
-    this.memoryThreshold = options.memoryThreshold ?? 80;
+  constructor(options: AudioFileCacheOptions & { maxEntries?: number } = {}) {
+    this.memoryThresholdHigh = options.memoryThreshold ?? 85;
+    this.memoryThresholdLow = Math.max(50, this.memoryThresholdHigh - 15);
+    this.maxEntries = options.maxEntries ?? 24;
+  }
+
+  private touch(filePath: string): void {
+    const existing = this.helpers.get(filePath);
+    if (existing === undefined) return;
+    this.helpers.delete(filePath);
+    this.helpers.set(filePath, existing);
+  }
+
+  private memoryUsedPercent(): number {
+    const totalMem = os.totalmem();
+    if (totalMem <= 0) return 0;
+    const usedPercent = ((totalMem - os.freemem()) / totalMem) * 100;
+    this.lastMemoryPercent = usedPercent;
+    return usedPercent;
+  }
+
+  private evictOldest(count: number): void {
+    for (let i = 0; i < count && this.helpers.size > 0; i++) {
+      const oldest = this.helpers.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      const helper = this.helpers.get(oldest);
+      this.helpers.delete(oldest);
+      if (helper) helper.dispose();
+    }
+  }
+
+  /**
+   * 容量 + 内存压力控制。
+   * - 每次 get 不再都去调用 os.freemem()（最多 500ms 一次）；
+   * - 内存压力采用滞回：超过高水位清掉 30% 最久未用条目，然后冷却 5 秒，
+   *   避免旧实现“>80% 时每次 get 都清 30%”导致的缓存抖动。
+   */
+  private enforceLimits(forceMemoryCheck = false): void {
+    const now = Date.now();
+    if (this.helpers.size > this.maxEntries) {
+      this.evictOldest(this.helpers.size - this.maxEntries);
+    }
+    if (forceMemoryCheck || now - this.lastMemoryCheck >= 500) {
+      this.lastMemoryCheck = now;
+      const used = this.memoryUsedPercent();
+      if (used > this.memoryThresholdHigh && now >= this.pressureCooldownUntil) {
+        const before = this.helpers.size;
+        const target = Math.ceil(before * 0.7);
+        this.evictOldest(before - target);
+        this.pressureCooldownUntil = now + 5000;
+        console.log(`[AudioFileCache] Memory pressure: ${used.toFixed(1)}% (>${this.memoryThresholdHigh}%), evicted ${before - this.helpers.size} entries`);
+      } else if (used <= this.memoryThresholdLow) {
+        this.pressureCooldownUntil = 0;
+      }
+    }
   }
 
   /**
@@ -171,21 +229,26 @@ class AudioFileCache {
    * 如果已缓存，直接返回；否则加载文件并缓存
    */
   async get(filePath: string): Promise<AudioFileHelper> {
-    // 检查内存压力
-    this.checkMemoryPressure();
-
     const existing = this.helpers.get(filePath);
     if (existing) {
-      // 更新 LRU 顺序
       this.touch(filePath);
       return existing;
     }
 
-    // 创建新实例
+    this.enforceLimits();
     const { AudioFileHelper } = await import('./audioFileHelper');
     const helper = await AudioFileHelper.load(filePath);
+
+    // 并发加载同一路径时，保留先插入的实例，避免重复持有内存。
+    const raced = this.helpers.get(filePath);
+    if (raced) {
+      helper.dispose();
+      this.touch(filePath);
+      return raced;
+    }
+
     this.helpers.set(filePath, helper);
-    this.accessOrder.push(filePath);
+    this.enforceLimits(true);
     return helper;
   }
 
@@ -194,53 +257,16 @@ class AudioFileCache {
    */
   async fromBuffer(filePath: string, buffer: Buffer): Promise<AudioFileHelper> {
     const existing = this.helpers.get(filePath);
-    if (existing) return existing;
+    if (existing) {
+      this.touch(filePath);
+      return existing;
+    }
 
     const { AudioFileHelper } = await import('./audioFileHelper');
     const helper = AudioFileHelper.fromBuffer(filePath, buffer);
     this.helpers.set(filePath, helper);
-    this.accessOrder.push(filePath);
+    this.enforceLimits(true);
     return helper;
-  }
-
-  /**
-   * 标记最近访问
-   */
-  private touch(filePath: string): void {
-    const idx = this.accessOrder.indexOf(filePath);
-    if (idx !== -1) {
-      this.accessOrder.splice(idx, 1);
-    }
-    this.accessOrder.push(filePath);
-  }
-
-  /**
-   * 检查系统内存压力，超阈值时清理最久未使用的缓存
-   */
-  private checkMemoryPressure(): void {
-    const totalMem = os.totalmem();
-    const freeMem = os.freemem();
-    const usedPercent = ((totalMem - freeMem) / totalMem) * 100;
-
-    if (usedPercent > this.memoryThreshold) {
-      const toFree = Math.ceil(this.helpers.size * 0.3); // 清理 30% 最久未使用的
-      this.evictLRU(toFree);
-      console.log(`[AudioFileCache] Memory pressure: ${usedPercent.toFixed(1)}%, evicted ${toFree} entries`);
-    }
-  }
-
-  /**
-   * 清理最久未使用的 N 个缓存
-   */
-  private evictLRU(count: number): void {
-    for (let i = 0; i < count && this.accessOrder.length > 0; i++) {
-      const oldest = this.accessOrder.shift()!;
-      const helper = this.helpers.get(oldest);
-      if (helper) {
-        helper.dispose();
-        this.helpers.delete(oldest);
-      }
-    }
   }
 
   /**
@@ -251,7 +277,6 @@ class AudioFileCache {
       helper.dispose();
     }
     this.helpers.clear();
-    this.accessOrder = [];
   }
 
   /**
@@ -263,15 +288,19 @@ class AudioFileCache {
     memoryThreshold: number;
     currentMemoryPercent: number;
   } {
-    const totalMem = os.totalmem();
-    const freeMem = os.freemem();
-    const usedPercent = ((totalMem - freeMem) / totalMem) * 100;
     return {
       count: this.helpers.size,
-      accessOrder: [...this.accessOrder],
-      memoryThreshold: this.memoryThreshold,
-      currentMemoryPercent: usedPercent,
+      accessOrder: [...this.helpers.keys()],
+      memoryThreshold: this.memoryThresholdHigh,
+      currentMemoryPercent: this.memoryPercent(),
     };
+  }
+
+  private memoryPercent(): number {
+    const totalMem = os.totalmem();
+    if (totalMem <= 0) return 0;
+    this.lastMemoryPercent = ((totalMem - os.freemem()) / totalMem) * 100;
+    return this.lastMemoryPercent;
   }
 }
 

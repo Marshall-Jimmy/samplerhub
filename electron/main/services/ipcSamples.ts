@@ -10,6 +10,8 @@ import { validatePath, validateString, validatePositiveInt, validateArray, valid
 import { extractBPMAndKey } from './bpmKeyParser';
 import { cosineSimilarity } from './audioFeatureExtractor';
 import { getFileIOService } from './fileIOService';
+import { deleteSamplesAndArtifacts } from './sampleDeletion';
+import { rebuildFtsIndex } from './database';
 
 // ── CLAP Embedding 辅助函数（方案 C）─────────────────────────────────
 
@@ -94,85 +96,82 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         }
 
         // ── 方案 A：同义词扩展搜索 ──
+        // 使用 FTS 子查询而不是把所有命中 ID 拉回 JS 再 inArray(...)：
+        // 宽泛查询在 10 万级库上会命中数万行，旧实现会撞 SQLite 变量上限
+        // 并把整张 ID 列表交给 ORM，导致搜索直接失败。
         const { buildSynonymFtsQuery } = await import('./semanticSearch');
         const synonymFtsQuery = buildSynonymFtsQuery(filters.query);
         const originalFtsQuery = terms.map(t => `"${t}" *`).join(' AND ');
+        const hasFtsHit = (query: string): boolean => Boolean(
+          sqlite.prepare('SELECT 1 AS hit FROM samples_fts WHERE samples_fts MATCH ? LIMIT 1').get(query)
+        );
+        const ftsCondition = (query: string) =>
+          sql`${samples.id} IN (SELECT rowid FROM samples_fts WHERE samples_fts MATCH ${query})`;
 
-        // 优先用同义词扩展查询
-        const ftsRows = sqlite.prepare(
-          `SELECT rowid as id FROM samples_fts WHERE samples_fts MATCH ?`
-        ).all(synonymFtsQuery) as { id: number }[];
-        const matchedIds = ftsRows.map(r => r.id);
-
-        if (matchedIds.length > 0) {
+        if (hasFtsHit(synonymFtsQuery)) {
           // 同义词扩展有结果 → 使用
-          conditions.push(inArray(samples.id, matchedIds));
-        } else {
+          conditions.push(ftsCondition(synonymFtsQuery));
+        } else if (hasFtsHit(originalFtsQuery)) {
           // 回退到原始精确查询
-          const exactRows = sqlite.prepare(
-            `SELECT rowid as id FROM samples_fts WHERE samples_fts MATCH ?`
-          ).all(originalFtsQuery) as { id: number }[];
-          const exactIds = exactRows.map(r => r.id);
+          conditions.push(ftsCondition(originalFtsQuery));
+        } else {
+          // ── 方案 B：文本 Embedding 语义搜索（fallback）──
+          let foundByEmbedding = false;
+          try {
+            const { getTextEmbeddingSearcher } = await import('./textEmbeddingSearch');
+            const searcher = getTextEmbeddingSearcher();
+            if (searcher.ready) {
+              const embedResults = await searcher.search(
+                filters.query,
+                200,
+                filters.categoryId
+              );
+              if (embedResults.length > 0) {
+                conditions.push(inArray(samples.id, embedResults.map(r => r.sampleId)));
+                foundByEmbedding = true;
+              }
+            }
+          } catch { /* skip */ }
 
-          if (exactIds.length > 0) {
-            conditions.push(inArray(samples.id, exactIds));
-          } else {
-            // ── 方案 B：文本 Embedding 语义搜索（fallback）──
-            let foundByEmbedding = false;
+          if (!foundByEmbedding) {
+            // ── 方案 C：CLAP 音频语义搜索（最终 fallback）──
+            // 通过 Python sidecar 生成文本 embedding，与音频 CLAP embedding 比较相似度
+            let foundByClap = false;
             try {
-              const { getTextEmbeddingSearcher } = await import('./textEmbeddingSearch');
-              const searcher = getTextEmbeddingSearcher();
-              if (searcher.ready) {
-                const embedResults = await searcher.search(
-                  filters.query,
-                  200,
-                  filters.categoryId
-                );
-                if (embedResults.length > 0) {
-                  conditions.push(inArray(samples.id, embedResults.map(r => r.sampleId)));
-                  foundByEmbedding = true;
+              const { analyzerSidecar } = await import('./analyzerSidecar');
+              // 只使用已经就绪的 sidecar：搜索请求不应拉起 Python 进程
+              // （旧实现会在搜索未命中时启动 sidecar 并阻塞 30 秒）。
+              if (analyzerSidecar.isReady) {
+                const textResult = await analyzerSidecar.analyzeText(filters.query);
+                if (textResult.success && textResult.embedding_b64) {
+                  const textVec = base64ToFloat32Array(textResult.embedding_b64);
+
+                  // 读取所有有 CLAP embedding 的采样
+                  const clapRows = sqlite.prepare(
+                    'SELECT id, clap_embedding FROM samples WHERE clap_embedding IS NOT NULL'
+                  ).all() as Array<{ id: number; clap_embedding: string }>;
+
+                  if (clapRows.length > 0) {
+                    // 计算余弦相似度
+                    const scored = clapRows
+                      .map(row => {
+                        const audioVec = base64ToFloat32Array(row.clap_embedding);
+                        return { sampleId: row.id, score: cosineSim(textVec, audioVec) };
+                      })
+                      .sort((a, b) => b.score - a.score)
+                      .slice(0, 200);
+
+                    if (scored[0].score > 0.1) { // 相似度阈值，避免返回完全不相关的结果
+                      conditions.push(inArray(samples.id, scored.map(r => r.sampleId)));
+                      foundByClap = true;
+                    }
+                  }
                 }
               }
             } catch { /* skip */ }
 
-            if (!foundByEmbedding) {
-              // ── 方案 C：CLAP 音频语义搜索（最终 fallback）──
-              // 通过 Python sidecar 生成文本 embedding，与音频 CLAP embedding 比较相似度
-              let foundByClap = false;
-              try {
-                const { analyzerSidecar } = await import('./analyzerSidecar');
-                if (analyzerSidecar.isReady || await analyzerSidecar.start()) {
-                  const textResult = await analyzerSidecar.analyzeText(filters.query);
-                  if (textResult.success && textResult.embedding_b64) {
-                    const textVec = base64ToFloat32Array(textResult.embedding_b64);
-
-                    // 读取所有有 CLAP embedding 的采样
-                    const clapRows = sqlite.prepare(
-                      'SELECT id, clap_embedding FROM samples WHERE clap_embedding IS NOT NULL'
-                    ).all() as Array<{ id: number; clap_embedding: string }>;
-
-                    if (clapRows.length > 0) {
-                      // 计算余弦相似度
-                      const scored = clapRows
-                        .map(row => {
-                          const audioVec = base64ToFloat32Array(row.clap_embedding);
-                          return { sampleId: row.id, score: cosineSim(textVec, audioVec) };
-                        })
-                        .sort((a, b) => b.score - a.score)
-                        .slice(0, 200);
-
-                      if (scored[0].score > 0.1) { // 相似度阈值，避免返回完全不相关的结果
-                        conditions.push(inArray(samples.id, scored.map(r => r.sampleId)));
-                        foundByClap = true;
-                      }
-                    }
-                  }
-                }
-              } catch { /* skip */ }
-
-              if (!foundByClap) {
-                return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
-              }
+            if (!foundByClap) {
+              return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
             }
           }
         }
@@ -240,16 +239,10 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       }
 
       // 文件夹路径筛选（统一分隔符以兼容 Windows 反斜杠）
+      // 直接在 WHERE 中过滤，避免把整棵子树的 ID 列表拉回 JS 再 inArray。
       if (filters.folderPath) {
-        const normalizedPath = filters.folderPath.replace(/\\/g, '/');
-        // 使用原生 SQL 确保 REPLACE 和 LIKE 正确工作
-        const folderRows = sqlite.prepare(
-          `SELECT id FROM samples WHERE REPLACE(file_path, '\\', '/') LIKE ?`
-        ).all(`${normalizedPath}/%`) as { id: number }[];
-        if (folderRows.length === 0) {
-          return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
-        }
-        conditions.push(inArray(samples.id, folderRows.map(r => r.id)));
+        const normalizedPath = filters.folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
+        conditions.push(sql`REPLACE(${samples.filePath}, '\\', '/') LIKE ${`${normalizedPath}/%`}`);
       }
 
       // 标签筛选
@@ -523,8 +516,12 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 清理损坏文件记录
   ipcMain.handle(IPC_CHANNELS.CLEAN_CORRUPTED, async () => {
     try {
-      const result = await db.delete(samples).where(eq(samples.isCorrupted, true));
-      return { success: true, data: result.changes };
+      const rows = sqlite.prepare('SELECT id FROM samples WHERE is_corrupted = 1').all() as Array<{ id: number }>;
+      const ids = rows.map((row) => row.id);
+      if (ids.length === 0) return { success: true, data: 0 };
+      const deleted = await deleteSamplesAndArtifacts(sqlite, ids);
+      rebuildFtsIndex();
+      return { success: true, data: deleted };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
@@ -540,11 +537,11 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       const deletedSamples = await db.select().from(samples).where(inArray(samples.id, ids));
       const deletedTags = await db.select().from(sampleTags).where(inArray(sampleTags.sampleId, ids));
 
-      // 清理 junction 表
-      const placeholders = ids.map(() => '?').join(',');
-      sqlite.prepare(`DELETE FROM sample_categories WHERE sample_id IN (${placeholders})`).run(...ids);
-
-      await db.delete(samples).where(inArray(samples.id, ids));
+      // 旧实现只清了 sample_categories：样本一旦被打标签 / 最近播放过，
+      // 删除就会撞 sample_tags / recent_samples 外键约束而整批失败。
+      // 现在统一清理全部关联表、波形缓存并刷新 FTS。
+      await deleteSamplesAndArtifacts(sqlite, ids);
+      rebuildFtsIndex();
       return { success: true, data: { deletedSamples, deletedTags } };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -829,6 +826,16 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 读取音频文件并返回 ArrayBuffer（绕过 file:// URL 特殊字符问题）
   ipcMain.handle('samples:getAudioBuffer', async (_event, data: { filePath: string }) => {
     try {
+      const rawPath = typeof data?.filePath === 'string' ? data.filePath : '';
+      if (rawPath.startsWith('online-preview://')) {
+        const { getCachedPreview } = await import('./onlineSampleApi');
+        const u = new URL(rawPath);
+        const segs = (u.hostname ? `${u.hostname}${u.pathname}` : u.pathname).split('/').filter(Boolean);
+        const key = decodeURIComponent(segs[segs.length - 1] || '');
+        const cached = getCachedPreview(key);
+        if (!cached) return { success: false, error: 'Preview cache expired' };
+        return { success: true, data: cached.buffer };
+      }
       const filePath = validateString(data?.filePath, 'filePath');
       const buffer = await getFileIOService().readFile(filePath);
       return { success: true, data: buffer };

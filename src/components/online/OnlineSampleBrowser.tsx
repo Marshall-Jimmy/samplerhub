@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import { Input, Tag, Empty, Tooltip } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -15,12 +15,36 @@ import {
   EyeOutlined,
   DownloadOutlined as DownloadCountIcon,
   FolderOpenOutlined,
+  SafetyCertificateOutlined,
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  ReloadOutlined,
+  HolderOutlined,
 } from '@ant-design/icons';
 import { ipcClient } from '../../services/ipcClient';
+import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import ChannelAgreementModal from './ChannelAgreementModal';
+import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
+import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
+import { prepareOnlineDrag, getOnlineDragToken, getOnlineDragMeta } from '../../utils/onlineDrag';
 import s from '../../styles/components/online-sample-browser.module.css';
 
-type SampleSource = 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+type SpliceType = '' | 'loop' | 'oneshot';
+type SpliceSort = 'relevance' | 'popularity' | 'random' | 'recency' | 'name' | 'duration' | 'key' | 'bpm';
+type SpliceOrder = 'DESC' | 'ASC';
+type SpliceChord = '' | 'major' | 'minor';
+
+const SPLICE_PITCH_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SPLICE_ORDERED_SORTS = new Set<SpliceSort>(['name', 'duration', 'key', 'bpm']);
+const makeRandomSeed = () => String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
+
+interface TagSummaryItem {
+  label: string;
+  uuid: string;
+  count: number;
+}
 
 interface OnlineSampleItem {
   id: string;
@@ -35,198 +59,616 @@ interface OnlineSampleItem {
   extras?: Record<string, string>;
 }
 
-const SOURCE_CONFIG: { key: SampleSource; label: string; icon: string; needKey: boolean; keyName?: string }[] = [
-  { key: 'lotsofsounds', label: 'Lotsofsounds', icon: '🎵', needKey: false },
-  { key: 'pixabay', label: 'Pixabay', icon: '📷', needKey: true, keyName: 'pixabay' },
-  { key: 'freesound', label: 'Freesound', icon: '🔊', needKey: true, keyName: 'freesound' },
-  { key: 'snddev', label: 'SND.dev', icon: '🔔', needKey: false },
+const SvgIcon: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+
+const CHANNEL_ICONS: Record<string, React.ReactNode> = {
+  splice: (
+    <SvgIcon>
+      <path d="M3 10v4M7 6v12M11 9v6M15 4v16M19 8v8M22 11v2" />
+    </SvgIcon>
+  ),
+  pixabay: (
+    <SvgIcon>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3l5 8.7M20.8 7.5H11.8M20.8 16.5l-4.5-7.8M12 21l-5-8.7M3.2 16.5h9M3.2 7.5l4.5 7.8" />
+    </SvgIcon>
+  ),
+  freesound: (
+    <SvgIcon>
+      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" />
+    </SvgIcon>
+  ),
+  lotsofsounds: (
+    <SvgIcon>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M5.6 5.6a9 9 0 010 12.8M18.4 5.6a9 9 0 010 12.8" opacity="0.65" />
+    </SvgIcon>
+  ),
+  snddev: (
+    <SvgIcon>
+      <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 01-3.4 0" />
+    </SvgIcon>
+  ),
+};
+
+const SOURCE_CONFIG: { key: SampleSource; label: string; icon: React.ReactNode; color: string; needKey: boolean; keyName?: string }[] = [
+  { key: 'splice', label: 'Splice', icon: CHANNEL_ICONS.splice, color: '#fa4c8c', needKey: false },
+  { key: 'pixabay', label: 'Pixabay', icon: CHANNEL_ICONS.pixabay, color: '#22d3ee', needKey: true, keyName: 'pixabay' },
+  { key: 'freesound', label: 'Freesound', icon: CHANNEL_ICONS.freesound, color: '#34d399', needKey: true, keyName: 'freesound' },
+  { key: 'lotsofsounds', label: 'Lotsofsounds', icon: CHANNEL_ICONS.lotsofsounds, color: '#a78bfa', needKey: false },
+  { key: 'snddev', label: 'SND.dev', icon: CHANNEL_ICONS.snddev, color: '#fbbf24', needKey: false },
 ];
+
+const useDebounce = <T,>(value: T, delay: number): T => {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+};
+
+const WAVE_BAR_COUNT = 56;
+const PLACEHOLDER_BARS = Array.from({ length: WAVE_BAR_COUNT }, (_, i) => 0.25 + 0.55 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.21)));
+
+const MiniWaveform = React.memo<{ values?: number[]; active?: boolean; progressPct?: number }>(({ values, active, progressPct = 0 }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const bars = useMemo(() => {
+    if (!values || values.length === 0) return null;
+    const step = Math.max(1, Math.floor(values.length / WAVE_BAR_COUNT));
+    return Array.from({ length: WAVE_BAR_COUNT }, (_, i) => {
+      let sum = 0;
+      let count = 0;
+      const end = Math.min(values.length, (i + 1) * step);
+      for (let j = i * step; j < end; j++) { sum += values[j]; count++; }
+      return Math.max(0.1, Math.min(1, count > 0 ? sum / count : 0));
+    });
+  }, [values]);
+
+  // Bars grow in once waveform data arrives
+  useEffect(() => {
+    if (!bars || !ref.current || !motionEnabled()) return;
+    const els = ref.current.querySelectorAll('[data-wave-bar]');
+    const tween = gsap.fromTo(els, { scaleY: 0 }, { scaleY: 1, duration: 0.42, stagger: 0.007, ease: 'power2.out', clearProps: 'transform' });
+    return () => { tween.kill(); };
+  }, [bars]);
+
+  if (!bars) {
+    return (
+      <div className={`${s.waveform} ${s.waveformPlaceholder}`} aria-hidden="true">
+        {PLACEHOLDER_BARS.map((h, i) => (
+          <span key={i} className={s.waveBar} style={{ height: `${Math.round(h * 100)}%`, animationDelay: `${(i % 8) * 0.08}s` }} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={ref} className={`${s.waveform} ${active ? s.waveformActive : ''}`} aria-hidden="true">
+      {bars.map((h, i) => {
+        const lit = active && ((i + 0.5) / bars.length) * 100 <= progressPct;
+        return (
+          <span
+            key={i}
+            data-wave-bar
+            className={`${s.waveBar} ${lit ? s.waveBarLit : ''}`}
+            style={{ height: `${Math.round(h * 100)}%` }}
+          />
+        );
+      })}
+    </div>
+  );
+});
+MiniWaveform.displayName = 'MiniWaveform';
 
 const OnlineSampleBrowser: React.FC = () => {
   const { t } = useTranslation();
-  const freesoundApiKey = useSettingsStore(s => s.freesoundApiKey);
-  const pixabayApiKey = useSettingsStore(s => s.pixabayApiKey);
-  const onlineDownloadFolder = useSettingsStore(s => s.onlineDownloadFolder);
-  const setOnlineDownloadFolder = useSettingsStore(s => s.setOnlineDownloadFolder);
-  const [activeSource, setActiveSource] = useState<SampleSource>('pixabay');
+  const freesoundApiKey = useSettingsStore(st => st.freesoundApiKey);
+  const pixabayApiKey = useSettingsStore(st => st.pixabayApiKey);
+  const onlineDownloadFolder = useSettingsStore(st => st.onlineDownloadFolder);
+  const setOnlineDownloadFolder = useSettingsStore(st => st.setOnlineDownloadFolder);
+
+  const [activeSource, setActiveSource] = useState<SampleSource>('splice');
   const [query, setQuery] = useState('');
   const [samples, setSamples] = useState<OnlineSampleItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(new Set());
-  const [playProgress, setPlayProgress] = useState<Record<string, number>>({});
-  const [playDuration, setPlayDuration] = useState<Record<string, number>>({});
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 清理音频和定时器
+
+  // Splice-specific state
+  const [spliceStatus, setSpliceStatus] = useState<{ accepted: boolean; currentVersion: string; acceptedVersion: string | null } | null>(null);
+  const [agreementOpen, setAgreementOpen] = useState(false);
+  const [agreementBusy, setAgreementBusy] = useState(false);
+  const [spliceType, setSpliceType] = useState<SpliceType>('');
+  const [spliceSort, setSpliceSort] = useState<SpliceSort>('relevance');
+  const [spliceOrder, setSpliceOrder] = useState<SpliceOrder>('DESC');
+  const [spliceKey, setSpliceKey] = useState('');
+  const [spliceChord, setSpliceChord] = useState<SpliceChord>('');
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [tagSummary, setTagSummary] = useState<TagSummaryItem[]>([]);
+  const [randomSeed, setRandomSeed] = useState<string>(() => makeRandomSeed());
+  const [suggestions, setSuggestions] = useState<Array<{ term: string; autocompleteUuid: string }>>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [suggestIndex, setSuggestIndex] = useState(-1);
+  const [bpmMinInput, setBpmMinInput] = useState('');
+  const [bpmMaxInput, setBpmMaxInput] = useState('');
+  const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
+  // Online playback runs through the global PlayerBar (playerStore / Howl) — persists across view changes
+  const currentOnlineKey = usePlayerStore(st => st.currentOnlineKey);
+  const globalIsPlaying = usePlayerStore(st => st.isPlaying);
+  const globalCurrentTime = usePlayerStore(st => st.currentTime);
+  const globalDuration = usePlayerStore(st => st.duration);
+  const isSplice = activeSource === 'splice';
+  const isSpliceReady = Boolean(spliceStatus?.accepted);
+
+  const debouncedQuery = useDebounce(query, 420);
+  const debouncedBpmMin = useDebounce(bpmMinInput, 480);
+  const debouncedBpmMax = useDebounce(bpmMaxInput, 480);
+  const bpmMin = /^\d{2,3}$/.test(debouncedBpmMin) ? Number(debouncedBpmMin) : undefined;
+  const bpmMax = /^\d{2,3}$/.test(debouncedBpmMax) ? Number(debouncedBpmMax) : undefined;
+
+  const hoverTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const requestSeqRef = useRef(0);
+  const lastKeyRef = useRef('');
+  const loadingRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const prevCountRef = useRef(0);
+  const requestedWavesRef = useRef<Set<string>>(new Set());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchWrapRef = useRef<HTMLDivElement>(null);
+  const suggestSeqRef = useRef(0);
+  const doSearchRef = useRef<(q: string, pageNum?: number, sourceArg?: SampleSource, force?: boolean) => Promise<void>>(async () => {});
+  const handleLoadMoreRef = useRef<() => void>(() => {});
+
+  // ===== Entrance choreography =====
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || !motionEnabled()) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo('[data-online-enter]', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.06, ease: MOTION_EASE.out, clearProps: 'transform,opacity' });
+    }, root);
+    return () => ctx.revert();
+  }, []);
+
+  // Agreement status on mount
   useEffect(() => {
+    let cancelled = false;
+    ipcClient.onlineChannelAgreementStatus('splice')
+      .then((st) => { if (!cancelled) setSpliceStatus({ accepted: st.accepted, currentVersion: st.currentVersion, acceptedVersion: st.acceptedVersion }); })
+      .catch(() => { if (!cancelled) setSpliceStatus({ accepted: false, currentVersion: SPLICE_AGREEMENT.version, acceptedVersion: null }); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Unmount cleanup: clear hover timers only; online audio continues in bottom PlayerBar
+  useEffect(() => {
+    const timers = hoverTimersRef.current;
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      if (progressTimerRef.current) {
-        clearInterval(progressTimerRef.current);
-      }
+      timers.forEach(t => clearTimeout(t));
+      timers.clear();
     };
   }, []);
 
-  const doSearch = useCallback(async (searchQuery: string, pageNum: number = 1) => {
-    setLoading(true);
+  // ===== Search =====
+  const runSearch = useCallback(async (searchQuery: string, pageNum: number = 1, sourceArg?: SampleSource, force: boolean = false, seedOverride?: string) => {
+    const source = sourceArg ?? activeSource;
+    if (source === 'splice' && !spliceStatus?.accepted) return;
+
+    const effSeed = seedOverride ?? randomSeed;
+    const key = source === 'splice'
+      ? `${source}|${searchQuery}|${pageNum}|${spliceType}|${spliceSort}|${spliceOrder}|${bpmMin ?? ''}|${bpmMax ?? ''}|${spliceKey}|${spliceChord}|${selectedTagIds.join(',')}|${effSeed}`
+      : `${source}|${searchQuery}|${pageNum}`;
+    if (pageNum === 1 && !force && key === lastKeyRef.current) return;
+    if (pageNum > 1 && loadingMoreRef.current) return;
+    lastKeyRef.current = key;
+
+    // 代次号仅由第 1 页搜索递增：翻页响应只跟随当前代次，绝不把正在进行的第 1 页搜索误判为过期
+    const seq = pageNum === 1 ? ++requestSeqRef.current : requestSeqRef.current;
+    if (pageNum === 1) {
+      setLoading(true);
+      prevCountRef.current = 0;
+      loadingRef.current = true;
+    } else {
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+    }
+
     try {
       const result = await ipcClient.onlineSearch({
-        source: activeSource,
+        source,
         query: searchQuery,
         page: pageNum,
-        freesoundApiKey: activeSource === 'freesound' ? freesoundApiKey : undefined,
-        pixabayApiKey: activeSource === 'pixabay' ? pixabayApiKey : undefined,
-        filter: activeSource === 'snddev' ? searchQuery : undefined,
+        pageSize: source === 'splice' ? 30 : 20,
+        freesoundApiKey: source === 'freesound' ? freesoundApiKey : undefined,
+        pixabayApiKey: source === 'pixabay' ? pixabayApiKey : undefined,
+        filter: source === 'snddev' ? searchQuery : undefined,
+        ...(source === 'splice' ? {
+          type: spliceType,
+          sort: spliceSort || 'relevance',
+          order: spliceOrder,
+          tagIds: selectedTagIds,
+          key: spliceKey || undefined,
+          chordType: spliceKey ? spliceChord : undefined,
+          randomSeed: effSeed,
+          minBpm: bpmMin,
+          maxBpm: bpmMax,
+        } : {}),
       });
+      // Stale response (user switched source / typed a new query) → drop
+      if (seq !== requestSeqRef.current) return;
 
       if (pageNum === 1) {
         setSamples(result.samples);
+        setTagSummary(prev => {
+          const nextTags: TagSummaryItem[] = result.tagSummary ? [...result.tagSummary] : prev;
+          const present = new Set(nextTags.map(t => t.uuid));
+          for (const item of prev) {
+            if (selectedTagIds.includes(item.uuid) && !present.has(item.uuid)) nextTags.push(item);
+          }
+          return nextTags;
+        });
       } else {
-        setSamples(prev => [...prev, ...result.samples]);
+        prevCountRef.current = samples.length;
+        setSamples(prev => {
+          const seen = new Set(prev.map(p => p.id));
+          const appended = result.samples.filter(item => !seen.has(item.id));
+          return [...prev, ...appended];
+        });
       }
       setTotal(result.total);
       setPage(result.page);
       setHasMore(result.hasMore);
     } catch (err: any) {
-      toast.error(err.message || t('onlineSample.searchFailed'));
+      if (seq !== requestSeqRef.current) return;
+      const message = String(err?.message || t('onlineSample.searchFailed'));
+      if (source === 'splice' && /协议/.test(message)) {
+        setSpliceStatus(prev => ({ accepted: false, currentVersion: SPLICE_AGREEMENT.version, acceptedVersion: prev?.acceptedVersion ?? null }));
+        setAgreementOpen(true);
+      }
+      toast.error(message);
+      if (pageNum === 1) {
+        setSamples([]);
+        setTotal(0);
+        setHasMore(false);
+      }
     } finally {
-      setLoading(false);
-    }
-  }, [activeSource, freesoundApiKey, pixabayApiKey]);
-
-  const handleSearch = useCallback(() => {
-    doSearch(query, 1);
-  }, [query, doSearch]);
-
-  const handleLoadMore = useCallback(() => {
-    doSearch(query, page + 1);
-  }, [query, page, doSearch]);
-
-  const startProgressTimer = useCallback((audio: HTMLAudioElement, sampleId: string) => {
-    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
-
-    progressTimerRef.current = setInterval(() => {
-      if (audio.duration && isFinite(audio.duration)) {
-        setPlayProgress(prev => ({ ...prev, [sampleId]: audio.currentTime }));
-        setPlayDuration(prev => ({ ...prev, [sampleId]: audio.duration }));
+      if (pageNum === 1) {
+        loadingRef.current = false;
+        if (seq === requestSeqRef.current) setLoading(false);
+      } else {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
       }
-    }, 100);
-  }, []);
-
-  const stopProgressTimer = useCallback(() => {
-    if (progressTimerRef.current) {
-      clearInterval(progressTimerRef.current);
-      progressTimerRef.current = null;
     }
-  }, []);
+  }, [activeSource, spliceStatus?.accepted, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, bpmMin, bpmMax, freesoundApiKey, pixabayApiKey, samples.length, t]);
 
-  const handlePreview = useCallback(async (sample: OnlineSampleItem) => {
-    if (playingId === sample.id) {
-      // 停止播放
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      stopProgressTimer();
-      setPlayingId(null);
+  doSearchRef.current = runSearch;
+
+  const activateSource = useCallback((source: SampleSource) => {
+    requestSeqRef.current++;
+    lastKeyRef.current = '';
+    prevCountRef.current = 0;
+    setActiveSource(source);
+    setSamples([]);
+    setTotal(0);
+    setPage(1);
+    setHasMore(false);
+    setLoading(false);
+    setLoadingMore(false);
+    if (source === 'snddev') {
+      // SND.dev has no search box — load categories immediately
+      void runSearch('', 1, 'snddev', true);
+    }
+  }, [runSearch]);
+
+  const handleSelectSource = useCallback((src: SampleSource) => {
+    // Agreement gate first: clicking the Splice tab while locked opens the terms
+    if (src === 'splice' && !spliceStatus?.accepted) {
+      setAgreementOpen(true);
       return;
     }
+    if (src === activeSource) return;
+    activateSource(src);
+  }, [activeSource, spliceStatus?.accepted, activateSource]);
 
-    // 停止之前的播放
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current = null;
-    }
-    stopProgressTimer();
-    setPlayingId(null);
+  // Splice auto-search (debounced query + filters + initial load once accepted)
+  useEffect(() => {
+    if (activeSource !== 'splice' || !spliceStatus?.accepted) return;
+    const timer = setTimeout(() => {
+      void doSearchRef.current(debouncedQuery, 1, 'splice');
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [activeSource, spliceStatus?.accepted, debouncedQuery, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, bpmMin, bpmMax]);
 
-    setLoadingPreviewId(sample.id);
+  // Splice autocomplete suggestions (SoundsSearchAutocomplete, 220ms debounce, request sequence guard)
+  useEffect(() => {
+    if (!isSplice || !spliceStatus?.accepted || !suggestOpen) return;
+    const term = query.trim();
+    if (!term) { setSuggestions([]); return; }
+    const seq = ++suggestSeqRef.current;
+    const timer = setTimeout(() => {
+      ipcClient.onlineSpliceAutocomplete(term)
+        .then(items => {
+          if (seq !== suggestSeqRef.current) return;
+          setSuggestions(items || []);
+          setSuggestIndex(-1);
+        })
+        .catch(() => { /* suggestions are optional, never block search */ });
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [query, isSplice, spliceStatus?.accepted, suggestOpen]);
 
-    try {
-      // 通过主进程代理预缓存音频，绕过 CORS
-      const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl);
-
-      const audio = new Audio(previewUrl);
-      let hasStarted = false;
-
-      // 音频可以播放时自动开始
-      const onCanPlay = () => {
-        if (hasStarted) return;
-        hasStarted = true;
-        audio.play().catch((err) => {
-          console.error('[Preview] Play failed:', err);
-          toast.error(t('onlineSample.previewFailed'));
-          setPlayingId(null);
-          setLoadingPreviewId(null);
-        });
-      };
-
-      audio.addEventListener('canplay', onCanPlay);
-      audio.addEventListener('canplaythrough', onCanPlay);
-
-      audio.addEventListener('ended', () => {
-        stopProgressTimer();
-        setPlayingId(null);
-        setPlayProgress(prev => ({ ...prev, [sample.id]: 0 }));
-      });
-
-      audio.addEventListener('error', (e) => {
-        console.error('[Preview] Audio error:', e);
-        toast.error(t('onlineSample.previewFailed'));
-        setPlayingId(null);
-        setLoadingPreviewId(null);
-      });
-
-      audio.addEventListener('playing', () => {
-        setLoadingPreviewId(null);
-        startProgressTimer(audio, sample.id);
-      });
-
-      // 如果音频已经缓存（快速返回），canplay 可能已触发
-      // 手动检查 readyState
-      if (audio.readyState >= 3) {
-        onCanPlay();
+  // Close suggestion popup on outside click
+  useEffect(() => {
+    if (!suggestOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setSuggestOpen(false);
       }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, [suggestOpen]);
 
-      audioRef.current = audio;
-      setPlayingId(sample.id);
+  const applySuggestion = useCallback((term: string) => {
+    setQuery(term);
+    setSuggestOpen(false);
+    setSuggestions([]);
+    setSuggestIndex(-1);
+    void runSearch(term, 1, 'splice', true);
+  }, [runSearch]);
+
+  const handleSearch = useCallback(() => {
+    setSuggestOpen(false);
+    const nextSeed = isSplice && spliceSort === 'random' ? makeRandomSeed() : undefined;
+    if (nextSeed) setRandomSeed(nextSeed);
+    void runSearch(query, 1, activeSource, true, nextSeed);
+  }, [query, activeSource, runSearch, isSplice, spliceSort]);
+
+  const handleSearchKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isSplice || !suggestOpen || suggestions.length === 0) {
+      if (e.key === 'Enter') { e.preventDefault(); handleSearch(); }
+      if (e.key === 'Escape') setSuggestOpen(false);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = Math.min(suggestIndex + 1, suggestions.length - 1);
+      setSuggestIndex(next);
+      setQuery(suggestions[next].term);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = suggestIndex <= 0 ? -1 : suggestIndex - 1;
+      setSuggestIndex(next);
+      if (next >= 0) setQuery(suggestions[next].term);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (suggestIndex >= 0 && suggestions[suggestIndex]) applySuggestion(suggestions[suggestIndex].term);
+      else handleSearch();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setSuggestOpen(false);
+    }
+  }, [isSplice, suggestOpen, suggestions, suggestIndex, applySuggestion, handleSearch]);
+
+  const toggleTagFilter = useCallback((uuid: string) => {
+    setSelectedTagIds(prev => (prev.includes(uuid) ? prev.filter(id => id !== uuid) : [...prev, uuid]));
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    if (!hasMore || loadingRef.current || loadingMoreRef.current) return;
+    void runSearch(query, page + 1, activeSource, true);
+  }, [hasMore, loading, query, page, activeSource, runSearch]);
+  handleLoadMoreRef.current = handleLoadMore;
+
+  // Infinite scroll sentinel
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore || loading || loadingMore) return;
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) handleLoadMoreRef.current();
+    }, { root: resultsRef.current, rootMargin: '320px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, samples.length]);
+
+  // Stagger new cards in with GSAP
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root || !motionEnabled()) return;
+    const cards = Array.from(root.querySelectorAll('[data-sample-card]'));
+    const start = Math.min(prevCountRef.current, cards.length);
+    const targets = cards.slice(start === cards.length && samples.length > 0 && prevCountRef.current === 0 ? 0 : start);
+    if (targets.length > 0) {
+      gsap.fromTo(
+        targets,
+        { y: 18, opacity: 0, scale: 0.985 },
+        { y: 0, opacity: 1, scale: 1, duration: 0.42, stagger: 0.022, ease: MOTION_EASE.out, clearProps: 'transform,opacity', overwrite: 'auto' },
+      );
+    }
+  }, [samples]);
+
+  // Lazy-load Splice waveforms in small batches
+  useEffect(() => {
+    if (activeSource !== 'splice' || !spliceStatus?.accepted) return;
+    const pending = samples
+      .filter(item => item.source === 'splice' && item.extras?.waveformUrl && !waveforms[item.id] && !requestedWavesRef.current.has(item.id))
+      .slice(0, 10);
+    if (pending.length === 0) return;
+    let cancelled = false;
+    pending.forEach(item => requestedWavesRef.current.add(item.id));
+
+    const worker = async () => {
+      for (const item of pending) {
+        if (cancelled) return;
+        const url = item.extras?.waveformUrl;
+        if (!url) continue;
+        try {
+          const data = await ipcClient.onlineSpliceWaveform(url);
+          if (!cancelled && Array.isArray(data) && data.length > 0) {
+            setWaveforms(prev => ({ ...prev, [item.id]: data }));
+          }
+        } catch {
+          requestedWavesRef.current.delete(item.id);
+        }
+      }
+    };
+    void worker();
+    return () => { cancelled = true; };
+  }, [samples, activeSource, spliceStatus?.accepted, waveforms]);
+
+  // ===== Preview playback via global PlayerBar =====
+  const getHeadersForSample = useCallback((sample: OnlineSampleItem): Record<string, string> | undefined => {
+    if (sample.source === 'freesound' && freesoundApiKey) return { Authorization: `Token ${freesoundApiKey}` };
+    return undefined;
+  }, [freesoundApiKey]);
+
+  const handlePreview = useCallback(async (sample: OnlineSampleItem) => {
+    if (loadingPreviewId === sample.id) return;
+    const store = usePlayerStore.getState();
+    if (currentOnlineKey === sample.id) {
+      if (store.isPlaying) store.pause(); else store.resume();
+      return;
+    }
+    if (!sample.previewUrl) {
+      toast.warning(t('onlineSample.noPreview', '该采样暂无试听'));
+      return;
+    }
+    setLoadingPreviewId(sample.id);
+    try {
+      const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+      usePlayerStore.getState().playExternal({
+        key: sample.id,
+        url: previewUrl,
+        fileName: sample.name,
+        source: sample.source,
+      });
+      // Pre-stage local audio file for instant drag-to-DAW right after play
+      void prepareOnlineDrag({
+        id: sample.id,
+        name: sample.name,
+        previewUrl: sample.previewUrl,
+        downloadUrl: sample.downloadUrl,
+        source: sample.source,
+      }, getHeadersForSample(sample));
     } catch (err: any) {
-      console.error('[Preview] Cache failed:', err);
-      toast.error(err.message || t('onlineSample.previewFailed'));
+      toast.error(err?.message || t('onlineSample.previewFailed'));
+    } finally {
       setLoadingPreviewId(null);
     }
-  }, [playingId, t, startProgressTimer, stopProgressTimer]);
+  }, [currentOnlineKey, loadingPreviewId, getHeadersForSample, t]);
 
   const handleSeek = useCallback((sampleId: string, e: React.MouseEvent<HTMLDivElement>) => {
-    if (!audioRef.current || playingId !== sampleId) return;
+    if (currentOnlineKey !== sampleId) return;
+    const dur = usePlayerStore.getState().duration;
+    if (!dur || dur <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const dur = playDuration[sampleId] || 0;
-    audioRef.current.currentTime = ratio * dur;
-    setPlayProgress(prev => ({ ...prev, [sampleId]: ratio * dur }));
-  }, [playingId, playDuration]);
+    usePlayerStore.getState().seek(ratio * dur);
+  }, [currentOnlineKey]);
+
+  // Start native OS file drag of prepared local audio into DAW
+  const handleOnlineCardDragStart = useCallback((e: React.DragEvent, sample: OnlineSampleItem) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if ((e.target as HTMLElement).closest('button')) return;
+    const token = getOnlineDragToken(sample.id);
+    if (token) {
+      ipcClient.startPreparedDrag(token);
+      return;
+    }
+    void prepareOnlineDrag({
+      id: sample.id,
+      name: sample.name,
+      previewUrl: sample.previewUrl,
+      downloadUrl: sample.downloadUrl,
+      source: sample.source,
+    }, getHeadersForSample(sample));
+    toast.info(t('onlineSample.dragPreparing', '正在准备可拖入 DAW 的音频文件，请 1 秒后再次拖动'));
+  }, [getHeadersForSample, t]);
+
+  const handleCardPointerDown = useCallback((e: React.PointerEvent, sample: OnlineSampleItem) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    void prepareOnlineDrag({
+      id: sample.id,
+      name: sample.name,
+      previewUrl: sample.previewUrl,
+      downloadUrl: sample.downloadUrl,
+      source: sample.source,
+    }, getHeadersForSample(sample));
+  }, [getHeadersForSample]);
+
+  const handleCardMouseEnter = useCallback((sample: OnlineSampleItem) => {
+    if (isSplice && !spliceStatus?.accepted) return;
+    const prev = hoverTimersRef.current.get(sample.id);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(() => {
+      void prepareOnlineDrag({
+        id: sample.id,
+        name: sample.name,
+        previewUrl: sample.previewUrl,
+        downloadUrl: sample.downloadUrl,
+        source: sample.source,
+      }, getHeadersForSample(sample));
+    }, 200);
+    hoverTimersRef.current.set(sample.id, timer);
+  }, [getHeadersForSample, isSplice, spliceStatus?.accepted]);
+
+  const handleCardMouseLeave = useCallback((sampleId: string) => {
+    const timer = hoverTimersRef.current.get(sampleId);
+    if (timer) { clearTimeout(timer); hoverTimersRef.current.delete(sampleId); }
+  }, []);
+
+  // Background prefetch of drag-ready files for top visible cards so first drag works immediately
+  useEffect(() => {
+    if (isSplice && !spliceStatus?.accepted) return;
+    const topItems = samples.slice(0, 8);
+    if (topItems.length === 0) return;
+    let cancelled = false;
+    const worker = async (items: OnlineSampleItem[]) => {
+      for (const item of items) {
+        if (cancelled) return;
+        await prepareOnlineDrag({
+          id: item.id,
+          name: item.name,
+          previewUrl: item.previewUrl,
+          downloadUrl: item.downloadUrl,
+          source: item.source,
+        }, getHeadersForSample(item));
+      }
+    };
+    const chunk = 3;
+    void Promise.all(Array.from({ length: chunk }, (_, k) => worker(topItems.filter((_, i) => i % chunk === k))));
+    return () => { cancelled = true; };
+  }, [samples, activeSource, isSplice, spliceStatus?.accepted, getHeadersForSample]);
 
   const handleDownload = useCallback(async (sample: OnlineSampleItem) => {
     if (!sample.downloadUrl) {
       toast.warning(t('onlineSample.noDownload'));
       return;
     }
-
     setDownloadingIds(prev => new Set(prev).add(sample.id));
     try {
-      const urlFileName = sample.extras?.filename
-        || sample.previewUrl.split('/').pop() || 'sample.mp3';
-      const ext = urlFileName.includes('.wav') ? '.wav' : urlFileName.includes('.ogg') ? '.ogg' : '.mp3';
-      const fileName = `${sample.name.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '_')}${ext}`;
+      const rawName = (sample.extras?.filename || sample.name || 'sample').replace(/\.(mp3|wav|flac|ogg|m4a)$/i, '');
+      const ext = sample.source === 'splice' ? '.wav'
+        : sample.previewUrl.includes('.wav') ? '.wav'
+          : sample.previewUrl.includes('.ogg') ? '.ogg' : '.mp3';
+      const safeBase = rawName.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, '_').slice(0, 80) || 'sample';
+      const fileName = `${safeBase}${ext}`;
 
       const headers: Record<string, string> = {};
       if (sample.source === 'freesound' && freesoundApiKey) {
@@ -237,19 +679,20 @@ const OnlineSampleBrowser: React.FC = () => {
         sample.downloadUrl,
         fileName,
         Object.keys(headers).length > 0 ? headers : undefined,
-        onlineDownloadFolder || undefined
+        onlineDownloadFolder || undefined,
+        sample.source,
       );
 
+      const savedName = (result.path || fileName).split(/[\\/]/).pop() || fileName;
+      const formatLabel = result.format === 'wav16' ? ' · 16-bit WAV' : '';
       toast.success(
         <div>
-          <div>{t('onlineSample.downloadSuccess', { file: fileName })}</div>
-          <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4 }}>
-            保存到: {result.saveDir}
-          </div>
-        </div>
+          <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}</div>
+          <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4 }}>保存到: {result.saveDir}</div>
+        </div>,
       );
     } catch (err: any) {
-      toast.error(err.message || t('onlineSample.downloadFailed'));
+      toast.error(err?.message || t('onlineSample.downloadFailed'));
     } finally {
       setDownloadingIds(prev => {
         const next = new Set(prev);
@@ -257,87 +700,116 @@ const OnlineSampleBrowser: React.FC = () => {
         return next;
       });
     }
-  }, [freesoundApiKey, onlineDownloadFolder]);
+  }, [freesoundApiKey, onlineDownloadFolder, t]);
+
+  // ===== Agreement handlers =====
+  const handleAgreementAccept = useCallback(async () => {
+    setAgreementBusy(true);
+    try {
+      const st = await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
+      setSpliceStatus({ accepted: st.accepted, currentVersion: st.currentVersion, acceptedVersion: st.acceptedVersion });
+      setAgreementOpen(false);
+      toast.success(t('onlineSample.agreementAccepted', '已同意协议，Splice 渠道已启用'));
+      activateSource('splice');
+    } catch (err: any) {
+      toast.error(err?.message || '启用失败');
+    } finally {
+      setAgreementBusy(false);
+    }
+  }, [activateSource, t]);
+
+  const handleAgreementDecline = useCallback(() => {
+    if (agreementBusy) return;
+    setAgreementOpen(false);
+    toast.message(t('onlineSample.agreementDeclined', '未同意协议，无法使用 Splice 渠道'));
+  }, [agreementBusy, t]);
 
   const formatDuration = (d: number) => {
     if (!d || d <= 0) return '--';
     if (d < 60) return `${d.toFixed(1)}s`;
     const m = Math.floor(d / 60);
-    const s = Math.floor(d % 60);
-    return `${m}:${s.toString().padStart(2, '0')}`;
+    const sec = Math.floor(d % 60);
+    return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
   const formatCount = (count?: string) => {
     if (!count) return '';
     const n = parseInt(count, 10);
+    if (!Number.isFinite(n)) return '';
     if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
     if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
     return String(n);
   };
 
-  const getSourceBadge = (source: string) => {
-    const config = SOURCE_CONFIG.find(s => s.key === source);
-    return config?.icon || '🎵';
+  const getSourceBadge = (source: string): React.ReactNode => SOURCE_CONFIG.find(cfg => cfg.key === source)?.icon || CHANNEL_ICONS.lotsofsounds;
+
+  const getProgressPercent = (sampleId: string, fallbackDuration = 0) => {
+    if (currentOnlineKey !== sampleId) return 0;
+    const dur = globalDuration > 0 ? globalDuration : fallbackDuration;
+    return dur > 0 ? Math.min(100, (globalCurrentTime / dur) * 100) : 0;
   };
 
-  const getProgressPercent = (sampleId: string) => {
-    const current = playProgress[sampleId] || 0;
-    const dur = playDuration[sampleId] || 0;
-    return dur > 0 ? (current / dur) * 100 : 0;
-  };
+  const activeLabel = SOURCE_CONFIG.find(cfg => cfg.key === activeSource)?.label || '';
 
   return (
-    <div className={s.container}>
+    <div className={s.container} ref={rootRef}>
       {/* Header */}
-      <div className={s.header}>
+      <div className={s.header} data-online-enter>
         <CloudOutlined className={s.headerIcon} />
         <span className={s.headerTitle}>{t('onlineSample.title', '在线采样')}</span>
+        <span className={s.headerSub}>{activeLabel}{total > 0 ? ` · ${total.toLocaleString()}` : ''}</span>
       </div>
 
       {/* Source Tabs */}
-      <div className={s.sourceTabs}>
-        {SOURCE_CONFIG.map(src => (
-          <button
-            key={src.key}
-            onClick={() => {
-              setActiveSource(src.key);
-              setSamples([]);
-              setTotal(0);
-              setHasMore(false);
-              setPlayingId(null);
-              stopProgressTimer();
-            }}
-            className={`${s.sourceTab} ${activeSource === src.key ? s.sourceTabActive : ''}`}
-          >
-            <span>{src.icon}</span>
-            <span>{src.label}</span>
-            {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && (
-              <span className={s.keyBadge}>KEY</span>
-            )}
-            {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && (
-              <span className={s.keyBadge}>KEY</span>
-            )}
-          </button>
-        ))}
+      <div className={s.sourceTabs} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter>
+        {SOURCE_CONFIG.map(src => {
+          const isActive = activeSource === src.key;
+          return (
+            <button
+              key={src.key}
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => handleSelectSource(src.key)}
+              className={`${s.sourceTab} ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? s.sourceTabActive : ''}`}
+              data-source-tab={src.key}
+            >
+              <span className={s.channelTabIcon} style={{ color: src.color }}>{src.icon}</span>
+              <span>{src.label}</span>
+              {src.key === 'splice' && !isSpliceReady && spliceStatus !== null && (
+                <span className={s.lockBadge}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
+              )}
+              {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge}>PRO</span>}
+              {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && <span className={s.keyBadge}>KEY</span>}
+              {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && <span className={s.keyBadge}>KEY</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* API Key 提示 */}
-      {activeSource === 'freesound' && !freesoundApiKey && (
-        <div className={s.keyHint}>
-          <span>{t('onlineSample.freesoundKeyHint')}</span>
-        </div>
-      )}
-      {activeSource === 'pixabay' && !pixabayApiKey && (
-        <div className={s.keyHint}>
-          <span>{t('onlineSample.pixabayKeyHint')}</span>
+      {/* Splice info strip */}
+      {isSplice && (
+        <div className={s.spliceHint} data-online-enter>
+          <span className={s.spliceHintText}>
+            <SafetyCertificateOutlined style={{ color: '#fa4c8c', flexShrink: 0 }} />
+            <span>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV（裁延迟/整拍对齐）· 仅限个人试听评估')}</span>
+          </span>
+          <button type="button" className={s.agreementLink} onClick={() => setAgreementOpen(true)}>
+            {t('onlineSample.viewAgreement', '查看协议')}
+          </button>
         </div>
       )}
 
-      {/* 下载路径配置 */}
-      <div className={s.downloadPathBar}>
-        <span className={s.downloadPathLabel}>
-          <FolderOpenOutlined /> 下载目录:
-        </span>
+      {/* API Key hints */}
+      {activeSource === 'freesound' && !freesoundApiKey && (
+        <div className={s.keyHint}><span>{t('onlineSample.freesoundKeyHint')}</span></div>
+      )}
+      {activeSource === 'pixabay' && !pixabayApiKey && (
+        <div className={s.keyHint}><span>{t('onlineSample.pixabayKeyHint')}</span></div>
+      )}
+
+      {/* Download path */}
+      <div className={s.downloadPathBar} data-online-enter>
+        <span className={s.downloadPathLabel}><FolderOpenOutlined /> 下载目录:</span>
         <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'}>
           {onlineDownloadFolder || '默认（第一个监视文件夹）'}
         </span>
@@ -348,45 +820,190 @@ const OnlineSampleBrowser: React.FC = () => {
               const result = await ipcClient.selectOnlineDownloadFolder();
               setOnlineDownloadFolder(result.folder);
               toast.success('下载目录已设置: ' + result.folder);
-            } catch {
-              // 用户取消
-            }
+            } catch { /* user cancelled */ }
           }}
         >
           更改
         </button>
         {onlineDownloadFolder && (
-          <button
-            className={s.downloadPathBtn}
-            onClick={() => {
-              setOnlineDownloadFolder('');
-              toast.success('已恢复默认下载目录');
-            }}
-          >
+          <button className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }}>
             恢复默认
           </button>
         )}
       </div>
 
-      {/* Search Bar */}
+      {/* Search Bar + Splicerr autocomplete */}
       {activeSource !== 'snddev' && (
-        <div className={s.searchBar}>
-          <Input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onPressEnter={handleSearch}
-            placeholder={t('onlineSample.searchPlaceholder', '搜索在线采样...')}
-            prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)' }} />}
-            allowClear
-            className={s.searchInput}
-          />
-          <button onClick={handleSearch} className={s.searchBtn} disabled={loading}>
-            {loading ? <LoadingOutlined /> : t('onlineSample.search', '搜索')}
-          </button>
+        <div className={s.searchBarWrap} ref={searchWrapRef} data-online-enter>
+          <div className={s.searchBar}>
+            <Input
+              value={query}
+              onChange={e => { setQuery(e.target.value); if (isSplice) setSuggestOpen(true); setSuggestIndex(-1); }}
+              onFocus={() => { if (isSplice && query.trim()) setSuggestOpen(true); }}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={isSplice
+                ? t('onlineSample.splicePlaceholder', '搜索 Splice 采样，例如 lofi drum / amen break…')
+                : t('onlineSample.searchPlaceholder', '搜索在线采样...')}
+              prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)' }} />}
+              allowClear
+              className={s.searchInput}
+              data-online-search
+            />
+            <button onClick={handleSearch} className={s.searchBtn} disabled={loading || (isSplice && !isSpliceReady)}>
+              {(loading && samples.length === 0) ? <LoadingOutlined /> : t('onlineSample.search', '搜索')}
+            </button>
+          </div>
+          {isSplice && suggestOpen && query.trim() && suggestions.length > 0 && (
+            <div className={s.suggestDropdown} role="listbox" aria-label="search suggestions">
+              {suggestions.map((item, idx) => (
+                <button
+                  key={`${item.term}-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={idx === suggestIndex}
+                  className={`${s.suggestItem} ${idx === suggestIndex ? s.suggestItemActive : ''}`}
+                  onMouseDown={(e) => { e.preventDefault(); applySuggestion(item.term); }}
+                  onMouseEnter={() => setSuggestIndex(idx)}
+                >
+                  <SearchOutlined style={{ fontSize: 11, opacity: 0.6 }} />
+                  <span>{item.term}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* SND.dev 分类提示 */}
+      {/* Splice filters (Splicerr native parameters) */}
+      {isSplice && isSpliceReady && (
+        <div className={s.filtersColumn} data-online-enter>
+          <div className={s.filterBar}>
+            <div className={s.chipGroup} role="group">
+              {([
+                ['', t('onlineSample.filterAll', '全部')],
+                ['loop', t('onlineSample.filterLoop', 'Loop')],
+                ['oneshot', t('onlineSample.filterOneshot', 'One-shot')],
+              ] as [SpliceType, string][]).map(([value, label]) => (
+                <button
+                  key={value || 'all'}
+                  type="button"
+                  className={`${s.chip} ${spliceType === value ? s.chipActive : ''}`}
+                  onClick={() => setSpliceType(value)}
+                >{label}</button>
+              ))}
+            </div>
+            <select
+              className={s.sortSelect}
+              value={spliceSort}
+              onChange={e => {
+                const next = e.target.value as SpliceSort;
+                setSpliceSort(next);
+                if (next === 'random') setRandomSeed(makeRandomSeed());
+              }}
+              aria-label="sort"
+            >
+              <option value="relevance">{t('onlineSample.sortRelevance', '相关度')}</option>
+              <option value="popularity">{t('onlineSample.sortPopularity', '热度')}</option>
+              <option value="random">{t('onlineSample.sortRandom', '随机')}</option>
+              <option value="recency">{t('onlineSample.sortRecent', '最新')}</option>
+              <option value="name">{t('onlineSample.sortName', '文件名')}</option>
+              <option value="duration">{t('onlineSample.sortDuration', '时长')}</option>
+              <option value="key">{t('onlineSample.sortKey', '调性')}</option>
+              <option value="bpm">{t('onlineSample.sortBpm', 'BPM')}</option>
+            </select>
+            {SPLICE_ORDERED_SORTS.has(spliceSort) && (
+              <button
+                type="button"
+                className={s.iconChipBtn}
+                title={spliceOrder === 'DESC' ? t('onlineSample.orderDesc', '降序（点击切换升序）') : t('onlineSample.orderAsc', '升序（点击切换降序）')}
+                onClick={() => setSpliceOrder(prev => (prev === 'DESC' ? 'ASC' : 'DESC'))}
+                data-sort-order-btn
+              >
+                {spliceOrder === 'DESC' ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
+              </button>
+            )}
+            {spliceSort === 'random' && (
+              <button
+                type="button"
+                className={s.iconChipBtn}
+                title={t('onlineSample.shuffleNow', '换一批随机采样')}
+                onClick={() => setRandomSeed(makeRandomSeed())}
+                data-shuffle-btn
+              >
+                <ReloadOutlined />
+              </button>
+            )}
+            <select
+              className={s.sortSelect}
+              value={`${spliceKey}|${spliceKey ? spliceChord : ''}`}
+              onChange={e => {
+                const [k, chord] = e.target.value.split('|');
+                setSpliceKey(k || '');
+                setSpliceChord((chord || '') as SpliceChord);
+              }}
+              aria-label="key filter"
+              data-key-select
+            >
+              <option value="|">{t('onlineSample.keyAll', '全部调性')}</option>
+              <optgroup label={t('onlineSample.keyAnyChord', '根音（不限大小调）')}>
+                {SPLICE_PITCH_KEYS.map(k => <option key={k} value={`${k}|`}>{k}</option>)}
+              </optgroup>
+              <optgroup label="Major">
+                {SPLICE_PITCH_KEYS.map(k => <option key={`${k}-maj`} value={`${k}|major`}>{k} maj</option>)}
+              </optgroup>
+              <optgroup label="Minor">
+                {SPLICE_PITCH_KEYS.map(k => <option key={`${k}-min`} value={`${k}|minor`}>{k} min</option>)}
+              </optgroup>
+            </select>
+            <input
+              className={s.bpmInput}
+              value={bpmMinInput}
+              onChange={e => setBpmMinInput(e.target.value.replace(/[^\d]/g, '').slice(0, 3))}
+              placeholder={t('onlineSample.bpmMin', 'BPM 最小')}
+              inputMode="numeric"
+              aria-label="min bpm"
+            />
+            <span>—</span>
+            <input
+              className={s.bpmInput}
+              value={bpmMaxInput}
+              onChange={e => setBpmMaxInput(e.target.value.replace(/[^\d]/g, '').slice(0, 3))}
+              placeholder={t('onlineSample.bpmMax', 'BPM 最大')}
+              inputMode="numeric"
+              aria-label="max bpm"
+            />
+          </div>
+          {tagSummary.length > 0 && (
+            <div className={s.tagFilterRow} data-tag-filter-row>
+              {tagSummary.map(tag => {
+                const active = selectedTagIds.includes(tag.uuid);
+                return (
+                  <button
+                    key={tag.uuid}
+                    type="button"
+                    className={`${s.tagFilterChip} ${active ? s.tagFilterChipActive : ''}`}
+                    title={`${tag.label} · ${tag.count.toLocaleString()}`}
+                    onClick={() => toggleTagFilter(tag.uuid)}
+                    data-tag-chip={tag.label}
+                  >
+                    {tag.label}
+                  </button>
+                );
+              })}
+              {selectedTagIds.length > 0 && (
+                <button
+                  type="button"
+                  className={s.tagClearBtn}
+                  onClick={() => setSelectedTagIds([])}
+                >
+                  {t('onlineSample.clearTags', '清除标签')} ({selectedTagIds.length})
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {activeSource === 'snddev' && (
         <div className={s.snddevHint}>
           <SoundOutlined style={{ marginRight: 6 }} />
@@ -395,36 +1012,78 @@ const OnlineSampleBrowser: React.FC = () => {
       )}
 
       {/* Results */}
-      <div className={s.results}>
-        {loading && samples.length === 0 ? (
-          <div className={s.loading}>
-            <InlineLoader size="large" />
+      <div className={s.results} ref={resultsRef}>
+        {isSplice && spliceStatus !== null && !isSpliceReady ? (
+          <div className={s.lockPanel} data-splice-lock>
+            <div className={s.lockGlow} aria-hidden="true" />
+            <div className={s.lockIcon} aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
+            <div className={s.lockTitle}>{t('onlineSample.spliceLockTitle', 'Splice 渠道已锁定')}</div>
+            <p className={s.lockDesc}>{t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')}</p>
+            <button type="button" className={s.lockCta} onClick={() => setAgreementOpen(true)}>
+              <SafetyCertificateOutlined /> {t('onlineSample.readAgree', '阅读并同意协议')}
+            </button>
+            <div className={s.lockFoot}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
+          </div>
+        ) : loading && samples.length === 0 ? (
+          <div className={s.skeletonList} aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div className={s.skeletonCard} key={i}>
+                <div className={s.skeletonThumb} />
+                <div className={s.skeletonLines}>
+                  <div className={s.skeletonLine} style={{ width: `${54 + (i % 3) * 12}%` }} />
+                  <div className={s.skeletonLine} style={{ width: `${30 + (i % 4) * 9}%`, height: 8 }} />
+                </div>
+              </div>
+            ))}
           </div>
         ) : samples.length === 0 ? (
           <Empty
-            description={t('onlineSample.noResults', '暂无结果，试试搜索')}
+            description={isSplice && !isSpliceReady
+              ? t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')
+              : t('onlineSample.noResults', '暂无结果，试试搜索')}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         ) : (
           <>
             <div className={s.resultInfo}>
-              {t('onlineSample.resultCount', { count: total })}
+              <span>{t('onlineSample.resultCountText', { count: total.toLocaleString() })}</span>
             </div>
 
-            <div className={s.sampleList}>
+            <div className={s.sampleList} ref={listRef}>
               {samples.map(sample => {
-                const isPlaying = playingId === sample.id;
-                const isLoadingPreview = loadingPreviewId === sample.id;
-                const progressPct = getProgressPercent(sample.id);
+                const isCurrentOnlineTrack = currentOnlineKey === sample.id;
+                const playing = isCurrentOnlineTrack && globalIsPlaying;
+                const loadingPreview = loadingPreviewId === sample.id;
+                const progressPct = getProgressPercent(sample.id, sample.duration);
+                const cover = sample.extras?.cover || sample.extras?.thumbnailUrl || '';
+                const isSpliceItem = sample.source === 'splice';
+                const bpm = sample.extras?.bpm;
+                const key = sample.extras?.key;
+                const category = sample.extras?.category;
+                const pack = sample.extras?.pack;
 
                 return (
-                  <div key={sample.id} className={`${s.sampleItem} ${isPlaying ? s.sampleItemPlaying : ''}`}>
-                    {/* 缩略图 */}
+                  <div
+                    key={sample.id}
+                    data-sample-card
+                    data-playing={playing ? 'true' : 'false'}
+                    data-online-id={sample.id}
+                    data-drag-ready={getOnlineDragToken(sample.id) ? 'true' : 'false'}
+                    draggable={!isSpliceItem || isSpliceReady}
+                    onDragStart={(e) => handleOnlineCardDragStart(e, sample)}
+                    onPointerDown={(e) => handleCardPointerDown(e, sample)}
+                    onMouseEnter={() => handleCardMouseEnter(sample)}
+                    onMouseLeave={() => handleCardMouseLeave(sample.id)}
+                    title={t('onlineSample.cardDragTitle', '点击播放按钮试听 · 按住卡片拖到 DAW 直接导入')}
+                    className={`${s.sampleItem} ${playing || isCurrentOnlineTrack ? s.sampleItemPlaying : ''}`}
+                    style={{ cursor: 'grab' }}
+                  >
+                    {/* Thumbnail */}
                     <div className={s.thumbnail}>
-                      {sample.extras?.thumbnailUrl ? (
+                      {cover ? (
                         <img
-                          src={sample.extras.thumbnailUrl}
-                          alt={sample.name}
+                          src={cover}
+                          alt=""
                           loading="lazy"
                           onError={(e) => {
                             (e.target as HTMLImageElement).style.display = 'none';
@@ -432,29 +1091,33 @@ const OnlineSampleBrowser: React.FC = () => {
                           }}
                         />
                       ) : null}
-                      <div className={`${s.thumbnailFallback} ${sample.extras?.thumbnailUrl ? s.thumbnailFallbackHidden : ''}`}>
+                      <div className={`${s.thumbnailFallback} ${cover ? s.thumbnailFallbackHidden : ''}`}>
                         <SoundOutlined />
                       </div>
-                      {/* 播放覆盖层 */}
                       <button
                         onClick={() => handlePreview(sample)}
                         className={s.playOverlay}
-                        title={isPlaying ? t('onlineSample.stop') : t('onlineSample.preview')}
+                        title={playing ? t('onlineSample.stop') : t('onlineSample.preview')}
+                        aria-label={playing ? t('onlineSample.stop') : t('onlineSample.preview')}
+                        data-preview-btn={sample.id}
                       >
-                        {isLoadingPreview
-                          ? <LoadingOutlined spin />
-                          : isPlaying
-                            ? <PauseCircleOutlined />
-                            : <PlayCircleOutlined />
-                        }
+                        {loadingPreview ? <LoadingOutlined spin /> : playing ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
                       </button>
                     </div>
 
-                    {/* 音效信息 */}
+                    {/* Info */}
                     <div className={s.sampleInfo}>
                       <span className={s.sampleName} title={sample.name}>{sample.name}</span>
                       <div className={s.sampleMeta}>
                         <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
+                        {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
+                        {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`}>{bpm} BPM</span>}
+                        {isSpliceItem && key && <span className={`${s.pill} ${s.pillKey}`}>{key}</span>}
+                        {isSpliceItem && category && (
+                          <span className={`${s.pill} ${category === 'loop' ? s.pillLoop : s.pillOneshot}`}>
+                            {category === 'loop' ? 'LOOP' : 'ONE-SHOT'}
+                          </span>
+                        )}
                         <span className={s.sampleDuration}>{formatDuration(sample.duration)}</span>
                         {sample.extras?.viewCount && (
                           <Tooltip title={`${sample.extras.viewCount} 次播放`}>
@@ -477,35 +1140,48 @@ const OnlineSampleBrowser: React.FC = () => {
                           </Tooltip>
                         )}
                       </div>
-                      {/* 播放进度条 */}
-                      {isPlaying && (
+
+                      {/* Splice waveform */}
+                      {isSpliceItem && sample.extras?.waveformUrl && (
+                        <MiniWaveform values={waveforms[sample.id]} active={playing} progressPct={progressPct} />
+                      )}
+
+                      {/* Progress bar (active track) */}
+                      {isCurrentOnlineTrack && (
                         <div className={s.progressContainer} onClick={(e) => handleSeek(sample.id, e)}>
                           <div className={s.progressTrack}>
                             <div className={s.progressFill} style={{ width: `${progressPct}%` }} />
                           </div>
                           <span className={s.progressTime}>
-                            {formatDuration(playProgress[sample.id] || 0)} / {formatDuration(playDuration[sample.id] || sample.duration)}
+                            {formatDuration(globalCurrentTime)} / {formatDuration(globalDuration > 0 ? globalDuration : sample.duration)}
                           </span>
                         </div>
                       )}
                     </div>
 
-                    {/* 标签 */}
+                    {/* Tags */}
                     <div className={s.sampleTags}>
-                      {sample.tags.slice(0, 4).map(tag => (
+                      {sample.tags.slice(0, 3).map(tag => (
                         <Tag key={tag} className={s.tag}>{tag}</Tag>
                       ))}
-                      {sample.tags.length > 4 && (
-                        <span className={s.moreTags}>+{sample.tags.length - 4}</span>
-                      )}
+                      {sample.tags.length > 3 && <span className={s.moreTags}>+{sample.tags.length - 3}</span>}
                     </div>
 
-                    {/* 下载按钮 */}
+                    {/* Drag-to-DAW grip handle (SVG, no emoji) */}
+                    <Tooltip title={t('onlineSample.dragToDawTip', '按住拖到 DAW 直接导入音频文件')}>
+                      <span className={s.dragGrip} data-drag-grip aria-hidden="true">
+                        <HolderOutlined />
+                      </span>
+                    </Tooltip>
+
+                    {/* Download */}
                     <button
                       onClick={() => handleDownload(sample)}
+                      data-download-btn={sample.id}
                       className={s.downloadBtn}
                       disabled={!sample.downloadUrl || downloadingIds.has(sample.id)}
                       title={t('onlineSample.download')}
+                      aria-label={t('onlineSample.download')}
                     >
                       {downloadingIds.has(sample.id) ? <InlineLoader size="small" /> : <DownloadOutlined />}
                     </button>
@@ -515,13 +1191,25 @@ const OnlineSampleBrowser: React.FC = () => {
             </div>
 
             {hasMore && (
-              <button onClick={handleLoadMore} className={s.loadMoreBtn} disabled={loading}>
-                {loading ? <InlineLoader size="small" /> : t('onlineSample.loadMore', '加载更多')}
-              </button>
+              <>
+                <div ref={sentinelRef} className={s.sentinel} aria-hidden="true" />
+                <button onClick={handleLoadMore} className={s.loadMoreBtn} disabled={loading || loadingMore}>
+                  {loadingMore ? <InlineLoader size="small" /> : t('onlineSample.loadMore', '加载更多')}
+                </button>
+              </>
             )}
           </>
         )}
       </div>
+
+      {/* Agreement modal */}
+      <ChannelAgreementModal
+        open={agreementOpen}
+        agreement={SPLICE_AGREEMENT}
+        busy={agreementBusy}
+        onAccept={handleAgreementAccept}
+        onDecline={handleAgreementDecline}
+      />
     </div>
   );
 };

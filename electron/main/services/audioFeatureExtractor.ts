@@ -180,10 +180,11 @@ export function extractFeaturesFromBuffer(
     const start = i * hopSize;
     const frame = samples.slice(start, start + bufferSize);
 
-    const features = Meyda.extract({
-      sampleRate,
-      bufferSize,
-      features: [
+    // meyda 5.x: the first argument must be the feature list itself. Passing
+    // `{ sampleRate, bufferSize, features }` throws "feature.reduce is not a
+    // function" and silently nulled out every feature_vector/tag on import.
+    const features = Meyda.extract(
+      [
         'spectralCentroid',
         'spectralRolloff',
         'spectralFlatness',
@@ -193,7 +194,8 @@ export function extractFeaturesFromBuffer(
         'energy',
         'amplitudeSpectrum',
       ],
-    }, frame);
+      frame,
+    );
 
     if (!features) continue;
 

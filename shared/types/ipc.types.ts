@@ -115,6 +115,12 @@ export const IPC_CHANNELS = {
   ONLINE_DOWNLOAD: 'online:download',
   ONLINE_GET_SNDDEV_CATEGORIES: 'online:snddevCategories',
   ONLINE_CACHE_PREVIEW: 'online:cachePreview',
+  ONLINE_SPLICE_WAVEFORM: 'online:spliceWaveform',
+  ONLINE_SPLICE_AUTOCOMPLETE: 'online:spliceAutocomplete',
+  ONLINE_PREPARE_DRAG: 'online:prepareDrag',
+  ONLINE_CHANNEL_AGREEMENT_STATUS: 'online:channelAgreementStatus',
+  ONLINE_CHANNEL_AGREEMENT_ACCEPT: 'online:channelAgreementAccept',
+  ONLINE_CHANNEL_AGREEMENT_REVOKE: 'online:channelAgreementRevoke',
   SELECT_ONLINE_DOWNLOAD_FOLDER: 'online:selectDownloadFolder',
 
   // 智能推荐

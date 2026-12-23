@@ -262,6 +262,32 @@
   font-weight: 500;
 }
 
+.quickSectionsCompact {
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 6px 6px;
+}
+
+.quickSectionItemCompact {
+  justify-content: center;
+  width: auto;
+  flex: 1;
+  padding: 7px 0;
+  margin-bottom: 0;
+  font-size: 16px;
+}
+
+.quickSectionItemCompact.quickSectionItemActive::before {
+  left: 6px;
+  right: 6px;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+}
+
 /* Footer */
 .footer {
   flex-shrink: 0;

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import {
 import CategoryIcon from './common/CategoryIcon';
 import type { Category, FolderNode } from '@shared/types/sample.types';
 import s from '../styles/components/category-tree.module.css';
+import { gsap, motionEnabled } from '../utils/motion';
 
 interface CategoryNode {
   id: string;
@@ -177,6 +178,21 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
     onSectionChange(`folder:${folderPath}`);
   }, [setActiveFolder, onSectionChange]);
 
+  const treeRef = useRef<HTMLDivElement>(null);
+
+  // Active nav item: indicator grows in and the row springs back like a physical pill
+  useEffect(() => {
+    const root = treeRef.current;
+    if (!root || !motionEnabled()) return;
+    const active = root.querySelector<HTMLElement>('[data-tree-active="true"]');
+    if (!active) return;
+    gsap.fromTo(active, { x: -5, scale: 0.975 }, { x: 0, scale: 1, duration: 0.34, ease: 'back.out(1.6)', clearProps: 'transform' });
+    const indicator = active.querySelector<HTMLElement>('[data-active-indicator]');
+    if (indicator) {
+      gsap.fromTo(indicator, { scaleY: 0.2, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+  }, [activeSection, activeCategoryId]);
+
   const renderNode = (node: CategoryNode, depth: number = 0) => {
     const isExpanded = expandedIds.has(node.id);
     const hasChildren = node.children && node.children.length > 0;
@@ -189,6 +205,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             if (hasChildren) toggleExpand(node.id);
             handleNodeClick(node);
           }}
+          data-tree-active={isActive ? 'true' : undefined}
           className={`${s.node} ${isActive ? s.nodeActive : ''}`}
           style={{ paddingLeft: `${12 + depth * 18}px`, '--node-color': node.color || 'var(--brand-accent)' } as React.CSSProperties}
           tabIndex={0}
@@ -203,6 +220,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           {isActive && (
             <div
               className={s.activeIndicator}
+              data-active-indicator
               style={{ background: node.color || 'var(--brand-accent)' }}
             />
           )}
@@ -261,6 +279,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             if (hasChildren) toggleExpand(nodeId);
             handleFolderClick(node.path);
           }}
+          data-tree-active={isActive ? 'true' : undefined}
           className={`${s.node} ${isActive ? s.nodeActive : ''}`}
           style={{ paddingLeft: `${12 + depth * 18}px`, '--node-color': '#F59E0B' } as React.CSSProperties}
           tabIndex={0}
@@ -273,7 +292,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           }}
         >
           {isActive && (
-            <div className={s.activeIndicator} style={{ background: '#F59E0B' }} />
+            <div className={s.activeIndicator} data-active-indicator style={{ background: '#F59E0B' }} />
           )}
 
           {hasChildren ? (
@@ -319,7 +338,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   };
 
   return (
-    <div className={s.tree} role="tree" aria-label="分类导航">
+    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef}>
       {/* 分类组 - 可折叠 */}
       <div
         className={s.groupHeader}

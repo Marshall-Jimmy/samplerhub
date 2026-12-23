@@ -5,7 +5,7 @@
  * 通过 HTTP 与 FastAPI 服务通信
  */
 
-import { spawn, ChildProcess, execFile } from 'child_process';
+import { spawn, ChildProcess } from 'child_process';
 import { app } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -56,33 +56,18 @@ class AnalyzerSidecarManager {
     return appPath;
   }
 
-  /** 检测 Python 是否可用（优先使用 pythonSetup 服务） */
+  /**
+   * 获取已验证依赖齐全的 Python 路径。
+   * 旧实现在这里自行探测系统 python 并忽略依赖校验：只要机器上有 Python，
+   * 搜索未命中时就会拉起一个必然 ImportError 的 sidecar 并空等 30 秒。
+   * 现在只信任 pythonSetup 校验通过的结果（pythonAvailable && dependenciesInstalled）。
+   */
   private async findPython(): Promise<string | null> {
-    // 优先使用 pythonSetup 服务获取已验证的 Python 路径
-    const setupPythonPath = await getPythonPath();
-    if (setupPythonPath) {
-      return setupPythonPath;
+    const verified = await getPythonPath();
+    if (!verified) {
+      console.log('[Sidecar] Python 依赖尚未校验通过，跳过 sidecar 启动');
     }
-
-    // fallback: 自行检测
-    const candidates = process.platform === 'win32'
-      ? ['python.exe', 'python3.exe', 'py.exe']
-      : ['python3', 'python'];
-
-    for (const cmd of candidates) {
-      try {
-        const result = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-          execFile(cmd, ['--version'], { timeout: 3000 }, (err: any, stdout: string, stderr: string) => {
-            if (err) reject(err);
-            else resolve({ stdout, stderr });
-          });
-        });
-        if (result.stdout.includes('Python') || result.stderr.includes('Python')) {
-          return cmd;
-        }
-      } catch { /* 尝试下一个 */ }
-    }
-    return null;
+    return verified;
   }
 
   /** 启动 sidecar */
@@ -309,6 +294,10 @@ class AnalyzerSidecarManager {
   private async _waitForStartup(host: string, port: number, maxWaitMs = 30000): Promise<void> {
     const start = Date.now();
     while (Date.now() - start < maxWaitMs) {
+      // 子进程已退出（例如缺少依赖 ImportError）时立即失败，不再空等满 30 秒。
+      if (!this.process) {
+        throw new Error('sidecar process exited during startup');
+      }
       if (await this._checkHealth(host, port)) {
         return;
       }

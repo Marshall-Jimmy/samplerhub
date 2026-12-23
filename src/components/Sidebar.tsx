@@ -428,29 +428,29 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
         </div>
       )}
 
-      {/* Bottom Quick Sections - hidden in compact mode */}
-      {!isCompact && (
-        <div className={s.quickSections} role="navigation" aria-label="快捷导航">
-          {sections.map((section) => {
-            const isActive = activeSection === section.key;
-            return (
-              <div
-                key={section.key}
-                onClick={() => handleSectionChange(section.key)}
-                className={`${s.quickSectionItem} ${isActive ? s.quickSectionItemActive : ''}`}
-                role="button"
-                tabIndex={0}
-                aria-label={section.label}
-                aria-pressed={isActive}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSectionChange(section.key); } }}
-              >
-                <span className={s.quickSectionIcon} style={{ color: section.color }}>{section.icon}</span>
-                <span className={s.quickSectionLabel}>{section.label}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Bottom Quick Sections - compact icon strip when height is tight */}
+      <div className={`${s.quickSections} ${isCompact ? s.quickSectionsCompact : ''}`} role="navigation" aria-label="快捷导航">
+        {sections.map((section) => {
+          const isActive = activeSection === section.key;
+          const item = (
+            <div
+              key={section.key}
+              onClick={() => handleSectionChange(section.key)}
+              className={`${s.quickSectionItem} ${isActive ? s.quickSectionItemActive : ''} ${isCompact ? s.quickSectionItemCompact : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label={section.label}
+              title={isCompact ? section.label : undefined}
+              aria-pressed={isActive}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSectionChange(section.key); } }}
+            >
+              <span className={s.quickSectionIcon} style={{ color: section.color }}>{section.icon}</span>
+              {!isCompact && <span className={s.quickSectionLabel}>{section.label}</span>}
+            </div>
+          );
+          return isCompact ? <Tooltip key={section.key} title={section.label} placement="right">{item}</Tooltip> : item;
+        })}
+      </div>
 
       {/* Footer - hidden in compact mode */}
       {!isCompact && (

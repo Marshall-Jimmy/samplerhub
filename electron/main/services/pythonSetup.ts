@@ -272,6 +272,27 @@ export async function runPythonSetup(
   logSetup(`Python found: ${pythonCheck.version} at ${pythonCheck.path}`);
   onProgress?.(`检测到 ${pythonCheck.version}`);
 
+  // laion-clap / torch 当前发布的 wheel 不支持 Python 3.13+：
+  // pip 会退回 numpy 1.26 源码构建（需要编译器，几乎必然失败）。
+  // 提前拦下并给出明确提示，不再盲目安装。
+  const versionMatch = /Python (\d+)\.(\d+)/.exec(pythonCheck.version || '');
+  if (versionMatch) {
+    const major = Number(versionMatch[1]);
+    const minor = Number(versionMatch[2]);
+    if (major > 3 || (major === 3 && (minor < 9 || minor > 12))) {
+      const error = `Python ${major}.${minor} is not supported by the AI sidecar (requires Python 3.9–3.12; 3.12 recommended). Install a supported Python to enable CLAP/PANNs.`;
+      status.lastError = error;
+      saveSetupStatus(status);
+      logSetup(error);
+      return {
+        success: false,
+        pythonAvailable: true,
+        dependenciesInstalled: false,
+        error,
+      };
+    }
+  }
+
   // 2. 验证依赖
   onProgress?.('正在验证依赖...');
   const depsOk = await verifyDependencies(pythonCheck.path!);
@@ -288,6 +309,25 @@ export async function runPythonSetup(
   }
 
   // 3. 安装依赖
+  // 自动 pip install 会下载 torch / torchaudio / transformers 等数 GB 依赖，
+  // 过去每次启动都会在 5 秒后无条件触发，失败后下次启动继续重试，持续抢占
+  // 网络、CPU 和磁盘。现在默认只做检测，安装必须显式开启（环境变量
+  // SAMPLERHUB_AUTO_INSTALL_PYTHON=1）或由设置界面写入 autoInstallApproved。
+  const setupStatus = status as SetupStatus & { autoInstallApproved?: boolean };
+  const autoInstallEnabled = process.env.SAMPLERHUB_AUTO_INSTALL_PYTHON === '1' || setupStatus.autoInstallApproved === true;
+  if (!autoInstallEnabled) {
+    const error = 'Python dependencies are missing. Automatic pip install is disabled by default; set SAMPLERHUB_AUTO_INSTALL_PYTHON=1 to opt in.';
+    status.lastError = error;
+    saveSetupStatus(status);
+    logSetup(error);
+    return {
+      success: false,
+      pythonAvailable: true,
+      dependenciesInstalled: false,
+      error,
+    };
+  }
+
   const installResult = await installPythonDependencies(pythonCheck.path!, onProgress);
 
   if (installResult.success) {

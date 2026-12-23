@@ -153,7 +153,31 @@ export function parseShortcut(shortcut: string): (e: KeyboardEvent) => boolean {
   };
 }
 
-interface SettingsState {
+export interface LayoutPrefs {
+  /** Electron native page zoom factor (0.8 - 1.25) */
+  uiScale: number;
+  /** Sidebar width in px (180 - 360) */
+  sidebarWidth: number;
+  /** Sample detail drawer width in px (240 - 560) */
+  detailPanelWidth: number;
+  /** Sample list row height in px (40 - 76) */
+  listRowHeight: number;
+  /** Bottom player bar height in px (56 - 96) */
+  playerBarHeight: number;
+  /** Corner radius base in px (2 - 20) */
+  uiRadius: number;
+}
+
+export const DEFAULT_LAYOUT_PREFS: LayoutPrefs = {
+  uiScale: 1,
+  sidebarWidth: 256,
+  detailPanelWidth: 320,
+  listRowHeight: 50,
+  playerBarHeight: 72,
+  uiRadius: 10,
+};
+
+interface SettingsState extends LayoutPrefs {
   volume: number;
   autoPlayNext: boolean;
   waveformDataEnabled: boolean;
@@ -182,6 +206,8 @@ interface SettingsState {
   setPixabayApiKey: (key: string) => void;
   setOnlineDownloadFolder: (folder: string) => void;
   setHasCompletedOnboarding: (completed: boolean) => void;
+  setLayoutPrefs: (partial: Partial<LayoutPrefs>) => void;
+  resetLayoutPrefs: () => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -198,6 +224,7 @@ export const useSettingsStore = create<SettingsState>()(
       pixabayApiKey: '',
       onlineDownloadFolder: '',
       hasCompletedOnboarding: false,
+      ...DEFAULT_LAYOUT_PREFS,
 
       setVolume: (volume) => set({ volume }),
       setAutoPlayNext: (enabled) => set({ autoPlayNext: enabled }),
@@ -254,6 +281,18 @@ export const useSettingsStore = create<SettingsState>()(
       setPixabayApiKey: (key) => set({ pixabayApiKey: key }),
       setOnlineDownloadFolder: (folder) => set({ onlineDownloadFolder: folder }),
       setHasCompletedOnboarding: (completed) => set({ hasCompletedOnboarding: completed }),
+      setLayoutPrefs: (partial) => set((s) => {
+        const next: Partial<LayoutPrefs> = {};
+        if (partial.uiScale !== undefined) next.uiScale = Math.min(1.25, Math.max(0.8, Number(partial.uiScale) || 1));
+        if (partial.sidebarWidth !== undefined) next.sidebarWidth = Math.min(360, Math.max(180, Math.round(partial.sidebarWidth)));
+        if (partial.detailPanelWidth !== undefined) next.detailPanelWidth = Math.min(560, Math.max(240, Math.round(partial.detailPanelWidth)));
+        if (partial.listRowHeight !== undefined) next.listRowHeight = Math.min(76, Math.max(40, Math.round(partial.listRowHeight)));
+        if (partial.playerBarHeight !== undefined) next.playerBarHeight = Math.min(96, Math.max(56, Math.round(partial.playerBarHeight)));
+        if (partial.uiRadius !== undefined) next.uiRadius = Math.min(20, Math.max(2, Math.round(partial.uiRadius)));
+        void s;
+        return next;
+      }),
+      resetLayoutPrefs: () => set({ ...DEFAULT_LAYOUT_PREFS }),
     }),
     {
       name: 'samplerhub-settings',

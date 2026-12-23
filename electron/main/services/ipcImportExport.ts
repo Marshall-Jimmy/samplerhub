@@ -7,7 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createZipBuffer } from './ipcUtils';
 import { generateRenameSuggestions } from './smartRenamer';
-import { searchLotsofsounds, searchFreesound, searchSnddev, searchPixabay, getSnddevCategories, downloadOnlineSample, cachePreviewAudio } from './onlineSampleApi';
+import { searchLotsofsounds, searchFreesound, searchSnddev, searchPixabay, isSpliceApiUrl, getSnddevCategories, downloadOnlineSample, cachePreviewAudio } from './onlineSampleApi';
+import { searchSpliceDirect, fetchSpliceDirectWaveform, prepareSpliceDirectPreview, exportSpliceDirectSample, fetchSpliceAutocomplete, isSpliceDirectUrl } from './splicerrChannel';
+import { prepareOnlineDragFile, resolveDragToken } from './onlineDragExport';
+import { acceptChannelAgreement, getChannelAgreementStatus, hasAcceptedChannelAgreement, revokeChannelAgreement } from './onlineChannelAgreements';
 import { validateArray, validateString, validatePositiveInt, validatePath } from './ipcValidation';
 import { scanFolder as doScan } from './fileScanner';
 import { generateBatchRename } from './namingEngine';
@@ -129,8 +132,32 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         ...buildNativeDragFileFields(filePaths),
         icon: dragIcon,
       });
+      console.log(`[NativeDrag] startDrag(local): count=${filePaths.length} first=${path.basename(filePaths[0] || '')}`);
     } catch (error) {
       console.error('Native sample drag failed:', error);
+    }
+  });
+
+  // 在线采样原生拖入 DAW：渲染层只传主进程签发的 token，路径从不暴露给渲染层校验逻辑。
+  // 必须在 dragstart 同一同步回合调用（通过 ipcRenderer.send -> ipcMain.on）。
+  ipcMain.on('drag:start-prepared', (event, payload: unknown) => {
+    try {
+      const token = (payload as { token?: unknown } | null)?.token;
+      const filePath = resolveDragToken(token);
+      if (!filePath) {
+        console.warn('[NativeDrag] drag:start-prepared invalid or missing file for token');
+        return;
+      }
+      const dragIcon = createDragIcon();
+      if (!dragIcon) throw new Error('Unable to create native drag icon');
+      if (event.sender.isDestroyed()) return;
+      event.sender.startDrag({
+        file: filePath,
+        icon: dragIcon,
+      });
+      console.log(`[NativeDrag] startDrag(online-prepared): file=${filePath}`);
+    } catch (error) {
+      console.error('Online prepared drag failed:', error);
     }
   });
 
@@ -300,9 +327,45 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
     }
   });
 
+  // ===== 渠道协议（Splice 等需要显式同意的在线渠道）=====
+  ipcMain.handle(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_STATUS, async (_event, data?: { channel?: string }) => {
+    try {
+      const channel = data?.channel === 'splice' ? 'splice' : 'splice';
+      return { success: true, data: getChannelAgreementStatus(channel) };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_ACCEPT, async (_event, data?: { channel?: string; version?: string }) => {
+    try {
+      if (data?.channel !== 'splice') {
+        return { success: false, error: 'Unknown channel' };
+      }
+      // 版本校验：渲染层展示的协议版本必须与主进程当前版本一致，
+      // 防止旧弹窗的同意被用于新版本协议。
+      const current = getChannelAgreementStatus('splice');
+      if (data.version && data.version !== current.currentVersion) {
+        return { success: false, error: 'AGREEMENT_VERSION_MISMATCH' };
+      }
+      return { success: true, data: acceptChannelAgreement('splice') };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_REVOKE, async (_event, data?: { channel?: string }) => {
+    try {
+      if (data?.channel !== 'splice') return { success: false, error: 'Unknown channel' };
+      return { success: true, data: revokeChannelAgreement('splice') };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
   // ===== 在线采样搜索 =====
   ipcMain.handle(IPC_CHANNELS.ONLINE_SEARCH, async (_event, data: {
-    source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+    source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay' | 'splice';
     query: string;
     page?: number;
     pageSize?: number;
@@ -310,10 +373,39 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
     sort?: string;
     freesoundApiKey?: string;
     pixabayApiKey?: string;
+    // Splice 渠道筛选（Splicerr 直连原生参数）
+    type?: '' | 'loop' | 'oneshot';
+    tag?: string;
+    tagIds?: string[];
+    key?: string;
+    chordType?: '' | 'major' | 'minor';
+    order?: 'ASC' | 'DESC';
+    randomSeed?: string;
+    minBpm?: number;
+    maxBpm?: number;
   }) => {
     try {
       let result;
       switch (data.source) {
+        case 'splice':
+          // 主进程强制校验协议：即使绕过 UI 直接调用 IPC 也无法在未同意时请求数据
+          if (!hasAcceptedChannelAgreement('splice')) {
+            return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道', code: 'AGREEMENT_REQUIRED' };
+          }
+          result = await searchSpliceDirect(data.query || '', {
+            page: data.page,
+            pageSize: data.pageSize,
+            sort: data.sort,
+            order: data.order,
+            type: data.type,
+            tagIds: Array.isArray(data.tagIds) ? data.tagIds : undefined,
+            key: data.key,
+            chordType: data.chordType,
+            randomSeed: data.randomSeed,
+            minBpm: data.minBpm,
+            maxBpm: data.maxBpm,
+          });
+          break;
         case 'freesound':
           if (!data.freesoundApiKey) {
             return { success: false, error: 'Freesound API Key 未配置，请在设置中填写' };
@@ -348,18 +440,57 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
     }
   });
 
+  // ===== Splice 波形数据（Splicerr 直连 S3 gzip 波形，主进程解压降采样） =====
+  ipcMain.handle(IPC_CHANNELS.ONLINE_SPLICE_WAVEFORM, async (_event, data: { url: string }) => {
+    try {
+      if (!hasAcceptedChannelAgreement('splice')) {
+        return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》', code: 'AGREEMENT_REQUIRED' };
+      }
+      const url = validateString(data?.url, 'url');
+      const values = await fetchSpliceDirectWaveform(url);
+      return { success: true, data: values };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  // ===== Splice 搜索自动补全（Splicerr SoundsSearchAutocomplete） =====
+  ipcMain.handle(IPC_CHANNELS.ONLINE_SPLICE_AUTOCOMPLETE, async (_event, data?: { term?: string }) => {
+    try {
+      if (!hasAcceptedChannelAgreement('splice')) {
+        return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》', code: 'AGREEMENT_REQUIRED' };
+      }
+      const items = await fetchSpliceAutocomplete(typeof data?.term === 'string' ? data.term : '');
+      return { success: true, data: items };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
   // ===== 在线采样下载 =====
   ipcMain.handle(IPC_CHANNELS.ONLINE_DOWNLOAD, async (_event, data: {
     url: string;
     fileName: string;
     headers?: Record<string, string>;
     saveDir?: string;
+    source?: string;
   }) => {
     try {
-      const downloadUrl = new URL(validateString(data?.url, 'url'));
-      if (downloadUrl.protocol !== 'https:' && downloadUrl.protocol !== 'http:') {
-        return { success: false, error: 'Only HTTP(S) download URLs are allowed' };
+      const rawUrl = validateString(data?.url, 'url');
+      const isDirectSplice = isSpliceDirectUrl(rawUrl);
+      // Splice 渠道下载同样受协议门禁保护（按 source 或 URL 来源判定，防止绕过）
+      if ((data.source === 'splice' || isDirectSplice || (rawUrl.startsWith('http') && isSpliceApiUrl(rawUrl))) && !hasAcceptedChannelAgreement('splice')) {
+        return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能下载', code: 'AGREEMENT_REQUIRED' };
       }
+
+      let downloadUrl: URL | null = null;
+      if (!isDirectSplice) {
+        downloadUrl = new URL(rawUrl);
+        if (downloadUrl.protocol !== 'https:' && downloadUrl.protocol !== 'http:') {
+          return { success: false, error: 'Only HTTP(S) download URLs are allowed' };
+        }
+      }
+
       const fileName = validateString(data?.fileName, 'fileName');
       if (path.basename(fileName) !== fileName || fileName === '.' || fileName === '..') {
         return { success: false, error: 'Invalid download filename' };
@@ -402,6 +533,20 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         return { success: false, error: 'Resolved download directory is outside the sample library' };
       }
 
+      // Splicerr 原生直连导出：去扰 → Rust 裁延迟/BPM 对齐 → 16-bit WAV（按包名归档）
+      if (data.source === 'splice' || isDirectSplice) {
+        if (!isDirectSplice) {
+          return { success: false, error: '该 Splice 下载地址非直连资源，请重新搜索后再下载' };
+        }
+        const exported = await exportSpliceDirectSample(rawUrl, realSaveDir);
+        const targetReal = fs.realpathSync(exported.path);
+        if (!isWithinDirectory(targetReal, realSaveDir)) {
+          return { success: false, error: 'Download path escapes the selected directory' };
+        }
+        try { await doScan(realSaveDir); } catch (err) { console.error('[Download] Rescan failed:', err); }
+        return { success: true, data: { path: targetReal, saveDir: realSaveDir, format: exported.format, bytes: exported.bytes } };
+      }
+
       const targetPath = path.resolve(realSaveDir, fileName);
       if (!isWithinDirectory(targetPath, realSaveDir)) {
         return { success: false, error: 'Download path escapes the selected directory' };
@@ -412,7 +557,7 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         return { success: false, error: '文件已存在' };
       }
 
-      await downloadOnlineSample(downloadUrl.toString(), targetPath, data.headers);
+      await downloadOnlineSample(downloadUrl!.toString(), targetPath, data.headers);
 
       // 触发重新扫描该文件夹
       try {
@@ -424,6 +569,40 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
       return { success: true, data: { path: targetPath, saveDir: realSaveDir } };
     } catch (error) {
       return { success: false, error: (error as Error).message };
+    }
+  });
+
+  // ===== 准备在线采样拖入 DAW 的本地音频文件（返回不可伪造的 token） =====
+  ipcMain.handle(IPC_CHANNELS.ONLINE_PREPARE_DRAG, async (_event, data: {
+    url: string;
+    previewUrl?: string;
+    downloadUrl?: string;
+    fileName: string;
+    source?: string;
+    headers?: Record<string, string>;
+  }) => {
+    try {
+      const url = validateString(data?.url, 'url');
+      const isSplice = data?.source === 'splice' || isSpliceDirectUrl(url) ||
+        (url.startsWith('http') && isSpliceApiUrl(url)) ||
+        isSpliceDirectUrl(String(data?.previewUrl || ''));
+      if (isSplice && !hasAcceptedChannelAgreement('splice')) {
+        return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道', code: 'AGREEMENT_REQUIRED' };
+      }
+      const fileName = validateString(data?.fileName || 'sample', 'fileName');
+      const headers = data?.headers && typeof data.headers === 'object' ? data.headers : undefined;
+      const prepared = await prepareOnlineDragFile({
+        url,
+        previewUrl: typeof data?.previewUrl === 'string' ? data.previewUrl : undefined,
+        downloadUrl: typeof data?.downloadUrl === 'string' ? data.downloadUrl : undefined,
+        fileName,
+        source: typeof data?.source === 'string' ? data.source : undefined,
+        headers,
+      });
+      return { success: true, data: prepared };
+    } catch (error) {
+      const err = error as Error & { code?: string };
+      return { success: false, error: err.message, code: err.code };
     }
   });
 
@@ -449,9 +628,15 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
 
   // ===== 在线采样预览缓存 =====
   // 将远程音频下载到主进程缓存，返回 online-preview:// URL 供渲染进程播放
-  ipcMain.handle(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, async (_event, data: { url: string }) => {
+  ipcMain.handle(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, async (_event, data: { url: string; source?: string }) => {
     try {
-      const previewUrl = await cachePreviewAudio(data.url);
+      const targetUrl = validateString(data?.url, 'url');
+      if ((data?.source === 'splice' || isSpliceDirectUrl(targetUrl) || (targetUrl.startsWith('http') && isSpliceApiUrl(targetUrl))) && !hasAcceptedChannelAgreement('splice')) {
+        return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能试听', code: 'AGREEMENT_REQUIRED' };
+      }
+      const previewUrl = isSpliceDirectUrl(targetUrl)
+        ? await prepareSpliceDirectPreview(targetUrl)
+        : await cachePreviewAudio(targetUrl);
       return { success: true, data: { previewUrl } };
     } catch (error) {
       return { success: false, error: (error as Error).message };

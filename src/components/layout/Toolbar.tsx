@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/playerStore';
 import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
 import s from '../../styles/components/toolbar.module.css';
+import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
 interface ToolbarProps {
   sidebarCollapsed: boolean;
@@ -22,6 +23,7 @@ interface ToolbarProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenDocs: (initialTab?: string) => void;
+  onOpenLayout?: () => void;
 }
 
 const Toolbar: React.FC<ToolbarProps> = ({
@@ -32,10 +34,51 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onOpenSettings,
   onOpenHelp,
   onOpenDocs,
+  onOpenLayout,
 }) => {
   const { t } = useTranslation();
   const { currentSampleName, isPlaying } = usePlayerStore();
   const [modButtons, setModButtons] = useState<ModToolbarButton[]>([]);
+  const brandRef = useRef<HTMLDivElement>(null);
+  const eqRef = useRef<HTMLSpanElement>(null);
+
+  // Brand lockup entrance (logo pops in, wordmark slides up)
+  useEffect(() => {
+    const root = brandRef.current;
+    if (!root || !motionEnabled()) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(root.querySelector('img'), { scale: 0.6, rotate: -14, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.6, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
+      gsap.fromTo(root.querySelectorAll('span'), { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.07, delay: 0.06, ease: MOTION_EASE.out, clearProps: 'transform,opacity' });
+    }, root);
+    return () => ctx.revert();
+  }, []);
+
+  // Now-playing equalizer: organic bars while audio is playing
+  useEffect(() => {
+    const eq = eqRef.current;
+    if (!eq) return;
+    const bars = Array.from(eq.querySelectorAll<HTMLElement>('[data-toolbar-eq-bar]'));
+    if (!isPlaying || !motionEnabled()) {
+      gsap.killTweensOf(bars);
+      gsap.set(bars, { scaleY: 0.4 });
+      return;
+    }
+    const tweens = bars.map((bar, i) =>
+      gsap.to(bar, {
+        scaleY: gsap.utils.random(0.45, 1, true),
+        duration: gsap.utils.random(0.26, 0.46, true),
+        repeat: -1,
+        yoyo: true,
+        repeatRefresh: true,
+        ease: 'sine.inOut',
+        delay: i * 0.07,
+      }),
+    );
+    return () => {
+      tweens.forEach(tw => tw.kill());
+      gsap.set(bars, { scaleY: 0.4, clearProps: 'transform' });
+    };
+  }, [isPlaying]);
 
   useEffect(() => {
     setModButtons(modUIRegistry.getButtons());
@@ -58,7 +101,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           {sidebarCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
         </button>
 
-        <div className={s.brand}>
+        <div className={s.brand} ref={brandRef}>
           <img src="./appIcon_256.png" alt="SamplerHub" className={s.logo} draggable={false} />
           <span className={s.brandAccent}>Jima's</span>
           <span className={s.brandSub}>{' '}SamplerHub</span>
@@ -70,7 +113,11 @@ const Toolbar: React.FC<ToolbarProps> = ({
         <div className={s.nowPlaying}>
           {isPlaying && currentSampleName ? (
             <>
-              <span className={`${s.playingIndicator} ${s.playingIndicatorActive}`} />
+              <span className={s.equalizer} ref={eqRef} aria-hidden="true">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <span key={i} data-toolbar-eq-bar className={s.eqBar} />
+                ))}
+              </span>
               <span className={s.sampleName}>{currentSampleName}</span>
             </>
           ) : (
@@ -143,6 +190,21 @@ const Toolbar: React.FC<ToolbarProps> = ({
         >
           <BookOutlined />
         </button>
+
+        {onOpenLayout && (
+          <button
+            onClick={onOpenLayout}
+            className={s.btn}
+            title={t('layoutCustomizer.entry', '页面比例与布局定制')}
+            aria-label={t('layoutCustomizer.entry', '页面比例与布局定制')}
+            data-open-layout-customizer
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M9 3v18M9 14h12" />
+            </svg>
+          </button>
+        )}
 
         <button
           onClick={onOpenSettings}

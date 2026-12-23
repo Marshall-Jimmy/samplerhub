@@ -7,6 +7,8 @@ export function useAudioPlayer() {
     currentSampleId,
     currentSampleName,
     currentSamplePath,
+    currentOnlineKey,
+    currentOnlineSource,
     isPlaying,
     duration,
     currentTime,
@@ -18,6 +20,7 @@ export function useAudioPlayer() {
     loopEnd,
     isABLooping,
     play,
+    playExternal,
     pause,
     resume,
     stop,
@@ -34,13 +37,14 @@ export function useAudioPlayer() {
   } = usePlayerStore();
 
   const rafRef = useRef<number | null>(null);
-  const isVisibleRef = useRef(true);
+  const isVisibleRef = useRef(typeof document !== 'undefined' ? document.visibilityState === 'visible' : true);
 
   // 监听页面可见性
   useEffect(() => {
     const handleVisibility = () => {
       isVisibleRef.current = document.visibilityState === 'visible';
     };
+    handleVisibility();
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
@@ -76,6 +80,8 @@ export function useAudioPlayer() {
     currentSampleId,
     currentSampleName,
     currentSamplePath,
+    currentOnlineKey,
+    currentOnlineSource,
     isPlaying,
     duration,
     currentTime,
@@ -87,6 +93,7 @@ export function useAudioPlayer() {
     loopEnd,
     isABLooping,
     play,
+    playExternal,
     pause,
     resume,
     stop,

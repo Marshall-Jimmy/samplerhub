@@ -202,6 +202,28 @@ export function extractKey(fileName: string): string | null {
 }
 
 /**
+ * 归一化外部来源（ID3 TKEY / Vorbis INITIALKEY / 音频标签）的调性写法到项目约定：
+ *   "Am" / "A min" / "a minor" → "Amin"
+ *   "C" / "Cmaj" / "C major"   → "Cmaj"
+ *   "F#m" / "Bb" / "D#m"       → "F#min" / "A#maj"? 降号保留根音原样（Bbmin）
+ * 无法识别时原样返回。
+ */
+export function normalizeKeyName(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /^([A-Ga-g])([#b♯♭]?)\s*(maj|major|min|minor|m)?$/i.exec(trimmed);
+  if (!match) return trimmed;
+  let root = match[1].toUpperCase();
+  const accidental = match[2] ? (match[2] === '♯' ? '#' : match[2] === '♭' ? 'b' : match[2]) : '';
+  root += accidental;
+  const suffixRaw = (match[3] || '').toLowerCase();
+  if (!suffixRaw) return `${root}maj`;
+  if (suffixRaw === 'maj' || suffixRaw === 'major') return `${root}maj`;
+  return `${root}min`;
+}
+
+/**
  * 从文件名中同时提取 BPM 和 Key
  */
 export function extractBPMAndKey(fileName: string): { bpm: number | null; key: string | null } {

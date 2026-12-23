@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { rustScan } from './rustCore';
 
 export interface ScannedFileInfo {
   path: string;
@@ -59,7 +60,9 @@ export function canonicalizeLibraryPath(
   platform: NodeJS.Platform = process.platform,
 ): string {
   const api = pathApi(platform);
-  return api.normalize(api.resolve(input));
+  // Absolute paths (the overwhelmingly common case during diffing) do not
+  // need path.resolve(), which performs a cwd lookup on every call.
+  return api.normalize(api.isAbsolute(input) ? input : api.resolve(input));
 }
 
 /** Case-insensitive comparison keys on Windows without changing display paths. */
@@ -68,7 +71,9 @@ export function libraryPathKey(
   platform: NodeJS.Platform = process.platform,
 ): string {
   const canonical = canonicalizeLibraryPath(input, platform);
-  return platform === 'win32' ? canonical.toLocaleLowerCase('en-US') : canonical;
+  // toLowerCase() is markedly faster than toLocaleLowerCase('en-US') and both
+  // are identical for filesystem paths (ASCII/locale-independent casing).
+  return platform === 'win32' ? canonical.toLowerCase() : canonical;
 }
 
 /**
@@ -267,6 +272,29 @@ export async function collectSupportedFiles(
   options: CollectFilesOptions = {},
 ): Promise<ScannedFileInfo[]> {
   const canonicalRoot = canonicalizeLibraryPath(root);
+
+  // Native Rust fast path: one process walks the tree, stats and fingerprints
+  // every candidate in parallel. Any failure falls back to the JS pools below.
+  if (process.env.SAMPLERHUB_DISABLE_RUST !== '1' && !options.onConcurrencyChange) {
+    try {
+      const rustFiles = await rustScan(canonicalRoot, Array.from(extensions), options.signal);
+      if (rustFiles) {
+        return rustFiles.map((file) => ({
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          modifiedAt: new Date(file.modifiedAtMs),
+          hash: file.hash,
+        }));
+      }
+    } catch (error) {
+      if (options.signal?.aborted || (error as Error)?.name === 'AbortError') {
+        throw createAbortError();
+      }
+      console.warn('[Scan] Rust scanner unavailable, falling back to JS:', (error as Error).message);
+    }
+  }
+
   const normalizedOptions = {
     ...options,
     directoryConcurrency: positiveConcurrency(options.directoryConcurrency, DEFAULT_DIRECTORY_CONCURRENCY),

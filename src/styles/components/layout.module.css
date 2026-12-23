@@ -100,3 +100,38 @@
   background: var(--primary-alpha);
   color: var(--primary);
 }
+
+
+/* ── Ambient aurora (GSAP-animated, purely decorative) ── */
+.layout { position: relative; }
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auroraBlob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.16;
+  will-change: transform;
+}
+.auroraBlobA {
+  width: 46vw; height: 46vw; left: -12vw; top: -16vh;
+  background: radial-gradient(circle at 35% 35%, #fa4c8c, transparent 68%);
+}
+.auroraBlobB {
+  width: 40vw; height: 40vw; right: -10vw; top: 22vh;
+  background: radial-gradient(circle at 50% 50%, #22d3ee, transparent 68%);
+  opacity: 0.12;
+}
+.auroraBlobC {
+  width: 34vw; height: 34vw; left: 32vw; bottom: -22vh;
+  background: radial-gradient(circle at 50% 50%, #8b5cf6, transparent 70%);
+  opacity: 0.13;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auroraBlob { display: none; }
+}

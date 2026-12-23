@@ -1,3 +1,4 @@
+import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useRef, useEffect } from 'react';
 import s from '../../styles/components/similarity-radar.module.css';
 
@@ -146,8 +147,10 @@ export function computeSimilarityRadar(
     : 0;
 
   // 分类相似度
-  const catSim = (source.category?.name && target.category?.name)
-    ? source.category.name === target.category.name ? 1 : 0.3
+  const sourceCat = getSampleCategoryName(source.category, '');
+  const targetCat = getSampleCategoryName(target.category, '');
+  const catSim = (sourceCat && targetCat)
+    ? sourceCat === targetCat ? 1 : 0.3
     : 0;
 
   return [

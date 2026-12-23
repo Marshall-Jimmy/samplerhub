@@ -16,11 +16,14 @@ import {
 import type { Sample } from '@shared/types/sample.types';
 import { ipcClient } from '../../services/ipcClient';
 import { usePlayerStore } from '../../stores/playerStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { getCachedWaveform, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { formatDuration, formatFileSize } from '../../utils/format';
+import { normalizeSampleTags, getInferredTags, getSampleCategoryName } from '../../utils/sampleFields';
 import SimilarityRadar, { computeSimilarityRadar } from './SimilarityRadar';
 import { MidiPreview } from '../midi/MidiPreview';
 import s from '../../styles/components/sample-detail-panel.module.css';
+import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
 interface SampleDetailPanelProps {
   sample: Sample | null;
@@ -30,19 +33,28 @@ interface SampleDetailPanelProps {
 }
 
 const MIN_WIDTH = 240;
-const MAX_WIDTH = 480;
-const DEFAULT_WIDTH = 320;
+const MAX_WIDTH = 560;
 
 const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
-  const [panelWidth, setPanelWidth] = useState(DEFAULT_WIDTH);
+  const panelWidth = useSettingsStore(s => s.detailPanelWidth);
+  const setLayoutPrefs = useSettingsStore(s => s.setLayoutPrefs);
   const isDragging = useRef(false);
   const currentSampleId = usePlayerStore(s => s.currentSampleId);
   const isPlaying = usePlayerStore(s => s.isPlaying);
   const currentTime = usePlayerStore(s => s.currentTime);
   const isCurrentPlaying = sample && currentSampleId === sample.id && isPlaying;
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Panel glides in from the right whenever the inspected sample changes
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el || !sample || !motionEnabled()) return;
+    const tween = gsap.fromTo(el, { x: 24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: MOTION_EASE.out, clearProps: 'transform,opacity' });
+    return () => { tween.kill(); };
+  }, [sample?.id]);
 
   // Check if small screen
   const isSmallScreen = window.innerWidth < 768;
@@ -73,7 +85,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
       if (!isDragging.current) return;
       const delta = startX - moveE.clientX;
       const newWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + delta));
-      setPanelWidth(newWidth);
+      setLayoutPrefs({ detailPanelWidth: newWidth });
     };
 
     const handleUp = () => {
@@ -84,7 +96,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
     document.addEventListener('mousemove', handleMove);
     document.addEventListener('mouseup', handleUp);
-  }, [panelWidth]);
+  }, [panelWidth, setLayoutPrefs]);
 
   useEffect(() => {
     if (!sample || !canvasRef.current) return;
@@ -135,7 +147,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
     { label: t('detail.bitRate'), value: sample.bitRate ? `${Math.round(sample.bitRate / 1000)} kbps` : '-' },
     { label: t('detail.channels'), value: sample.channels === 1 ? t('detail.mono') : sample.channels === 2 ? t('detail.stereo') : `${sample.channels} ch` },
     { label: t('detail.fileSize'), value: formatFileSize(sample.fileSize) },
-    { label: t('detail.category'), value: sample.category?.name || t('detail.uncategorized') },
+    { label: t('detail.category'), value: getSampleCategoryName(sample.category, t('detail.uncategorized')) },
     { label: t('detail.playCount'), value: String(sample.playCount) },
     { label: t('detail.filePath'), value: sample.filePath },
   ];
@@ -176,7 +188,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
   // Desktop: resizable side panel
   return (
-    <div className={s.panel} style={{ width: panelWidth }}>
+    <div className={s.panel} style={{ width: panelWidth }} ref={panelRef}>
       {/* Drag handle */}
       <div
         className={s.resizeHandle}
@@ -239,6 +251,9 @@ const DetailContent: React.FC<DetailContentProps> = ({
   onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, metaItems,
 }) => {
   const { t } = useTranslation();
+  // tags 可能是 Tag[]（列表接口）或逗号分隔字符串（原始行接口），统一归一化，避免 string.map 崩溃。
+  const userTags = normalizeSampleTags(sample.tags);
+  const inferredTags = getInferredTags(sample);
 
   // 按标签分组事件段
   const groupedSegments = React.useMemo(() => {
@@ -262,7 +277,16 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {sample.fileType === 'midi' ? (
       <MidiPreview sample={sample} />
     ) : (
-      <div className={s.waveformWrap}>
+      <div
+        className={s.waveformWrap}
+        draggable
+        title="按住拖动到 DAW（直接导入此音频文件）"
+        onDragStart={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (sample.fileType === 'audio') ipcClient.startSampleDrag([sample.id]);
+        }}
+      >
         <canvas
           ref={canvasRef}
           onClick={onCanvasClick}
@@ -292,6 +316,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
       </button>
       <button
         type="button"
+        title="按住左键拖到 DAW 轨道或桌面（点击不会触发，需按住拖动）"
         draggable={sample.fileType === 'audio'}
         onDragStart={(e) => {
           e.preventDefault();
@@ -313,11 +338,11 @@ const DetailContent: React.FC<DetailContentProps> = ({
       ))}
     </div>
 
-    {sample.tags && sample.tags.length > 0 && (
+    {userTags.length > 0 && (
       <div className={s.tagsSection}>
         <span className={s.tagsTitle}>{t('detail.tags')}</span>
         <div className={s.tagsList}>
-          {sample.tags.map(tag => (
+          {userTags.map(tag => (
             <span key={tag.id} className={s.tag} style={{ background: `${tag.color}18`, color: tag.color, borderColor: `${tag.color}30` }}>
               {tag.name}
             </span>
@@ -327,11 +352,11 @@ const DetailContent: React.FC<DetailContentProps> = ({
     )}
 
     {/* 频谱推断标签 */}
-    {sample.inferredTags && (
+    {inferredTags && (
       <div className={s.tagsSection}>
         <span className={s.tagsTitle}>{t('detail.inferredTags') || '音频特征'}</span>
         <div className={s.tagsList}>
-          {sample.inferredTags.split(',').filter(Boolean).map(tag => (
+          {inferredTags.split(',').filter(Boolean).map(tag => (
             <span key={tag} className={s.tag} style={{ background: 'var(--bg-secondary)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }}>
               {t(`inferredTags.${tag.trim()}`, tag.trim())}
             </span>

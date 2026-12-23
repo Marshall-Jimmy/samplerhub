@@ -53,6 +53,22 @@ export async function writePeakEnvelopeFile(sampleId: number, peaks: { min: numb
   await fsp.writeFile(filePath, buffer);
 }
 
+/** 删除某个采样对应的波形/峰值缓存文件（样本删除或文件被移除时调用） */
+export async function deleteWaveformFiles(sampleId: number): Promise<void> {
+  const dir = path.join(app.getPath('userData'), 'waveforms');
+  await Promise.all([
+    fsp.rm(path.join(dir, `${sampleId}.wf`), { force: true }),
+    fsp.rm(path.join(dir, `${sampleId}.peak`), { force: true }),
+  ]).catch(() => { /* 缓存文件可能不存在 */ });
+}
+
+/** 写入已按 [min0, max0, ...] 展平的峰值包络（Rust 分析器直接产出该布局） */
+export async function writePeakEnvelopeFlatFile(sampleId: number, flatPeaks: ArrayLike<number>): Promise<void> {
+  const filePath = getPeakEnvelopeFilePath(sampleId);
+  const float32 = flatPeaks instanceof Float32Array ? flatPeaks : Float32Array.from(flatPeaks);
+  await fsp.writeFile(filePath, Buffer.from(float32.buffer, float32.byteOffset, float32.byteLength));
+}
+
 /** 从独立文件读取波形数据 */
 export function readWaveformFile(sampleId: number): number[] | null {
   const filePath = getWaveformFilePath(sampleId);

@@ -1,8 +1,10 @@
-import React, { useState, useCallback, lazy, Suspense, useEffect, Component } from 'react';
+import React, { useState, useCallback, lazy, Suspense, useEffect, useRef, Component } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import Toolbar from './Toolbar';
 import Sidebar from '../Sidebar';
+import LayoutCustomizerModal from './LayoutCustomizerModal';
+import { CloseOutlined } from '@ant-design/icons';
 const PlayerBar = lazy(() => import('../player/PlayerBar'));
 
 class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Error | null }> {
@@ -12,7 +14,7 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Er
     if (this.state.error) {
       return (
         <div style={{ padding: 16, color: '#e94560', fontSize: 12 }}>
-          <div style={{ fontWeight: 600, marginBottom: 8 }}>⚠️ Mod Panel Error</div>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>Mod Panel Error</div>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 11, color: '#ccc' }}>
             {this.state.error?.message}
           </pre>
@@ -32,6 +34,7 @@ import { Modal } from 'antd';
 import DeliveryQAPanel from '../game/DeliveryQAPanel';
 
 import { modUIRegistry } from '../../mods/modUIRegistry';
+import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import s from '../../styles/components/layout.module.css';
 
 type SidebarMode = 'expanded' | 'collapsed' | 'overlay';
@@ -62,16 +65,30 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [playerVisible, setPlayerVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [layoutCustomizerOpen, setLayoutCustomizerOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [docsInitialTab, setDocsInitialTab] = useState<string>('tutorial');
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [showOnline, setShowOnline] = useState(false);
   const [closeDialogVisible, setCloseDialogVisible] = useState(false);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   // 游戏模式面板状态
   const [gameQaOpen, setGameQaOpen] = useState(false);
   const onlineSampleEnabled = useSettingsStore(s => s.onlineSampleEnabled);
+  const prefSidebarWidth = useSettingsStore(s => s.sidebarWidth);
+  const playerBarHeight = useSettingsStore(s => s.playerBarHeight);
+  const uiScale = useSettingsStore(s => s.uiScale);
+  const uiRadius = useSettingsStore(s => s.uiRadius);
+
+  // Apply native page zoom factor (WebContents zoom)
+  useEffect(() => {
+    if (window.electronAPI?.setZoomFactor) {
+      window.electronAPI.setZoomFactor(uiScale).catch(() => {});
+    }
+  }, [uiScale]);
   const appMode = useProfileStore(s => s.appMode);
 
   // 模组面板状态
@@ -112,13 +129,46 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     return () => window.removeEventListener('game:open-qa', handleQa);
   }, []);
 
+  // Ambient aurora backdrop: slow, GPU-only drift that gives the shell a living glow
+  useEffect(() => {
+    if (!layoutRef.current || !motionEnabled()) return;
+    const ctx = gsap.context(() => {
+      const blobs = gsap.utils.toArray<HTMLElement>('[data-aurora-blob]');
+      blobs.forEach((blob, i) => {
+        gsap.to(blob, {
+          xPercent: i % 2 === 0 ? 14 : -12,
+          yPercent: i === 1 ? 10 : -9,
+          scale: i === 2 ? 1.14 : 1.08,
+          duration: 14 + i * 4,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+          delay: i * 0.9,
+        });
+      });
+    }, layoutRef);
+    return () => ctx.revert();
+  }, []);
+
+  // View transition (library ↔ online samples): soft lift-in so the swap feels continuous
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || !motionEnabled()) return;
+    const tween = gsap.fromTo(
+      el,
+      { opacity: 0, y: 12, scale: 0.994 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: MOTION_EASE.out, clearProps: 'transform,opacity' },
+    );
+    return () => { tween.kill(); };
+  }, [showOnline]);
+
   const { mode: sidebarMode, width: sidebarWidth } = useSidebarMode();
 
   // In overlay mode, sidebar is hidden by default; toggle opens overlay
   // In collapsed mode, sidebar shows icons only
   // In expanded mode, full sidebar
   const showSidebar = sidebarMode === 'overlay' ? overlayOpen : sidebarVisible;
-  const effectiveWidth = sidebarMode === 'overlay' ? 256 : sidebarWidth;
+  const effectiveWidth = sidebarMode === 'overlay' ? 256 : (sidebarMode === 'expanded' ? prefSidebarWidth : sidebarWidth);
 
   const toggleSidebar = useCallback(() => {
     if (sidebarMode === 'overlay') {
@@ -142,7 +192,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, []);
 
   return (
-    <div className={s.layout}>
+    <div className={s.layout} ref={layoutRef} style={{ '--radius-md': `${uiRadius}px`, '--radius-lg': `${uiRadius + 4}px`, '--radius-sm': `${Math.max(2, uiRadius - 4)}px` } as React.CSSProperties}>
+      {/* Ambient aurora glow (decorative, pointer-events none) */}
+      <div className={s.aurora} aria-hidden="true">
+        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobA}`} />
+        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobB}`} />
+        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobC}`} />
+      </div>
+
       {/* Top Toolbar */}
       <Toolbar
         sidebarCollapsed={sidebarMode === 'overlay' ? !overlayOpen : !sidebarVisible}
@@ -152,6 +209,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
         onOpenDocs={openDocs}
+        onOpenLayout={() => setLayoutCustomizerOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -182,23 +240,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             )}
           </AnimatePresence>
         ) : (
-          <AnimatePresence>
-            {sidebarVisible && (
-              <motion.div
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: effectiveWidth, opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-                className={s.sidebarWrapper}
-              >
-                <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => setShowOnline(true)} onNavigateLibrary={() => setShowOnline(false)} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          sidebarVisible && (
+            <div className={s.sidebarWrapper} style={{ width: effectiveWidth }}>
+              <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => setShowOnline(true)} onNavigateLibrary={() => setShowOnline(false)} />
+            </div>
+          )
         )}
 
         {/* Content */}
-        <div className={s.contentArea}>
+        <div className={s.contentArea} ref={contentRef}>
           <div className={s.contentScroll}>
             {showOnline ? (
               <Suspense fallback={null}>
@@ -214,25 +264,18 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       </div>
 
       {/* Bottom Player Bar */}
-      <AnimatePresence>
-        {playerVisible && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 72, opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-            className={s.playerWrapper}
-          >
-            <Suspense fallback={null}>
-              <PlayerBar />
-            </Suspense>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {playerVisible && (
+        <div className={s.playerWrapper} style={{ height: playerBarHeight }}>
+          <Suspense fallback={null}>
+            <PlayerBar />
+          </Suspense>
+        </div>
+      )}
 
       {/* Modals */}
       <Suspense fallback={null}>
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onOpenDocs={openDocs} />
+        <LayoutCustomizerModal open={layoutCustomizerOpen} onClose={() => setLayoutCustomizerOpen(false)} />
         <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
         <DocsModal open={docsOpen} onClose={() => setDocsOpen(false)} initialTab={docsInitialTab} />
         {gameQaOpen && appMode === 'game' && (
@@ -392,7 +435,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   padding: '0 4px',
                   lineHeight: 1,
                 }}
-              >✕</button>
+              ><CloseOutlined /></button>
             </div>
             <div style={{ flex: 1, overflow: 'auto' }}>
               <ErrorBoundary>

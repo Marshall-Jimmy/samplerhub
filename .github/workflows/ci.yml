@@ -58,6 +58,9 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
+      - name: Build Rust accelerator
+        run: cargo build --release --manifest-path rust-core/Cargo.toml
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -84,6 +87,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build Rust accelerator
+        run: cargo build --release --manifest-path rust-core/Cargo.toml
 
       - name: Build application
         run: pnpm exec vite build && pnpm exec electron-builder --publish never

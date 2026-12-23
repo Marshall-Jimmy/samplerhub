@@ -11,6 +11,16 @@ export default defineConfig({
       main: {
         // Shortcut of `build.lib.entry`
         entry: 'electron/main/index.ts',
+        vite: {
+          build: {
+            rollupOptions: {
+              // Keep Node/Electron-only packages out of the main bundle:
+              // bundling electron-log resolves its `browser` (renderer) entry
+              // and crashes startup (`log.transports.file` is undefined).
+              external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater'],
+            },
+          },
+        },
       },
       preload: {
         // Shortcut of `build.rollupOptions.input`
@@ -36,7 +46,10 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      external: ['better-sqlite3', 'essentia.js'],
+      // Keep Node/Electron-only packages out of the bundle: bundling
+      // electron-log resolves its `browser` (renderer) entry and crashes the
+      // main process at startup (`log.transports.file` is undefined there).
+      external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater'],
     },
     chunkSizeWarningLimit: 500,
   },

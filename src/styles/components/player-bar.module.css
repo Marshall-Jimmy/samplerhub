@@ -434,3 +434,44 @@
     font-size: 12px;
   }
 }
+
+
+/* Now-playing row with live equalizer (GSAP drives scaleY) */
+.sampleNameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.equalizer {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.eqBar {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fa4c8c, #ff8a4c);
+  transform-origin: center bottom;
+  transform: scaleY(0.32);
+  will-change: transform;
+}
+
+.controlBtn:disabled { opacity: 0.32; cursor: not-allowed; }
+.controlBtn:disabled:hover { transform: none; background: transparent; }
+.onlineTag {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; color: #fff;
+  padding: 1px 7px; border-radius: 6px; line-height: 1.5;
+  background: linear-gradient(135deg, #fa4c8c, #ff8a4c);
+  box-shadow: 0 2px 8px rgba(250, 76, 140, 0.3);
+}
+.sampleName[draggable="true"] { cursor: grab; }
+.dragToDawBtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 5px; cursor: grab; flex-shrink: 0;
+  color: var(--text-tertiary); font-size: 13px; transition: color 0.15s ease, background 0.15s ease;
+}
+.dragToDawBtn:hover { color: #22d3ee; background: rgba(34, 211, 238, 0.12); }

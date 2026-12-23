@@ -22,6 +22,9 @@ let preloadedId: number | null = null;
 let preloadGeneration = 0;
 // 播放代数，用于防止旧 Howl 的异步回调覆盖新播放状态
 let playGeneration = 0;
+// tick 节流：进度 state 最多每 50ms 更新一次
+let lastTickStateUpdate = 0;
+const nowMs = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 /** 清理 Howl 实例和对应的 Blob URL */
 function cleanupHowl(howl: Howl.Howl | null, blobUrl: string | null): void {
@@ -76,6 +79,8 @@ interface PlayerState {
   currentSampleId: number | null;
   currentSampleName: string;
   currentSamplePath: string;
+  currentOnlineKey: string | null;
+  currentOnlineSource: string | null;
   isPlaying: boolean;
   duration: number;
   currentTime: number;
@@ -97,6 +102,7 @@ interface PlayerState {
   clearRecent: () => void;
 
   play: (sampleId: number, filePath: string, fileName: string) => void;
+  playExternal: (opts: { key: string; url: string; fileName: string; source: string }) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -119,6 +125,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentSampleId: null,
   currentSampleName: '',
   currentSamplePath: '',
+  currentOnlineKey: null,
+  currentOnlineSource: null,
   isPlaying: false,
   duration: 0,
   currentTime: 0,
@@ -182,6 +190,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         currentSampleId: sampleId,
         currentSampleName: fileName,
         currentSamplePath: filePath,
+        currentOnlineKey: null,
+        currentOnlineSource: null,
         isPlaying: true,
         currentTime: 0,
         progress: 0,
@@ -214,6 +224,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     // 递增代数，使旧 Howl 的异步回调失效
     const gen = ++playGeneration;
+    lastTickStateUpdate = 0;
 
     // 停止当前播放：先 stop 再 unload，确保 HTML5 Audio 立即停止
     cleanupHowl(currentHowl, currentBlobUrl);
@@ -279,9 +290,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
         onend: () => {
           if (playGeneration !== gen) return;
-          const { isLooping } = get();
-          if (isLooping) return;
-          URL.revokeObjectURL(blobUrl);
+          if (get().isLooping) return;
+          // 播放自然结束后释放 Howl/Blob 并清空 currentHowl：
+          // 旧实现只 revoke 了 Blob URL，却把 currentHowl 留在“已结束”状态，
+          // 再次点击同一采样会走 toggle 分支对已释放的 URL 调 play()，静默无声。
+          setTimeout(() => {
+            if (currentHowl === newHowl) {
+              cleanupHowl(newHowl, blobUrl);
+              currentHowl = null;
+              currentBlobUrl = null;
+              lastTickStateUpdate = 0;
+            } else {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }, 0);
           set({ isPlaying: false, currentTime: 0, progress: 0 });
         },
       });
@@ -299,6 +321,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentSampleId: sampleId,
       currentSampleName: fileName,
       currentSamplePath: filePath,
+      currentOnlineKey: null,
+      currentOnlineSource: null,
       isPlaying: true,
       currentTime: 0,
       progress: 0,
@@ -315,6 +339,116 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (preloadedId !== nextItem.id) {
         preloadItem(nextItem, get().volume, playbackRate);
       }
+    }
+  },
+
+  // 播放在线采样（通过统一 Howl 管线：底部播放栏显示与全部控件直接生效）
+  playExternal: ({ key, url, fileName, source }) => {
+    const { playbackRate } = get();
+
+    // 同一个在线样本再次点击 -> 切换播放/暂停
+    if (get().currentOnlineKey === key && currentHowl) {
+      if (get().isPlaying) {
+        currentHowl.pause();
+        set({ isPlaying: false });
+      } else {
+        currentHowl.play();
+        set({ isPlaying: true });
+      }
+      return;
+    }
+
+    const gen = ++playGeneration;
+    lastTickStateUpdate = 0;
+    midiStop();
+    cleanupHowl(currentHowl, currentBlobUrl);
+    currentHowl = null;
+    currentBlobUrl = null;
+    clearPreload();
+
+    set({
+      currentSampleId: null,
+      currentSampleName: fileName,
+      currentSamplePath: url,
+      currentOnlineKey: key,
+      currentOnlineSource: source,
+      isPlaying: true,
+      currentTime: 0,
+      progress: 0,
+      duration: 0,
+      loopStart: null,
+      loopEnd: null,
+      isABLooping: false,
+    });
+
+    // 从主进程预览缓存取字节生成 Blob URL，交给 Howler HTML5 Audio 播放（复用全部播放器状态机）
+    ipcClient.getAudioBuffer(url).then((arrayBuffer) => {
+      if (playGeneration !== gen) return;
+      const isWav = fileName.toLowerCase().endsWith('.wav');
+      const blob = new Blob([arrayBuffer], { type: isWav ? 'audio/wav' : 'audio/mpeg' });
+      const blobUrl = URL.createObjectURL(blob);
+
+      const newHowl = new Howl.Howl({
+        src: [blobUrl],
+        format: isWav ? ['wav'] : ['mp3', 'wav'],
+        volume: get().volume,
+        rate: playbackRate,
+        loop: get().isLooping,
+        html5: true,
+        onload: () => {
+          if (playGeneration !== gen) return;
+          set({ duration: newHowl.duration() });
+        },
+        onloaderror: (_id, err) => {
+          if (playGeneration !== gen) return;
+          console.error('[Player] online preview load error:', err);
+          cleanupHowl(newHowl, blobUrl);
+          if (currentHowl === newHowl) { currentHowl = null; currentBlobUrl = null; }
+          set({ isPlaying: false, currentTime: 0, progress: 0 });
+        },
+        onplay: () => {
+          if (playGeneration !== gen) return;
+          set({ isPlaying: true });
+        },
+        onplayerror: (_id, err) => {
+          if (playGeneration !== gen) return;
+          console.error('[Player] online preview play error:', err);
+          set({ isPlaying: false });
+        },
+        onpause: () => {
+          if (playGeneration !== gen) return;
+          set({ isPlaying: false });
+        },
+        onstop: () => {
+          if (playGeneration !== gen) return;
+          set({ isPlaying: false, currentTime: 0, progress: 0 });
+        },
+        onend: () => {
+          if (playGeneration !== gen) return;
+          if (get().isLooping) return;
+          setTimeout(() => {
+            if (currentHowl === newHowl) {
+              cleanupHowl(newHowl, blobUrl);
+              currentHowl = null;
+              currentBlobUrl = null;
+              lastTickStateUpdate = 0;
+            }
+          }, 0);
+          set({ isPlaying: false, currentTime: 0, progress: 0 });
+        },
+      });
+
+      currentHowl = newHowl;
+      currentBlobUrl = blobUrl;
+      newHowl.play();
+    }).catch((err) => {
+      if (playGeneration !== gen) return;
+      console.error('[Player] failed to load online preview buffer:', err);
+      set({ isPlaying: false, currentTime: 0, progress: 0 });
+    });
+
+    if (typeof window !== 'undefined') {
+      (window as any).__modEventBus?.emit('player:play', { sampleId: null, filePath: url, fileName });
     }
   },
 
@@ -340,7 +474,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     currentHowl = null;
     currentBlobUrl = null;
     clearPreload();
-    set({ isPlaying: false, currentTime: 0, progress: 0, loopStart: null, loopEnd: null, isABLooping: false });
+    set({ isPlaying: false, currentTime: 0, progress: 0, loopStart: null, loopEnd: null, isABLooping: false, currentOnlineKey: null, currentOnlineSource: null });
     if (typeof window !== 'undefined') {
       (window as any).__modEventBus?.emit('player:stop', {});
     }
@@ -385,15 +519,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (currentHowl && get().isPlaying) {
       const currentTime = currentHowl.seek() as number;
 
-      // A-B 循环检测
+      // A-B 循环检测：每一帧都检查，保证回跳及时
       if (isABLooping && loopStart !== null && loopEnd !== null && currentTime >= loopEnd) {
         currentHowl.seek(loopStart);
+        lastTickStateUpdate = nowMs();
         set({
           currentTime: loopStart,
           progress: duration > 0 ? loopStart / duration : 0,
         });
         return;
       }
+
+      // 进度 state 最多 20fps 更新：useAudioPlayer 每帧调用 tick，
+      // 旧实现每帧 set() 会让所有订阅播放进度的组件 60fps 重渲染。
+      const now = nowMs();
+      if (now - lastTickStateUpdate < 50) return;
+      lastTickStateUpdate = now;
 
       set({
         currentTime,
@@ -423,15 +564,45 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         preloadedBlobUrl = null;
         preloadedId = null;
 
+        const promoted = currentHowl;
+        const promotedBlobUrl = cachedBlobUrl;
+        const promotedGen = playGeneration;
         currentHowl.volume(get().volume);
         currentHowl.rate(get().playbackRate);
         currentHowl.loop(get().isLooping);
-        currentHowl.play();
+
+        // 预加载 Howl 创建时没有绑定任何回调（play() 里创建的才有）。
+        // 旧实现直接提升后，播放到尾不会重置 isPlaying/进度，也不会释放 Blob URL。
+        promoted.once('load', () => {
+          if (currentHowl === promoted && playGeneration === promotedGen) {
+            set({ duration: promoted.duration() || 0 });
+          }
+        });
+        promoted.on('end', () => {
+          if (currentHowl !== promoted || playGeneration !== promotedGen) return;
+          if (get().isLooping) return;
+          setTimeout(() => {
+            if (currentHowl === promoted) {
+              cleanupHowl(promoted, promotedBlobUrl);
+              currentHowl = null;
+              currentBlobUrl = null;
+              lastTickStateUpdate = 0;
+            } else if (promotedBlobUrl) {
+              URL.revokeObjectURL(promotedBlobUrl);
+            }
+          }, 0);
+          if (playGeneration === promotedGen) {
+            set({ isPlaying: false, currentTime: 0, progress: 0 });
+          }
+        });
+        promoted.play();
 
         set({
           currentSampleId: next.id,
           currentSampleName: next.fileName,
           currentSamplePath: next.filePath,
+          currentOnlineKey: null,
+          currentOnlineSource: null,
           isPlaying: true,
           currentTime: 0,
           progress: 0,

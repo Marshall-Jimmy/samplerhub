@@ -8,8 +8,8 @@
   overflow: hidden;
   flex-shrink: 0;
   position: relative;
-  min-width: 240px;
-  max-width: 480px;
+  min-width: 0;
+  max-width: none;
 }
 
 /* Resize handle */

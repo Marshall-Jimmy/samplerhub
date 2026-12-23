@@ -96,22 +96,26 @@ export function registerTagsHandlers(ctx: IpcContext): void {
   // 添加最近使用
   ipcMain.handle(IPC_CHANNELS.ADD_RECENT, async (_event, data: { sampleId: number }) => {
     try {
-      await db.insert(recentSamples).values({ sampleId: data.sampleId });
+      const sampleId = validatePositiveInt(data?.sampleId, 'sampleId');
+      const nowSeconds = Math.floor(Date.now() / 1000);
 
-      // 更新播放计数和最后播放时间
-      await db.update(samples)
-        .set({
-          playCount: sql`${samples.playCount} + 1`,
-          lastPlayedAt: new Date(),
-        })
-        .where(eq(samples.id, data.sampleId));
-
-      // 清理旧记录，只保留最近 50 条
-      sqlite.prepare(`
-        DELETE FROM recent_samples WHERE id NOT IN (
-          SELECT id FROM recent_samples ORDER BY played_at DESC LIMIT 50
-        )
-      `).run();
+      // 同一采样只保留最近一条记录：旧实现每次播放都 INSERT 新行，
+      // “最近播放”列表会出现重复条目，且 50 条上限被重复播放挤占。
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        sqlite.prepare('DELETE FROM recent_samples WHERE sample_id = ?').run(sampleId);
+        sqlite.prepare('INSERT INTO recent_samples (sample_id, played_at) VALUES (?, ?)').run(sampleId, nowSeconds);
+        sqlite.prepare(`
+          DELETE FROM recent_samples WHERE id NOT IN (
+            SELECT id FROM recent_samples ORDER BY played_at DESC, id DESC LIMIT 50
+          )
+        `).run();
+        sqlite.prepare('UPDATE samples SET play_count = play_count + 1, last_played_at = ? WHERE id = ?').run(nowSeconds, sampleId);
+        sqlite.exec('COMMIT');
+      } catch (err) {
+        try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
+        throw err;
+      }
 
       return { success: true };
     } catch (error) {

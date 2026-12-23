@@ -482,6 +482,8 @@ export function createModAPI(modId: string): ModAPI {
           'online:download': ['network'],
           'online:snddevCategories': ['network'],
           'online:cachePreview': ['network'],
+          'online:spliceWaveform': ['network'],
+          'online:spliceAutocomplete': ['network'],
           'online:selectDownloadFolder': ['network'],
           // folders - 扫描
           'folders:add': ['library:write'],

@@ -65,6 +65,12 @@ const ALLOWED_INVOKE_CHANNELS = new Set<string>([
   IPC_CHANNELS.ONLINE_DOWNLOAD,
   IPC_CHANNELS.ONLINE_GET_SNDDEV_CATEGORIES,
   IPC_CHANNELS.ONLINE_CACHE_PREVIEW,
+  IPC_CHANNELS.ONLINE_SPLICE_WAVEFORM,
+  IPC_CHANNELS.ONLINE_SPLICE_AUTOCOMPLETE,
+  IPC_CHANNELS.ONLINE_PREPARE_DRAG,
+  IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_STATUS,
+  IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_ACCEPT,
+  IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_REVOKE,
   IPC_CHANNELS.SELECT_ONLINE_DOWNLOAD_FOLDER,
   IPC_CHANNELS.GET_SIMILAR_SAMPLES,
   IPC_CHANNELS.TEXT_SIMILARITY_SEARCH,
@@ -145,6 +151,7 @@ const ALLOWED_ON_CHANNELS = new Set<string>([
 
 const ALLOWED_SEND_CHANNELS = new Set<string>([
   'drag:start',
+  'drag:start-prepared',
   'show-item-in-folder',
   'window:minimize-to-tray',
   'window:force-quit',
@@ -197,6 +204,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createPadWindow: () => ipcRenderer.invoke('window:createPad'),
   createSequencerWindow: () => ipcRenderer.invoke('window:createSequencer'),
   setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke('window:setAlwaysOnTop', { flag }),
+  setZoomFactor: (factor: number) => ipcRenderer.invoke('window:setZoomFactor', factor),
   onMaximizeChange: (callback: (isMaximized: boolean) => void) => ipcRenderer.on('window:maximizeChange', (_event, value) => callback(value)),
   removeMaximizeListener: () => ipcRenderer.removeAllListeners('window:maximizeChange'),
 })

@@ -35,6 +35,14 @@ export function registerWindowHandlers(mainWindow: BrowserWindow): void {
     win?.close();
   });
 
+  // 原生页面缩放（UI Scale）
+  ipcMain.handle('window:setZoomFactor', (event, factor: unknown) => {
+    const n = Number(factor);
+    const f = Number.isFinite(n) ? Math.min(1.25, Math.max(0.8, n)) : 1;
+    try { event.sender.setZoomFactor(f); } catch { /* window closing */ }
+    return f;
+  });
+
   // 工具窗口
   ipcMain.handle('window:createPad', async () => {
     if (!toolWindowsMap) return { success: false, error: 'Not initialized' };

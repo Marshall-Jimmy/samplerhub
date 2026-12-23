@@ -3,8 +3,8 @@ import { getDatabase, getSqlite, rebuildFtsIndex } from './database';
 import { parseAudioFile } from './audioParser';
 import { parseMidiFile, isMidiFile } from './midiParser';
 import { classifySample } from './classifier';
-import { extractBPMAndKey } from './bpmKeyParser';
-import { generateWaveform, writeWaveformFile, writePeakEnvelopeFile } from './waveformGenerator';
+import { extractBPMAndKey, normalizeKeyName } from './bpmKeyParser';
+import { generateWaveform, writeWaveformFile, writePeakEnvelopeFile, writePeakEnvelopeFlatFile, deleteWaveformFiles } from './waveformGenerator';
 import { extractAudioFeatures, inferTagsFromFeatures, hasFfmpeg } from './audioFeatureExtractor';
 import { samples, watchedFolders, classificationRules } from '../../../drizzle/schema';
 import { eq } from 'drizzle-orm';
@@ -22,6 +22,8 @@ import {
   getDescendantPathRange,
 } from './scanFileSystem';
 import { runChunkedTransaction } from './scanTransactions';
+import { rustAnalyze, type RustAnalyzeResult } from './rustCore';
+import { deleteSampleRows } from './sampleDeletion';
 
 export interface FileInfo {
   path: string;
@@ -59,6 +61,8 @@ let metadataJobRunning = false;
 let metadataJobQueue: FileInfo[] = [];
 let metadataJobAbortController: AbortController | null = null;
 let metadataJobProgress = { current: 0, total: 0, currentFile: '' };
+// 已完成（含波形写入）的文件数；progress.current 始终等于它。
+let metadataJobProcessed = 0;
 
 /**
  * 获取后台元数据处理进度（供 UI 查询）
@@ -85,6 +89,21 @@ export function enqueueMetadataJob(files: FileInfo[], signal?: AbortSignal): voi
   }
 }
 
+function emitMetadataProgress(phase: string, currentFile = '', ffmpegMissing?: boolean): void {
+  const payload: Record<string, unknown> = {
+    current: metadataJobProgress.current,
+    total: metadataJobProgress.total,
+    currentFile,
+    phase,
+  };
+  if (ffmpegMissing !== undefined) payload.ffmpegMissing = ffmpegMissing;
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send('metadata-job:progress', payload);
+    }
+  }
+}
+
 /**
  * 后台处理元数据队列：解析元数据、生成波形、提取特征、自动分类
  * 与扫描流程解耦，用户感知"导入完成"时文件已入库，分析在后台进行
@@ -95,6 +114,8 @@ async function processMetadataQueue(parentSignal?: AbortSignal): Promise<void> {
   metadataJobRunning = true;
   metadataJobAbortController = new AbortController();
   const signal = metadataJobAbortController.signal;
+  metadataJobProcessed = 0;
+  metadataJobProgress = { current: 0, total: 0, currentFile: '' };
 
   // 合并 parent signal
   if (parentSignal?.aborted) {
@@ -109,13 +130,13 @@ async function processMetadataQueue(parentSignal?: AbortSignal): Promise<void> {
       // 取出一批（最多 100 个）
       const batch = metadataJobQueue.splice(0, 100);
       metadataJobProgress.total += batch.length;
-
       await processMetadataBatch(batch, signal);
     }
 
     // 所有任务完成后重建 FTS 索引
     if (!signal.aborted) {
       rebuildFtsIndex();
+      scheduleEmbeddingsInBackground();
     }
   } catch (err) {
     console.error('[MetadataJob] 队列处理错误:', err);
@@ -124,6 +145,7 @@ async function processMetadataQueue(parentSignal?: AbortSignal): Promise<void> {
     metadataJobRunning = false;
     metadataJobAbortController = null;
     metadataJobProgress = { current: 0, total: 0, currentFile: '' };
+    metadataJobProcessed = 0;
 
     // 通知渲染进程后台任务完成
     for (const win of BrowserWindow.getAllWindows()) {
@@ -131,13 +153,31 @@ async function processMetadataQueue(parentSignal?: AbortSignal): Promise<void> {
         win.webContents.send('metadata-job:complete', {});
       }
     }
-
-    // 后台生成文本 Embedding（方案 B：语义搜索）
-    // 异步执行，不阻塞当前流程
-    generateEmbeddingsInBackground().catch(err => {
-      console.error('[MetadataJob] Embedding 生成失败:', err);
-    });
   }
+}
+
+let embeddingScheduleTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * 空闲时增量生成文本 Embedding。
+ * 只有模型曾经成功加载过（userData/models 下存在 ready 标记）才自动运行，
+ * 避免每次导入完成后在后台静默下载 ~50MB 模型并做全量推理。
+ * 第一次使用语义搜索时会按需下载模型并写标记，之后的导入才会自动补齐。
+ */
+function scheduleEmbeddingsInBackground(): void {
+  if (process.env.SAMPLERHUB_DISABLE_AUTO_EMBEDDING === '1') return;
+  void import('./embeddingModel').then(({ isEmbeddingModelCached }) => {
+    if (!isEmbeddingModelCached()) return;
+    if (embeddingScheduleTimer) clearTimeout(embeddingScheduleTimer);
+    embeddingScheduleTimer = setTimeout(() => {
+      embeddingScheduleTimer = null;
+      if (metadataJobRunning) return; // 新任务进行中，等它结束时再调度
+      generateEmbeddingsInBackground().catch(err => {
+        console.error('[MetadataJob] Embedding 生成失败:', err);
+      });
+    }, 3000);
+    embeddingScheduleTimer.unref?.();
+  }).catch(() => { /* embedding 模块不可用时静默跳过 */ });
 }
 
 /**
@@ -177,9 +217,125 @@ async function generateEmbeddingsInBackground(): Promise<void> {
 }
 
 /**
- * 处理一批文件的元数据（并发 8）
+ * 处理一批文件的元数据。
+ * 优先走 Rust 原生分析器（一次进程调用并行完成 元数据/波形/特征/BPM/Key），
+ * 不可用或批次含 MIDI 时回退到原来的 JS 串行管线。
  */
 async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Promise<void> {
+  const baseProcessed = metadataJobProcessed;
+  const containsMidi = files.some(f => isMidiFile(f.path));
+
+  if (!containsMidi && process.env.SAMPLERHUB_DISABLE_RUST !== '1') {
+    try {
+      const results = await rustAnalyze(files.map(f => ({ path: f.path, name: f.name })), signal);
+      if (results) {
+        await applyRustMetadata(files, results, signal, baseProcessed);
+        return;
+      }
+    } catch (err) {
+      if (signal.aborted || (err as Error)?.name === 'AbortError') return;
+      console.warn('[MetadataJob] Rust analyzer failed, falling back to JS pipeline:', (err as Error).message);
+    }
+  }
+
+  await processMetadataBatchLegacy(files, signal, baseProcessed);
+}
+
+/**
+ * Rust 分析结果落库：单事务批量 UPDATE + 受限并发写入波形文件 + 分类。
+ */
+async function applyRustMetadata(
+  files: FileInfo[],
+  results: RustAnalyzeResult[],
+  signal: AbortSignal,
+  baseProcessed: number,
+): Promise<void> {
+  const db = getDatabase();
+  const sqlite = getSqlite();
+  const resultByPath = new Map(results.map(r => [r.path, r]));
+  const updateStmt = sqlite.prepare(
+    'UPDATE samples SET duration = ?, sample_rate = ?, bit_rate = ?, channels = ?, bpm = ?, key = ?, is_corrupted = ?, tags = ?, feature_vector = ? WHERE file_path = ?'
+  );
+  const idStmt = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
+  const waveformJobs: Array<{ id: number; waveform: number[]; peaks?: number[] }> = [];
+
+  const writtenCount = runChunkedTransaction(sqlite, files, (file) => {
+    const analysis = resultByPath.get(file.path);
+    const parsed = extractBPMAndKey(file.name);
+    if (!analysis || !analysis.ok) {
+      // 无法解析的文件也要落库状态，否则永远停留在 duration=0 / is_corrupted=0。
+      updateStmt.run(0, 0, 0, 0, parsed.bpm, parsed.key, analysis?.corrupted ? 1 : 1, null, null, file.path);
+      return;
+    }
+
+    const finalBpm = analysis.tagBpm ?? parsed.bpm ?? analysis.bpm ?? null;
+    // 标签里的调性写法五花八门（Am / A minor / C），统一归一化成 Amin / Cmaj。
+    const finalKey = normalizeKeyName(analysis.tagKey) ?? parsed.key ?? analysis.key ?? null;
+
+    let inferredTags: string | null = null;
+    let featureVectorJson: string | null = null;
+    if (analysis.features) {
+      const tags = inferTagsFromFeatures(analysis.features as any);
+      if (tags.length > 0) inferredTags = tags.join(',');
+      featureVectorJson = JSON.stringify(analysis.features.featureVector);
+    }
+
+    updateStmt.run(
+      analysis.duration,
+      analysis.sampleRate,
+      analysis.bitRate,
+      analysis.channels,
+      finalBpm,
+      finalKey,
+      analysis.corrupted ? 1 : 0,
+      inferredTags,
+      featureVectorJson,
+      file.path,
+    );
+
+    if (analysis.waveform && analysis.waveform.length > 0) {
+      const row = idStmt.get(file.path) as { id: number } | undefined;
+      if (row) {
+        waveformJobs.push({ id: row.id, waveform: analysis.waveform, peaks: analysis.peaks });
+      }
+    }
+  }, { batchSize: 200, signal });
+
+  // 波形文件写入：16 并发，避免 100 个文件串行 await。
+  const WRITE_CONCURRENCY = 16;
+  for (let i = 0; i < waveformJobs.length; i += WRITE_CONCURRENCY) {
+    if (signal.aborted) break;
+    await Promise.all(waveformJobs.slice(i, i + WRITE_CONCURRENCY).map(async (job) => {
+      try {
+        await writeWaveformFile(job.id, job.waveform);
+        if (job.peaks && job.peaks.length > 0) {
+          await writePeakEnvelopeFlatFile(job.id, job.peaks);
+        }
+      } catch (err) {
+        console.warn(`[MetadataJob] Failed to write waveform for sample ${job.id}:`, err);
+      }
+    }));
+  }
+
+  metadataJobProcessed = baseProcessed + (signal.aborted ? writtenCount : files.length);
+  metadataJobProgress.current = metadataJobProcessed;
+  metadataJobProgress.currentFile = '';
+  emitMetadataProgress('classifying');
+
+  if (!signal.aborted) {
+    const rules = await db.select().from(classificationRules) as ClassificationRule[];
+    classifyFilesInTransactions(files, rules, sqlite, signal);
+  }
+}
+
+/**
+ * 旧 JS 管线（回退路径）：预读 → 解析元数据 → essentia/波形/特征 → 逐条更新。
+ */
+async function processMetadataBatchLegacy(
+  files: FileInfo[],
+  signal: AbortSignal,
+  baseProcessed: number,
+): Promise<void> {
   const db = getDatabase();
   const sqlite = getSqlite();
   const fileIO = getFileIOService();
@@ -195,27 +351,17 @@ async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Pro
   await fileIO.preloadFiles(filePaths);
 
   // 2. 并行解析元数据（传入 Buffer）
-  const metadataMap = await parseMetadataParallel(files, 8, signal, (cur, tot, fileName) => {
-    metadataJobProgress.current = metadataJobProgress.total - files.length + cur;
+  const metadataMap = await parseMetadataParallel(files, 8, signal, (cur, _tot, fileName) => {
+    metadataJobProgress.current = baseProcessed + cur;
     metadataJobProgress.currentFile = fileName;
-    // 通知 UI 进度
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('metadata-job:progress', {
-          current: metadataJobProgress.current,
-          total: metadataJobProgress.total,
-          currentFile: fileName,
-          phase: 'parsing',
-          ffmpegMissing,
-        });
-      }
-    }
+    emitMetadataProgress('parsing', fileName, ffmpegMissing);
   });
 
   // 构建 Map 用于 O(1) 查找
   const fileMap = new Map(files.map(f => [f.path, f]));
 
   // 逐个处理：更新元数据 + 波形 + 特征 + 分类
+  let processedInBatch = 0;
   for (const [filePath, metadata] of metadataMap) {
     if (signal.aborted) break;
 
@@ -223,7 +369,7 @@ async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Pro
     const fileNameParsed = fileInfo ? extractBPMAndKey(fileInfo.name) : { bpm: null, key: null };
 
     let finalBpm = metadata.bpm ?? fileNameParsed.bpm;
-    let finalKey = metadata.key ?? fileNameParsed.key;
+    let finalKey = normalizeKeyName(metadata.key) ?? fileNameParsed.key;
 
     // 从缓存获取 Buffer（已经预读了）
     const buffer = await fileIO.readFile(filePath);
@@ -315,18 +461,15 @@ async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Pro
     }
 
     // 通知 UI 单个文件分析完成
-    metadataJobProgress.current++;
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('metadata-job:progress', {
-          current: metadataJobProgress.current,
-          total: metadataJobProgress.total,
-          currentFile: '',
-          phase: 'classifying',
-        });
-      }
-    }
+    processedInBatch++;
+    metadataJobProcessed = baseProcessed + processedInBatch;
+    metadataJobProgress.current = metadataJobProcessed;
+    emitMetadataProgress('classifying');
   }
+
+  metadataJobProcessed = baseProcessed + files.length;
+  metadataJobProgress.current = metadataJobProcessed;
+  metadataJobProgress.currentFile = '';
 
   // 自动分类（支持多标签）
   if (!signal.aborted) {
@@ -336,6 +479,7 @@ async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Pro
 }
 
 // ============ 扫描器 ============
+
 var scanQueue: Promise<void> = Promise.resolve();
 
 // 当前正在扫描的 AbortController
@@ -420,9 +564,10 @@ async function parseMetadataParallel(
     );
 
     for (const { path, name, metadata, isMidi, midiMeta } of parsed) {
-      if (metadata.duration > 0) {
-        results.set(path, { ...metadata, isMidi, midiMeta });
-      }
+      // Keep zero-duration entries too: processMetadataBatch needs them to
+      // mark corrupt files (is_corrupted = 1). Dropping them silently left
+      // unreadable files stuck at duration=0/is_corrupted=0 forever.
+      results.set(path, { ...metadata, isMidi, midiMeta });
       completed++;
       onProgress?.(completed, files.length, name);
     }
@@ -554,26 +699,11 @@ async function doScanFolder(
     }
   }
 
-  // 6. 批量删除（先删关联表，再删主表，避免外键约束失败）
+  // 6. 批量删除（统一删除所有关联表 + 分块避免 SQLite 变量上限，并清理波形缓存文件）
   if (toDelete.length > 0 && !signal.aborted) {
-    const rawDb = getSqlite();
-    rawDb.exec('BEGIN TRANSACTION');
-    try {
-      const placeholders = toDelete.map(() => '?').join(',');
-      rawDb.prepare(`DELETE FROM sample_tags WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM recent_samples WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM playlist_items WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM usage_stats WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM sample_categories WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM audio_segments WHERE sample_id IN (${placeholders})`).run(...toDelete);
-      rawDb.prepare(`DELETE FROM samples WHERE id IN (${placeholders})`).run(...toDelete);
-      rawDb.exec('COMMIT');
-      current += toDelete.length;
-    } catch (err) {
-      rawDb.exec('ROLLBACK');
-      console.error('[Scan] Delete transaction failed:', err);
-      throw err;
-    }
+    deleteSampleRows(sqlite, toDelete);
+    await Promise.all(toDelete.map((id) => deleteWaveformFiles(id)));
+    current += toDelete.length;
   }
 
   // 7. Update scan time
@@ -583,11 +713,13 @@ async function doScanFolder(
 
   // 8. 将新增文件加入后台元数据处理队列（fire-and-forget）
   // 用户感知"导入完成"= 文件已入库，元数据/波形/BPM/分类在后台异步处理
-  if (toAdd.length > 0 && !signal.aborted) {
+  if ((toAdd.length > 0 || toUpdate.length > 0) && !signal.aborted) {
     // The directory scan is already durable at this point. Metadata has its
     // own cancellation lifecycle and must not be aborted when the scan
-    // controller is released or reused.
-    enqueueMetadataJob(toAdd);
+    // controller is released or reused. Updated files are re-analysed as well:
+    // their content changed (size/mtime), so stale duration/BPM/waveform must
+    // not survive an in-place edit.
+    enqueueMetadataJob([...toAdd, ...toUpdate]);
   }
 
   // 8b. 对更新的文件也重新执行分类（支持多标签）

@@ -259,7 +259,7 @@ export const ipcClient = {
 
   // 在线采样
   onlineSearch: (data: {
-    source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+    source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay' | 'splice';
     query: string;
     page?: number;
     pageSize?: number;
@@ -267,6 +267,15 @@ export const ipcClient = {
     sort?: string;
     freesoundApiKey?: string;
     pixabayApiKey?: string;
+    type?: '' | 'loop' | 'oneshot';
+    tag?: string;
+    tagIds?: string[];
+    key?: string;
+    chordType?: '' | 'major' | 'minor';
+    order?: 'ASC' | 'DESC';
+    randomSeed?: string;
+    minBpm?: number;
+    maxBpm?: number;
   }) => invoke<{
     samples: Array<{
       id: string;
@@ -278,18 +287,47 @@ export const ipcClient = {
       source: string;
       license?: string;
       description?: string;
+      extras?: Record<string, string>;
     }>;
     total: number;
     page: number;
     pageSize: number;
     hasMore: boolean;
+    tagSummary?: Array<{ label: string; uuid: string; count: number }>;
   }>(IPC_CHANNELS.ONLINE_SEARCH, data),
-  onlineDownload: (url: string, fileName: string, headers?: Record<string, string>, saveDir?: string) =>
-    invoke<{ path: string; saveDir: string }>(IPC_CHANNELS.ONLINE_DOWNLOAD, { url, fileName, headers, saveDir }),
+  onlineDownload: (url: string, fileName: string, headers?: Record<string, string>, saveDir?: string, source?: string) =>
+    invoke<{ path: string; saveDir: string; format?: string; bytes?: number }>(IPC_CHANNELS.ONLINE_DOWNLOAD, { url, fileName, headers, saveDir, source }),
   onlineGetSnddevCategories: () =>
     invoke<Record<string, string>>(IPC_CHANNELS.ONLINE_GET_SNDDEV_CATEGORIES),
-  onlineCachePreview: (url: string) =>
-    invoke<{ previewUrl: string }>(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, { url }),
+  onlineCachePreview: (url: string, source?: string) =>
+    invoke<{ previewUrl: string }>(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, { url, source }),
+  onlineSpliceWaveform: (url: string) =>
+    invoke<number[]>(IPC_CHANNELS.ONLINE_SPLICE_WAVEFORM, { url }),
+  onlineSpliceAutocomplete: (term: string) =>
+    invoke<Array<{ term: string; autocompleteUuid: string }>>(IPC_CHANNELS.ONLINE_SPLICE_AUTOCOMPLETE, { term }),
+  onlinePrepareDrag: (data: { url: string; previewUrl?: string; downloadUrl?: string; fileName: string; source?: string; headers?: Record<string, string> }) =>
+    invoke<{ token: string; filePath: string; fileName: string; format: string; cached: boolean }>(IPC_CHANNELS.ONLINE_PREPARE_DRAG, data),
+  startPreparedDrag: (token: string) => {
+    window.electronAPI.send('drag:start-prepared', { token });
+  },
+  onlineChannelAgreementStatus: (channel: 'splice' = 'splice') =>
+    invoke<{
+      channel: string;
+      accepted: boolean;
+      currentVersion: string;
+      acceptedVersion: string | null;
+      acceptedAt: string | null;
+    }>(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_STATUS, { channel }),
+  onlineAcceptChannelAgreement: (channel: 'splice', version: string) =>
+    invoke<{
+      channel: string;
+      accepted: boolean;
+      currentVersion: string;
+      acceptedVersion: string | null;
+      acceptedAt: string | null;
+    }>(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_ACCEPT, { channel, version }),
+  onlineRevokeChannelAgreement: (channel: 'splice' = 'splice') =>
+    invoke<{ channel: string; accepted: boolean }>(IPC_CHANNELS.ONLINE_CHANNEL_AGREEMENT_REVOKE, { channel }),
   selectOnlineDownloadFolder: () =>
     invoke<{ folder: string }>(IPC_CHANNELS.SELECT_ONLINE_DOWNLOAD_FOLDER),
 
@@ -381,6 +419,25 @@ export const ipcClient = {
     return window.electronAPI.on(IPC_CHANNELS.SCAN_PROGRESS, (...args: unknown[]) => {
       callback(args[0] as ScanProgress);
     });
+  },
+
+  // 后台元数据分析（波形 / 特征 / BPM / 调性 / 语义向量）进度与完成事件。
+  // 之前渲染层完全没有监听这两个事件：导入后列表不会自动刷新、
+  // 扫描按钮提前恢复、分析阶段没有任何进度反馈。
+  onMetadataJobProgress: (callback: (progress: {
+    current: number;
+    total: number;
+    currentFile: string;
+    phase: string;
+    ffmpegMissing?: boolean;
+  }) => void) => {
+    return window.electronAPI.on('metadata-job:progress', (...args: unknown[]) => {
+      callback(args[0] as any);
+    });
+  },
+
+  onMetadataJobComplete: (callback: () => void) => {
+    return window.electronAPI.on('metadata-job:complete', () => callback());
   },
 
   onLibraryChanged: (callback: (data: { action: string; filePath: string }) => void) => {

@@ -14,6 +14,7 @@ interface Window {
     createPadWindow: () => Promise<{ success: boolean; data?: boolean; error?: string }>
     createSequencerWindow: () => Promise<{ success: boolean; data?: boolean; error?: string }>
     setAlwaysOnTop: (flag: boolean) => Promise<{ success: boolean; data?: boolean; error?: string }>
+    setZoomFactor: (factor: number) => Promise<number>
     onMaximizeChange: (callback: (isMaximized: boolean) => void) => void
     removeMaximizeListener: () => void
   }

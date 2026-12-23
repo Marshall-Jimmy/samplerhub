@@ -47,80 +47,83 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
   });
 
   // 获取文件夹树结构（按采样所在目录构建）
+  // O(n)：旧实现每个节点都要遍历全部路径做前缀匹配，且每次调用都重建整棵树，
+  // 万级采样库上会阻塞主进程。这里一次遍历建索引，再按父路径直接挂载。
   ipcMain.handle(IPC_CHANNELS.GET_FOLDER_TREE, async () => {
     try {
       const rows = sqlite.prepare(
-        `SELECT file_path FROM samples ORDER BY file_path`
+        `SELECT file_path FROM samples`
       ).all() as { file_path: string }[];
 
-      // 构建文件夹树
-      const root: Record<string, any> = {};
-      const sep = '/';
-
-      for (const row of rows) {
-        const normalized = row.file_path.replace(/\\/g, '/');
-        const parts = normalized.split(sep);
-        // 文件名是最后一个部分，文件夹是前面的部分
-        for (let i = 1; i < parts.length; i++) {
-          const folderPath = parts.slice(0, i).join(sep);
-          if (!root[folderPath]) {
-            root[folderPath] = { path: folderPath, name: parts[i - 1], sampleCount: 0, children: [] };
-          }
+      type FolderNode = { path: string; name: string; sampleCount: number; children: FolderNode[] };
+      const nodes = new Map<string, FolderNode>();
+      const ensureNode = (folderPath: string): FolderNode => {
+        let node = nodes.get(folderPath);
+        if (!node) {
+          const slash = folderPath.lastIndexOf('/');
+          node = {
+            path: folderPath,
+            name: slash >= 0 ? folderPath.slice(slash + 1) : folderPath,
+            sampleCount: 0,
+            children: [],
+          };
+          nodes.set(folderPath, node);
         }
-      }
-
-      // 计算每个文件夹的采样数
-      for (const row of rows) {
-        const normalized = row.file_path.replace(/\\/g, '/');
-        const parts = normalized.split(sep);
-        for (let i = 1; i < parts.length; i++) {
-          const folderPath = parts.slice(0, i).join(sep);
-          if (root[folderPath]) {
-            root[folderPath].sampleCount++;
-          }
-        }
-      }
-
-      // 构建树形结构：找到顶层节点，递归挂载子节点
-      const allPaths = Object.keys(root).sort();
-      const buildTree = (parentPath: string): any[] => {
-        const children: any[] = [];
-        for (const p of allPaths) {
-          // p 是 parentPath 的直接子文件夹
-          if (p.startsWith(parentPath + sep)) {
-            const remaining = p.slice(parentPath.length + sep.length);
-            if (!remaining.includes(sep)) {
-              const node = { ...root[p], children: buildTree(p) };
-              children.push(node);
-            }
-          }
-        }
-        return children;
+        return node;
       };
 
-      // 找到顶层文件夹（监控的根目录）
+      for (const row of rows) {
+        const parts = row.file_path.replace(/\\/g, '/').split('/');
+        for (let i = 1; i < parts.length; i++) {
+          ensureNode(parts.slice(0, i).join('/')).sampleCount++;
+        }
+      }
+
+      const childrenByParent = new Map<string, FolderNode[]>();
+      for (const folderPath of nodes.keys()) {
+        const slash = folderPath.lastIndexOf('/');
+        if (slash <= 0) continue;
+        const parent = folderPath.slice(0, slash);
+        if (!nodes.has(parent)) continue;
+        const list = childrenByParent.get(parent);
+        if (list) list.push(nodes.get(folderPath)!);
+        else childrenByParent.set(parent, [nodes.get(folderPath)!]);
+      }
+      for (const [parent, children] of childrenByParent) {
+        children.sort((a, b) => a.path.localeCompare(b.path));
+        nodes.get(parent)!.children = children;
+      }
+
       const watchedResult = await db.select().from(watchedFolders);
       const watchedPaths = watchedResult.map((w: { path: string }) => w.path.replace(/\\/g, '/'));
 
-      const tree: any[] = [];
+      const tree: FolderNode[] = [];
       if (watchedPaths.length > 0) {
         for (const wp of watchedPaths) {
-          if (root[wp]) {
-            tree.push({ ...root[wp], children: buildTree(wp) });
+          const existing = nodes.get(wp);
+          if (existing) {
+            tree.push(existing);
           } else {
-            // 监控目录本身可能没有采样，但子目录有
-            const children = buildTree(wp);
+            const children = childrenByParent.get(wp) ?? [];
             if (children.length > 0) {
-              tree.push({ path: wp, name: wp.split(sep).pop() || wp, sampleCount: 0, children });
+              tree.push({
+                path: wp,
+                name: wp.split('/').pop() || wp,
+                sampleCount: 0,
+                children,
+              });
             }
           }
         }
       } else {
-        // 没有监控目录，找所有顶级目录
-        const topPaths = allPaths.filter(p => !allPaths.some(other => other !== p && p.startsWith(other + sep)));
-        for (const tp of topPaths) {
-          tree.push({ ...root[tp], children: buildTree(tp) });
+        const topNodes: FolderNode[] = [];
+        for (const [folderPath, node] of nodes) {
+          const slash = folderPath.lastIndexOf('/');
+          const parent = slash > 0 ? folderPath.slice(0, slash) : '';
+          if (!parent || !nodes.has(parent)) topNodes.push(node);
         }
+        topNodes.sort((a, b) => a.path.localeCompare(b.path));
+        tree.push(...topNodes);
       }
 
       return { success: true, data: tree };

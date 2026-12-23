@@ -33,6 +33,13 @@
         "analyzer/**/*.py",
         "analyzer/**/*.json"
       ]
+    },
+    {
+      "from": "rust-core/target/release",
+      "to": ".",
+      "filter": [
+        "samplerhub-core*"
+      ]
     }
   ],
   "mac": {
@@ -88,7 +95,7 @@
   },
   "publish": {
     "provider": "github",
-    "owner": "jimmma",
+    "owner": "Marshall-Jimmy",
     "repo": "samplerhub",
     "releaseType": "release"
   }

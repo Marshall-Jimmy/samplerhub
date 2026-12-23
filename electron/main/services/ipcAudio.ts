@@ -11,6 +11,7 @@ import { analyzeAudioFile } from './audioAnalyzer';
 import { isMidiFile, parseMidiFile } from './midiParser';
 import { validatePath, validateNumber, validatePositiveInt, validateArray } from './ipcValidation';
 import { getFileIOService } from './fileIOService';
+import { getCachedPreview } from './onlineSampleApi';
 
 export function registerAudioHandlers(ctx: IpcContext): void {
   const { db, sqlite } = ctx;
@@ -158,6 +159,16 @@ export function registerAudioHandlers(ctx: IpcContext): void {
   // 获取音频文件 Buffer（供渲染进程 Web Audio API 解码获取真实波形）
   ipcMain.handle('audio:getBuffer', async (_event, data: { filePath: string }) => {
     try {
+      const rawPath = typeof data?.filePath === 'string' ? data.filePath : '';
+      // 在线试听缓存 URL：直接从主进程预览缓存取字节（供播放器与波形解码使用）
+      if (rawPath.startsWith('online-preview://')) {
+        const u = new URL(rawPath);
+        const segs = (u.hostname ? `${u.hostname}${u.pathname}` : u.pathname).split('/').filter(Boolean);
+        const key = decodeURIComponent(segs[segs.length - 1] || '');
+        const cached = getCachedPreview(key);
+        if (!cached) return { success: false, error: 'Preview cache expired' };
+        return { success: true, data: cached.buffer.toString('base64') };
+      }
       const filePath = validatePath(data?.filePath, 'filePath');
       if (!fs.existsSync(filePath)) {
         return { success: false, error: 'File not found' };

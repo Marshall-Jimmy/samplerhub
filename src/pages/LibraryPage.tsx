@@ -34,10 +34,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FixedSizeList as List, FixedSizeGrid as Grid } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { ipcClient } from '../services/ipcClient';
+import { normalizeSampleTags, getSampleCategoryName } from '../utils/sampleFields';
+import { gsap, motionEnabled, MOTION_EASE } from '../utils/motion';
 import { useLibraryStore } from '../stores/libraryStore';
 import { usePlayerStore } from '../stores/playerStore';
 import { useSearchHistoryStore } from '../stores/searchHistoryStore';
 import { usePlaylistStore } from '../stores/playlistStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import type { Sample, SearchFilters, Category, Tag } from '@shared/types/sample.types';
 import SampleCard from '../components/samples/SampleCard';
 import GridSampleCard from '../components/samples/GridSampleCard';
@@ -60,8 +63,11 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 const ROW_HEIGHT = 50;
+// 后台元数据分析在进度列表中的虚拟 key（不对应真实文件夹）
+const METADATA_PROGRESS_KEY = '__metadata__';
 
 const LibraryPage: React.FC = () => {
+  const listRowHeight = useSettingsStore(s => s.listRowHeight) || ROW_HEIGHT;
   const { t } = useTranslation();
   const {
     searchQuery,
@@ -229,6 +235,35 @@ const LibraryPage: React.FC = () => {
 
   const displaySamples = isPlaylistView ? playlistSamples : samples;
   const visibleSampleIds = useMemo(() => displaySamples.map((sample) => sample.id), [displaySamples]);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // View / filter / section change → visible rows lift in with a tight cascade.
+  // Uses data attributes so it works for the virtualized list, grid and waveform views.
+  const motionKey = `${activeSection}|${activeCategoryId ?? ''}|${activeFolderPath ?? ''}|${activeSmartFolderId ?? ''}|${isPlaylistView ? (activePlaylistId ?? '') : ''}|${viewMode}|${debouncedQuery}`;
+  const hasListData = displaySamples.length > 0;
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root || !motionEnabled()) return;
+    const ctx = gsap.context(() => {
+      const rows = root.querySelectorAll<HTMLElement>('[data-motion-row]');
+      if (rows.length > 0) {
+        gsap.fromTo(
+          rows,
+          { y: 16, opacity: 0, scale: 0.992 },
+          { y: 0, opacity: 1, scale: 1, duration: 0.42, stagger: 0.016, ease: MOTION_EASE.out, clearProps: 'transform,opacity', overwrite: 'auto' },
+        );
+      }
+      const heads = root.querySelectorAll<HTMLElement>('[data-motion-head]');
+      if (heads.length > 0) {
+        gsap.fromTo(
+          heads,
+          { y: 10, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.38, stagger: 0.05, ease: MOTION_EASE.out, clearProps: 'transform,opacity', overwrite: 'auto' },
+        );
+      }
+    }, root);
+    return () => ctx.revert();
+  }, [motionKey, hasListData, viewMode]);
 
   const handleNativeDragStart = useCallback((sampleId: number) => {
     ipcClient.startSampleDrag(getNativeDragSampleIds(sampleId, selectedIds, visibleSampleIds));
@@ -343,35 +378,64 @@ const LibraryPage: React.FC = () => {
         removeScanProgress(folderPath);
         queryClient.invalidateQueries({ queryKey: ['samples'] });
         queryClient.invalidateQueries({ queryKey: ['folderTree'] });
-        toast.success(t('library.scanComplete'));
       } else {
         setScanProgress(folderPath, progress);
       }
       // 如果所有扫描都完成了，设置 isScanning = false
       const remaining = useLibraryStore.getState().scanProgresses.size;
-      if (remaining === 0) {
-        setScanning(false);
-      } else {
-        setScanning(true);
-      }
+      setScanning(remaining > 0);
     });
+
+    // 后台分析（波形 / 特征 / BPM / 调性 / 语义向量）复用同一条进度条展示。
+    // 旧版本没有监听 metadata-job:*：扫描结束后按钮立刻恢复、没有分析进度，
+    // 且分析完成后列表不会刷新（新样本 duration=0、无标签，必须手动重载）。
+    const unsubMetaProgress = ipcClient.onMetadataJobProgress((progress) => {
+      if (!progress || typeof progress.total !== 'number' || progress.total <= 0) return;
+      setScanProgress(METADATA_PROGRESS_KEY, {
+        current: progress.current,
+        total: progress.total,
+        currentFile: progress.currentFile || '',
+        phase: progress.phase || 'classifying',
+        ffmpegMissing: progress.ffmpegMissing,
+      });
+      setScanning(true);
+    });
+
+    const unsubMetaComplete = ipcClient.onMetadataJobComplete(() => {
+      removeScanProgress(METADATA_PROGRESS_KEY);
+      queryClient.invalidateQueries({ queryKey: ['samples'] });
+      queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      setScanning(useLibraryStore.getState().scanProgresses.size > 0);
+    });
+
     const unsubChanged = ipcClient.onLibraryChanged(() => {
       queryClient.invalidateQueries({ queryKey: ['samples'] });
+      queryClient.invalidateQueries({ queryKey: ['folderTree'] });
     });
-    return () => { unsubProgress(); unsubChanged(); };
-  }, [setScanProgress, removeScanProgress, setScanning, queryClient, t]);
+    return () => {
+      unsubProgress();
+      unsubMetaProgress();
+      unsubMetaComplete();
+      unsubChanged();
+    };
+  }, [setScanProgress, removeScanProgress, setScanning, queryClient]);
 
   const handlePlay = useCallback((id: number) => {
-    const sample = samples?.find(s => s.id === id);
+    // 必须从 displaySamples 查找/建队列：播放列表视图里的样本不一定在当前
+    // 搜索结果（samples）中，旧实现会直接 return，导致播放列表里点播放无反应，
+    // 且“下一首”队列也会错成当前搜索结果。
+    const sample = displaySamples?.find(s => s.id === id);
     if (!sample) return;
-    if (samples) {
-      const queue = samples.map(s => ({ id: s.id, filePath: s.filePath, fileName: s.fileName }));
+    if (displaySamples && displaySamples.length > 0) {
+      const queue = displaySamples.map(s => ({ id: s.id, filePath: s.filePath, fileName: s.fileName }));
       const idx = queue.findIndex(q => q.id === id);
       usePlayerStore.getState().setQueue(queue, idx >= 0 ? idx : 0);
     }
     usePlayerStore.getState().play(id, sample.filePath, sample.fileName);
     ipcClient.addRecent(id).catch(() => {});
-  }, [samples]);
+  }, [displaySamples]);
 
   const favoriteLockRef = useRef<Set<number>>(new Set());
 
@@ -408,14 +472,14 @@ const LibraryPage: React.FC = () => {
   }, [lastClickedIndex, displaySamples, selectRange, toggleSelect, setLastClickedIndex]);
 
   const handleSeek = useCallback((id: number, time: number) => {
-    const sample = samples?.find(s => s.id === id);
+    const sample = displaySamples?.find(s => s.id === id);
     if (!sample) return;
     const playerState = usePlayerStore.getState();
     if (playerState.currentSampleId !== id) {
       playerState.play(id, sample.filePath, sample.fileName);
     }
     playerState.seek(time);
-  }, [samples]);
+  }, [displaySamples]);
 
   const handleAddFolder = async () => {
     try {
@@ -498,8 +562,11 @@ const LibraryPage: React.FC = () => {
     }, [t]),
   });
 
-  const handleBatchDelete = useCallback(async () => {
-    const ids = Array.from(selectedIds);
+  const handleBatchDelete = useCallback(async (idsOverride?: number[]) => {
+    // 总是从 store 读取最新选择：旧实现闭包捕获 selectedIds，
+    // 键盘删除时“先 toggleSelect 再 setTimeout 调本函数”拿到的是旧值（空），
+    // 导致确认框数量为 0 或直接不弹窗。
+    const ids = idsOverride ?? Array.from(useLibraryStore.getState().selectedIds);
     if (ids.length === 0) return;
 
     Modal.confirm({
@@ -526,32 +593,46 @@ const LibraryPage: React.FC = () => {
                   tags: result.data!.deletedTags,
                 });
                 queryClient.invalidateQueries({ queryKey: ['samples'] });
+                queryClient.invalidateQueries({ queryKey: ['folderTree'] });
               },
             });
             toast.success(t('library.batchDeleteSuccess', { count: ids.length }));
             clearSelection();
             queryClient.invalidateQueries({ queryKey: ['samples'] });
+            queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            queryClient.invalidateQueries({ queryKey: ['tags'] });
+          } else {
+            handleIpcError(new Error(result.error || 'Delete failed'));
           }
         } catch (err) {
           handleIpcError(err);
         }
       },
     });
-  }, [selectedIds, clearSelection, t]);
+  }, [t, clearSelection, queryClient]);
 
   // Keyboard navigation for sample list
   const handleListKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (!displaySamples || displaySamples.length === 0) return;
+    // 列表内已处理的按键不再冒泡到 window 的全局快捷键：
+    // 旧实现里 ArrowUp/Down 会被本地处理 + 全局 onNavigateUp/Down 各移动一次
+    // （按一下跳两行），Enter 会把同一采样播放两次。
+    const handled = (): void => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
 
     // Ctrl/Cmd+A: 全选
     if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
-      e.preventDefault();
+      handled();
       selectAll(displaySamples.map(s => s.id));
       return;
     }
 
     // Escape: 取消选择
     if (e.key === 'Escape') {
+      handled();
       if (isMultiSelectMode) {
         clearSelection();
       }
@@ -561,7 +642,7 @@ const LibraryPage: React.FC = () => {
 
     switch (e.key) {
       case 'ArrowDown':
-        e.preventDefault();
+        handled();
         setFocusedIndex(prev => {
           const next = Math.min(prev + 1, displaySamples.length - 1);
           listRef.current?.scrollToItem(next, 'auto');
@@ -569,7 +650,7 @@ const LibraryPage: React.FC = () => {
         });
         break;
       case 'ArrowUp':
-        e.preventDefault();
+        handled();
         setFocusedIndex(prev => {
           const next = Math.max(prev - 1, 0);
           listRef.current?.scrollToItem(next, 'auto');
@@ -577,7 +658,7 @@ const LibraryPage: React.FC = () => {
         });
         break;
       case 'Enter':
-        e.preventDefault();
+        handled();
         if (focusedIndex >= 0 && focusedIndex < displaySamples.length) {
           handlePlay(displaySamples[focusedIndex].id);
         }
@@ -585,18 +666,18 @@ const LibraryPage: React.FC = () => {
       case 'Delete':
       case 'Backspace':
         if (focusedIndex >= 0 && focusedIndex < displaySamples.length && !e.metaKey && !e.ctrlKey) {
-          // 如果已有多选，执行批量删除；否则先选中再删除
-          if (selectedIds.size > 0) {
+          handled();
+          // 如果已有多选，执行批量删除；否则删除当前焦点样本
+          const selected = useLibraryStore.getState().selectedIds;
+          if (selected.size > 0) {
             handleBatchDelete();
           } else {
-            toggleSelect(displaySamples[focusedIndex].id);
-            // 选中后立即触发删除
-            setTimeout(() => handleBatchDelete(), 50);
+            handleBatchDelete([displaySamples[focusedIndex].id]);
           }
         }
         break;
     }
-  }, [displaySamples, focusedIndex, handlePlay, toggleSelect, isMultiSelectMode, clearSelection, selectAll, selectedIds, handleBatchDelete]);
+  }, [displaySamples, focusedIndex, handlePlay, toggleSelect, isMultiSelectMode, clearSelection, selectAll, handleBatchDelete]);
 
   const handleSampleContextMenu = useCallback((e: React.MouseEvent, sample: Sample) => {
     const items: ContextMenuItem[] = [
@@ -615,10 +696,10 @@ const LibraryPage: React.FC = () => {
       { key: 'select', label: selectedIds.has(sample.id) ? t('contextMenu.deselect') : t('contextMenu.select'), icon: <SelectOutlined />, onClick: () => toggleSelect(sample.id) },
       { key: 'info', label: t('contextMenu.viewDetail'), icon: <InfoCircleOutlined />, onClick: () => { setDetailSample(sample); } },
       { key: 'divider3', label: '', divider: true, onClick: () => {} },
-      { key: 'delete', label: t('contextMenu.delete'), icon: <DeleteOutlined />, danger: true, onClick: () => {} },
+      { key: 'delete', label: t('contextMenu.delete'), icon: <DeleteOutlined />, danger: true, onClick: () => { handleBatchDelete([sample.id]); } },
     ];
     showMenu(e, items);
-  }, [handlePlay, handleFavorite, selectedIds, toggleSelect, showMenu]);
+  }, [handlePlay, handleFavorite, handleBatchDelete, selectedIds, toggleSelect, showMenu]);
 
   const handleBatchExport = useCallback(async () => {
     const ids = Array.from(selectedIds);
@@ -677,6 +758,7 @@ const LibraryPage: React.FC = () => {
     return (
       <div
         role="listitem"
+        data-motion-row
         aria-label={t('a11y.sampleItem') + ' ' + sample.fileName}
         style={{
           ...style,
@@ -706,13 +788,13 @@ const LibraryPage: React.FC = () => {
             ⋮⋮
           </div>
         )}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, height: '100%' }}>
           <SampleCard
             id={sample.id}
             name={sample.fileName}
             filePath={sample.filePath}
             waveformData={sample.waveformData}
-            category={sample.category?.name || 'unknown'}
+            category={getSampleCategoryName(sample.category, 'unknown')}
             bpm={sample.bpm}
             musicalKey={sample.key}
             bitDepth={sample.bitRate ? `${sample.bitRate}-bit` : undefined}
@@ -726,7 +808,7 @@ const LibraryPage: React.FC = () => {
             isMultiSelectMode={isMultiSelectMode}
             index={index}
             isCorrupted={sample.isCorrupted}
-            tagIds={sample.tags?.map((t: { id: number }) => t.id) || []}
+            tagIds={normalizeSampleTags(sample.tags).map((t) => t.id)}
             onPlay={handlePlay}
             onFavorite={handleFavorite}
             onSelect={handleSelect}
@@ -833,7 +915,7 @@ const LibraryPage: React.FC = () => {
             exit={{ opacity: 0 }}
           >
             <div className={s.dropOverlayContent}>
-              <span style={{ fontSize: 48 }}>🎵</span>
+              <span style={{ fontSize: 48, display: "inline-flex", color: "var(--text-tertiary)" }}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
               <span>{t('library.dropToImport')}</span>
             </div>
           </motion.div>
@@ -844,11 +926,11 @@ const LibraryPage: React.FC = () => {
       <div className={s.header}>
         <div className={s.headerRow}>
           <div>
-            <h1 className={s.title}>
+            <h1 className={s.title} data-motion-head>
               {isPlaylistView ? playlists.find(p => p.id === activePlaylistId)?.name || t('sidebar.playlists') : activeSection === 'favorites' ? t('sidebar.favorites') : activeSection === 'recent' ? t('sidebar.recent') : activeSection === 'midi' ? t('sidebar.midi') : activeSection === 'smartFolder' ? t('sidebar.smartFolders') : activeSection === 'folder' ? (activeFolderPath?.split(/[/\\]/).pop() || t('sidebar.files')) : t('sidebar.library')}
             </h1>
             {displaySamples && displaySamples.length > 0 && (
-              <p className={s.subtitle}>{t('library.sampleCount', { count: (totalSamples || displaySamples.length).toLocaleString() })}</p>
+              <p className={s.subtitle} data-motion-head>{t('library.sampleCount', { count: (isPlaylistView ? displaySamples.length : totalSamples).toLocaleString() })}</p>
             )}
           </div>
 
@@ -889,18 +971,22 @@ const LibraryPage: React.FC = () => {
             {Array.from(scanProgresses.values()).map((progress) => (
               <div key={progress.folderPath} className={s.scanProgressItem}>
                 <span className={s.scanProgressFolder} title={progress.folderPath}>
-                  {progress.folderPath === 'default' ? t('library.scanning') : progress.folderPath.split(/[/\\]/).pop() || progress.folderPath}
+                  {progress.folderPath === METADATA_PROGRESS_KEY
+                    ? t('library.analyzingLibrary')
+                    : progress.folderPath === 'default'
+                      ? t('library.scanning')
+                      : progress.folderPath.split(/[/\\]/).pop() || progress.folderPath}
                 </span>
                 <div className={s.scanProgressBar}>
                   <div
                     className={s.scanProgressFill}
-                    style={{ width: progress.total > 0 ? `${(progress.current / progress.total) * 100}%` : '0%' }}
+                    style={{ width: `${progress.total > 0 ? Math.min(100, Math.max(0, (progress.current / progress.total) * 100)) : 0}%` }}
                   />
                 </div>
                 <span className={s.scanProgressText}>
                   {progress.phase === 'scanning' && t('library.scanningFiles')}
-                  {progress.phase === 'parsing' && t('library.parsingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
-                  {progress.phase === 'classifying' && t('library.classifyingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
+                  {(progress.phase === 'parsing' || progress.phase === 'classifying') && t('library.classifyingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
+                  {progress.phase === 'embedding' && t('library.generatingEmbeddings', { current: progress.current, total: progress.total })}
                 </span>
               </div>
             ))}
@@ -1098,7 +1184,7 @@ const LibraryPage: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, overflow: 'hidden', padding: '0 28px 24px' }} tabIndex={0} onKeyDown={handleListKeyDown} className={s.contentArea}>
+      <div ref={contentRef} style={{ flex: 1, overflow: 'hidden', padding: '0 28px 24px' }} tabIndex={0} onKeyDown={handleListKeyDown} className={s.contentArea}>
         {isLoading ? (
           <SampleListSkeleton count={12} viewMode={viewMode} />
         ) : displaySamples && displaySamples.length > 0 ? (
@@ -1122,7 +1208,7 @@ const LibraryPage: React.FC = () => {
                 <div style={{ flex: 1 }} role="list" aria-label={t('a11y.sampleList')}>
                   <AutoSizer disableWidth>
                     {({ height }) => (
-                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={ROW_HEIGHT} width="100%" overscanCount={10} style={{ outline: 'none' }}>
+                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} style={{ outline: 'none' }}>
                         {Row}
                       </List>
                     )}
@@ -1145,7 +1231,7 @@ const LibraryPage: React.FC = () => {
                     if (idx >= displaySamples.length) return <div style={style} />;
                     const sample = displaySamples[idx];
                     return (
-                      <div style={{ ...style, padding: '0 6px 12px' }}>
+                      <div style={{ ...style, padding: '0 6px 12px' }} data-motion-row>
                         <GridSampleCard sample={sample} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={idx} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
                       </div>
                     );
@@ -1164,11 +1250,11 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'waveform' && (
               <AutoSizer disableWidth>
                 {({ height }) => (
-                  <List height={height} itemCount={displaySamples.length} itemSize={64} width="100%" overscanCount={15} style={{ outline: 'none' }}>
+                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} style={{ outline: 'none' }}>
                     {({ index, style }) => {
                       const sample = displaySamples[index];
                       return (
-                        <div style={style}>
+                        <div style={style} data-motion-row>
                           <WaveformSampleRow sample={sample} currentTime={currentSampleId === sample.id ? currentTime : 0} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={index} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onSeek={handleSeek} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
                         </div>
                       );
@@ -1282,7 +1368,7 @@ const LibraryPage: React.FC = () => {
               </Button>
 
               {/* 删除 */}
-              <Button size="small" danger icon={<DeleteOutlined />} onClick={handleBatchDelete}>{t('library.delete')}</Button>
+              <Button size="small" danger icon={<DeleteOutlined />} onClick={() => { handleBatchDelete(); }}>{t('library.delete')}</Button>
 
               <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
               <Button size="small" type="text" onClick={clearSelection}>{t('library.batch.deselect')}</Button>

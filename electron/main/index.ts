@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, nativeImage, Tray, Menu, ipcMain, protocol,
 // 必须在 app ready 之前注册自定义协议，否则渲染进程无法识别
 protocol.registerSchemesAsPrivileged([
   { scheme: 'local-audio', privileges: { secure: true, standard: true, supportFetchAPI: true } },
-  { scheme: 'online-preview', privileges: { secure: true, standard: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: 'online-preview', privileges: { secure: true, standard: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ])
 import path from 'node:path'
 import fs from 'node:fs'
@@ -296,6 +296,10 @@ function createWindow() {
     title: "Jima's SamplerHub",
     webPreferences: {
       preload: path.join(__dirname, 'index.mjs'),
+      // 与工具窗口/新窗口保持一致，显式声明安全边界而不是依赖默认值。
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
     },
   })
 
@@ -472,6 +476,28 @@ function createTray() {
   })
 }
 
+// local-audio 协议白名单根目录缓存（TTL 5s）
+let allowedAudioRootsCache: { roots: string[]; expiresAt: number } | null = null
+async function getAllowedAudioRoots(): Promise<string[]> {
+  const now = Date.now()
+  if (allowedAudioRootsCache && allowedAudioRootsCache.expiresAt > now) {
+    return allowedAudioRootsCache.roots
+  }
+  const { getDatabase } = await import('./services/database')
+  const db = getDatabase()
+  const { watchedFolders } = await import('../../drizzle/schema')
+  const folders = db.select().from(watchedFolders).all() as Array<{ path: string }>
+  const roots = (await Promise.all(folders.map(async (folder) => {
+    try {
+      return await fs.promises.realpath(folder.path)
+    } catch {
+      return null
+    }
+  }))).filter((root): root is string => root !== null)
+  allowedAudioRootsCache = { roots, expiresAt: Date.now() + 5000 }
+  return roots
+}
+
 app.on('window-all-closed', () => {
   // 不退出应用，保持托盘运行
   // macOS 上默认行为是保持应用活跃
@@ -533,25 +559,17 @@ app.whenReady().then(async () => {
         return new Response('Not found', { status: 404 })
       }
 
-      // 从数据库读取用户配置的监控文件夹作为白名单
-      const { getDatabase } = await import('./services/database')
-      const db = getDatabase()
-      const { watchedFolders } = await import('../../drizzle/schema')
-      const folders = db.select().from(watchedFolders).all()
-      const allowedChecks = await Promise.all(folders.map(async (folder: { path: string }) => {
-        try {
-          const realRoot = await fs.promises.realpath(folder.path)
-          const relative = path.relative(realRoot, realRequestedPath)
-          return relative === '' || (
-            relative !== '..' &&
-            !relative.startsWith(`..${path.sep}`) &&
-            !path.isAbsolute(relative)
-          )
-        } catch {
-          return false
-        }
-      }))
-      const isAllowed = allowedChecks.some(Boolean)
+      // 白名单目录：每个音频请求都查一次 DB + 对所有监控目录做 realpath 太贵
+      // （播放器拖动进度条时会产生大量 Range 请求），缓存 5 秒。
+      const realRoots = await getAllowedAudioRoots()
+      const isAllowed = realRoots.some((realRoot) => {
+        const relative = path.relative(realRoot, realRequestedPath)
+        return relative === '' || (
+          relative !== '..' &&
+          !relative.startsWith(`..${path.sep}`) &&
+          !path.isAbsolute(relative)
+        )
+      })
 
       if (!isAllowed) {
         console.warn('[local-audio] Access denied, not in whitelist:', requestedPath)
@@ -627,6 +645,13 @@ app.whenReady().then(async () => {
             log.info('[PythonSetup] Python environment ready')
           } else {
             log.warn('[PythonSetup] Python setup failed:', result.error)
+          }
+
+          // 依赖未安装时不要拉起 sidecar：过去会在每次启动都启动一个必然
+          // 崩溃的 Python 进程（日志里反复出现 Traceback）。
+          if (!result.dependenciesInstalled) {
+            log.info('[Sidecar] Skipped: Python dependencies are not installed')
+            return
           }
 
           // Python 环境准备好后，启动 sidecar

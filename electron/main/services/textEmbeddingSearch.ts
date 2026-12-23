@@ -16,7 +16,9 @@
  * 3. 搜索：const results = await textEmbeddingSearcher.search("氛围感铺底", topK=20)
  */
 
-import { pipeline, type PipelineType } from '@huggingface/transformers';
+import fs from 'node:fs';
+import { env, pipeline, type PipelineType } from '@huggingface/transformers';
+import { getEmbeddingCacheDir, markEmbeddingModelReady } from './embeddingModel';
 import { getDatabase, getSqlite } from './database';
 import { samples, categories } from '../../../drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
@@ -61,16 +63,23 @@ class TextEmbeddingSearcherImpl {
 
     this.isInitializing = true;
     try {
+      // 模型缓存固定到 userData/models，便于判断“模型是否已下载”，
+      // 避免每次导入都在后台静默下载 ~50MB 模型。
+      const cacheDir = getEmbeddingCacheDir();
+      try { fs.mkdirSync(cacheDir, { recursive: true }); } catch { /* ignore */ }
+      env.cacheDir = cacheDir;
+      env.allowLocalModels = true;
+
       // 使用 feature-extraction pipeline
       this.generator = await pipeline(
         'feature-extraction',
         'Xenova/all-MiniLM-L6-v2',
         {
-          // 模型缓存到用户数据目录
           // quantized: true 使用量化版本，更小更快
         }
       );
       this.isInitialized = true;
+      markEmbeddingModelReady();
       console.log('[TextEmbedding] 模型加载完成');
     } catch (err) {
       console.error('[TextEmbedding] 模型加载失败:', err);
@@ -173,12 +182,19 @@ class TextEmbeddingSearcherImpl {
     const queryVec = await this.embed(query);
 
     // 2. 从数据库读取所有有 embedding 的采样
+    // 分类筛选与主搜索保持一致：包含子分类 + 多标签关联表。
     let rows: Array<{ id: number; text_embedding: Buffer | null }>;
 
     if (categoryFilter !== undefined) {
+      const categoryId = Math.trunc(Number(categoryFilter));
+      if (!Number.isFinite(categoryId)) return [];
       rows = sqlite.prepare(
-        'SELECT id, text_embedding FROM samples WHERE text_embedding IS NOT NULL AND category_id = ?'
-      ).all(categoryFilter) as typeof rows;
+        `SELECT id, text_embedding FROM samples
+         WHERE text_embedding IS NOT NULL AND (
+           category_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?)
+           OR id IN (SELECT sample_id FROM sample_categories WHERE category_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?))
+         )`
+      ).all(categoryId, categoryId, categoryId, categoryId) as typeof rows;
     } else {
       rows = sqlite.prepare(
         'SELECT id, text_embedding FROM samples WHERE text_embedding IS NOT NULL'
@@ -188,12 +204,18 @@ class TextEmbeddingSearcherImpl {
     if (rows.length === 0) return [];
 
     // 3. 计算余弦相似度（暴力搜索，万级以下够快）
+    // 直接在 Float32Array 上点积，避免旧实现每行 Array.from(vec) 分配 384 元素数组。
+    const queryVector = queryVec instanceof Float32Array ? queryVec : Float32Array.from(queryVec);
     const scored: Array<{ sampleId: number; score: number }> = [];
     for (const row of rows) {
       if (!row.text_embedding) continue;
-      const vec = new Float32Array(row.text_embedding.buffer, row.text_embedding.byteOffset, row.text_embedding.byteLength / 4);
-      const score = this.cosineSimilarity(queryVec, Array.from(vec));
-      scored.push({ sampleId: row.id, score });
+      const bytes = row.text_embedding.byteLength - (row.text_embedding.byteLength % 4);
+      if (bytes <= 0) continue;
+      const vec = new Float32Array(row.text_embedding.buffer, row.text_embedding.byteOffset, bytes / 4);
+      const len = Math.min(queryVector.length, vec.length);
+      let dot = 0;
+      for (let i = 0; i < len; i++) dot += queryVector[i] * vec[i];
+      scored.push({ sampleId: row.id, score: dot });
     }
 
     // 4. 排序并返回 top-K
@@ -231,14 +253,19 @@ class TextEmbeddingSearcherImpl {
       const texts = batch.map(r => buildEmbeddingText(r.file_name, r.tags, r.category_name));
       const embeddings = await this.embedBatch(texts);
 
-      // 写入数据库
+      // 写入数据库（出错回滚，避免留下未提交事务）
       const stmt = sqlite.prepare('UPDATE samples SET text_embedding = ? WHERE id = ?');
       sqlite.exec('BEGIN TRANSACTION');
-      for (let j = 0; j < batch.length; j++) {
-        const buf = Buffer.from(new Float32Array(embeddings[j]).buffer);
-        stmt.run(buf, batch[j].id);
+      try {
+        for (let j = 0; j < batch.length; j++) {
+          const buf = Buffer.from(new Float32Array(embeddings[j]).buffer);
+          stmt.run(buf, batch[j].id);
+        }
+        sqlite.exec('COMMIT');
+      } catch (err) {
+        try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
+        throw err;
       }
-      sqlite.exec('COMMIT');
 
       processed += batch.length;
       onProgress?.(processed, rows.length);

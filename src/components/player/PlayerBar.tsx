@@ -7,14 +7,17 @@ import {
   SoundOutlined,
   RetweetOutlined,
   ExportOutlined,
+  DragOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { handleIpcError } from '../../utils/ipcError';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { ipcClient } from '../../services/ipcClient';
+import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../utils/onlineDrag';
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
 import s from '../../styles/components/player-bar.module.css';
+import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
 // 使用 Web Audio API 解码音频获取真实波形
 async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
@@ -68,8 +71,11 @@ const PlayerBar: React.FC = () => {
   const [loopMenuOpen, setLoopMenuOpen] = useState(false);
   const loopMenuRef = useRef<HTMLDivElement>(null);
   const {
+    currentSampleId,
     currentSampleName,
     currentSamplePath,
+    currentOnlineKey,
+    currentOnlineSource,
     isPlaying,
     duration,
     currentTime,
@@ -97,6 +103,40 @@ const PlayerBar: React.FC = () => {
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverX, setHoverX] = useState<number>(0);
+  const playerBarRef = useRef<HTMLDivElement>(null);
+  const eqRef = useRef<HTMLDivElement>(null);
+  const playBtnRef = useRef<HTMLButtonElement>(null);
+
+  // Bar rises in when it mounts; equalizer bars dance only while playing
+  useEffect(() => {
+    if (!playerBarRef.current || !motionEnabled()) return;
+    const tween = gsap.fromTo(playerBarRef.current, { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.46, ease: MOTION_EASE.out, clearProps: 'transform,opacity' });
+    return () => { tween.kill(); };
+  }, []);
+
+  useEffect(() => {
+    const eq = eqRef.current;
+    if (!eq) return;
+    const bars = Array.from(eq.querySelectorAll<HTMLElement>('[data-player-eq-bar]'));
+    if (!isPlaying || !motionEnabled()) {
+      gsap.killTweensOf(bars);
+      gsap.set(bars, { scaleY: 0.32 });
+      return;
+    }
+    const tweens = bars.map((bar, i) => gsap.to(bar, {
+      scaleY: gsap.utils.random(0.4, 1, true),
+      duration: gsap.utils.random(0.3, 0.55, true),
+      repeat: -1,
+      yoyo: true,
+      repeatRefresh: true,
+      ease: 'sine.inOut',
+      delay: i * 0.08,
+    }));
+    return () => {
+      tweens.forEach(tw => tw.kill());
+      gsap.set(bars, { scaleY: 0.32, clearProps: 'transform' });
+    };
+  }, [isPlaying]);
 
   // 点击外部关闭循环下拉菜单
   useEffect(() => {
@@ -125,10 +165,23 @@ const PlayerBar: React.FC = () => {
       return;
     }
 
+    waveformDataRef.current = null;
+    setWaveformLoaded(false);
     let cancelled = false;
 
     const loadWaveform = async () => {
       try {
+        if (currentSamplePath.startsWith('online-preview://')) {
+          const realWaveform = await decodeWithWebAudio(currentSamplePath);
+          if (!cancelled && realWaveform) {
+            setCachedWaveformByPath(currentSamplePath, realWaveform);
+            waveformDataRef.current = realWaveform;
+            setWaveformLoaded(true);
+          } else if (!cancelled) {
+            setWaveformLoaded(false);
+          }
+          return;
+        }
         const data = await ipcClient.getWaveform(currentSamplePath);
         if (cancelled) return;
 
@@ -233,16 +286,45 @@ const PlayerBar: React.FC = () => {
     setHoverTime(null);
   }, []);
 
+  const handleTrackDragStart = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (currentOnlineKey) {
+      const token = getOnlineDragToken(currentOnlineKey);
+      if (token) {
+        ipcClient.startPreparedDrag(token);
+        return;
+      }
+      const meta = getOnlineDragMeta(currentOnlineKey);
+      if (meta) void prepareOnlineDrag(meta);
+      toast.info(t('player.dragPreparing', '正在准备可拖入 DAW 的本地音频文件，请 1 秒后再次拖动'));
+      return;
+    }
+    if (currentSampleId) ipcClient.startSampleDrag([currentSampleId]);
+  }, [currentOnlineKey, currentSampleId, t]);
+
   return (
-    <div className={s.playerBar} role="region" aria-label={t('player.play')}>
+    <div className={s.playerBar} role="region" aria-label={t('player.play')} ref={playerBarRef}>
       {/* Left: Transport Controls */}
       <div className={s.transport}>
-        <button onClick={playPrev} className={`${s.controlBtn} ${s.controlSmall}`} aria-label={t('player.prev')}>
+        <button
+          onClick={playPrev}
+          disabled={!!currentOnlineKey}
+          title={currentOnlineKey ? t('player.onlineNoQueue', '在线采样播放中，队列切换仅适用于本地库') : undefined}
+          className={`${s.controlBtn} ${s.controlSmall}`}
+          aria-label={t('player.prev')}
+        >
           <StepBackwardOutlined />
         </button>
 
         <button
-          onClick={() => isPlaying ? pause() : resume()}
+          ref={playBtnRef}
+          onClick={() => {
+            if (motionEnabled() && playBtnRef.current) {
+              gsap.fromTo(playBtnRef.current, { scale: 0.8 }, { scale: 1, duration: 0.36, ease: 'back.out(2.2)', clearProps: 'transform' });
+            }
+            isPlaying ? pause() : resume();
+          }}
           className={s.playBtn}
           aria-label={isPlaying ? t('player.pause') : t('player.play')}
           aria-pressed={isPlaying}
@@ -250,7 +332,13 @@ const PlayerBar: React.FC = () => {
           {isPlaying ? <PauseOutlined /> : <CaretRightOutlined style={{ marginLeft: 2 }} />}
         </button>
 
-        <button onClick={playNext} className={`${s.controlBtn} ${s.controlSmall}`} aria-label={t('player.next')}>
+        <button
+          onClick={playNext}
+          disabled={!!currentOnlineKey}
+          title={currentOnlineKey ? t('player.onlineNoQueue', '在线采样播放中，队列切换仅适用于本地库') : undefined}
+          className={`${s.controlBtn} ${s.controlSmall}`}
+          aria-label={t('player.next')}
+        >
           <StepForwardOutlined />
         </button>
       </div>
@@ -258,7 +346,34 @@ const PlayerBar: React.FC = () => {
       {/* Center: Waveform + Time */}
       <div className={s.waveformArea}>
         {currentSampleName && (
-          <div className={s.sampleName}>{currentSampleName}</div>
+          <div className={s.sampleNameRow} data-player-track-name={currentOnlineKey ? 'online' : 'local'}>
+            <div className={s.equalizer} ref={eqRef} aria-hidden="true">
+              {[0, 1, 2, 3, 4].map(i => (
+                <span key={i} data-player-eq-bar className={s.eqBar} />
+              ))}
+            </div>
+            {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
+            <div
+              className={s.sampleName}
+              data-player-song-name
+              draggable={!!(currentSampleId || currentOnlineKey)}
+              onDragStart={handleTrackDragStart}
+              title={t('player.dragNameToDaw', '按住拖到 DAW 直接使用')}
+            >
+              {currentSampleName}
+            </div>
+            {(currentSampleId || currentOnlineKey) && (
+              <span
+                draggable
+                className={s.dragToDawBtn}
+                onDragStart={handleTrackDragStart}
+                title={t('player.dragToDaw', '按住拖动到 DAW')}
+                data-player-drag-handle
+              >
+                <DragOutlined />
+              </span>
+            )}
+          </div>
         )}
         <div className={s.waveformContainer}>
           <canvas

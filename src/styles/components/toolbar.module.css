@@ -146,3 +146,22 @@
   background: color-mix(in srgb, var(--brand-primary) 18%, transparent);
   color: var(--brand-primary);
 }
+
+
+/* Live equalizer next to now-playing name (bars animated by GSAP) */
+.equalizer {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.eqBar {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fa4c8c, #ff8a4c);
+  transform-origin: center bottom;
+  transform: scaleY(0.4);
+  will-change: transform;
+}

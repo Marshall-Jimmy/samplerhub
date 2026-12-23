@@ -10,6 +10,7 @@
  */
 
 import { net, protocol } from 'electron';
+import { createHash } from 'node:crypto';
 
 // ===== 类型定义 =====
 
@@ -20,7 +21,7 @@ export interface OnlineSample {
   duration: number;
   previewUrl: string;
   downloadUrl?: string;
-  source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+  source: 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay' | 'splice';
   license?: string;
   description?: string;
   /** 额外元数据：上传者、播放次数等 */
@@ -33,6 +34,8 @@ export interface SearchResult {
   page: number;
   pageSize: number;
   hasMore: boolean;
+  /** Tag aggregation from Splice GraphQL (tag_summary) for chip filtering */
+  tagSummary?: Array<{ label: string; uuid: string; count: number }>;
 }
 
 // ===== HTTP 请求工具 =====
@@ -45,8 +48,8 @@ async function fetchJSON(url: string, headers?: Record<string, string>): Promise
   return response.json();
 }
 
-async function fetchBuffer(url: string, headers?: Record<string, string>): Promise<Buffer> {
-  const response = await net.fetch(url, { headers });
+async function fetchBuffer(url: string, headers?: Record<string, string>, timeoutMs = 30000): Promise<Buffer> {
+  const response = await net.fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   }
@@ -66,7 +69,7 @@ async function fetchText(url: string, headers?: Record<string, string>): Promise
 // 缓存已下载的预览音频 Buffer，供 online-preview:// 协议使用
 const previewCache = new Map<string, { buffer: Buffer; contentType: string; timestamp: number }>();
 const PREVIEW_CACHE_TTL = 5 * 60 * 1000; // 5 分钟过期
-const PREVIEW_CACHE_MAX = 50; // 最多缓存 50 个
+const PREVIEW_CACHE_MAX = 80; // 最多缓存 80 个
 
 function cleanPreviewCache() {
   const now = Date.now();
@@ -87,46 +90,48 @@ function cleanPreviewCache() {
 
 /**
  * 预下载音频到缓存，返回可用于 online-preview:// 协议的 URL
- * URL 格式: online-preview:///<cacheKey>
+ * URL 格式: online-preview://cache/<hexToken>（纯十六进制 token，避免路径分隔符被 URL 规范化改写）
  */
 export async function cachePreviewAudio(url: string): Promise<string> {
   cleanPreviewCache();
 
-  // 生成缓存 key（URL 的简单 hash）
-  let cacheKey: string;
-  try {
-    // 使用 URL 的路径部分作为 key
-    const u = new URL(url);
-    cacheKey = u.hostname + u.pathname;
-  } catch {
-    cacheKey = url.replace(/[^a-zA-Z0-9]/g, '_');
-  }
+  const cacheKey = createHash('sha256').update(url).digest('hex').slice(0, 32);
 
   // 如果已缓存且未过期，直接返回
   const cached = previewCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < PREVIEW_CACHE_TTL) {
-    return `online-preview:///${cacheKey}`;
+    return `online-preview://cache/${cacheKey}`;
   }
 
-  // 下载音频（需要 Referer header，否则 Pixabay CDN 会拒绝）
+  // Referer 按目标域名生成（避免把 Pixabay Referer 带给 Splice 等其他渠道）
+  let referer = `${PIXABAY_BASE}/`;
+  try { referer = `${new URL(url).origin}/`; } catch { /* keep default */ }
   const audioHeaders: Record<string, string> = {
-    'Referer': `${PIXABAY_BASE}/`,
+    'Referer': referer,
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
     'Accept': 'audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,*/*;q=0.8',
   };
 
-  console.log('[cachePreviewAudio] Downloading:', url);
-  const buffer = await fetchBuffer(url, audioHeaders);
-  console.log('[cachePreviewAudio] Downloaded, size:', buffer.length, 'bytes');
+  const buffer = await fetchBuffer(url, audioHeaders, 30000);
 
   // 检测 content type
   let contentType = 'audio/mpeg';
-  if (url.includes('.wav')) contentType = 'audio/wav';
-  else if (url.includes('.ogg')) contentType = 'audio/ogg';
-  else if (url.includes('.flac')) contentType = 'audio/flac';
+  if (!url.includes('/api/audio/')) {
+    if (/\.wav($|\?)/i.test(url)) contentType = 'audio/wav';
+    else if (/\.ogg($|\?)/i.test(url)) contentType = 'audio/ogg';
+    else if (/\.flac($|\?)/i.test(url)) contentType = 'audio/flac';
+  }
 
   previewCache.set(cacheKey, { buffer, contentType, timestamp: Date.now() });
-  return `online-preview:///${cacheKey}`;
+  return `online-preview://cache/${cacheKey}`;
+}
+
+/** Store an already-downloaded/decoded audio buffer into the online-preview cache. */
+export function storePreviewInCache(cacheKey: string, buffer: Buffer, contentType: string): string {
+  cleanPreviewCache();
+  const safeKey = cacheKey.replace(/[^a-zA-Z0-9_-]/g, '');
+  previewCache.set(safeKey, { buffer, contentType, timestamp: Date.now() });
+  return `online-preview://cache/${safeKey}`;
 }
 
 /**
@@ -148,21 +153,50 @@ export function getCachedPreview(cacheKey: string): { buffer: Buffer; contentTyp
  */
 export function registerOnlinePreviewProtocol() {
   protocol.handle('online-preview', (request) => {
-    const rawUrl = request.url;
-    const cacheKey = decodeURIComponent(rawUrl.slice('online-preview:///'.length));
+    // 解析 token：新格式 online-preview://cache/<token>，兼容旧格式 online-preview:///<key>
+    const parsed = new URL(request.url);
+    const segments = (parsed.hostname ? `${parsed.hostname}${parsed.pathname}` : parsed.pathname).split('/').filter(Boolean);
+    const cacheKey = decodeURIComponent(segments[segments.length - 1] || '');
     const cached = getCachedPreview(cacheKey);
 
+    const baseHeaders: Record<string, string> = {
+      'Content-Type': cached?.contentType || 'audio/mpeg',
+      'Cache-Control': 'public, max-age=300',
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
+    };
+
     if (!cached) {
-      return new Response('Not found', { status: 404 });
+      return new Response('Not found', { status: 404, headers: baseHeaders });
+    }
+
+    const total = cached.buffer.length;
+    const rangeHeader = request.headers.get('Range');
+    if (rangeHeader) {
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+      if (match) {
+        let start = match[1] ? parseInt(match[1], 10) : 0;
+        let end = match[2] ? parseInt(match[2], 10) : total - 1;
+        if (!match[1] && match[2]) { start = Math.max(0, total - parseInt(match[2], 10)); end = total - 1; }
+        end = Math.min(end, total - 1);
+        if (start >= 0 && start <= end && total > 0) {
+          const slice = new Uint8Array(cached.buffer.subarray(start, end + 1));
+          return new Response(slice, {
+            status: 206,
+            headers: {
+              ...baseHeaders,
+              'Content-Range': `bytes ${start}-${end}/${total}`,
+              'Content-Length': String(slice.byteLength),
+            },
+          });
+        }
+        return new Response(null, { status: 416, headers: { ...baseHeaders, 'Content-Range': `bytes */${total}` } });
+      }
     }
 
     return new Response(new Uint8Array(cached.buffer), {
-      headers: {
-        'Content-Type': cached.contentType,
-        'Content-Length': String(cached.buffer.length),
-        'Cache-Control': 'public, max-age=300',
-        'Accept-Ranges': 'bytes',
-      },
+      status: 200,
+      headers: { ...baseHeaders, 'Content-Length': String(total) },
     });
   });
 }
@@ -542,14 +576,199 @@ export async function downloadOnlineSample(
     fullUrl = `${PIXABAY_BASE}${url}`;
   }
 
+  let referer = `${PIXABAY_BASE}/`;
+  try { referer = `${new URL(fullUrl).origin}/`; } catch { /* keep default */ }
   const downloadHeaders: Record<string, string> = {
     ...headers,
-    'Referer': `${PIXABAY_BASE}/`,
+    'Referer': referer,
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
   };
 
-  const buffer = await fetchBuffer(fullUrl, downloadHeaders);
+  const buffer = await fetchBuffer(fullUrl, downloadHeaders, 90000);
   const fs = await import('node:fs');
   fs.writeFileSync(targetPath, buffer);
   return targetPath;
+}
+
+
+// ===== Splice 在线渠道（第三方代理：splice.mahui.site） =====
+// 接口来自本地 ServerHub 上的 splice-web 服务：
+//   POST /api/search          { q, page, limit, sort, type, tag, key, min_bpm, max_bpm }
+//   GET  /api/audio/<id>      去扰后的 128kbps 预览 MP3
+//   GET  /api/download/<id>   同上，带 attachment 文件名
+//   GET  /api/waveform/<id>   JSON 数组（≤2000 点）
+//   GET  /api/cover/<token>   封面图
+
+const DEFAULT_SPLICE_BASE = 'https://splice.mahui.site';
+const spliceSearchResultCache = new Map<string, { result: SearchResult; ts: number }>();
+const SPLICE_SEARCH_CACHE_TTL = 60 * 1000;
+const SPLICE_SEARCH_CACHE_MAX = 120;
+
+/** Base URL of the Splice proxy (override with SAMPLERHUB_SPLICE_BASE). */
+export function getSpliceBaseUrl(): string {
+  return (process.env.SAMPLERHUB_SPLICE_BASE || DEFAULT_SPLICE_BASE).replace(/\/+$/, '');
+}
+
+/** True when the URL points at the configured Splice proxy origin. */
+export function isSpliceApiUrl(url: string): boolean {
+  try {
+    return new URL(url).origin === new URL(getSpliceBaseUrl()).origin;
+  } catch {
+    return false;
+  }
+}
+
+export interface SpliceSearchOptions {
+  page?: number;
+  pageSize?: number;
+  /** relevance | popularity | random (unsupported values are coerced to relevance) */
+  sort?: string;
+  /** loop | oneshot */
+  type?: '' | 'loop' | 'oneshot';
+  tag?: string;
+  key?: string;
+  minBpm?: number;
+  maxBpm?: number;
+}
+
+export async function searchSplice(query: string, options: SpliceSearchOptions = {}): Promise<SearchResult> {
+  const base = getSpliceBaseUrl();
+  const page = Math.max(1, Math.trunc(Number(options.page) || 1));
+  const limit = Math.max(10, Math.min(50, Math.trunc(Number(options.pageSize) || 30)));
+
+  const body: Record<string, unknown> = { q: (query || '').trim(), page, limit };
+  // 上游仅支持 relevance / popularity / random（其余值会被静默回退，空查询回退 popularity 易 30s 超时）
+  const safeSort = options.sort === 'popularity' || options.sort === 'random' ? options.sort : 'relevance';
+  body.sort = safeSort;
+  if (options.type) body.type = options.type;
+  if (options.tag) body.tag = options.tag;
+  if (options.key) body.key = options.key;
+  if (Number.isFinite(options.minBpm)) body.min_bpm = Math.trunc(options.minBpm as number);
+  if (Number.isFinite(options.maxBpm)) body.max_bpm = Math.trunc(options.maxBpm as number);
+
+  // 上游有反代 + GraphQL 全局串行锁：偶发 30s 后返回 HTML 504 页面，随后释放锁即恢复。
+  // 客户端超时放宽到 40s，并对超时 / 502 / 503 / 504 / 非 JSON 响应最多静默重试 2 次。
+  const cacheKey = `${page}|${limit}|${JSON.stringify(body)}`;
+  const cachedSearch = spliceSearchResultCache.get(cacheKey);
+  if (cachedSearch && Date.now() - cachedSearch.ts < SPLICE_SEARCH_CACHE_TTL) {
+    return cachedSearch.result;
+  }
+
+  let data: any = null;
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise(r => setTimeout(r, 800 * attempt));
+    let response: Response;
+    try {
+      response = await net.fetch(`${base}/api/search`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(40000),
+      });
+    } catch (err) {
+      const isTimeout = (err as Error).name === 'TimeoutError' || (err as Error).name === 'AbortError';
+      lastError = new Error(`无法连接 Splice 渠道服务（${base}）：${isTimeout ? '请求超时' : (err as Error).message}`);
+      continue;
+    }
+
+    try { data = await response.json(); } catch { data = null; }
+    if (response.ok && data && !data.error && Array.isArray(data.items)) { lastError = null; break; }
+
+    const nonJsonOrGateway = response.status === 502 || response.status === 503 || response.status === 504 || (!data && response.status >= 500);
+    lastError = new Error((data && data.message) || (nonJsonOrGateway ? '上游检索暂时繁忙，正在自动重试' : `Splice 渠道请求失败 (HTTP ${response.status})`));
+    if (!nonJsonOrGateway) break;
+  }
+  if (lastError) throw lastError;
+
+  const items: any[] = Array.isArray(data.items) ? data.items : [];
+  const samples: OnlineSample[] = [];
+  for (const item of items) {
+    const rawId = String(item?.id || '').trim();
+    if (!/^[a-zA-Z0-9:_-]{6,128}$/.test(rawId)) continue;
+    const title = String(item.title || 'Untitled');
+    const cover = item.cover ? `${base}${item.cover}` : '';
+    const pack = String(item.pack || '');
+    const bpm = item.bpm != null ? String(item.bpm) : '';
+    const key = item.key ? String(item.key) : '';
+    const category = item.category ? String(item.category) : '';
+    const previewAvailable = Boolean(item.preview);
+    const tags = Array.isArray(item.tags)
+      ? item.tags.map((t: any) => String(t?.label || '').trim()).filter(Boolean)
+      : [];
+    samples.push({
+      id: `sp-${rawId}`,
+      name: title,
+      tags,
+      duration: typeof item.duration === 'number' ? item.duration / 1000 : 0,
+      previewUrl: previewAvailable ? `${base}/api/audio/${rawId}` : '',
+      downloadUrl: previewAvailable ? `${base}/api/download/${rawId}` : undefined,
+      source: 'splice',
+      license: '128 kbps preview · 仅限个人试听/评估',
+      description: [pack, item.provider].filter(Boolean).join(' · '),
+      extras: {
+        pack,
+        provider: String(item.provider || ''),
+        bpm,
+        key,
+        category,
+        cover,
+        thumbnailUrl: cover,
+        waveformUrl: item.waveform ? `${base}/api/waveform/${rawId}` : '',
+        filename: title,
+        rawId,
+      },
+    });
+  }
+
+  const total = Number(data.records) || samples.length;
+  const currentPage = Number(data.page) || page;
+  const totalPages = Number(data.totalPages) || 0;
+  const result: SearchResult = {
+    samples,
+    total,
+    page: currentPage,
+    pageSize: limit,
+    hasMore: samples.length > 0 && currentPage < totalPages,
+  };
+  spliceSearchResultCache.set(cacheKey, { result, ts: Date.now() });
+  if (spliceSearchResultCache.size > SPLICE_SEARCH_CACHE_MAX) {
+    const oldest = spliceSearchResultCache.keys().next().value as string | undefined;
+    if (oldest !== undefined) spliceSearchResultCache.delete(oldest);
+  }
+  return result;
+}
+
+// 波形数据 LRU 缓存（每个约 2000 个数字）
+const spliceWaveformCache = new Map<string, number[]>();
+const SPLICE_WAVEFORM_CACHE_MAX = 400;
+
+export async function fetchSpliceWaveform(url: string): Promise<number[]> {
+  if (!isSpliceApiUrl(url)) throw new Error('Invalid waveform URL');
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new Error('Invalid waveform URL'); }
+  if (!/^\/api\/waveform\/[A-Za-z0-9:_-]{6,128}$/.test(parsed.pathname)) {
+    throw new Error('Invalid waveform path');
+  }
+  const cached = spliceWaveformCache.get(url);
+  if (cached) {
+    // refresh LRU position
+    spliceWaveformCache.delete(url);
+    spliceWaveformCache.set(url, cached);
+    return cached;
+  }
+  const response = await net.fetch(url, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Waveform HTTP ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error('Malformed waveform data');
+  const values: number[] = data.slice(0, 2000).map((v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+  });
+  spliceWaveformCache.set(url, values);
+  if (spliceWaveformCache.size > SPLICE_WAVEFORM_CACHE_MAX) {
+    const oldest = spliceWaveformCache.keys().next().value as string | undefined;
+    if (oldest !== undefined) spliceWaveformCache.delete(oldest);
+  }
+  return values;
 }

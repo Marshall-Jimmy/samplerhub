@@ -1,3 +1,4 @@
+import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
@@ -45,7 +46,7 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const catName = (sample.category?.name || 'uncategorized').toLowerCase();
+  const catName = getSampleCategoryName(sample.category, 'uncategorized').toLowerCase();
   const accentColor = getCategoryColor(catName);
 
   useEffect(() => {

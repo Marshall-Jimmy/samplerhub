@@ -49,6 +49,9 @@ jobs:
       - name: Run Unit Tests
         run: pnpm test
 
+      - name: Build Rust accelerator
+        run: cargo build --release --manifest-path rust-core/Cargo.toml
+
       - name: Build Release Files
         run: pnpm build
         env:

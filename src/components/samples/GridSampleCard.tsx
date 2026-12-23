@@ -1,3 +1,4 @@
+import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
@@ -40,7 +41,7 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const catName = (sample.category?.name || 'uncategorized').toLowerCase();
+  const catName = getSampleCategoryName(sample.category, 'uncategorized').toLowerCase();
   const accentColor = getCategoryColor(catName);
 
   useEffect(() => {
@@ -104,7 +105,7 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
         <span className={s.accentBarIcon}>
           <CategoryIcon name={catName} size={10} stroke={2} color="#fff" />
         </span>
-        <span className={s.accentBarLabel}>{sample.category?.name || 'Uncategorized'}</span>
+        <span className={s.accentBarLabel}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
       </div>
 
       {/* Mini waveform */}
