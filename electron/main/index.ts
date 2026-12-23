@@ -82,7 +82,10 @@ function createToolWindow(type: 'pad' | 'sequencer') {
     height,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0f0f14',
+    frame: false,
+    hasShadow: true,
+    roundedCorners: true,
+    backgroundColor: '#F2F2F7',
     icon: windowIcon,
     title,
     webPreferences: {
@@ -103,6 +106,9 @@ function createToolWindow(type: 'pad' | 'sequencer') {
     toolWin.show()
     toolWin.focus()
   })
+
+  toolWin.on('maximize', () => { if (!toolWin.isDestroyed()) toolWin.webContents.send('window:maximizeChange', true) })
+  toolWin.on('unmaximize', () => { if (!toolWin.isDestroyed()) toolWin.webContents.send('window:maximizeChange', false) })
 
   toolWin.on('closed', () => {
     toolWindows.delete(type)
@@ -291,7 +297,10 @@ function createWindow() {
     height: 900,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0f0f14',
+    frame: false,
+    hasShadow: true,
+    roundedCorners: true,
+    backgroundColor: '#ECECF1',
     icon: windowIcon,
     title: "Jima's SamplerHub",
     webPreferences: {
@@ -345,6 +354,9 @@ function createWindow() {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }
 
+  win.on('maximize', () => { if (win && !win.isDestroyed()) win.webContents.send('window:maximizeChange', true) })
+  win.on('unmaximize', () => { if (win && !win.isDestroyed()) win.webContents.send('window:maximizeChange', false) })
+
   // 关闭按钮：发送事件到渲染进程，由前端弹窗处理
   win.on('close', (e) => {
     if (!isQuitting) {
@@ -363,7 +375,10 @@ export function createNewWindow() {
     height: 900,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#0f0f14',
+    frame: false,
+    hasShadow: true,
+    roundedCorners: true,
+    backgroundColor: '#ECECF1',
     icon: windowIcon,
     title: "Jima's SamplerHub",
     webPreferences: {

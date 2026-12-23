@@ -1,14 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  SettingOutlined,
-  QuestionCircleOutlined,
-  SoundOutlined,
-  CustomerServiceOutlined,
-  AppstoreOutlined,
-  BookOutlined,
-} from '@ant-design/icons';
+import { LineIcon } from '../common/LineIcon';
+import TrafficLights from '../common/TrafficLights';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/playerStore';
 import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
@@ -89,9 +81,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
     return () => { unsubscribe(); };
   }, []);
   return (
-    <div className={s.toolbar}>
+    <div className={`${s.toolbar} ui-topbar`}>
       {/* Left Section */}
       <div className={s.left}>
+        <TrafficLights />
         <button
           onClick={onToggleSidebar}
           className={s.btn}
@@ -99,7 +92,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           aria-label={sidebarCollapsed ? t('toolbar.expandSidebar') : t('toolbar.collapseSidebar')}
           aria-pressed={!sidebarCollapsed}
         >
-          {sidebarCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          <LineIcon name="sidebar" size={18} />
         </button>
 
         <div className={s.brand} ref={brandRef}>
@@ -143,7 +136,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title={t('pad.title')}
             aria-label={t('pad.title')}
           >
-            <AppstoreOutlined />
+            <LineIcon name="grid" size={14} />
             <span className={s.studioLabel}>{t('pad.title')}</span>
           </button>
           <button
@@ -152,7 +145,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title={t('sequencer.title')}
             aria-label={t('sequencer.title')}
           >
-            <CustomerServiceOutlined />
+            <LineIcon name="equalizer" size={14} />
             <span className={s.studioLabel}>{t('sequencer.title')}</span>
           </button>
         </div>
@@ -181,7 +174,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           aria-label={t('toolbar.togglePlayer')}
           aria-pressed={playerVisible}
         >
-          <SoundOutlined />
+          <LineIcon name="speaker" size={16} />
         </button>
 
         <button
@@ -190,7 +183,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.help')}
           aria-label={t('toolbar.help')}
         >
-          <QuestionCircleOutlined />
+          <LineIcon name="question" size={16} />
         </button>
 
         <button
@@ -199,7 +192,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.docs')}
           aria-label={t('toolbar.docs')}
         >
-          <BookOutlined />
+          <LineIcon name="book" size={16} />
         </button>
 
         {onOpenLayout && (
@@ -223,7 +216,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.settings')}
           aria-label={t('toolbar.settings')}
         >
-          <SettingOutlined />
+          <LineIcon name="gearshape" size={16} />
         </button>
       </div>
     </div>

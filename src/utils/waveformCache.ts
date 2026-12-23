@@ -282,13 +282,15 @@ const MAX_OFFSCREEN_CACHE = 600;
 
 let cachedIsLight: boolean | null = null;
 let cachedIsLightAt = 0;
+let cachedIsLightAttr = '';
 function isLightThemeNow(): boolean {
   const now = performance.now();
-  if (cachedIsLight !== null && now - cachedIsLightAt < 2000) return cachedIsLight;
   const attr = document.documentElement.getAttribute('data-theme') || '';
-  cachedIsLight = ['light', 'lavender', 'sakura', 'mint', 'sand'].includes(attr) || attr.startsWith('custom-') && getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim().length > 0 && isHexLight(getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim());
-  if (attr === 'obsidian' || attr === 'teal') cachedIsLight = false;
+  if (cachedIsLight !== null && cachedIsLightAttr === attr && now - cachedIsLightAt < 2000) return cachedIsLight;
+  cachedIsLight = ['glass-light', 'light', 'lavender', 'sakura', 'mint', 'sand'].includes(attr) || attr.startsWith('custom-') && getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim().length > 0 && isHexLight(getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim());
+  if (attr === 'obsidian' || attr === 'teal' || attr === 'glass-dark') cachedIsLight = false;
   cachedIsLightAt = now;
+  cachedIsLightAttr = attr;
   return cachedIsLight;
 }
 
@@ -360,7 +362,8 @@ export function drawWaveformToCanvas(
   const sampleId = options.sampleId;
 
   const isStatic = !isPlaying && progressX === 0 && hoverX === null;
-  const cacheKey = `${accentColor}:${w}:${h}:${dpr}:${barGap}:${options.unplayedColor || ''}:${options.progressRatio ?? ''}:${waveformVersionStamp(sampleId, waveform)}`;
+  const themeAttr = typeof document !== 'undefined' ? (document.documentElement.getAttribute('data-theme') || '') : '';
+  const cacheKey = `${themeAttr}:${accentColor}:${w}:${h}:${dpr}:${barGap}:${options.unplayedColor || ''}:${options.progressRatio ?? ''}:${waveformVersionStamp(sampleId, waveform)}`;
 
   if (isStatic && sampleId != null) {
     const cached = offscreenCache.get(sampleId);
@@ -426,26 +429,28 @@ function resamplePeaks(waveform: number[], barCount: number): number[] {
   const out = new Array<number>(barCount);
   for (let i = 0; i < barCount; i++) {
     const start = Math.floor((i / barCount) * n);
-    const end = Math.max(start + 1, Math.floor(((i + 1) / barCount) * n));
-    let peak = 0;
-    for (let j = start; j < Math.min(n, end); j++) {
+    const end = Math.min(n, Math.max(start + 1, Math.floor(((i + 1) / barCount) * n)));
+    let peak = 0, sum = 0, count = 0;
+    for (let j = start; j < end; j++) {
       const v = Math.abs(waveform[j]);
       if (v > peak) peak = v;
+      sum += v;
+      count++;
     }
-    out[i] = peak;
+    const mean = count > 0 ? sum / count : 0;
+    out[i] = peak * 0.3 + mean * 0.7;
   }
-  // Gentle neighbor blend for organic musical look
   const smooth = new Array<number>(barCount);
   for (let i = 0; i < barCount; i++) {
     const l = out[Math.max(0, i - 1)];
     const r = out[Math.min(barCount - 1, i + 1)];
-    smooth[i] = Math.min(1, Math.max(0.03, out[i] * 0.72 + (l + r) * 0.14));
+    smooth[i] = out[i] * 0.84 + (l + r) * 0.08;
   }
-  // Normalize to peak 1 (keep natural dynamics)
-  let mx = 0;
-  for (let i = 0; i < barCount; i++) if (smooth[i] > mx) mx = smooth[i];
-  if (mx > 0.05) for (let i = 0; i < barCount; i++) smooth[i] = smooth[i] / mx * 0.92 + 0.04;
-  return smooth;
+  const sorted = [...smooth].sort((a, b) => a - b);
+  const p92 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.92))] || 0;
+  const mx = sorted[sorted.length - 1] || 0;
+  const ref = Math.max(p92 * 1.05, mx * 0.55, 0.02);
+  return smooth.map(v => Math.max(0.025, Math.min(0.98, Math.pow(v / ref, 1.1))));
 }
 
 function drawWaveformInternal(
@@ -468,7 +473,8 @@ function drawWaveformInternal(
   const light = isLightThemeNow();
 
   // Subtle center line
-  if (showCenterLine !== false) {
+  const themeForLine = typeof document !== 'undefined' ? (document.documentElement.getAttribute('data-theme') || '') : '';
+  if (showCenterLine !== false && !themeForLine.startsWith('glass-')) {
     ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)';
     ctx.fillRect(0, midY - 0.5, w, 1);
   }
@@ -483,7 +489,11 @@ function drawWaveformInternal(
   const peaks = resamplePeaks(waveform, barCount);
   const playPos = isPlaying || progressX > 0 ? progressX : -1;
 
-  const unplayed = unplayedColor || (light ? withAlpha(accentColor, 0.56) : withAlpha(accentColor, 0.52));
+  const themeAttr = typeof document !== 'undefined' ? (document.documentElement.getAttribute('data-theme') || '') : '';
+  const isGlassTheme = themeAttr.startsWith('glass-');
+  const unplayed = unplayedColor || (isGlassTheme
+    ? (light ? 'rgba(60, 60, 67, 0.5)' : 'rgba(235, 235, 245, 0.5)')
+    : (light ? withAlpha(accentColor, 0.56) : withAlpha(accentColor, 0.52)));
 
   const brandVar = typeof window !== 'undefined' ? getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() : '';
   const playedTop = playedColor || brandVar || accentColor;
@@ -508,10 +518,10 @@ function drawWaveformInternal(
   // Playhead cursor line + top dot
   if (playPos > 0 && playPos < w) {
     ctx.save();
-    ctx.fillStyle = playedColor || (light ? (brandVar || accentColor) : '#FFFFFF');
+    ctx.fillStyle = playedColor || (light ? (brandVar || accentColor) : (isGlassTheme ? '#FFFFFF' : accentColor));
     ctx.shadowColor = accentColor;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(Math.min(w - 2, playPos - 0.75), 1, 1.5, h - 2);
+    ctx.shadowBlur = isGlassTheme ? 0 : 8;
+    ctx.fillRect(Math.min(w - 2, playPos - 0.75), 1, isGlassTheme ? 1.5 : 1.5, h - 2);
     ctx.restore();
   }
 

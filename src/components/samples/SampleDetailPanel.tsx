@@ -43,6 +43,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
   const [wfVersion, setWfVersion] = useState(0);
   useEffect(() => { if (sample?.id != null) return onWaveformUpgraded(sample.id, () => setWfVersion(v => v + 1)); }, [sample?.id]);
   const panelWidth = useSettingsStore(s => s.detailPanelWidth);
+  const currentTheme = useSettingsStore(s => s.theme);
   const setLayoutPrefs = useSettingsStore(s => s.setLayoutPrefs);
   const isDragging = useRef(false);
   const currentSampleId = usePlayerStore(s => s.currentSampleId);
@@ -115,7 +116,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
       hoverX,
       showCenterLine: true,
     });
-  }, [sample, isCurrentPlaying, currentTime, hoverX, wfVersion]);
+  }, [sample, isCurrentPlaying, currentTime, hoverX, wfVersion, currentTheme]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!sample || sample.duration <= 0) return;
@@ -190,7 +191,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
   // Desktop: resizable side panel
   return (
-    <div className={s.panel} style={{ width: panelWidth }} ref={panelRef}>
+    <div className={`${s.panel} ui-detail-panel`} style={{ width: panelWidth }} ref={panelRef}>
       {/* Drag handle */}
       <div
         className={s.resizeHandle}

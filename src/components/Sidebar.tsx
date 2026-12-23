@@ -1,23 +1,20 @@
 import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { Tooltip, Modal, Input, InputNumber, Select } from 'antd';
-import { HomeOutlined, LoadingOutlined } from '@ant-design/icons';
+import { LoadingOutlined } from '@ant-design/icons';
+import { LineIcon } from './common/LineIcon';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { handleIpcError } from '../utils/ipcError';
 import CategoryTree from './CategoryTree';
-import CategoryIcon from './common/CategoryIcon';
 import { useProfileStore } from '../stores/profileStore';
 
 const GameCategoryTree = lazy(() => import('./GameCategoryTree'));
 const PostSceneEditor = lazy(() => import('./PostSceneEditor'));
 import {
-  FolderAddOutlined,
   PlusOutlined,
   DeleteOutlined,
   ExportOutlined,
   EditOutlined,
-  CloudOutlined,
-  CustomerServiceOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { ipcClient } from '../services/ipcClient';
@@ -202,15 +199,15 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
   }, []);
 
   const sections = [
-    { key: 'all', icon: <HomeOutlined style={{ fontSize: 15 }} />, label: t('sidebar.library'), color: 'var(--brand-primary)' },
-    { key: 'favorites', icon: <CategoryIcon name="favorites" size={16} />, label: t('sidebar.favorites'), color: '#F59E0B' },
-    { key: 'recent', icon: <CategoryIcon name="recent" size={16} />, label: t('sidebar.recent'), color: '#818CF8' },
-    { key: 'midi', icon: <CustomerServiceOutlined style={{ fontSize: 16 }} />, label: t('sidebar.midi'), color: '#8B5CF6' },
+    { key: 'all', icon: <LineIcon name="waveform" size={16} strokeWidth={1.7} />, label: t('sidebar.library'), color: 'var(--brand-primary)' },
+    { key: 'favorites', icon: <LineIcon name="heart" size={16} />, label: t('sidebar.favorites'), color: 'var(--brand-primary)' },
+    { key: 'recent', icon: <LineIcon name="clock" size={16} />, label: t('sidebar.recent'), color: 'var(--brand-primary)' },
+    { key: 'midi', icon: <LineIcon name="music" size={16} />, label: t('sidebar.midi'), color: 'var(--brand-primary)' },
   ];
 
   // 在线采样入口（仅在设置中启用时显示）
   if (onlineSampleEnabled) {
-    sections.push({ key: 'online', icon: <CloudOutlined style={{ fontSize: 16 }} />, label: t('sidebar.onlineSample'), color: '#06B6D4' });
+    sections.push({ key: 'online', icon: <LineIcon name="cloud" size={16} />, label: t('sidebar.onlineSample'), color: 'var(--brand-primary)' });
   }
 
   // Collapsed mode: icon-only sidebar
@@ -219,7 +216,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
       <div className={s.sidebarCollapsed}>
         <Tooltip title={t('sidebar.addFolder')} placement="right">
           <button onClick={handleAddFolder} className={s.collapsedIconBtn}>
-            <FolderAddOutlined />
+            <LineIcon name="folderPlus" size={16} />
           </button>
         </Tooltip>
 
@@ -272,11 +269,11 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
 
   // Expanded mode: full sidebar
   return (
-    <div className={s.sidebar}>
+    <div className={`${s.sidebar} ui-sidebar`}>
       {/* Header: primary import action */}
       <div className={s.header}>
         <button onClick={handleAddFolder} className={s.importCta} disabled={isScanning} title={t('sidebar.addFolder')}>
-          {isScanning ? <LoadingOutlined /> : <FolderAddOutlined />}
+          {isScanning ? <LoadingOutlined /> : <LineIcon name="folderPlus" size={16} />}
           <span>{isScanning ? t('library.scanning') : t('sidebar.addFolder')}</span>
         </button>
       </div>

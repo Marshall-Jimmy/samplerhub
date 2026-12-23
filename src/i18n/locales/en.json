@@ -284,6 +284,8 @@
     "viewDetail": "View Detail"
   },
   "themes": {
+    "glassLight": "Light Glass",
+    "glassDark": "Dark Glass",
     "obsidian": "Obsidian",
     "midnight": "Midnight Blue",
     "rose": "Rose Pink",

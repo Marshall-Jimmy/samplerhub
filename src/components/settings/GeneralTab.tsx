@@ -37,6 +37,8 @@ import PerformanceMonitor from './PerformanceMonitor';
 import CollapsibleSection from '../common/CollapsibleSection';
 
 const THEME_I18N_KEYS: Record<BuiltinThemeName, string> = {
+  'glass-light': 'themes.glassLight',
+  'glass-dark': 'themes.glassDark',
   obsidian: 'themes.obsidian',
   midnight: 'themes.midnight',
   rose: 'themes.rose',
@@ -75,6 +77,7 @@ const ThemeSwatchCard: React.FC<{ bg: string; primary: string; accent: string; l
   return (
     <button
       type="button"
+      className={`glass-theme-swatch ${isActive ? 'glass-swatch-active' : ''}`}
       onClick={onClick}
       style={{
         display: 'flex', flexDirection: 'column', gap: 7, padding: 6,

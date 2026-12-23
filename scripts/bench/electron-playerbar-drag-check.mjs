@@ -11,12 +11,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..', '..');
 const testdata = path.resolve(root, '..', '.testdata');
 const electronExe = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe');
-const userDataDir = path.join(testdata, 'bench-playerbar-drag');
+const userDataDir = path.join(testdata, `bench-playerbar-drag-${Date.now()}`);
 const shotsDir = path.join(testdata, 'screens');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const prep = path.join(testdata, 'promo-prep-userdata');
-fs.rmSync(userDataDir, { recursive: true, force: true });
+// fresh userDataDir per run (no rmSync)
 fs.cpSync(prep, userDataDir, { recursive: true });
 fs.mkdirSync(shotsDir, { recursive: true });
 
@@ -47,9 +47,20 @@ class CDP {
       if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') this.errors.push((m.params.args || []).map(a => a.value ?? a.description).join(' ').slice(0, 200));
     });
   }
-  async send(method, params = {}) { await this.ready; const id = ++this.id; const p = new Promise(r => this.pending.set(id, r)); this.ws.send(JSON.stringify({ id, method, params })); return p; }
+  async send(method, params = {}, timeoutMs = 12000) {
+    await this.ready;
+    const id = ++this.id;
+    const p = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); reject(new Error('CDP timeout: ' + method)); } }, timeoutMs);
+      this.pending.set(id, (v) => { clearTimeout(timer); resolve(v); });
+    });
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return p;
+  }
   async eval(expression) {
-    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    const isDragStart = expression.includes('DragEvent') && expression.includes('dragstart');
+    if (isDragStart) setTimeout(releaseOsDrag, 450);
+    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }, isDragStart ? 9000 : 15000);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result?.value;
   }
@@ -59,6 +70,14 @@ class CDP {
     return false;
   }
   async shot(file) { const r = await this.send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); }
+}
+
+
+// Cancel/release Windows OLE modal drag sessions started by synthetic DragEvent (no physical mouse up).
+function releaseOsDrag() {
+  try {
+    execFileSync('python', ['-c', 'import ctypes,time;u=ctypes.windll.user32;u.keybd_event(27,0,0,0);u.keybd_event(27,0,2,0);u.mouse_event(4,0,0,0,0);time.sleep(0.08);u.keybd_event(27,0,0,0);u.keybd_event(27,0,2,0)'], { stdio: 'ignore', timeout: 3000 });
+  } catch {}
 }
 
 const countLog = (needle) => mainLog.split('\n').filter(l => l.includes(needle)).length;
@@ -138,6 +157,10 @@ try {
   await cdp.eval(`Array.from(document.querySelectorAll('div, button, span')).filter(e => (e.textContent || '').trim() === '查看详情').slice(-1)[0]?.click(); true`);
   await sleep(1200);
   localDrags.push(await dragLocalTarget(`document.querySelector('[class*="waveformWrap"]')`, 'detail-waveform'));
+  await cdp.eval(`(() => { const r = document.querySelectorAll('[role="listitem"][data-motion-row]')[0]?.querySelector('button[aria-label^="播放采样"]'); const rect = r?.getBoundingClientRect(); r?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect?.left || 400, clientY: rect?.top || 250 })); return true; })()`);
+  await sleep(500);
+  await cdp.eval(`Array.from(document.querySelectorAll('div, button, span')).filter(e => (e.textContent || '').trim() === '查看详情').slice(-1)[0]?.click(); true`);
+  await sleep(1000);
   localDrags.push(await dragLocalTarget(`Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('拖到 DAW'))`, 'detail-drag-button'));
 
   // Close detail panel & clear selection via Ctrl-click on selected rows
@@ -174,7 +197,7 @@ try {
     const name = pb.querySelector('[data-player-song-name]')?.textContent?.trim() || '';
     const tag = pb.querySelector('[class*="onlineTag"]')?.textContent?.trim() || '';
     const playBtn = pb.querySelector('[class*="playBtn"]');
-    const isPauseIcon = !!playBtn?.querySelector('.anticon-pause');
+    const isPauseIcon = playBtn?.getAttribute('aria-pressed') === 'true';
     const slider = pb.querySelector('[role="slider"]');
     const valNow = Number(slider?.getAttribute('aria-valuenow') || 0);
     const prevBtn = pb.querySelector('button[aria-label]');
@@ -197,7 +220,7 @@ try {
   // Pause via PlayerBar button -> card pauses; resume via PlayerBar -> card resumes
   await cdp.eval(`document.querySelector('[class*="playerBar"] [class*="playBtn"]')?.click(); true`);
   await sleep(400);
-  const afterPause = await cdp.eval(`({ playerIconPause: !!document.querySelector('[class*="playerBar"] [class*="playBtn"] .anticon-pause'), cardPlayingCount: document.querySelectorAll('[data-sample-card][data-playing="true"]').length })`);
+  const afterPause = await cdp.eval(`({ playerIconPause: document.querySelector('[class*="playerBar"] [class*="playBtn"]')?.getAttribute('aria-pressed') === 'true', cardPlayingCount: document.querySelectorAll('[data-sample-card][data-playing="true"]').length })`);
   await cdp.eval(`document.querySelector('[class*="playerBar"] [class*="playBtn"]')?.click(); true`);
   await sleep(400);
   const afterResume = await cdp.eval(`({ playerIconPause: !!document.querySelector('[class*="playerBar"] [class*="playBtn"] .anticon-pause') })`);
@@ -221,7 +244,7 @@ try {
     return {
       mode: pb.querySelector('[data-player-track-name]')?.getAttribute('data-player-track-name'),
       name: pb.querySelector('[data-player-song-name]')?.textContent?.trim(),
-      stillPlaying: !!pb.querySelector('[class*="playBtn"] .anticon-pause'),
+      stillPlaying: pb.querySelector('[class*="playBtn"]')?.getAttribute('aria-pressed') === 'true',
       currentTime: Number(pb.querySelector('[role="slider"]')?.getAttribute('aria-valuenow') || 0),
     };
   })()`);

@@ -8,7 +8,6 @@ import {
   PlayCircleOutlined,
   PauseCircleOutlined,
   DownloadOutlined,
-  CloudOutlined,
   SoundOutlined,
   LoadingOutlined,
   HeartOutlined,
@@ -29,6 +28,8 @@ import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import { prepareOnlineDrag, getOnlineDragToken, getOnlineDragMeta } from '../../utils/onlineDrag';
 import s from '../../styles/components/online-sample-browser.module.css';
+import { LineIcon } from '../common/LineIcon';
+import { drawWaveformToCanvas } from '../../utils/waveformCache';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
 type SpliceType = '' | 'loop' | 'oneshot';
@@ -113,80 +114,43 @@ const useDebounce = <T,>(value: T, delay: number): T => {
   return debounced;
 };
 
-const WAVE_POINTS = 96;
-const PLACEHOLDER_SHAPE = Array.from({ length: WAVE_POINTS }, (_, i) => {
-  const u = i / WAVE_POINTS;
-  return 0.18 + 0.36 * Math.abs(Math.sin(u * 9.5) * Math.cos(u * 3.1)) + 0.12 * Math.sin(u * 31);
+const WAVE_PLACEHOLDER = Array.from({ length: 256 }, (_, i) => {
+  const u = i / 256;
+  const env = Math.pow(Math.sin(Math.PI * u), 0.8) * 0.65 + 0.2;
+  return env * (0.45 + 0.35 * Math.abs(Math.sin(u * 28)) * Math.cos(u * 11));
 });
 
+/** Fine hairline canvas waveform — shares the exact renderer with the main library */
 const MiniWaveform = React.memo<{ values?: number[]; active?: boolean; progressPct?: number }>(({ values, active, progressPct = 0 }) => {
-  const gradId = React.useMemo(() => 'mw-grad-' + Math.random().toString(36).slice(2, 10), []);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const currentTheme = useSettingsStore(s => s.theme);
+  const hasData = !!(values && values.length > 0);
 
-  const points = useMemo(() => {
-    if (!values || values.length === 0) return null;
-    const raw = new Array<number>(WAVE_POINTS);
-    for (let i = 0; i < WAVE_POINTS; i++) {
-      const start = Math.floor((i / WAVE_POINTS) * values.length);
-      const end = Math.max(start + 1, Math.floor(((i + 1) / WAVE_POINTS) * values.length));
-      let peak = 0;
-      for (let j = start; j < Math.min(values.length, end); j++) {
-        const v = Math.abs(values[j]);
-        if (v > peak) peak = v;
-      }
-      raw[i] = peak;
-    }
-    // Smooth neighbors & normalize with perceptual lift curve so quiet tails stay lush
-    const smooth = raw.map((v, i) => {
-      const l = raw[Math.max(0, i - 1)];
-      const r = raw[Math.min(raw.length - 1, i + 1)];
-      return v * 0.74 + (l + r) * 0.13;
-    });
-    const mx = Math.max(...smooth, 0.001);
-    return smooth.map(v => Math.max(0.12, Math.min(1, Math.pow(v / mx, 0.34) * 0.92)));
-  }, [values]);
-
-  const data = points || PLACEHOLDER_SHAPE;
-  const buildPath = (arr: number[]) => {
-    const W = 1000, H = 200, mid = H / 2;
-    const step = W / arr.length;
-    const seg: string[] = [`M 0 ${mid}`];
-    for (let i = 0; i < arr.length; i++) {
-      const x = (i + 0.5) * step;
-      const y = mid - arr[i] * (mid - 6);
-      seg.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
-    }
-    seg.push(`L ${W} ${mid}`);
-    for (let i = arr.length - 1; i >= 0; i--) {
-      const x = (i + 0.5) * step;
-      const y = mid + arr[i] * (mid - 6);
-      seg.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
-    }
-    seg.push('Z');
-    return seg.join(' ');
-  };
-  const pathD = useMemo(() => buildPath(data), [JSON.stringify(data.map(v => Math.round(v * 500)))]);
-  const pct = active ? Math.max(0, Math.min(100, progressPct)) : 0;
-  const clipX = (pct / 100) * 1000;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const renderFrame = () => {
+      drawWaveformToCanvas(canvas, hasData ? (values as number[]) : WAVE_PLACEHOLDER, {
+        accentColor: '#007AFF',
+        isPlaying: !!active,
+        progressRatio: active ? Math.max(0, Math.min(1, progressPct / 100)) : 0,
+        barGap: 0.62,
+        unplayedColor: hasData ? undefined : 'rgba(120, 120, 128, 0.14)',
+        showCenterLine: false,
+      });
+    };
+    renderFrame();
+    const ro = new ResizeObserver(() => renderFrame());
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [values, hasData, active, progressPct, currentTheme]);
 
   return (
-    <svg
-      className={`${s.waveformSvg} ${active ? s.waveformActive : ''} ${points ? '' : s.waveformPlaceholder}`}
-      viewBox="0 0 1000 200"
-      preserveAspectRatio="none"
+    <canvas
+      ref={canvasRef}
+      className={`${s.waveformSvg} ${hasData ? '' : s.waveformPlaceholder}`}
       aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset={`${pct}%`} stopColor="var(--brand-primary)" />
-          <stop offset={`${pct}%`} stopColor={points ? 'var(--brand-wave-unplayed)' : 'var(--text-disabled)'} stopOpacity={points ? 0.42 : 0.22} />
-        </linearGradient>
-      </defs>
-      <line x1="0" y1="100" x2="1000" y2="100" stroke="var(--brand-wave-unplayed)" strokeOpacity="0.16" strokeWidth="2" />
-      <path d={pathD} fill={`url(#${gradId})`} strokeLinejoin="round" />
-      {active && pct > 0 && (
-        <line x1={clipX} y1="2" x2={clipX} y2="198" stroke="var(--text-primary)" strokeWidth="2.5" />
-      )}
-    </svg>
+    />
   );
 });
 MiniWaveform.displayName = 'MiniWaveform';
@@ -599,7 +563,7 @@ const OnlineSampleBrowser: React.FC = () => {
     }
   }, [currentOnlineKey, loadingPreviewId, getHeadersForSample, t]);
 
-  const handleSeek = useCallback((sampleId: string, e: React.MouseEvent<HTMLDivElement>) => {
+  const handleSeek = useCallback((sampleId: string, e: React.MouseEvent<HTMLElement>) => {
     if (currentOnlineKey !== sampleId) return;
     const dur = usePlayerStore.getState().duration;
     if (!dur || dur <= 0) return;
@@ -780,16 +744,11 @@ const OnlineSampleBrowser: React.FC = () => {
   const activeLabel = SOURCE_CONFIG.find(cfg => cfg.key === activeSource)?.label || '';
 
   return (
-    <div className={s.container} ref={rootRef}>
+    <div className={`${s.container} ui-online`} ref={rootRef}>
       {/* Header */}
       <div className={s.header} data-online-enter>
         <div className={s.headerLeft}>
-          <span className={s.headerIcon}><CloudOutlined /></span>
           <span className={s.headerTitle}>{t('onlineSample.title', '在线采样')}</span>
-          <span className={s.headerSub}>
-            {isSplice && isSpliceReady && <span className={s.statusDot} aria-hidden="true" />}
-            {isSplice && isSpliceReady ? '直连' : activeLabel}{total > 0 && isSpliceReady ? ` · ${total.toLocaleString()}` : ''}
-          </span>
         </div>
         <div className={s.headerRight}>
           {(!isSplice || isSpliceReady) && (
@@ -872,9 +831,9 @@ const OnlineSampleBrowser: React.FC = () => {
               placeholder={isSplice
                 ? t('onlineSample.splicePlaceholder', '搜索 Splice 采样，例如 lofi drum / amen break…')
                 : t('onlineSample.searchPlaceholder', '搜索在线采样...')}
-              prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)' }} />}
+              prefix={<LineIcon name="search" size={14} style={{ color: 'var(--text-tertiary)' }} />}
               allowClear
-              className={s.searchInput}
+              className={`${s.searchInput} ui-search-field`}
               data-online-search
             />
             <button onClick={handleSearch} className={s.searchBtn} disabled={loading || (isSplice && !isSpliceReady)}>
@@ -1000,6 +959,9 @@ const OnlineSampleBrowser: React.FC = () => {
               inputMode="numeric"
               aria-label="max bpm"
             />
+            <div className={s.resultInfo}>
+              <span>{t('onlineSample.resultCountText', { count: total.toLocaleString() })}</span>
+            </div>
           </div>
           {tagSummary.length > 0 && (
             <div className={s.tagFilterRow} data-tag-filter-row>
@@ -1048,7 +1010,7 @@ const OnlineSampleBrowser: React.FC = () => {
             <div className={s.lockTitle}>{t('onlineSample.spliceLockTitle', 'Splice 渠道已锁定')}</div>
             <p className={s.lockDesc}>{t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')}</p>
             <button type="button" className={s.lockCta} onClick={() => setAgreementOpen(true)}>
-              <SafetyCertificateOutlined /> {t('onlineSample.readAgree', '阅读并同意协议')}
+              <LineIcon name="lock" size={15} /> {t('onlineSample.readAgree', '阅读并同意协议')}
             </button>
             <div className={s.lockFoot}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
           </div>
@@ -1073,9 +1035,7 @@ const OnlineSampleBrowser: React.FC = () => {
           />
         ) : (
           <>
-            <div className={s.resultInfo}>
-              <span>{t('onlineSample.resultCountText', { count: total.toLocaleString() })}</span>
-            </div>
+            
 
             <div className={s.sampleList} ref={listRef}>
               {samples.map(sample => {
@@ -1147,38 +1107,29 @@ const OnlineSampleBrowser: React.FC = () => {
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
-                        <div onClick={() => handlePreview(sample)} style={{ width: '100%' }} title={playing ? '暂停试听' : '点击试听'}>
+                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} style={{ width: '100%' }} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'}>
                           <MiniWaveform values={waveforms[sample.id]} active={playing || isCurrentOnlineTrack} progressPct={progressPct} />
                         </div>
                       ) : null}
 
-                      {isCurrentOnlineTrack ? (
-                        <div className={s.progressContainer} onClick={(e) => handleSeek(sample.id, e)}>
-                          <div className={s.progressTrack}>
-                            <div className={s.progressFill} style={{ width: `${progressPct}%` }} />
-                          </div>
-                          <span className={s.progressTime}>
-                            {formatDuration(globalCurrentTime)} / {formatDuration(globalDuration > 0 ? globalDuration : sample.duration)}
-                          </span>
-                        </div>
-                      ) : (
-                        <div className={s.sampleMeta}>
-                          <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
-                          {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
-                          <span className={s.sampleDuration}>{formatDuration(sample.duration)}</span>
-                          {sample.extras?.viewCount && (
-                            <span className={s.statBadge}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
-                          )}
-                          {sample.extras?.downloadCount && (
-                            <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
-                          )}
-                          {sample.license && (
-                            <Tooltip title={sample.license}>
-                              <span className={s.licenseTag}>CC</span>
-                            </Tooltip>
-                          )}
-                        </div>
-                      )}
+                      <div className={s.sampleMeta}>
+                        <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
+                        {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
+                        <span className={s.sampleDuration} style={isCurrentOnlineTrack ? { color: 'var(--brand-primary)', fontWeight: 600 } : undefined}>
+                          {isCurrentOnlineTrack ? `${formatDuration(globalCurrentTime)} / ` : ''}{formatDuration(sample.duration)}
+                        </span>
+                        {sample.extras?.viewCount && (
+                          <span className={s.statBadge}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
+                        )}
+                        {sample.extras?.downloadCount && (
+                          <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
+                        )}
+                        {sample.license && (
+                          <Tooltip title={sample.license}>
+                            <span className={s.licenseTag}>CC</span>
+                          </Tooltip>
+                        )}
+                      </div>
                     </div>
 
                     {/* Tags */}

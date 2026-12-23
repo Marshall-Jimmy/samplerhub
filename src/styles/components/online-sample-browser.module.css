@@ -380,19 +380,7 @@
   .downloadPathBar { display: none; }
 }
 
-:root { --brand-wave-unplayed: #FF5A3C; }
-[data-theme="midnight"] { --brand-wave-unplayed: #60A5FA; }
-[data-theme="rose"] { --brand-wave-unplayed: #F43F5E; }
-[data-theme="forest"] { --brand-wave-unplayed: #22C55E; }
-[data-theme="ink"] { --brand-wave-unplayed: #A78BFA; }
-[data-theme="light"] { --brand-wave-unplayed: #4F46E5; }
-[data-theme="aurora"] { --brand-wave-unplayed: #8B5CF6; }
-[data-theme="cyberpunk"] { --brand-wave-unplayed: #FF2D78; }
-[data-theme="sunset"] { --brand-wave-unplayed: #FF6B35; }
-[data-theme="ocean"] { --brand-wave-unplayed: #0EA5E9; }
-[data-theme="teal"] { --brand-wave-unplayed: #14B8A6; }
-
 .waveformSvg {
-  display: block; width: 100%; height: 38px; overflow: visible;
+  display: block; width: 100%; height: 34px;
 }
-.waveformSvg.waveformPlaceholder { animation: wavePulse 1.4s ease-in-out infinite; }
+.waveformSvg.waveformPlaceholder { opacity: 0.6; }

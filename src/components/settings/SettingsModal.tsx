@@ -1,14 +1,8 @@
 import React, { useState, lazy, Suspense } from 'react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
-import {
-  SettingOutlined,
-  UnorderedListOutlined,
-  AppstoreOutlined,
-  ControlOutlined,
-  BgColorsOutlined,
-  CloseOutlined,
-} from '@ant-design/icons';
+import { LineIcon } from '../common/LineIcon';
+
 import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
 import { ModManager } from '../mods/ModManager';
@@ -28,10 +22,10 @@ interface SettingsModalProps {
 type TabId = 'general' | 'shortcuts' | 'rules' | 'mods';
 
 const TABS: { id: TabId; icon: React.ReactNode; labelKey: string }[] = [
-  { id: 'general', icon: <BgColorsOutlined />, labelKey: 'settings.general' },
-  { id: 'shortcuts', icon: <ControlOutlined />, labelKey: 'settings.shortcuts' },
-  { id: 'rules', icon: <UnorderedListOutlined />, labelKey: 'settings.rules' },
-  { id: 'mods', icon: <AppstoreOutlined />, labelKey: 'mods.title' },
+  { id: 'general', icon: <LineIcon name="sliders" size={15} />, labelKey: 'settings.general' },
+  { id: 'shortcuts', icon: <LineIcon name="command" size={15} />, labelKey: 'settings.shortcuts' },
+  { id: 'rules', icon: <LineIcon name="list" size={15} />, labelKey: 'settings.rules' },
+  { id: 'mods', icon: <LineIcon name="grid" size={15} />, labelKey: 'mods.title' },
 ];
 
 const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs, onOpenLayout }) => {
@@ -47,6 +41,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
 
   return (
     <Modal
+      className="ui-settings-modal"
       open={open}
       onCancel={onClose}
       footer={null}
@@ -60,14 +55,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
     >
       <div className={s.customHeader} style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className={s.headerIconBox}><SettingOutlined /></div>
+          <div className={s.headerIconBox}><LineIcon name="gearshape" size={16} /></div>
           <div>
             <div className={s.title}>{t('settings.title')}</div>
             <div className={s.subtitle}>外观、音频与播放器偏好 · 所有更改自动保存</div>
           </div>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={s.railLayoutBtn} style={{ width: 32, height: 32, padding: 0, borderRadius: 8, background: 'transparent' }}>
-          <CloseOutlined />
+          <LineIcon name="xmark" size={13} />
         </button>
       </div>
 

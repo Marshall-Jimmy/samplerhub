@@ -51,6 +51,7 @@ import { useContextMenu, type ContextMenuItem } from '../components/common/Conte
 import EmptyState from '../components/common/EmptyState';
 import SampleListSkeleton from '../components/common/SampleListSkeleton';
 import { getNativeDragSampleIds } from '../utils/nativeDrag';
+import { LineIcon } from '../components/common/LineIcon';
 import s from '../styles/components/library-page.module.css';
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -898,13 +899,13 @@ const LibraryPage: React.FC = () => {
   };
 
   const viewButtons = [
-    { mode: 'list' as const, icon: <UnorderedListOutlined />, label: t('library.view.list') },
-    { mode: 'grid' as const, icon: <AppstoreOutlined />, label: t('library.view.grid') },
-    { mode: 'waveform' as const, icon: <SoundOutlined />, label: t('library.view.waveform') },
+    { mode: 'list' as const, icon: <LineIcon name="list" size={15} />, label: t('library.view.list') },
+    { mode: 'grid' as const, icon: <LineIcon name="grid" size={15} />, label: t('library.view.grid') },
+    { mode: 'waveform' as const, icon: <LineIcon name="waveform" size={16} />, label: t('library.view.waveform') },
   ];
 
   return (
-    <div className={s.container}>
+    <div className={`${s.container} ui-library`}>
       {/* 拖放覆盖层 */}
       <AnimatePresence>
         {isDragOver && (
@@ -954,7 +955,7 @@ const LibraryPage: React.FC = () => {
 
             <Button
               type="primary"
-              icon={<FolderAddOutlined />}
+              icon={<LineIcon name="folderPlus" size={15} />}
               onClick={handleAddFolder}
               loading={isScanning}
               size="middle"
@@ -1037,7 +1038,7 @@ const LibraryPage: React.FC = () => {
           <div className={s.searchField}>
             <Input
               ref={searchInputRef}
-              prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)', marginRight: 6 }} />}
+              prefix={<LineIcon name="search" size={14} style={{ color: 'var(--text-tertiary)', marginRight: 4 }} />}
               placeholder={t('library.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1047,7 +1048,7 @@ const LibraryPage: React.FC = () => {
               }}
               allowClear
               aria-label={t('a11y.searchSamples')}
-              className={s.searchInputInner}
+              className="ui-search-field"
               style={{
                 borderRadius: 10, height: 40, width: '100%',
                 background: 'var(--bg-surface)',
@@ -1065,7 +1066,7 @@ const LibraryPage: React.FC = () => {
             aria-label={t('library.semanticSearch') || '语义搜索'}
             aria-pressed={isSemanticSearch}
           >
-            <CompassOutlined />
+            <LineIcon name="sparkles" size={15} />
           </button>
           <button
             type="button"
@@ -1074,7 +1075,7 @@ const LibraryPage: React.FC = () => {
             aria-label={t('library.filter')}
             aria-pressed={showSearchPanel}
           >
-            <FilterOutlined /> <span>{t('library.filter')}</span>
+            <LineIcon name="sliders" size={14} /> <span>{t('library.filter')}</span>
           </button>
 
           {/* Search suggestions */}
@@ -1268,7 +1269,7 @@ const LibraryPage: React.FC = () => {
             <EmptyState
               type="no-samples"
               action={
-                <Button type="primary" icon={<FolderAddOutlined />} onClick={handleAddFolder} size="middle">
+                <Button type="primary" icon={<LineIcon name="folderPlus" size={15} />} onClick={handleAddFolder} size="middle">
                   {t('library.addSampleFolder')}
                 </Button>
               }

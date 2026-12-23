@@ -1,14 +1,6 @@
+import { useSettingsStore } from '../../stores/settingsStore';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import {
-  StepBackwardOutlined,
-  StepForwardOutlined,
-  CaretRightOutlined,
-  PauseOutlined,
-  SoundOutlined,
-  RetweetOutlined,
-  ExportOutlined,
-  DragOutlined,
-} from '@ant-design/icons';
+import { ExportOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { handleIpcError } from '../../utils/ipcError';
@@ -16,6 +8,7 @@ import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { ipcClient } from '../../services/ipcClient';
 import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../utils/onlineDrag';
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
+import { LineIcon } from '../common/LineIcon';
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
@@ -67,6 +60,7 @@ const PlayerBar: React.FC = () => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const waveformDataRef = useRef<number[] | null>(null);
+  const currentTheme = useSettingsStore(s => s.theme);
   const [waveformLoaded, setWaveformLoaded] = useState(false);
   const [loopMenuOpen, setLoopMenuOpen] = useState(false);
   const loopMenuRef = useRef<HTMLDivElement>(null);
@@ -258,7 +252,7 @@ const PlayerBar: React.FC = () => {
         ctx.restore();
       }
     }
-  }, [progress, waveformLoaded, isPlaying, loopStart, loopEnd, isABLooping, duration, hoverTime]);
+  }, [progress, waveformLoaded, isPlaying, loopStart, loopEnd, isABLooping, duration, hoverTime, currentTheme]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -305,7 +299,7 @@ const PlayerBar: React.FC = () => {
   }, [currentOnlineKey, currentSampleId, t]);
 
   return (
-    <div className={s.playerBar} role="region" aria-label={t('player.play')} ref={playerBarRef}>
+    <div className={`${s.playerBar} ui-playerbar`} role="region" aria-label={t('player.play')} ref={playerBarRef}>
       {/* Left: Transport Controls */}
       <div className={s.transport}>
         <button
@@ -315,7 +309,7 @@ const PlayerBar: React.FC = () => {
           className={`${s.controlBtn} ${s.controlSmall}`}
           aria-label={t('player.prev')}
         >
-          <StepBackwardOutlined />
+          <LineIcon name="backward" size={18} />
         </button>
 
         <button
@@ -330,7 +324,7 @@ const PlayerBar: React.FC = () => {
           aria-label={isPlaying ? t('player.pause') : t('player.play')}
           aria-pressed={isPlaying}
         >
-          {isPlaying ? <PauseOutlined /> : <CaretRightOutlined style={{ marginLeft: 2 }} />}
+          <LineIcon name={isPlaying ? 'pause' : 'play'} size={24} />
         </button>
 
         <button
@@ -340,7 +334,7 @@ const PlayerBar: React.FC = () => {
           className={`${s.controlBtn} ${s.controlSmall}`}
           aria-label={t('player.next')}
         >
-          <StepForwardOutlined />
+          <LineIcon name="forward" size={18} />
         </button>
       </div>
 
@@ -371,7 +365,7 @@ const PlayerBar: React.FC = () => {
                 title={t('player.dragToDaw', '按住拖动到 DAW')}
                 data-player-drag-handle
               >
-                <DragOutlined />
+                <LineIcon name="grip" size={14} />
               </span>
             )}
           </div>
@@ -425,7 +419,7 @@ const PlayerBar: React.FC = () => {
             aria-expanded={loopMenuOpen}
             aria-haspopup="true"
           >
-            <RetweetOutlined />
+            <LineIcon name="repeat" size={16} />
           </button>
 
           {/* A-B 循环下拉面板 */}
@@ -435,7 +429,7 @@ const PlayerBar: React.FC = () => {
                 onClick={() => { toggleLoop(); setLoopMenuOpen(false); }}
                 className={`${s.loopDropdownBtn} ${isLooping ? s.loopDropdownBtnActive : ''}`}
               >
-                <RetweetOutlined style={{ fontSize: 13 }} />
+                <LineIcon name="repeat" size={13} />
                 <span>{t('player.loop')}</span>
               </button>
             </div>
@@ -523,7 +517,7 @@ const PlayerBar: React.FC = () => {
         </select>
 
         <div className={s.volumeControl}>
-          <SoundOutlined className={s.volumeIcon} />
+          <LineIcon name="speaker" size={16} className={s.volumeIcon} />
           <input
             type="range"
             min={0}

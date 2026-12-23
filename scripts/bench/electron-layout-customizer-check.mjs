@@ -10,13 +10,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..', '..');
 const testdata = path.resolve(root, '..', '.testdata');
 const electronExe = path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe');
-const userDataDir = path.join(testdata, 'bench-layout-customizer');
+const userDataDir = path.join(testdata, `bench-layout-customizer-${Date.now()}`);
 const shotsDir = path.join(testdata, 'screens');
 const port = await new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-fs.rmSync(userDataDir, { recursive: true, force: true });
-fs.mkdirSync(userDataDir, { recursive: true });
+// fresh userDataDir seeded from prepared profile per run
+fs.cpSync(path.join(testdata, 'promo-prep-userdata'), userDataDir, { recursive: true });
 fs.mkdirSync(shotsDir, { recursive: true });
 fs.writeFileSync(path.join(userDataDir, 'python-setup-status.json'), JSON.stringify({ pythonChecked: true, pythonAvailable: true, dependenciesInstalled: true }));
 
@@ -75,7 +75,7 @@ try {
   await sleep(600);
   await cdp.eval(`(() => { const sw = Array.from(document.querySelectorAll('.ant-switch')).find(s => /^(在线采样浏览|Online Sample Browsing)$/.test((s.parentElement?.innerText || '').trim())); if (sw && sw.getAttribute('aria-checked') !== 'true') sw.click(); return true; })()`);
   await sleep(300);
-  await cdp.eval(`document.querySelector('.ant-modal-close')?.click(); true`);
+  await cdp.eval(`(() => { const b = document.querySelector('[data-settings-close]') || document.querySelector('.ant-modal-close'); b?.click(); return !!b; })()`);
   await sleep(400);
 
   // Open customizer from toolbar button

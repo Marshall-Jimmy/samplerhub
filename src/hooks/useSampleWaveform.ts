@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayerStore } from '../stores/playerStore';
+import { useSettingsStore } from '../stores/settingsStore';
 import { drawWaveformToCanvas, getWaveformOrFallback, onWaveformUpgraded, WaveformDrawOptions } from '../utils/waveformCache';
 
 interface UseSampleWaveformArgs {
@@ -30,6 +31,7 @@ export function useSampleWaveform({
   const [isVisible, setIsVisible] = useState(true);
   const [version, setVersion] = useState(0);
   const [progressRatio, setProgressRatio] = useState(0);
+  const currentTheme = useSettingsStore(s => s.theme);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -74,7 +76,7 @@ export function useSampleWaveform({
       sampleId,
       ...drawOptions,
     });
-  }, [isVisible, isAudio, sampleId, waveformData, filePath, accentColor, isPlaying, progressRatio, hoverX, version, JSON.stringify(drawOptions || {})]);
+  }, [isVisible, isAudio, sampleId, waveformData, filePath, accentColor, isPlaying, progressRatio, hoverX, version, currentTheme, JSON.stringify(drawOptions || {})]);
 
   return canvasRef;
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type BuiltinThemeName =
+  | 'glass-light' | 'glass-dark'
   | 'obsidian' | 'midnight' | 'rose' | 'forest' | 'ink' | 'light' | 'high-contrast'
   | 'aurora' | 'cyberpunk' | 'sunset' | 'ocean'
   | 'lavender' | 'sakura' | 'mint' | 'sand'
@@ -32,6 +33,8 @@ export interface CustomTheme {
 }
 
 export const THEME_LABELS: Record<BuiltinThemeName, string> = {
+  'glass-light': '原生浅色',
+  'glass-dark': '原生深色',
   obsidian: '黑曜石',
   midnight: '午夜蓝',
   rose: '玫瑰粉',
@@ -51,6 +54,8 @@ export const THEME_LABELS: Record<BuiltinThemeName, string> = {
 };
 
 export const THEME_COLORS: Record<BuiltinThemeName, { primary: string; bg: string; accent: string }> = {
+  'glass-light': { primary: '#007AFF', bg: '#F2F2F7', accent: '#34C759' },
+  'glass-dark': { primary: '#0A84FF', bg: '#1E1E1E', accent: '#30D158' },
   obsidian: { primary: '#FF5A3C', bg: '#0C0D10', accent: '#FFB547' },
   midnight: { primary: '#3B82F6', bg: '#0B1120', accent: '#06B6D4' },
   rose: { primary: '#F43F5E', bg: '#1A0A10', accent: '#FB923C' },
@@ -216,7 +221,7 @@ export const useSettingsStore = create<SettingsState>()(
       volume: 0.75,
       autoPlayNext: true,
       waveformDataEnabled: true,
-      theme: 'obsidian' as ThemeName,
+      theme: 'glass-light' as ThemeName,
       customThemes: [],
       shortcuts: DEFAULT_SHORTCUTS,
       onlineSampleEnabled: false,
@@ -243,7 +248,7 @@ export const useSettingsStore = create<SettingsState>()(
       addCustomTheme: (theme) => set(s => ({ customThemes: [...s.customThemes, theme] })),
       removeCustomTheme: (id) => set(s => ({
         customThemes: s.customThemes.filter(t => t.id !== id),
-        theme: s.theme === `custom-${id}` ? 'obsidian' : s.theme,
+        theme: s.theme === `custom-${id}` ? 'glass-light' : s.theme,
       })),
       updateCustomTheme: (id, updates) => set(s => ({
         customThemes: s.customThemes.map(t => t.id === id ? { ...t, ...updates } : t),
@@ -296,6 +301,14 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'samplerhub-settings',
+      version: 1,
+      migrate: (persistedState: unknown, version: number) => {
+        const st = persistedState as Partial<SettingsState> | undefined;
+        if (version < 1 && st && typeof st === 'object') {
+          if (!st.theme || st.theme === 'obsidian') st.theme = 'glass-light';
+        }
+        return st as SettingsState;
+      },
     }
   )
 );

@@ -488,7 +488,7 @@ export async function prepareSpliceDirectPreview(assetUrl: string): Promise<stri
 const waveCache = new Map<string, number[]>();
 const WAVE_CACHE_MAX = 600;
 
-function downsampleWaveform(data: number[], points = 256): number[] {
+function downsampleWaveform(data: number[], points = 768): number[] {
   const clean = data.map(v => (Number.isFinite(Number(v)) ? Math.abs(Number(v)) : 0));
   if (clean.length === 0) return [];
   const maxVal = clean.reduce((m, v) => (v > m ? v : m), 0);
@@ -514,10 +514,10 @@ function downsampleWaveform(data: number[], points = 256): number[] {
       if (v > peak) peak = v;
       sum += v; count++;
     }
-    out[i] = (peak * 0.65 + (count > 0 ? sum / count : 0) * 0.35) / maxVal;
+    out[i] = (peak * 0.3 + (count > 0 ? sum / count : 0) * 0.7) / maxVal;
   }
   const sorted = [...out].sort((a, b) => a - b);
-  const ref = Math.max(sorted[Math.floor(sorted.length * 0.9)] || 0, 1e-6);
+  const ref = Math.max(sorted[Math.floor(sorted.length * 0.96)] || 0, 1e-6);
   return out.map(v => Math.min(1, v / ref));
 }
 
@@ -559,7 +559,7 @@ export async function fetchSpliceDirectWaveform(inputUrl: string): Promise<numbe
   const buf = Buffer.from(await response.arrayBuffer());
   const parsed = decodeWaveformBytes(buf);
   const arr: number[] = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.data) ? parsed.data : []);
-  const values = downsampleWaveform(arr, 256);
+  const values = downsampleWaveform(arr, 768);
 
   waveCache.set(s3Url, values);
   while (waveCache.size > WAVE_CACHE_MAX) {

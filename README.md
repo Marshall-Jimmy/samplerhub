@@ -71,7 +71,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 **Precision Audio Workstation Design System**
 - Cohesive **theme-token-driven surfaces**: hairline translucent borders, layered elevation (no muddy background blobs), subtle ambient top tint, unified focus rings
-- Signature default **Obsidian** theme: deep ink charcoal + warm **vermilion coral (`#FF5A3C`)** + **amber (`#FFB547`)** signal colors — plus 15 other curated dark/light themes (Aurora, Cyberpunk, Teal, Sakura, Lavender, etc.), all updating Ant Design tokens via CSS variables
+- Native frosted-glass default appearance (**原生浅色** and **原生深色**, Apple-inspired desktop design language): 52px translucent window chrome with traffic-light window controls, vibrancy source-list sidebar, segmented view switchers, AppKit-style bezel buttons & white-knob sliders, monochrome transport controls, neutral waveforms that fill with Apple blue (`#007AFF`) when playing — plus **Obsidian** and 15 other curated themes in Settings
 - Crisp vector brand mark, tabular monospace BPM/Key/time readouts, `<kbd>` keycap chips, styled faders, and **inline SVG icons everywhere** (zero emoji icons)
 - Redesigned shell: labeled **Studio tools** entry (Drum Pad & Step Sequencer) in the top bar, quick navigation at top of sidebar, full-width search & aligned lists
 - **Settings dialog** with left navigation rail, **mini-window preview theme gallery**, clean rule editor; redesigned **Agreement**, **Help**, **Docs**, **Context Menu**, and **Onboarding** wizard card

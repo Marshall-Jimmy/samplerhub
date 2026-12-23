@@ -1,8 +1,11 @@
+.pageShell {
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg-base);
+}
 .container {
   padding: 24px;
   max-width: 1200px;
   margin: 0 auto;
-  min-height: 100%;
+  flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 1240px; padding-bottom: 84px;
 }
 
 /* Header */

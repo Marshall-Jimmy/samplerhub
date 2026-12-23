@@ -25,7 +25,7 @@ const port = await new Promise((resolve) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-fs.rmSync(userDataDir, { recursive: true, force: true });
+// fresh userDataDir per run (no rmSync)
 fs.mkdirSync(userDataDir, { recursive: true });
 fs.mkdirSync(shotsDir, { recursive: true });
 fs.writeFileSync(path.join(userDataDir, 'python-setup-status.json'), JSON.stringify({ pythonChecked: true, pythonAvailable: true, dependenciesInstalled: true }));
@@ -320,8 +320,8 @@ try {
   result.steps.search = { changed: !!searchChanged, sample: searchChanged, firstCardText: await cdp.eval(`document.querySelector('[data-sample-card]')?.innerText?.replace(/\\s+/g, ' ').slice(0, 150)`) };
 
   // ---------- 9. Download 16-bit WAV via Rust + rescan ----------
-  const dlDir = path.join(testdata, `splicerr-dl-${label}`);
-  fs.rmSync(dlDir, { recursive: true, force: true });
+  const dlDir = path.join(testdata, `splicerr-dl-${label}-${Date.now()}`);
+  // fresh dlDir per run (no rmSync)
   fs.mkdirSync(dlDir, { recursive: true });
   await cdp.eval(`window.electronAPI.invoke('folders:add', { path: ${JSON.stringify(dlDir)} })`);
   const expectedDur = await cdp.eval(`(() => {

@@ -1,9 +1,12 @@
 /* ── PadPage ───────────────────────────────────── */
+.pageShell {
+  display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg-base);
+}
 .container {
   padding: 18px 22px 76px;
   max-width: 820px;
   margin: 0 auto;
-  height: 100%;
+  flex: 1; min-height: 0; width: 100%; max-width: 900px;
   box-sizing: border-box;
   overflow-y: auto;
   display: flex; flex-direction: column;

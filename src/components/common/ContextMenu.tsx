@@ -85,7 +85,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
 
   return (
     <div
-      ref={menuRef}
+      ref={menuRef} data-context-menu
       className={s.menu}
       style={{ left: adjustedPos.x, top: adjustedPos.y }}
     >

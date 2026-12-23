@@ -20,12 +20,11 @@ const only = (arg('only', '') || '').split(',').filter(Boolean);
 
 const testdata = path.resolve(root, '..', '.testdata');
 const outDir = path.join(testdata, 'ui-audit', label);
-fs.rmSync(outDir, { recursive: true, force: true });
+// keep existing files and overwrite per-shot
 fs.mkdirSync(outDir, { recursive: true });
 
 const srcUserData = path.join(testdata, 'promo-prep-userdata');
-const userDataDir = path.join(testdata, `ui-audit-ud-${label}`);
-fs.rmSync(userDataDir, { recursive: true, force: true });
+const userDataDir = path.join(testdata, `ui-audit-ud-${label}-${Date.now()}`);
 fs.cpSync(srcUserData, userDataDir, { recursive: true });
 fs.writeFileSync(path.join(userDataDir, 'python-setup-status.json'), JSON.stringify({ pythonChecked: true, pythonAvailable: true, dependenciesInstalled: true }));
 
@@ -122,8 +121,8 @@ try {
     raw.state.detailPanelWidth = 320;
     raw.state.listRowHeight = 52;
     raw.state.uiScale = 1;
-    raw.state.theme = 'obsidian';
-    raw.state.theme = 'obsidian';
+    raw.state.theme = 'glass-light';
+    raw.state.theme = 'glass-light';
     localStorage.setItem('samplerhub-settings', JSON.stringify(raw));
     return true;
   })()`);
@@ -175,6 +174,11 @@ try {
     })()`);
     await sleep(1800);
     await shot('04-library-detail-playing');
+    {
+      const cr = await main.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: VH - 92, width: VW, height: 92, scale: 2 } });
+      fs.writeFileSync(path.join(outDir, '04b-playerbar-closeup.png'), Buffer.from(cr.data, 'base64'));
+      console.log('[shot] 04b-playerbar-closeup.png');
+    }
 
     // Close detail panel
     await main.ev(`(() => { const btns = Array.from(document.querySelectorAll('button')).filter(b => b.offsetParent !== null && b.querySelector('.anticon-close')); btns[btns.length - 1]?.click(); return true; })()`);
@@ -201,7 +205,7 @@ try {
   }
 
   if (wanted('themes')) {
-    const themeMap = [['aurora', '极光'], ['cyberpunk', '赛博朋克'], ['light', '浅色'], ['teal', '青绿'], ['obsidian', '黑曜石']];
+    const themeMap = [['glass-dark', '原生深色'], ['aurora', '极光'], ['cyberpunk', '赛博朋克'], ['obsidian', '黑曜石'], ['glass-light', '原生浅色']];
     for (const [key, labelZh] of themeMap) {
       await click('[aria-label="设置"], [title="设置"]');
       await sleep(900);
@@ -238,9 +242,18 @@ try {
     await sleep(4500);
     await shot('10-online-results');
 
-    // Preview first card so PlayerBar shows online state
-    await main.ev(`document.querySelector('[data-sample-card] [data-preview-btn]')?.click(); true`);
+    // Switch to Loop filter for BPM/Key badges and longer playback, then preview & seek into playing state
+    await main.ev(`Array.from(document.querySelectorAll('button')).find(b => b.offsetParent !== null && (b.textContent || '').trim() === 'Loop')?.click(); true`);
     await sleep(3500);
+    await shot('10b-online-loops');
+    await main.ev(`document.querySelector('[data-sample-card] [data-preview-btn]')?.click(); true`);
+    await sleep(2200);
+    const canvasPt = await main.ev(`(() => { const c = document.querySelector('footer canvas, [class*="playerBar"] canvas, [class*="waveformContainer"] canvas'); if (!c) return null; const r = c.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2 }; })()`);
+    if (canvasPt) {
+      await main.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: canvasPt.x, y: canvasPt.y, button: 'left', buttons: 1, clickCount: 1 });
+      await main.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: canvasPt.x, y: canvasPt.y, button: 'left', buttons: 0, clickCount: 1 });
+    }
+    await sleep(350);
     await shot('11-online-playing');
 
     // Autocomplete
@@ -257,7 +270,7 @@ try {
     await sleep(1000);
     await shot('20-settings-general');
     // Cycle settings tabs by text
-    for (const [name, file] of [['快捷键', '21-settings-shortcuts'], ['性能', '22-settings-performance'], ['插件', '23-settings-mods'], ['分类规则', '24-settings-rules']]) {
+    for (const [name, file] of [['快捷键', '21-settings-shortcuts'], ['模组', '23-settings-mods'], ['分类规则', '24-settings-rules']]) {
       const ok = await clickText(name, '.ant-tabs-tab-btn, button, div[role="tab"]');
       if (ok) { await sleep(700); await shot(file); }
     }

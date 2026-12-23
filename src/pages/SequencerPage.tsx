@@ -9,6 +9,7 @@ import { useSequencerStore, TrackType, StepCount, TimeSignature } from '../store
 import { ipcClient } from '../services/ipcClient';
 import { getSamplesForPad, getAllAudioSamples } from '../utils/sampleFilter';
 import s from '../styles/pages/sequencer-page.module.css';
+import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
 
 const TRACK_PALETTE = ['#FF5A3C', '#FFB020', '#2DD4BF', '#38BDF8', '#818CF8', '#C084FC', '#F472B6', '#34D399', '#E5D549', '#FB7185'];
 
@@ -394,7 +395,9 @@ const SequencerPage: React.FC = () => {
   }, [timeSignature]);
 
   return (
-    <div className={s.container}>
+    <div className={`${s.pageShell} ui-sequencer`}>
+      <WindowTitleStrip title={t('sequencer.title')} />
+      <div className={s.container}>
       {/* Header */}
       <div className={s.header}>
         <div className={s.headerLeft}>
@@ -754,6 +757,7 @@ const SequencerPage: React.FC = () => {
         }}
       />
     </div>
+      </div>
   );
 };
 

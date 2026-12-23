@@ -11,6 +11,7 @@ import { usePadStore } from '../stores/padStore';
 import { ipcClient } from '../services/ipcClient';
 import { getSamplesForPad } from '../utils/sampleFilter';
 import s from '../styles/pages/pad-page.module.css';
+import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
 
 // 通过 Electron 读取本地音频文件为 ArrayBuffer
 async function readLocalAudioFile(filePath: string): Promise<ArrayBuffer | null> {
@@ -322,7 +323,9 @@ const PadPage: React.FC = () => {
   );
 
   return (
-    <div className={s.container}>
+    <div className={`${s.pageShell} ui-pad-page`}>
+      <WindowTitleStrip title={t('pad.title')} />
+      <div className={s.container}>
       {/* Header */}
       <div className={s.header}>
         <div className={s.headerLeft}>
@@ -509,6 +512,7 @@ const PadPage: React.FC = () => {
         }}
       />
     </div>
+      </div>
   );
 };
 

@@ -203,10 +203,10 @@ const App: React.FC = () => {
     } catch { /* PerformanceObserver not available for some types */ }
   }, []);
 
-  // 应用主题到 document
-  useEffect(() => {
+  // 同步写入主题属性，确保子组件 effect 绘制波形/读取 CSS 变量时拿到最新主题（子 effect 先于父 effect 执行）
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') !== currentTheme) {
     document.documentElement.setAttribute('data-theme', currentTheme);
-  }, [currentTheme]);
+  }
 
   // 监听托盘图标的播放/暂停事件
   useEffect(() => {
@@ -220,7 +220,7 @@ const App: React.FC = () => {
     return cleanup;
   }, []);
 
-  const isLightTheme = ['light', 'lavender', 'sakura', 'mint', 'sand'].includes(currentTheme);
+  const isLightTheme = ['glass-light', 'light', 'lavender', 'sakura', 'mint', 'sand'].includes(currentTheme);
 
   const primaryColor = THEME_COLORS[currentTheme as BuiltinThemeName]?.primary || '#6366F1';
   useEffect(() => {
@@ -302,8 +302,8 @@ const App: React.FC = () => {
             colorText: 'var(--text-primary)',
             colorTextSecondary: 'var(--text-secondary)',
             colorBorder: 'var(--border-default)',
-            borderRadius: 9,
-            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            borderRadius: 7,
+            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif",
             fontSize: 13,
           },
           components: {
