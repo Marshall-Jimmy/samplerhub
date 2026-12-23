@@ -129,27 +129,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     return () => window.removeEventListener('game:open-qa', handleQa);
   }, []);
 
-  // Ambient aurora backdrop: slow, GPU-only drift that gives the shell a living glow
-  useEffect(() => {
-    if (!layoutRef.current || !motionEnabled()) return;
-    const ctx = gsap.context(() => {
-      const blobs = gsap.utils.toArray<HTMLElement>('[data-aurora-blob]');
-      blobs.forEach((blob, i) => {
-        gsap.to(blob, {
-          xPercent: i % 2 === 0 ? 14 : -12,
-          yPercent: i === 1 ? 10 : -9,
-          scale: i === 2 ? 1.14 : 1.08,
-          duration: 14 + i * 4,
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-          delay: i * 0.9,
-        });
-      });
-    }, layoutRef);
-    return () => ctx.revert();
-  }, []);
-
   // View transition (library ↔ online samples): soft lift-in so the swap feels continuous
   useEffect(() => {
     const el = contentRef.current;
@@ -193,12 +172,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className={s.layout} ref={layoutRef} style={{ '--radius-md': `${uiRadius}px`, '--radius-lg': `${uiRadius + 4}px`, '--radius-sm': `${Math.max(2, uiRadius - 4)}px` } as React.CSSProperties}>
-      {/* Ambient aurora glow (decorative, pointer-events none) */}
-      <div className={s.aurora} aria-hidden="true">
-        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobA}`} />
-        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobB}`} />
-        <span data-aurora-blob className={`${s.auroraBlob} ${s.auroraBlobC}`} />
-      </div>
+      <div className={s.aurora} aria-hidden="true" />
 
       {/* Top Toolbar */}
       <Toolbar
@@ -274,7 +248,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Modals */}
       <Suspense fallback={null}>
-        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onOpenDocs={openDocs} />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onOpenDocs={openDocs} onOpenLayout={() => setLayoutCustomizerOpen(true)} />
         <LayoutCustomizerModal open={layoutCustomizerOpen} onClose={() => setLayoutCustomizerOpen(false)} />
         <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
         <DocsModal open={docsOpen} onClose={() => setDocsOpen(false)} initialTab={docsInitialTab} />

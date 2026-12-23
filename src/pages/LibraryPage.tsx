@@ -1034,47 +1034,48 @@ const LibraryPage: React.FC = () => {
 
         {/* Search Bar */}
         <div className={s.searchBar}>
-          <Input
-            ref={searchInputRef}
-            prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)', marginRight: 8 }} />}
-            suffix={
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <button
-                  onClick={() => setIsSemanticSearch(!isSemanticSearch)}
-                  className={`${s.filterToggle} ${isSemanticSearch ? s.filterToggleActive : ''}`}
-                  title={t('library.semanticSearch') || '语义搜索'}
-                  aria-label={t('library.semanticSearch') || '语义搜索'}
-                  aria-pressed={isSemanticSearch}
-                >
-                  <CompassOutlined />
-                </button>
-                <button
-                  onClick={() => setShowSearchPanel(!showSearchPanel)}
-                  className={`${s.filterToggle} ${showSearchPanel ? s.filterToggleActive : ''}`}
-                  aria-label={t('library.filter')}
-                  aria-pressed={showSearchPanel}
-                >
-                  <FilterOutlined /> {t('library.filter')}
-                </button>
-              </div>
-            }
-            placeholder={t('library.search')}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => { if (!searchQuery && searchHistory.length > 0) setShowSearchHistory(true); }}
-            onPressEnter={() => {
-              if (searchQuery.trim()) { addSearchQuery(searchQuery.trim()); setShowSearchHistory(false); }
-            }}
-            allowClear
-            size="large"
-            aria-label={t('a11y.searchSamples')}
-            style={{
-              borderRadius: 'var(--radius-lg)', height: 44,
-              background: 'var(--bg-elevated)',
-              borderColor: showSearchPanel ? 'var(--brand-primary)' : 'var(--border-default)',
-              color: 'var(--text-primary)',
-            }}
-          />
+          <div className={s.searchField}>
+            <Input
+              ref={searchInputRef}
+              prefix={<SearchOutlined style={{ color: 'var(--text-tertiary)', marginRight: 6 }} />}
+              placeholder={t('library.search')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => { if (!searchQuery && searchHistory.length > 0) setShowSearchHistory(true); }}
+              onPressEnter={() => {
+                if (searchQuery.trim()) { addSearchQuery(searchQuery.trim()); setShowSearchHistory(false); }
+              }}
+              allowClear
+              aria-label={t('a11y.searchSamples')}
+              className={s.searchInputInner}
+              style={{
+                borderRadius: 10, height: 40, width: '100%',
+                background: 'var(--bg-surface)',
+                borderColor: showSearchPanel ? 'var(--brand-primary)' : 'var(--border-default)',
+                color: 'var(--text-primary)',
+                fontSize: 13.5,
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSemanticSearch(!isSemanticSearch)}
+            className={`${s.toolToggleBtn} ${isSemanticSearch ? s.filterToggleActive : ''}`}
+            title={t('library.semanticSearch') || '语义搜索'}
+            aria-label={t('library.semanticSearch') || '语义搜索'}
+            aria-pressed={isSemanticSearch}
+          >
+            <CompassOutlined />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSearchPanel(!showSearchPanel)}
+            className={`${s.toolToggleBtn} ${showSearchPanel ? s.filterToggleActive : ''}`}
+            aria-label={t('library.filter')}
+            aria-pressed={showSearchPanel}
+          >
+            <FilterOutlined /> <span>{t('library.filter')}</span>
+          </button>
 
           {/* Search suggestions */}
           {searchSuggestions.length > 0 && searchQuery && !showSearchHistory && (
@@ -1124,7 +1125,7 @@ const LibraryPage: React.FC = () => {
 
           <AnimatePresence>
             {showSearchPanel && (
-              <div style={{ position: 'absolute', top: 52, left: 0, right: 0, zIndex: 100 }}>
+              <div style={{ position: 'absolute', top: 48, left: 0, right: 0, zIndex: 120 }}>
                 <SearchPanel
                   isOpen={showSearchPanel}
                   onClose={() => setShowSearchPanel(false)}
@@ -1184,7 +1185,7 @@ const LibraryPage: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div ref={contentRef} style={{ flex: 1, overflow: 'hidden', padding: '0 28px 24px' }} tabIndex={0} onKeyDown={handleListKeyDown} className={s.contentArea}>
+      <div ref={contentRef} style={{ flex: 1, overflow: 'hidden', padding: '0 20px 20px' }} tabIndex={0} onKeyDown={handleListKeyDown} className={s.contentArea}>
         {isLoading ? (
           <SampleListSkeleton count={12} viewMode={viewMode} />
         ) : displaySamples && displaySamples.length > 0 ? (
@@ -1193,16 +1194,14 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'list' && (
               <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
                 <div className={s.listHeader}>
-                  <div style={{ width: 30, flexShrink: 0 }} />
-                  <div style={{ width: 64, flexShrink: 0 }} />
-                  <SortHeader field="fileName" label={t('library.sort.name')} />
-                  <span style={{ width: 6, flexShrink: 0 }} />
-                  <div style={{ display: 'flex', gap: 10, flexShrink: 0, width: 180 }}>
-                    <SortHeader field="bpm" label="BPM" width={40} />
-                    <SortHeader field="key" label="KEY" width={30} />
-                    <SortHeader field="duration" label={t('library.sort.time')} width={40} />
-                  </div>
-                  <div style={{ width: 52, flexShrink: 0 }} />
+                  <div className={s.colPlay} />
+                  <div className={s.colName}><SortHeader field="fileName" label={t('library.sort.name')} /></div>
+                  <div className={s.colWave}>{t('library.waveformLabel', '波形 · 点击跳转')}</div>
+                  <div className={s.colCat} />
+                  <div className={s.colBpm}><SortHeader field="bpm" label="BPM" /></div>
+                  <div className={s.colKey}><SortHeader field="key" label="KEY" /></div>
+                  <div className={s.colDur}><SortHeader field="duration" label={t('library.sort.time')} /></div>
+                  <div className={s.colActions} />
                 </div>
 
                 <div style={{ flex: 1 }} role="list" aria-label={t('a11y.sampleList')}>
@@ -1221,8 +1220,8 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'grid' && (
               <AutoSizer>
                 {({ width, height }) => {
-                  const COLUMN_WIDTH = 196;
-                  const ROW_HEIGHT_GRID = 160;
+                  const COLUMN_WIDTH = 236;
+                  const ROW_HEIGHT_GRID = 216;
                   const columnCount = Math.max(1, Math.floor(width / COLUMN_WIDTH));
                   const rowCount = Math.ceil(displaySamples.length / columnCount);
 
@@ -1231,7 +1230,7 @@ const LibraryPage: React.FC = () => {
                     if (idx >= displaySamples.length) return <div style={style} />;
                     const sample = displaySamples[idx];
                     return (
-                      <div style={{ ...style, padding: '0 6px 12px' }} data-motion-row>
+                      <div style={{ ...style, padding: '6px 7px' }} data-motion-row>
                         <GridSampleCard sample={sample} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={idx} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
                       </div>
                     );

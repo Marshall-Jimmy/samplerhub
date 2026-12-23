@@ -3,7 +3,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   border-top: 1px solid var(--border-default);
   z-index: 100;
   transform: translateY(calc(100% - 36px));
@@ -302,3 +302,12 @@
   font-size: 9px;
   color: var(--text-secondary);
 }
+
+/* Studio Mixer polish */
+.toggleBtn { background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); font-weight: 600; font-size: 12px; letter-spacing: 0.02em; }
+.toggleBtn:hover { background: var(--bg-hover); color: var(--brand-primary); }
+.channel { background: var(--bg-base); border-color: var(--border-subtle); border-radius: 10px; }
+.masterSection { background: var(--bg-base); border-radius: 10px; border-color: var(--border-subtle); }
+.channelKey { background: var(--brand-soft); color: var(--brand-primary); border-radius: 5px; font-family: var(--font-mono); }
+.fader input[type="range"]::-webkit-slider-thumb, .masterFader input[type="range"]::-webkit-slider-thumb { width: 18px; height: 12px; border-radius: 4px; background: var(--brand-primary); }
+.fader input[type="range"] { margin: 0; }

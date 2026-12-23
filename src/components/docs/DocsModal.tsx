@@ -39,12 +39,12 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   };
 
   const codeStyle: React.CSSProperties = {
-    background: 'var(--bg-elevated)',
+    background: 'var(--bg-base)',
     border: '1px solid var(--border-subtle)',
-    borderRadius: 6,
-    padding: '8px 12px',
+    borderRadius: 9,
+    padding: '10px 14px',
     fontSize: 12,
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     color: 'var(--text-secondary)',
     overflowX: 'auto',
     whiteSpace: 'pre-wrap',
@@ -101,7 +101,7 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
       <p style={descStyle}>{t('docs.tutEffectsDesc')}</p>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}>🎵</span>
+        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}><SoundOutlined /></span>
         <div>
           <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutDelay')}</p>
           <p style={descStyle}>{t('docs.tutDelayDesc')}</p>
@@ -109,7 +109,7 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
       </div>
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}>🌊</span>
+        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}><SoundOutlined /></span>
         <div>
           <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutReverb')}</p>
           <p style={descStyle}>{t('docs.tutReverbDesc')}</p>
@@ -418,56 +418,54 @@ api.ui.theme.register({
 
   return (
     <Modal
-      title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <BookOutlined style={{ color: 'var(--brand-primary)' }} />
-          <span>{t('docs.title')}</span>
-        </div>
-      }
       open={open}
       onCancel={onClose}
       footer={null}
-      width={640}
+      closable={false}
+      width={880}
+      title={null}
       styles={{
-        content: {
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-default)',
-          borderRadius: 'var(--radius-lg)',
-        },
-        header: {
-          background: 'var(--bg-surface)',
-          borderBottom: '1px solid var(--border-subtle)',
-        },
-        body: {
-          background: 'var(--bg-surface)',
-          maxHeight: '70vh',
-          overflowY: 'auto',
-        },
+        content: { background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 16, padding: 0, overflow: 'hidden' },
+        body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
-      {/* Section tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16, background: 'var(--bg-active)', borderRadius: 8, padding: 2 }}>
-        {sections.map((section) => (
-          <button
-            key={section.key}
-            onClick={() => setActiveSection(section.key)}
-            style={{
-              flex: 1, padding: '6px 0', borderRadius: 6,
-              border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 500,
-              background: activeSection === section.key ? 'var(--bg-elevated)' : 'transparent',
-              color: activeSection === section.key ? 'var(--text-primary)' : 'var(--text-secondary)',
-              boxShadow: activeSection === section.key ? '0 1px 3px rgba(0,0,0,0.2)' : 'none',
-              transition: 'all 0.15s ease',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
-            }}
-          >
-            {section.icon}
-            {section.label}
-          </button>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--brand-soft)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookOutlined /></div>
+          <span style={{ fontSize: 15, fontWeight: 650, color: 'var(--text-primary)' }}>{t('docs.title')}</span>
+        </div>
+        <button onClick={onClose} aria-label="Close" style={{ width: 28, height: 28, borderRadius: 7, border: 'none', background: 'transparent', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      {renderContent()}
+      <div style={{ display: 'flex', height: 'min(72vh, 640px)' }}>
+        <div style={{ width: 204, flexShrink: 0, background: 'var(--bg-base)', borderRight: '1px solid var(--border-subtle)', padding: '14px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {sections.map((section) => {
+            const active = activeSection === section.key;
+            return (
+              <button
+                key={section.key}
+                onClick={() => setActiveSection(section.key)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 9, textAlign: 'left',
+                  padding: '9px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 12.5,
+                  fontWeight: active ? 600 : 500,
+                  background: active ? 'var(--brand-soft)' : 'transparent',
+                  color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                  transition: 'all 0.14s ease',
+                }}
+              >
+                <span style={{ fontSize: 14 }}>{section.icon}</span>
+                <span>{section.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ flex: 1, minWidth: 0, padding: '18px 26px', overflowY: 'auto', background: 'var(--bg-surface)' }}>
+          {renderContent()}
+        </div>
+      </div>
     </Modal>
   );
 };

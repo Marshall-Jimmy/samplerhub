@@ -47,7 +47,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
     const root = brandRef.current;
     if (!root || !motionEnabled()) return;
     const ctx = gsap.context(() => {
-      gsap.fromTo(root.querySelector('img'), { scale: 0.6, rotate: -14, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.6, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
+      const mark = root.querySelector('[data-brand-mark]');
+      if (mark) gsap.fromTo(mark, { scale: 0.6, rotate: -14, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.55, ease: 'back.out(1.7)', clearProps: 'transform,opacity' });
       gsap.fromTo(root.querySelectorAll('span'), { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.42, stagger: 0.07, delay: 0.06, ease: MOTION_EASE.out, clearProps: 'transform,opacity' });
     }, root);
     return () => ctx.revert();
@@ -102,9 +103,13 @@ const Toolbar: React.FC<ToolbarProps> = ({
         </button>
 
         <div className={s.brand} ref={brandRef}>
-          <img src="./appIcon_256.png" alt="SamplerHub" className={s.logo} draggable={false} />
+          <span className={s.logoMark} data-brand-mark aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+              <path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 10.5v3" />
+            </svg>
+          </span>
           <span className={s.brandAccent}>Jima's</span>
-          <span className={s.brandSub}>{' '}SamplerHub</span>
+          <span className={s.brandSub}>SamplerHub</span>
         </div>
       </div>
 
@@ -118,33 +123,39 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   <span key={i} data-toolbar-eq-bar className={s.eqBar} />
                 ))}
               </span>
-              <span className={s.sampleName}>{currentSampleName}</span>
+              <span className={`${s.sampleName} ${s.sampleNameActive}`}>{currentSampleName}</span>
             </>
           ) : (
-            <span className={s.sampleName}>{t('toolbar.readyToPlay')}</span>
+            <>
+              <span className={s.playingIndicator} aria-hidden="true" />
+              <span className={s.sampleName}>{t('toolbar.readyToPlay')}</span>
+            </>
           )}
         </div>
       </div>
 
       {/* Right Section */}
       <div className={s.right}>
-        <button
-          onClick={() => window.electronAPI.createPadWindow()}
-          className={s.btn}
-          title={t('pad.title')}
-          aria-label={t('pad.title')}
-        >
-          <AppstoreOutlined />
-        </button>
-
-        <button
-          onClick={() => window.electronAPI.createSequencerWindow()}
-          className={s.btn}
-          title={t('sequencer.title')}
-          aria-label={t('sequencer.title')}
-        >
-          <CustomerServiceOutlined />
-        </button>
+        <div className={s.studioGroup} role="group" aria-label="Studio tools">
+          <button
+            onClick={() => window.electronAPI.createPadWindow()}
+            className={s.studioBtn}
+            title={t('pad.title')}
+            aria-label={t('pad.title')}
+          >
+            <AppstoreOutlined />
+            <span className={s.studioLabel}>{t('pad.title')}</span>
+          </button>
+          <button
+            onClick={() => window.electronAPI.createSequencerWindow()}
+            className={s.studioBtn}
+            title={t('sequencer.title')}
+            aria-label={t('sequencer.title')}
+          >
+            <CustomerServiceOutlined />
+            <span className={s.studioLabel}>{t('sequencer.title')}</span>
+          </button>
+        </div>
 
         <div className={s.divider} />
 

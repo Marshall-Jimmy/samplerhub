@@ -1,46 +1,18 @@
 /* EmptyState */
 .container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  gap: 12px;
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 56px 24px; gap: 10px; text-align: center;
 }
-
 .iconWrap {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--bg-hover);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  color: var(--text-tertiary);
-  margin-bottom: 4px;
-  animation: fadeInScale var(--duration-slow) var(--ease-spring);
+  width: 68px; height: 68px; border-radius: 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; color: var(--brand-primary);
+  margin-bottom: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  animation: fadeInScale var(--duration-slow) var(--ease-out);
 }
-
-.title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.description {
-  font-size: 13px;
-  color: var(--text-tertiary);
-  margin: 0;
-  max-width: 280px;
-  line-height: 1.5;
-}
-
-.actionArea {
-  margin-top: 8px;
-  animation: slideInUp var(--duration-normal) var(--ease-out);
-  animation-delay: 100ms;
-  animation-fill-mode: both;
-}
+.title { font-size: 16px; font-weight: 650; color: var(--text-primary); margin: 0; letter-spacing: -0.015em; }
+.description { font-size: 13px; color: var(--text-tertiary); margin: 0; max-width: 320px; line-height: 1.6; }
+.actionArea { margin-top: 10px; }

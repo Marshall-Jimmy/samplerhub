@@ -18,7 +18,8 @@ interface UcsSubcategory {
   name_en: string;
 }
 
-const ToolButton: React.FC<{ icon: string; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
+import { AuditOutlined, ExportOutlined, EditOutlined } from '@ant-design/icons';
+const ToolButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <button
     onClick={onClick}
     style={{
@@ -184,7 +185,7 @@ const GameCategoryTree: React.FC = () => {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <ToolButton
-            icon="🔍"
+            icon={<AuditOutlined />}
             label={t('game.qaCheck', '交付质检')}
             onClick={() => {
               // 触发 QA 面板 - 通过自定义事件通知 Layout
@@ -192,14 +193,14 @@ const GameCategoryTree: React.FC = () => {
             }}
           />
           <ToolButton
-            icon="📦"
+            icon={<ExportOutlined />}
             label={t('game.engineExport', '引擎导出')}
             onClick={() => {
               window.dispatchEvent(new CustomEvent('game:open-export'));
             }}
           />
           <ToolButton
-            icon="✏️"
+            icon={<EditOutlined />}
             label={t('game.namingGen', '命名生成')}
             onClick={() => {
               window.dispatchEvent(new CustomEvent('game:open-naming'));

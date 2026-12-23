@@ -1,79 +1,41 @@
-/* ContextMenu */
+/* ── ContextMenu ─────────────────────────────── */
 .menu {
   position: fixed;
   z-index: 10000;
-  min-width: 180px;
+  min-width: 224px;
   max-width: 320px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
-  border-radius: 10px;
-  padding: 4px 0;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.2);
-  animation: contextMenuIn 0.12s ease-out;
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.25);
+  animation: contextMenuIn 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.divider {
-  height: 1px;
-  background: var(--border-subtle);
-  margin: 4px 8px;
-}
+.divider { height: 1px; background: var(--border-subtle); margin: 5px 8px; }
 
 .item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-size: 13px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; cursor: pointer;
+  color: var(--text-secondary); font-size: 12.5px; font-weight: 500;
   transition: background 0.1s, color 0.1s;
-  border-radius: 4px;
-  margin: 0 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border-radius: 7px;
+  white-space: nowrap; overflow: hidden;
 }
+.item:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.item:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
+.itemDanger { color: #F87171; }
+.itemDanger:hover { background: rgba(248, 113, 113, 0.12); color: #FCA5A5; }
 
-.itemDanger {
-  color: #EF4444;
-}
+.itemDisabled { cursor: default; color: var(--text-disabled); }
+.itemDisabled:hover { background: transparent; color: var(--text-disabled); }
 
-.itemDanger:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: #F87171;
-}
+.itemIcon { font-size: 13.5px; width: 18px; text-align: center; display: inline-flex; justify-content: center; opacity: 0.85; }
 
-.itemDisabled {
-  cursor: default;
-  color: var(--text-disabled);
-}
-
-.itemDisabled:hover {
-  background: transparent;
-  color: var(--text-disabled);
-}
-
-.itemIcon {
-  font-size: 14px;
-  width: 18px;
-  text-align: center;
-}
-
-.itemFocused {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-  outline: 1px solid var(--brand-primary);
-  outline-offset: -1px;
-}
+.itemFocused { background: var(--brand-soft); color: var(--brand-primary); }
 
 .itemShortcut {
-  font-size: 11px;
-  color: var(--text-disabled);
-  margin-left: 16px;
-  font-family: var(--font-mono, monospace);
+  margin-left: auto; padding-left: 18px;
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--text-tertiary); letter-spacing: 0.02em;
 }

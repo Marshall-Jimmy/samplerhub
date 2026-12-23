@@ -1,217 +1,55 @@
+/* ── StepSequencer (embedded in Pad window) ────── */
 .sequencer {
-  background: var(--bg-elevated);
-  border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 20px;
-  border: 1px solid var(--border-default);
+  background: var(--bg-surface); border-radius: 12px; padding: 14px 16px;
+  margin: 10px 0 12px; border: 1px solid var(--border-subtle);
 }
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
-.transport {
-  display: flex;
-  gap: 8px;
-}
-
+.toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.transport { display: flex; gap: 6px; }
 .transportBtn {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: none;
-  background: var(--bg-hover);
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  transition: all 0.15s ease;
+  width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-subtle);
+  background: var(--bg-base); color: var(--text-secondary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; transition: all 0.14s ease;
 }
+.transportBtn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.transportBtn:disabled { opacity: 0.3; cursor: not-allowed; }
+.playBtn { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+.playBtn:hover:not(:disabled) { background: var(--brand-primary-hover); color: #fff; }
 
-.transportBtn:hover:not(:disabled) {
-  background: var(--bg-active);
-  color: var(--text-primary);
-}
+.patternInfo { display: flex; flex-direction: column; gap: 1px; }
+.patternName { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.patternNumber { font-family: var(--font-mono); font-size: 10px; color: var(--text-tertiary); }
 
-.transportBtn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
+.controls { display: flex; gap: 12px; margin-left: auto; align-items: center; flex-wrap: wrap; }
+.control { display: flex; align-items: center; gap: 6px; }
+.control label { font-size: 10.5px; color: var(--text-tertiary); font-weight: 600; }
+.control select, .control input[type="number"] { background: var(--bg-base); border: 1px solid var(--border-default); border-radius: 7px; padding: 4px 7px; color: var(--text-primary); font-size: 12px; width: 58px; outline: none; }
+.control input[type="range"] { width: 72px; }
+.control span { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); min-width: 32px; }
 
-.playBtn {
-  background: var(--brand-primary);
-  color: white;
-}
+.grid { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+.row { display: flex; align-items: center; gap: 3px; }
+.padLabel { width: 108px; display: flex; align-items: center; gap: 6px; padding-right: 8px; flex-shrink: 0; }
+.padKey { width: 21px; height: 21px; border-radius: 5px; background: var(--bg-base); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--brand-primary); flex-shrink: 0; }
+.padName { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.playBtn:hover:not(:disabled) {
-  background: var(--brand-primary-hover);
-}
-
-.patternInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.patternName {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.patternNumber {
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-.controls {
-  display: flex;
-  gap: 12px;
-  margin-left: auto;
-}
-
-.control {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.control label {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.control select,
-.control input[type="number"] {
-  background: var(--bg-hover);
-  border: 1px solid var(--border-default);
-  border-radius: 6px;
-  padding: 4px 8px;
-  color: var(--text-primary);
-  font-size: 12px;
-  width: 60px;
-}
-
-.control input[type="range"] {
-  width: 80px;
-}
-
-.control span {
-  font-size: 11px;
-  color: var(--text-secondary);
-  min-width: 32px;
-}
-
-/* Grid */
-.grid {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: max-content;
-}
-
-.padLabel {
-  width: 80px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 8px;
-  flex-shrink: 0;
-}
-
-.padKey {
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: var(--bg-hover);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-tertiary);
-}
-
-.padName {
-  font-size: 11px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.stepNumber {
-  width: 28px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9px;
-  color: var(--text-tertiary);
-  border-radius: 4px;
-}
-
-.beatStep {
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.currentStep {
-  background: var(--brand-primary);
-  color: white;
-}
+.stepNumber { flex: 1; min-width: 24px; height: 20px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 9.5px; color: var(--text-tertiary); border-radius: 4px; }
+.beatStep { color: var(--text-primary); font-weight: 600; }
+.currentStep { background: var(--brand-primary); color: #fff; }
 
 .step {
-  width: 28px;
-  height: 32px;
-  border-radius: 4px;
-  background: var(--bg-hover);
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: all 0.1s ease;
-  position: relative;
-  flex-shrink: 0;
+  flex: 1; min-width: 24px; height: 34px; border-radius: 6px;
+  background: var(--bg-base); border: 1px solid var(--border-subtle);
+  cursor: pointer; transition: transform 0.08s ease, background 0.1s ease; position: relative; overflow: hidden;
 }
+.step:hover { background: var(--bg-elevated); border-color: var(--border-default); }
+.step.active { border-color: var(--brand-primary); background: var(--brand-primary); }
+.step.current { box-shadow: 0 0 0 2px var(--brand-accent), 0 0 10px var(--brand-border); }
+.velocityIndicator { position: absolute; inset: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }
 
-.step:hover {
-  border-color: var(--border-default);
-  background: var(--bg-active);
-}
+.legend { margin-top: 10px; text-align: center; font-size: 11px; color: var(--text-tertiary); }
 
-.step.active {
-  border-color: var(--brand-primary);
-}
-
-.step.current {
-  box-shadow: 0 0 0 2px var(--brand-primary);
-}
-
-.velocityIndicator {
-  position: absolute;
-  inset: 2px;
-  border-radius: 2px;
-  background: var(--brand-primary);
-}
-
-.legend {
-  margin-top: 8px;
-  text-align: center;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
+/* GarageBand compact rows in embedded pad sequencer */
+.grid { gap: 2px !important; }
+.padLabel { height: 28px !important; }
+.stepNumber { height: 18px !important; }
+.step { height: 28px !important; border-radius: 5px !important; touch-action: none; user-select: none; }

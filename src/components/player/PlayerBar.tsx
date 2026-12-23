@@ -223,8 +223,9 @@ const PlayerBar: React.FC = () => {
       const w = canvas.getBoundingClientRect().width;
       const progressX = progress * w;
 
+      const brandColor = getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() || '#FF5A3C';
       drawWaveformToCanvas(canvas, waveform, {
-        accentColor: '#22D3EE',
+        accentColor: brandColor,
         isPlaying,
         progressX,
         hoverX: hoverTime !== null ? (hoverTime / duration) * w : null,
@@ -244,14 +245,14 @@ const PlayerBar: React.FC = () => {
         if (loopStart !== null && loopEnd !== null) {
           const aX = (loopStart / duration) * cw;
           const bX = (loopEnd / duration) * cw;
-          ctx.fillStyle = isABLooping ? 'rgba(99, 102, 241, 0.15)' : 'rgba(99, 102, 241, 0.08)';
+          ctx.fillStyle = brandColor + '22';
           ctx.fillRect(aX, 0, bX - aX, ch);
-          ctx.fillStyle = '#6366F1';
+          ctx.fillStyle = brandColor;
           ctx.fillRect(aX - 1, 0, 2, ch);
           ctx.fillRect(bX - 1, 0, 2, ch);
         } else if (loopStart !== null) {
           const aX = (loopStart / duration) * cw;
-          ctx.fillStyle = 'rgba(99, 102, 241, 0.5)';
+          ctx.fillStyle = brandColor;
           ctx.fillRect(aX - 1, 0, 2, ch);
         }
         ctx.restore();

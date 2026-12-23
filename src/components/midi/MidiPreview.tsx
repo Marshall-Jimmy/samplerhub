@@ -1,3 +1,4 @@
+import { CloseOutlined } from '@ant-design/icons';
 /**
  * MIDI 预览组件
  * 独立于音频播放器，专门处理 MIDI 文件的预览展示

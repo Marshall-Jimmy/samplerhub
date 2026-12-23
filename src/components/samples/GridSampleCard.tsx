@@ -1,12 +1,11 @@
 import { getSampleCategoryName } from '../../utils/sampleFields';
-import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { HeartOutlined, HeartFilled } from '@ant-design/icons';
+import React, { useState, useCallback } from 'react';
+import { HeartOutlined, HeartFilled, PlayCircleFilled, PauseCircleFilled } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
 import type { Sample } from '@shared/types/sample.types';
-import { getWaveformOrFallback, onWaveformUpgraded, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { getCategoryColor } from '../../utils/categoryColors';
-import { formatDuration } from '../../utils/format';
 import { usePlayerStore } from '../../stores/playerStore';
+import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/grid-sample-card.module.css';
 
 interface GridSampleCardProps {
@@ -24,7 +23,6 @@ interface GridSampleCardProps {
 
 const GridSampleCard: React.FC<GridSampleCardProps> = ({
   sample,
-  isPlaying: _isPlayingProp,
   isSelected,
   isMultiSelectMode,
   index = 0,
@@ -34,43 +32,21 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
   onContextMenu,
   onNativeDragStart,
 }) => {
-  const isPlaying = usePlayerStore(s => s.currentSampleId === sample.id && s.isPlaying);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-  const [waveformVersion, setWaveformVersion] = useState(0);
+  const isPlaying = usePlayerStore(st => st.currentSampleId === sample.id && st.isPlaying);
   const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const catName = getSampleCategoryName(sample.category, 'uncategorized').toLowerCase();
   const accentColor = getCategoryColor(catName);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsVisible(entry.isIntersecting),
-      { threshold: 0.1 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // 注册波形升级回调，升级完成后触发重绘
-  useEffect(() => {
-    return onWaveformUpgraded(sample.id, () => {
-      setWaveformVersion(v => v + 1);
-    });
-  }, [sample.id]);
-
-  useEffect(() => {
-    if (!isVisible || !canvasRef.current) return;
-    const waveform = getWaveformOrFallback(sample.id, sample.waveformData, sample.filePath);
-    drawWaveformToCanvas(canvasRef.current, waveform, {
-      accentColor,
-      isPlaying,
-      sampleId: sample.id,
-    });
-  }, [isVisible, sample.id, sample.waveformData, accentColor, isPlaying, waveformVersion]);
+  const canvasRef = useSampleWaveform({
+    sampleId: sample.id,
+    waveformData: sample.waveformData,
+    filePath: sample.filePath,
+    isAudio: sample.fileType !== 'midi',
+    accentColor,
+    isPlaying,
+    duration: sample.duration || 0,
+  });
 
   const handleDragStart = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -92,46 +68,49 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
 
   return (
     <div
-      ref={containerRef}
       draggable={sample.fileType === 'audio' && !!onNativeDragStart}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onClick={handleClick}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, sample) : undefined}
+      style={{ '--card-accent': accentColor } as React.CSSProperties}
       className={`${s.card} ${isSelected ? s.cardSelected : ''} ${isPlaying ? s.cardPlaying : ''} ${isDragging ? s.cardDragging : ''}`}
     >
-      {/* Category accent bar + icon + label */}
-      <div className={s.accentBar} style={{ background: accentColor, opacity: isPlaying ? 1 : 0.6 }}>
-        <span className={s.accentBarIcon}>
-          <CategoryIcon name={catName} size={10} stroke={2} color="#fff" />
+      <div className={s.accentBar} style={{ background: isPlaying ? 'var(--brand-primary)' : accentColor }} />
+
+      {/* Top row: category chip + favorite */}
+      <div className={s.topRow}>
+        <span className={s.catChip} style={{ color: accentColor }}>
+          <CategoryIcon name={catName} size={11} stroke={2} color={accentColor} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
         </span>
-        <span className={s.accentBarLabel}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onFavorite(sample.id); }}
+          className={`${s.favBtn} ${sample.isFavorite ? s.favBtnVisible : ''}`}
+          aria-label={sample.isFavorite ? 'Unfavorite' : 'Favorite'}
+        >
+          {sample.isFavorite ? <HeartFilled /> : <HeartOutlined />}
+        </button>
       </div>
 
-      {/* Mini waveform */}
-      <canvas ref={canvasRef} className={s.waveform} />
+      {/* Waveform */}
+      <div className={s.waveBox}>
+        <canvas ref={canvasRef} className={s.waveform} />
+      </div>
 
       {/* Info */}
       <div className={s.info}>
-        <span className={`${s.name} ${isPlaying ? s.namePlaying : ''}`}>
+        <span className={`${s.name} ${isPlaying ? s.namePlaying : ''}`} title={sample.fileName}>
           {sample.fileName.replace(/\.[^/.]+$/, '')}
         </span>
         <div className={s.meta}>
           {sample.fileType === 'midi' && <span className={s.midiBadge}>MIDI</span>}
-          {sample.bpm != null && <span>{sample.bpm}</span>}
-          {sample.key && <span>{sample.key}</span>}
-          <span>{formatDuration(sample.duration)}</span>
-          <span className={s.playCount}>{sample.playCount || 0}</span>
+          {sample.bpm != null && <span className={s.bpmVal}>{Math.round(sample.bpm)} BPM</span>}
+          {sample.key && <span className={s.keyVal}>{sample.key}</span>}
+          <span className={s.durVal}>{sample.duration ? `${sample.duration.toFixed(1)}s` : '--'}</span>
         </div>
       </div>
-
-      {/* Favorite button */}
-      <button
-        onClick={(e) => { e.stopPropagation(); onFavorite(sample.id); }}
-        className={`${s.favBtn} ${sample.isFavorite ? `${s.favBtnVisible} ${s.favBtnGlow}` : ''}`}
-      >
-        {sample.isFavorite ? <HeartFilled /> : <HeartOutlined />}
-      </button>
     </div>
   );
 };

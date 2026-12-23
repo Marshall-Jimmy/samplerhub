@@ -5,35 +5,45 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { useProfileStore } from '../../stores/profileStore';
 import { ipcClient } from '../../services/ipcClient';
 import i18n from '../../i18n';
+import {
+  SoundOutlined, AppstoreOutlined, VideoCameraOutlined,
+  FolderOpenOutlined, FolderOutlined, CheckOutlined, LeftOutlined,
+} from '@ant-design/icons';
+
+const WaveformHeroMark = () => (
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
+    <path d="M3 10v4M7 6v12M11 9v6M15 3v18M19 8v8M22 11v2" />
+  </svg>
+);
 
 const LANGUAGES = [
-  { code: 'zh-CN', label: '中文', flag: '🇨🇳' },
-  { code: 'en', label: 'English', flag: '🇺🇸' },
-  { code: 'ja', label: '日本語', flag: '🇯🇵' },
-  { code: 'ko', label: '한국어', flag: '🇰🇷' },
-  { code: 'fr', label: 'Français', flag: '🇫🇷' },
-  { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
-  { code: 'es', label: 'Español', flag: '🇪🇸' },
-  { code: 'pt-BR', label: 'Português', flag: '🇧🇷' },
-  { code: 'ru', label: 'Русский', flag: '🇷🇺' },
-  { code: 'it', label: 'Italiano', flag: '🇮🇹' },
-  { code: 'ug', label: 'ئۇيغۇرچە', flag: '🇨🇳' },
+  { code: 'zh-CN', label: '中文', short: '中' },
+  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'ja', label: '日本語', short: '日' },
+  { code: 'ko', label: '한국어', short: '한' },
+  { code: 'fr', label: 'Français', short: 'FR' },
+  { code: 'de', label: 'Deutsch', short: 'DE' },
+  { code: 'es', label: 'Español', short: 'ES' },
+  { code: 'pt-BR', label: 'Português', short: 'PT' },
+  { code: 'ru', label: 'Русский', short: 'RU' },
+  { code: 'it', label: 'Italiano', short: 'IT' },
+  { code: 'ug', label: 'ئۇيغۇرچە', short: 'UG' },
 ];
 
 const MODES = [
   {
     id: 'music' as const,
-    icon: '🎵',
+    icon: <SoundOutlined />,
     gradient: 'from-indigo-500 via-purple-500 to-pink-500',
   },
   {
     id: 'game' as const,
-    icon: '🎮',
+    icon: <AppstoreOutlined />,
     gradient: 'from-emerald-500 via-teal-500 to-cyan-500',
   },
   {
     id: 'post' as const,
-    icon: '🎬',
+    icon: <VideoCameraOutlined />,
     gradient: 'from-orange-500 via-amber-500 to-yellow-500',
   },
 ];
@@ -135,23 +145,28 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
       <div style={{
         position: 'absolute',
         inset: 0,
-        background: 'radial-gradient(ellipse at 30% 20%, rgba(99,102,241,0.15) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(34,211,238,0.1) 0%, transparent 50%)',
+        background: 'radial-gradient(ellipse at 25% 12%, color-mix(in srgb, var(--brand-primary) 12%, transparent) 0%, transparent 55%), radial-gradient(ellipse at 80% 88%, color-mix(in srgb, var(--brand-accent) 8%, transparent) 0%, transparent 55%)',
         pointerEvents: 'none',
       }} />
 
       {/* Content container */}
       <div style={{
         position: 'relative',
-        width: '100%',
-        maxWidth: 560,
-        padding: '0 24px',
+        width: 'calc(100% - 48px)',
+        maxWidth: 600,
+        padding: '34px 38px 30px',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-default)',
+        borderRadius: 22,
+        boxShadow: '0 32px 90px rgba(0, 0, 0, 0.45)',
+        overflow: 'hidden',
       }}>
         {/* Progress bar */}
         <div style={{
           position: 'absolute',
           top: 0,
-          left: 24,
-          right: 24,
+          left: 0,
+          right: 0,
           height: 3,
           background: 'var(--border-subtle)',
           borderRadius: 2,
@@ -174,8 +189,8 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
           display: 'flex',
           justifyContent: 'center',
           gap: 8,
-          marginBottom: 40,
-          marginTop: 20,
+          marginBottom: 28,
+          marginTop: 8,
         }}>
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
             <motion.div
@@ -255,15 +270,15 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
           height: 100,
           margin: '0 auto 28px',
           borderRadius: 24,
-          background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-accent))',
+          background: 'var(--brand-primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: 48,
-          boxShadow: '0 20px 60px rgba(99,102,241,0.3)',
+          boxShadow: '0 20px 50px color-mix(in srgb, var(--brand-primary) 28%, transparent)',
         }}
       >
-        🎵
+        <WaveformHeroMark />
       </motion.div>
 
       <motion.h1
@@ -321,20 +336,20 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
             fontSize: 15,
             fontWeight: 600,
             color: '#fff',
-            background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-accent))',
+            background: 'var(--brand-primary)',
             border: 'none',
             borderRadius: 12,
             cursor: 'pointer',
-            boxShadow: '0 4px 20px rgba(99,102,241,0.3)',
+            boxShadow: '0 4px 20px color-mix(in srgb, var(--brand-primary) 26%, transparent)',
             transition: 'transform 0.2s, box-shadow 0.2s',
           }}
           onMouseEnter={(e) => {
             (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)';
-            (e.currentTarget as HTMLElement).style.boxShadow = '0 8px 30px rgba(99,102,241,0.4)';
+            (e.currentTarget as HTMLElement).style.boxShadow = '0 8px 30px color-mix(in srgb, var(--brand-primary) 36%, transparent)';
           }}
           onMouseLeave={(e) => {
             (e.currentTarget as HTMLElement).style.transform = 'translateY(0)';
-            (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 20px rgba(99,102,241,0.3)';
+            (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 20px color-mix(in srgb, var(--brand-primary) 26%, transparent)';
           }}
         >
           {t('onboarding.common.getStarted', 'Get Started')}
@@ -393,7 +408,7 @@ const LanguageStep: React.FC<{
                 padding: '12px 14px',
                 fontSize: 14,
                 color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)',
-                background: isSelected ? 'var(--brand-primary-dim, rgba(99,102,241,0.15))' : 'var(--bg-surface)',
+                background: isSelected ? 'var(--brand-soft)' : 'var(--bg-surface)',
                 border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}`,
                 borderRadius: 10,
                 cursor: 'pointer',
@@ -401,7 +416,7 @@ const LanguageStep: React.FC<{
                 textAlign: 'left',
               }}
             >
-              <span style={{ fontSize: 20 }}>{lang.flag}</span>
+              <span style={{ minWidth: 28, height: 24, padding: '0 6px', borderRadius: 6, background: 'var(--brand-soft)', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{lang.short}</span>
               <span style={{ fontWeight: isSelected ? 600 : 400 }}>{lang.label}</span>
             </motion.button>
           );
@@ -458,7 +473,7 @@ const ModeStep: React.FC<{
                 cursor: 'pointer',
                 textAlign: 'left',
                 transition: 'all 0.2s',
-                boxShadow: isSelected ? '0 4px 20px rgba(99,102,241,0.15)' : 'none',
+                boxShadow: isSelected ? '0 4px 20px color-mix(in srgb, var(--brand-primary) 12%, transparent)' : 'none',
               }}
             >
               <div style={{
@@ -473,7 +488,7 @@ const ModeStep: React.FC<{
                 flexShrink: 0,
                 transition: 'all 0.3s',
               }}>
-                {mode.icon}
+                <span style={{ fontSize: 24, color: 'var(--brand-primary)', display: 'inline-flex' }}>{mode.icon}</span>
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{
@@ -570,7 +585,7 @@ const FolderStep: React.FC<{
           transition: 'all 0.2s',
         }}
       >
-        <span style={{ fontSize: 28 }}>📂</span>
+        <span style={{ fontSize: 30, color: 'var(--brand-primary)' }}><FolderOpenOutlined /></span>
         <span>
           {isAdding
             ? t('onboarding.folder.adding', 'Adding...')
@@ -603,7 +618,7 @@ const FolderStep: React.FC<{
                 color: 'var(--text-primary)',
               }}
             >
-              <span>📁</span>
+              <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}><FolderOutlined /></span>
               <span style={{
                 flex: 1,
                 overflow: 'hidden',
@@ -615,7 +630,7 @@ const FolderStep: React.FC<{
               <motion.span
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
-                style={{ color: 'var(--brand-primary)', fontSize: 14 }}>✓</motion.span>
+                style={{ color: 'var(--brand-primary)', fontSize: 14, display: 'inline-flex' }}><CheckOutlined /></motion.span>
             </div>
           ))}
         </div>
@@ -636,25 +651,30 @@ const StepButtons: React.FC<{
   onBack: () => void;
   nextLabel: string;
   showSkip?: boolean;
-}> = ({ onNext, onBack, nextLabel, showSkip = true }) => (
+}> = ({ onNext, onBack, nextLabel, showSkip = true }) => {
+  const { t } = useTranslation();
+  return (
   <div style={{
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
   }}>
     <button
+      type="button"
       onClick={onBack}
       style={{
-        padding: '10px 20px',
-        fontSize: 14,
+        display: 'inline-flex', alignItems: 'center', gap: 6,
+        padding: '10px 18px',
+        fontSize: 13,
+        fontWeight: 500,
         color: 'var(--text-secondary)',
         background: 'transparent',
-        border: 'none',
-        borderRadius: 8,
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 10,
         cursor: 'pointer',
       }}
     >
-      ← {showSkip ? '' : ''}
+      <LeftOutlined style={{ fontSize: 11 }} /> {t('onboarding.common.back', '上一步')}
     </button>
     <button
       onClick={onNext}
@@ -663,11 +683,11 @@ const StepButtons: React.FC<{
         fontSize: 14,
         fontWeight: 600,
         color: '#fff',
-        background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-accent))',
+        background: 'var(--brand-primary)',
         border: 'none',
         borderRadius: 10,
         cursor: 'pointer',
-        boxShadow: '0 2px 12px rgba(99,102,241,0.25)',
+        boxShadow: '0 4px 16px color-mix(in srgb, var(--brand-primary) 28%, transparent)',
         transition: 'transform 0.2s',
       }}
       onMouseEnter={(e) => {
@@ -680,6 +700,7 @@ const StepButtons: React.FC<{
       {nextLabel}
     </button>
   </div>
-);
+  );
+};
 
 export default Onboarding;

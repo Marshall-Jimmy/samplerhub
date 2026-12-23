@@ -1,166 +1,151 @@
-/* ── Toolbar ─────────────────────────────────── */
+/* ── Toolbar (Precision Audio Top Bar) ─────────── */
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: 54px;
   flex-shrink: 0;
-  padding: 0 20px;
+  padding: 0 18px 0 14px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   user-select: none;
+  position: relative;
+  z-index: 20;
 }
 
-.left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+.left { display: flex; align-items: center; gap: 10px; min-width: 210px; }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
   letter-spacing: -0.02em;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
-.logo {
+.logoMark {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
-  object-fit: contain;
-  /* 主题跟随：通过亮度/饱和度适配明暗主题 */
-  filter: brightness(0.95) saturate(1.05);
-  transition: transform 0.2s ease, filter 0.3s ease;
-}
-
-.logo:hover {
-  transform: scale(1.08);
-}
-
-.brandAccent {
-  color: var(--brand-accent);
-}
-
-.brandSub {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-}
-
-.nowPlaying {
+  border-radius: 8px;
+  background: linear-gradient(140deg, var(--brand-primary), var(--brand-primary-hover));
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  max-width: 400px;
-  padding: 0 12px;
-}
-
-.playingIndicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-disabled);
+  color: #fff;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--brand-primary) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   flex-shrink: 0;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.brand:hover .logoMark { transform: rotate(-6deg) scale(1.05); }
+
+.logo { width: 28px; height: 28px; border-radius: 8px; }
+.brandAccent { color: var(--brand-primary); font-weight: 750; }
+.brandSub { color: var(--text-primary); font-weight: 600; margin-left: -3px; }
+
+.center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+
+.nowPlaying {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(420px, 42vw);
+  min-height: 28px;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
 }
 
-.playingIndicatorActive {
-  background: #22c55e;
-  animation: pulse 1.2s ease-in-out infinite;
-}
+.playingIndicator { width: 6px; height: 6px; border-radius: 50%; background: var(--text-disabled); flex-shrink: 0; }
+.playingIndicatorActive { background: var(--brand-primary); animation: pulse 1.4s ease-in-out infinite; }
 
 .sampleName {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.sampleNameActive { color: var(--text-primary); font-weight: 550; }
 
 @keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.5;
-    transform: scale(0.85);
-  }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
 }
 
-.right {
-  display: flex;
+.right { display: flex; align-items: center; gap: 3px; }
+
+.divider { width: 1px; height: 18px; background: var(--border-default); margin: 0 8px; flex-shrink: 0; }
+
+.studioGroup {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  padding: 2px;
+  margin-right: 6px;
+  border-radius: 10px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
 }
 
-.divider {
-  width: 1px;
-  height: 20px;
-  background: var(--border-subtle);
-  margin: 0 4px;
+.studioBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.studioBtn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.studioBtn .anticon { color: var(--brand-primary); font-size: 13px; }
+
+@media (max-width: 1180px) {
+  .studioLabel { display: none; }
+  .studioBtn { padding: 0 8px; }
+  .left { min-width: 170px; }
 }
 
 .btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   border: none;
   cursor: pointer;
   background: transparent;
   color: var(--text-secondary);
-  transition: all 0.15s ease;
-  font-size: 16px;
+  transition: background 0.14s ease, color 0.14s ease;
+  font-size: 15px;
   padding: 0;
 }
+.btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.btn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 
-.btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
+.btnActive { background: var(--brand-soft); color: var(--brand-primary); }
+.btnActive:hover { background: var(--brand-soft-hover); color: var(--brand-primary); }
 
-.btn:focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
-}
-
-.btnActive {
-  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
-  color: var(--brand-primary);
-}
-
-.btnActive:hover {
-  background: color-mix(in srgb, var(--brand-primary) 18%, transparent);
-  color: var(--brand-primary);
-}
-
-
-/* Live equalizer next to now-playing name (bars animated by GSAP) */
-.equalizer {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 13px;
-  flex-shrink: 0;
-}
+.equalizer { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; flex-shrink: 0; }
 .eqBar {
-  width: 3px;
+  width: 2.5px;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(180deg, #fa4c8c, #ff8a4c);
+  background: var(--brand-primary);
   transform-origin: center bottom;
   transform: scaleY(0.4);
   will-change: transform;

@@ -24,6 +24,8 @@ import {
   ExclamationCircleOutlined,
   AppstoreOutlined,
   DashboardOutlined,
+  CustomerServiceOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore, BuiltinThemeName, THEME_LABELS, THEME_COLORS, CustomTheme } from '../../stores/settingsStore';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -51,6 +53,72 @@ const THEME_I18N_KEYS: Record<BuiltinThemeName, string> = {
   mint: 'themes.mint',
   sand: 'themes.sand',
   teal: 'themes.teal',
+};
+
+
+function adjustHex(hex: string, amount: number): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const r = clamp(parseInt(h.slice(0, 2), 16) + amount);
+  const g = clamp(parseInt(h.slice(2, 4), 16) + amount);
+  const b = clamp(parseInt(h.slice(4, 6), 16) + amount);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+const ThemeSwatchCard: React.FC<{ bg: string; primary: string; accent: string; label: string; isActive: boolean; onClick: () => void }> = ({
+  bg, primary, accent, label, isActive, onClick,
+}) => {
+  const isLight = ['#F', '#f'].includes((bg || '#0')[0]) && (parseInt((bg || '#888888').slice(1, 3), 16) > 200);
+  const sideBg = adjustHex(bg, isLight ? -8 : 9);
+  const cardBg = adjustHex(bg, isLight ? -3 : 15);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: 'flex', flexDirection: 'column', gap: 7, padding: 6,
+        borderRadius: 12,
+        border: isActive ? `1.5px solid ${primary}` : '1px solid var(--border-subtle)',
+        background: isActive ? `${primary}12` : 'var(--bg-base)',
+        cursor: 'pointer', transition: 'all 0.16s ease', outline: 'none',
+        boxShadow: isActive ? `0 0 0 3px ${primary}1f` : 'none',
+        textAlign: 'left',
+      }}
+    >
+      <div style={{
+        width: '100%', height: 58, borderRadius: 7, background: bg,
+        border: '1px solid rgba(128,128,128,0.2)', overflow: 'hidden', display: 'flex', position: 'relative',
+      }}>
+        <div style={{ width: '24%', height: '100%', background: sideBg, borderRight: `1px solid rgba(128,128,128,0.15)`, padding: '6px 4px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ width: 14, height: 4, borderRadius: 2, background: primary, opacity: 0.85 }} />
+          <div style={{ width: '80%', height: 3, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)' }} />
+          <div style={{ width: '65%', height: 3, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)' }} />
+        </div>
+        <div style={{ flex: 1, padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ width: 26, height: 5, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.5)' }} />
+            <div style={{ width: 14, height: 7, borderRadius: 3, background: primary }} />
+          </div>
+          <div style={{ height: 13, borderRadius: 3, background: cardBg, display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px' }}>
+            {[0.4, 0.9, 0.6, 1, 0.5, 0.8, 0.45, 0.7, 0.3].map((v, i) => (
+              <span key={i} style={{ width: 2, height: `${Math.round(v * 100)}%`, borderRadius: 1, background: i < 5 ? primary : accent, opacity: 0.85 }} />
+            ))}
+          </div>
+          <div style={{ height: 9, borderRadius: 3, background: cardBg, opacity: 0.8 }} />
+        </div>
+        {isActive && (
+          <span style={{
+            position: 'absolute', top: 4, right: 4, width: 15, height: 15, borderRadius: '50%',
+            background: primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9,
+          }}>
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          </span>
+        )}
+      </div>
+      <span style={{ fontSize: 12, fontWeight: isActive ? 600 : 500, color: isActive ? primary : 'var(--text-secondary)', paddingLeft: 2 }}>{label}</span>
+    </button>
+  );
 };
 
 const GeneralTab: React.FC = () => {
@@ -103,7 +171,7 @@ const GeneralTab: React.FC = () => {
   };
 
   return (
-    <div id="tabpanel-general" role="tabpanel" aria-labelledby="tab-general" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0' }}>
+    <div id="tabpanel-general" role="tabpanel" aria-labelledby="tab-general" style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: '2px 0' }}>
       {/* Playback Settings */}
       <section>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
@@ -196,7 +264,7 @@ const GeneralTab: React.FC = () => {
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.workspaceMode', '工作模式')}</span>
         </div>
 
-        <div style={{ paddingLeft: 22, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(Object.keys(PROFILE_CONFIGS) as AppMode[]).map((mode) => {
             const cfg = PROFILE_CONFIGS[mode];
             const isActive = appMode === mode;
@@ -211,8 +279,8 @@ const GeneralTab: React.FC = () => {
                   padding: '8px 16px',
                   borderRadius: 8,
                   border: isActive
-                    ? '2px solid var(--brand-primary, #6366F1)'
-                    : '2px solid var(--border-default, #2A2A32)',
+                    ? '1.5px solid var(--brand-primary)'
+                    : '1px solid var(--border-default)',
                   background: isActive
                     ? 'var(--bg-active, rgba(99,102,241,0.12))'
                     : 'var(--bg-elevated, #1C1C21)',
@@ -221,7 +289,9 @@ const GeneralTab: React.FC = () => {
                   outline: 'none',
                 }}
               >
-                <span style={{ fontSize: 18 }}>{cfg.icon}</span>
+                <span style={{ fontSize: 17, color: isActive ? 'var(--brand-primary)' : 'var(--text-tertiary)', display: 'inline-flex' }}>
+                  {mode === 'music' ? <CustomerServiceOutlined /> : mode === 'game' ? <AppstoreOutlined /> : <VideoCameraOutlined />}
+                </span>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                   <span style={{
                     fontSize: 13,
@@ -252,45 +322,19 @@ const GeneralTab: React.FC = () => {
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.theme')}</span>
         </div>
 
-        <div style={{ paddingLeft: 22, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(138px, 1fr))', gap: 10 }}>
           {(Object.entries(THEME_LABELS) as [BuiltinThemeName, string][]).map(([key, label]) => {
             const colors = THEME_COLORS[key];
-            const isActive = currentTheme === key;
             return (
-              <button
+              <ThemeSwatchCard
                 key={key}
+                bg={colors.bg}
+                primary={colors.primary}
+                accent={colors.accent}
+                label={t(THEME_I18N_KEYS[key])}
+                isActive={currentTheme === key}
                 onClick={() => setTheme(key)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  border: isActive
-                    ? `2px solid ${colors.primary}`
-                    : '2px solid var(--border-default)',
-                  background: isActive
-                    ? `${colors.primary}15`
-                    : 'var(--bg-elevated)',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  outline: 'none',
-                }}
-              >
-                {/* 三色预览：背景色 + 主色 + 强调色 */}
-                <span style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: colors.bg, border: '1px solid rgba(128,128,128,0.3)' }} />
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: colors.primary }} />
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: colors.accent }} />
-                </span>
-                <span style={{
-                  fontSize: 12,
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 600 : 400,
-                }}>
-                  {t(THEME_I18N_KEYS[key])}
-                </span>
-              </button>
+              />
             );
           })}
 
@@ -305,11 +349,11 @@ const GeneralTab: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-md)',
+                  padding: '7px 10px',
+                  borderRadius: 10,
                   border: isActive
-                    ? `2px solid ${ct.colors.brandPrimary}`
-                    : '2px solid var(--border-default)',
+                    ? `1.5px solid ${ct.colors.brandPrimary}`
+                    : '1px solid var(--border-default)',
                   background: isActive
                     ? `${ct.colors.brandPrimary}15`
                     : 'var(--bg-elevated)',
@@ -337,7 +381,10 @@ const GeneralTab: React.FC = () => {
             );
           })}
 
-          {/* 新建自定义主题按钮 */}
+        </div>
+
+        {/* 新建自定义主题按钮 */}
+        <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             onClick={() => setShowCustomThemeEditor(true)}
             style={{
@@ -346,7 +393,7 @@ const GeneralTab: React.FC = () => {
               gap: 6,
               padding: '6px 12px',
               borderRadius: 'var(--radius-md)',
-              border: '2px dashed var(--border-default)',
+              border: '1.5px dashed var(--border-default)',
               background: 'transparent',
               cursor: 'pointer',
               color: 'var(--text-tertiary)',
@@ -472,7 +519,7 @@ const GeneralTab: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {watchedFolders.length === 0 ? (
             <span style={{ fontSize: 12, color: 'var(--text-disabled)' }}>{t('settings.noFolders')}</span>
           ) : (
@@ -535,7 +582,7 @@ const GeneralTab: React.FC = () => {
           <LineChartOutlined style={{ color: 'var(--brand-primary)', fontSize: 14 }} />
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.fileManagement')}</span>
         </div>
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.detectDuplicates')}</span>
             <Button
@@ -578,7 +625,7 @@ const GeneralTab: React.FC = () => {
           <RetweetOutlined style={{ color: 'var(--brand-primary)', fontSize: 14 }} />
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.config')}</span>
         </div>
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.exportConfig')}</span>
             <Button
@@ -628,7 +675,7 @@ const GeneralTab: React.FC = () => {
           <HistoryOutlined style={{ color: 'var(--brand-primary)', fontSize: 14 }} />
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.backup')}</span>
         </div>
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.manualBackup')}</span>
             <Button
@@ -676,7 +723,7 @@ const GeneralTab: React.FC = () => {
           <ExclamationCircleOutlined style={{ color: 'var(--error)', fontSize: 14 }} />
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--error)' }}>{t('settings.dangerZone')}</span>
         </div>
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.initializeDatabase')}</span>

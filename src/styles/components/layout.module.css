@@ -1,14 +1,18 @@
-/* ── Layout ─────────────────────────────────── */
+/* ── Layout Shell ───────────────────────────────── */
 .layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
   background: var(--bg-base);
+  color: var(--text-primary);
 }
 
 .mainArea {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: 1;
   overflow: hidden;
@@ -19,14 +23,16 @@
   overflow: hidden;
   border-right: 1px solid var(--border-subtle);
   background: var(--bg-surface);
+  position: relative;
+  z-index: 5;
 }
 
-/* Overlay backdrop for small screens */
 .overlayBackdrop {
   position: fixed;
   inset: 0;
   z-index: 900;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
 }
 
 .sidebarOverlay {
@@ -37,8 +43,8 @@
   z-index: 950;
   width: 256px;
   background: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
-  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.4);
+  border-right: 1px solid var(--border-default);
+  box-shadow: var(--shadow-lg);
 }
 
 .contentArea {
@@ -47,21 +53,34 @@
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  position: relative;
+  background: var(--bg-base);
 }
 
 .contentScroll {
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.contentScroll > * {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
 }
 
 .playerWrapper {
   flex-shrink: 0;
-  border-top: 1px solid var(--border-subtle);
-  background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-base) 100%);
+  position: relative;
+  z-index: 10;
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
 
-/* Page Navigation */
 .pageNav {
   display: flex;
   align-items: center;
@@ -85,53 +104,17 @@
   white-space: nowrap;
 }
 
-.pageNavBtn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
+.pageNavBtn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.pageNavActive { background: var(--brand-soft); color: var(--brand-primary); font-weight: 600; }
+.pageNavActive:hover { background: var(--brand-soft-hover); color: var(--brand-primary); }
 
-.pageNavActive {
-  background: var(--primary-alpha);
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.pageNavActive:hover {
-  background: var(--primary-alpha);
-  color: var(--primary);
-}
-
-
-/* ── Ambient aurora (GSAP-animated, purely decorative) ── */
-.layout { position: relative; }
 .aurora {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+  background:
+    radial-gradient(900px 360px at 72% -120px, color-mix(in srgb, var(--brand-primary) 4%, transparent), transparent 70%);
 }
-.auroraBlob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.16;
-  will-change: transform;
-}
-.auroraBlobA {
-  width: 46vw; height: 46vw; left: -12vw; top: -16vh;
-  background: radial-gradient(circle at 35% 35%, #fa4c8c, transparent 68%);
-}
-.auroraBlobB {
-  width: 40vw; height: 40vw; right: -10vw; top: 22vh;
-  background: radial-gradient(circle at 50% 50%, #22d3ee, transparent 68%);
-  opacity: 0.12;
-}
-.auroraBlobC {
-  width: 34vw; height: 34vw; left: 32vw; bottom: -22vh;
-  background: radial-gradient(circle at 50% 50%, #8b5cf6, transparent 70%);
-  opacity: 0.13;
-}
-@media (prefers-reduced-motion: reduce) {
-  .auroraBlob { display: none; }
-}
+.auroraBlob { display: none; }

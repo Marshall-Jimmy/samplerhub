@@ -12,8 +12,8 @@ import CategoryIcon from '../common/CategoryIcon';
 import TagManager from '../tags/TagManager';
 import { highlightText } from '../../utils/highlight';
 import { getCategoryColor } from '../../utils/categoryColors';
-import { getWaveformOrFallback, onWaveformUpgraded } from '../../utils/waveformCache';
 import { usePlayerStore } from '../../stores/playerStore';
+import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/sample-card.module.css';
 
 interface SampleCardProps {
@@ -54,10 +54,10 @@ const SampleCard: React.FC<SampleCardProps> = ({
   category,
   bpm,
   musicalKey,
+  bitDepth,
   duration,
   fileType = 'audio',
   isFavorite = false,
-  isPlaying: _isPlayingProp = false,
   isCorrupted = false,
   isFocused = false,
   isSelected = false,
@@ -72,107 +72,43 @@ const SampleCard: React.FC<SampleCardProps> = ({
   searchQuery,
 }) => {
   const { t } = useTranslation();
-  // 从 store 直接读取播放状态，避免父组件因播放状态变化而重渲染
-  const isCurrentlyPlaying = usePlayerStore(s => s.currentSampleId === id && s.isPlaying);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [waveformVersion, setWaveformVersion] = useState(0);
-  const [isVisible, setIsVisible] = useState(false);
+  const isCurrentlyPlaying = usePlayerStore(st => st.currentSampleId === id && st.isPlaying);
+  const seek = usePlayerStore(st => st.seek);
   const [isHovered, setIsHovered] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const tagCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // IntersectionObserver 懒加载：可见时才绘制波形
+  const catColor = getCategoryColor(category || 'uncategorized');
+  const displayName = name.replace(/\.[^/.]+$/, '');
+  const ext = (name.split('.').pop() || 'wav').toUpperCase();
+  const isMidi = fileType === 'midi';
+
+  const canvasRef = useSampleWaveform({
+    sampleId: id,
+    waveformData,
+    filePath,
+    isAudio: !isMidi,
+    accentColor: catColor,
+    isPlaying: isCurrentlyPlaying,
+    duration: duration || 0,
+    drawOptions: {},
+  });
+
   useEffect(() => {
-    const el = canvasRef.current?.closest('[data-sample-card]');
-    if (!el) {
-      setIsVisible(true); // 如果没有包裹元素，默认可见
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsVisible(entry.isIntersecting),
-      { rootMargin: '50px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+    return () => { if (tagCloseTimeoutRef.current) clearTimeout(tagCloseTimeoutRef.current); };
   }, []);
-
-  const catColor = getCategoryColor(category);
-
-  // 清理标签面板延迟关闭定时器
-  useEffect(() => {
-    return () => {
-      if (tagCloseTimeoutRef.current) {
-        clearTimeout(tagCloseTimeoutRef.current);
-        tagCloseTimeoutRef.current = null;
-      }
-    };
-  }, []);
-
-  // 注册波形升级回调，升级完成后触发重绘
-  useEffect(() => {
-    return onWaveformUpgraded(id, () => {
-      setWaveformVersion(v => v + 1);
-    });
-  }, [id]);
-
-  // Draw mini waveform (MIDI files skip waveform drawing)
-  useEffect(() => {
-    if (!isVisible) return;
-    if (fileType === 'midi') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
-
-    const w = rect.width;
-    const h = rect.height;
-    const barCount = Math.floor(w / 3);
-    const barWidth = 2;
-    const gap = 1;
-
-    const waveform = getWaveformOrFallback(id, waveformData, filePath);
-
-    const gradient = ctx.createLinearGradient(0, 0, w, 0);
-    gradient.addColorStop(0, catColor + '60');
-    gradient.addColorStop(1, catColor + '30');
-
-    for (let i = 0; i < barCount; i++) {
-      const x = i * (barWidth + gap);
-      const amplitude = waveform[i] ?? 0;
-      const barH = amplitude * (h - 4);
-      const y = (h - barH) / 2;
-
-      ctx.fillStyle = isCurrentlyPlaying ? catColor : gradient;
-      ctx.beginPath();
-      ctx.roundRect(x, y, barWidth, barH, 1);
-      ctx.fill();
-    }
-  }, [id, waveformData, filePath, catColor, isCurrentlyPlaying, waveformVersion, isVisible]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
-    // Ctrl/Cmd+Click: 多选切换
-    // Shift+Click: 范围选
-    // 普通点击: 如果已有多选则切换选中，否则播放
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       onSelect?.(id, index, e);
       return;
     }
-    // 如果当前在多选模式且点击了已选中的项，切换选中
     if (isMultiSelectMode && isSelected) {
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       onSelect?.(id, index, e);
       return;
     }
-    // 普通点击：播放
     onPlay?.(id);
   }, [id, index, isMultiSelectMode, isSelected, onSelect, onPlay]);
 
@@ -181,25 +117,36 @@ const SampleCard: React.FC<SampleCardProps> = ({
     onPlay?.(id);
   }, [id, onPlay]);
 
+  const handleWaveClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.stopPropagation();
+    if (isMidi || !filePath) { onPlay?.(id); return; }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const st = usePlayerStore.getState();
+    if (st.currentSampleId === id) {
+      seek(ratio * (st.duration || duration || 0));
+      if (!st.isPlaying) st.resume();
+    } else {
+      onPlay?.(id);
+    }
+  }, [id, isMidi, filePath, duration, onPlay, seek]);
+
   const handleDragStart = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!filePath || fileType !== 'audio') return;
+    if (!filePath || isMidi) return;
     onNativeDragStart?.(id);
-  }, [filePath, fileType, id, onNativeDragStart]);
-
-  const displayName = name.replace(/\.[^/.]+$/, '');
+  }, [filePath, isMidi, id, onNativeDragStart]);
 
   return (
     <div
-      draggable={!!filePath && fileType === 'audio' && !!onNativeDragStart}
+      data-sample-card={id}
+      draggable={!!filePath && !isMidi && !!onNativeDragStart}
       onDragStart={handleDragStart}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
         setIsHovered(false);
-        if (showTagManager) {
-          tagCloseTimeoutRef.current = setTimeout(() => setShowTagManager(false), 300);
-        }
+        if (showTagManager) tagCloseTimeoutRef.current = setTimeout(() => setShowTagManager(false), 300);
       }}
       onClick={handleClick}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, id) : undefined}
@@ -210,105 +157,85 @@ const SampleCard: React.FC<SampleCardProps> = ({
       <button
         onClick={handlePlay}
         className={`${s.playBtn} ${isCurrentlyPlaying ? s.playBtnPlaying : ''}`}
-        style={{ '--card-accent': catColor } as React.CSSProperties}
         aria-label={isCurrentlyPlaying ? t('a11y.pauseSample', { name: displayName }) : t('a11y.playSample', { name: displayName })}
         aria-pressed={isCurrentlyPlaying}
-        role="button"
-        tabIndex={0}
+        type="button"
       >
         {isCurrentlyPlaying ? <PauseOutlined /> : <CaretRightOutlined style={{ marginLeft: 1 }} />}
       </button>
 
-      {/* Mini waveform / MIDI icon */}
-      {fileType === 'midi' ? (
-        <div className={s.miniWaveform} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <CustomerServiceOutlined style={{ fontSize: 14, opacity: 0.5 }} />
-        </div>
-      ) : (
-        <canvas
-          ref={canvasRef}
-          className={`${s.miniWaveform} ${isCurrentlyPlaying ? s.miniWaveformPlaying : ''}`}
-        />
-      )}
-
-      {/* Name */}
-      <span className={`${s.name} ${isCurrentlyPlaying ? s.namePlaying : ''} ${isCorrupted ? s.nameCorrupted : ''}`}>
-        {searchQuery ? highlightText(displayName, searchQuery) : displayName}
-      </span>
-
-      {/* Corrupted badge */}
-      {isCorrupted && (
-        <span className={s.corruptedBadge}>ERR</span>
-      )}
-
-      {/* Category icon */}
-      <span className={`${s.categoryIcon} ${isCurrentlyPlaying ? s.categoryIconPlaying : ''}`}>
-        <CategoryIcon name={category} size={14} stroke={1.5} color={catColor} />
-      </span>
-
-      {/* Meta info */}
-      <div className={s.metaInfo}>
-        {fileType === 'midi' && (
-          <span className={s.midiBadge}>MIDI</span>
-        )}
-        {bpm && (
-          <span className={`${s.metaItem} ${s.metaNum}`}>{bpm}</span>
-        )}
-        {musicalKey && (
-          <span className={`${s.metaItem} ${s.metaNum}`}>{musicalKey}</span>
-        )}
-        {duration != null && (
-          <span className={`${s.metaItem} ${s.metaItemDim}`}>
-            {duration.toFixed(1)}s
+      {/* Name + sub info */}
+      <div className={s.nameBlock}>
+        <div className={s.nameRow}>
+          <span className={`${s.name} ${isCurrentlyPlaying ? s.namePlaying : ''} ${isCorrupted ? s.nameCorrupted : ''}`}>
+            {searchQuery ? highlightText(displayName, searchQuery) : displayName}
           </span>
+          {isCorrupted && <span className={s.corruptedBadge}>ERR</span>}
+        </div>
+        <div className={s.subRow}>
+          <span className={s.catLabel}>{category || t('detail.uncategorized', 'Uncategorized')}</span>
+          <span className={s.fmtTag}>{isMidi ? 'MIDI' : (bitDepth && bitDepth.includes('16') ? ext : ext)}</span>
+        </div>
+      </div>
+
+      {/* Wide waveform */}
+      <div className={s.waveWrap}>
+        {isMidi ? (
+          <div className={s.midiWavePlaceholder}>
+            <CustomerServiceOutlined /> MIDI SEQUENCE
+          </div>
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onClick={handleWaveClick}
+            className={s.miniWaveform}
+            title={t('library.clickWaveSeek', '点击波形播放或跳转进度')}
+          />
         )}
       </div>
+
+      {/* Category icon cell */}
+      <div className={s.catCell}>
+        <span className={s.catBadgeBox} style={{ color: catColor }}>
+          <CategoryIcon name={category} size={13} stroke={1.8} color={catColor} />
+        </span>
+      </div>
+
+      {/* Metadata cells (aligned with listHeader) */}
+      <span className={`${s.metaNum} ${s.bpmCell}`}>{isMidi ? '—' : bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
+      <span className={`${s.metaNum} ${s.keyCell}`}>{musicalKey || '—'}</span>
+      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null ? `${duration < 10 ? duration.toFixed(1) : duration.toFixed(0)}s` : '—'}</span>
 
       {/* Actions */}
       <div className={`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`} onClick={e => e.stopPropagation()}>
         <button
+          type="button"
           onClick={e => { e.stopPropagation(); onFavorite?.(id); }}
           className={`${s.actionBtn} ${isFavorite ? s.actionBtnFavorite : ''}`}
           aria-label={isFavorite ? t('a11y.unfavoriteSample', { name: displayName }) : t('a11y.favoriteSample', { name: displayName })}
           aria-pressed={isFavorite}
-          role="button"
-          tabIndex={0}
         >
           {isFavorite ? <HeartFilled /> : <HeartOutlined />}
         </button>
-
         <button
+          type="button"
           onClick={e => { e.stopPropagation(); setShowTagManager(!showTagManager); }}
           className={`${s.actionBtn} ${showTagManager ? s.actionBtnTagActive : ''}`}
           aria-label={showTagManager ? t('a11y.closeTagManager') : t('a11y.openTagManager')}
           aria-expanded={showTagManager}
-          role="button"
-          tabIndex={0}
         >
           <TagOutlined />
         </button>
       </div>
 
-      {/* Tag Manager popup */}
       {showTagManager && (
         <div
           className={s.tagPopup}
           onClick={e => e.stopPropagation()}
-          onMouseEnter={() => {
-            if (tagCloseTimeoutRef.current) {
-              clearTimeout(tagCloseTimeoutRef.current);
-              tagCloseTimeoutRef.current = null;
-            }
-          }}
-          onMouseLeave={() => {
-            tagCloseTimeoutRef.current = setTimeout(() => setShowTagManager(false), 300);
-          }}
+          onMouseEnter={() => { if (tagCloseTimeoutRef.current) clearTimeout(tagCloseTimeoutRef.current); }}
+          onMouseLeave={() => { tagCloseTimeoutRef.current = setTimeout(() => setShowTagManager(false), 300); }}
         >
-          <TagManager
-            sampleId={id}
-            sampleTags={tagIds}
-            onClose={() => setShowTagManager(false)}
-          />
+          <TagManager sampleId={id} sampleTags={tagIds} onClose={() => setShowTagManager(false)} />
         </div>
       )}
     </div>

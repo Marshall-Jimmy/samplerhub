@@ -109,7 +109,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
               >
                 {item.icon && <span className={s.itemIcon}>{item.icon}</span>}
                 <span style={{ flex: 1 }}>{item.label}</span>
-                {item.shortcut && <span className={s.itemShortcut}>{item.shortcut}</span>}
+                {item.shortcut && <kbd className={s.itemShortcut} style={{ background: "transparent", border: "none", boxShadow: "none", height: "auto", minWidth: 0, padding: 0 }}>{item.shortcut}</kbd>}
               </div>
             )}
           </React.Fragment>

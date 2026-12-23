@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, StopOutlined } from '@ant-design/icons';
+import { RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import DrumPad from '../components/pad/DrumPad';
 import { StepSequencer } from '../components/sequencer/StepSequencer';
@@ -374,7 +374,7 @@ const PadPage: React.FC = () => {
           className={s.sectionToggle}
           onClick={() => setSequencerVisible(!sequencerVisible)}
         >
-          <span>{sequencerVisible ? '▼' : '▶'}</span>
+          <span style={{ display: 'inline-flex', color: 'var(--brand-primary)', fontSize: 12 }}>{sequencerVisible ? <DownOutlined /> : <RightOutlined />}</span>
           <span>{t('sequencer.title')}</span>
         </button>
         {sequencerVisible && (

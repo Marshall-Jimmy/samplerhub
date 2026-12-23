@@ -1,3 +1,4 @@
+import { CloseCircleFilled, WarningFilled, InfoCircleFilled } from '@ant-design/icons';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -68,9 +69,9 @@ const DeliveryQAPanel: React.FC = () => {
             padding: '12px 16px', borderRadius: 8,
             background: 'var(--bg-active)',
           }}>
-            <span style={{ color: '#ef4444' }}>❌ {errors.length}</span>
-            <span style={{ color: '#f59e0b' }}>⚠️ {warnings.length}</span>
-            <span style={{ color: '#3b82f6' }}>ℹ️ {infos.length}</span>
+            <span style={{ color: '#ef4444', display: 'inline-flex', alignItems: 'center', gap: 5 }}><CloseCircleFilled /> {errors.length}</span>
+            <span style={{ color: '#f59e0b', display: 'inline-flex', alignItems: 'center', gap: 5 }}><WarningFilled /> {warnings.length}</span>
+            <span style={{ color: '#3b82f6', display: 'inline-flex', alignItems: 'center', gap: 5 }}><InfoCircleFilled /> {infos.length}</span>
             <span style={{ color: 'var(--text-tertiary)', marginLeft: 'auto' }}>
               共 {issues.length} 项 / 8 规则
             </span>
@@ -87,7 +88,7 @@ const DeliveryQAPanel: React.FC = () => {
                 }}
               >
                 <span style={{ color: severityColors[issue.severity], flexShrink: 0 }}>
-                  {issue.severity === 'error' ? '❌' : issue.severity === 'warning' ? '⚠️' : 'ℹ️'}
+                  {issue.severity === 'error' ? <CloseCircleFilled /> : issue.severity === 'warning' ? <WarningFilled /> : <InfoCircleFilled />}
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>{issue.message}</span>
                 <span style={{ color: 'var(--text-tertiary)', flexShrink: 0, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

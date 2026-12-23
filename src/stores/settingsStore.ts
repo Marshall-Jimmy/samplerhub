@@ -51,7 +51,7 @@ export const THEME_LABELS: Record<BuiltinThemeName, string> = {
 };
 
 export const THEME_COLORS: Record<BuiltinThemeName, { primary: string; bg: string; accent: string }> = {
-  obsidian: { primary: '#6366F1', bg: '#0A0A0B', accent: '#22D3EE' },
+  obsidian: { primary: '#FF5A3C', bg: '#0C0D10', accent: '#FFB547' },
   midnight: { primary: '#3B82F6', bg: '#0B1120', accent: '#06B6D4' },
   rose: { primary: '#F43F5E', bg: '#1A0A10', accent: '#FB923C' },
   forest: { primary: '#22C55E', bg: '#0A120A', accent: '#A3E635' },
@@ -66,7 +66,7 @@ export const THEME_COLORS: Record<BuiltinThemeName, { primary: string; bg: strin
   sakura: { primary: '#EC4899', bg: '#FFF5F7', accent: '#FB7185' },
   mint: { primary: '#10B981', bg: '#F0FBF4', accent: '#06B6D4' },
   sand: { primary: '#D97706', bg: '#FBF7F0', accent: '#EF4444' },
-  teal: { primary: '#14B8A6', bg: '#041214', accent: '#5EEAD4' },
+  teal: { primary: '#14B8A6', bg: '#061112', accent: '#5EEAD4' },
 };
 
 /** 将自定义主题的 colors 应用到 document */
@@ -216,7 +216,7 @@ export const useSettingsStore = create<SettingsState>()(
       volume: 0.75,
       autoPlayNext: true,
       waveformDataEnabled: true,
-      theme: 'teal' as ThemeName,
+      theme: 'obsidian' as ThemeName,
       customThemes: [],
       shortcuts: DEFAULT_SHORTCUTS,
       onlineSampleEnabled: false,
@@ -243,7 +243,7 @@ export const useSettingsStore = create<SettingsState>()(
       addCustomTheme: (theme) => set(s => ({ customThemes: [...s.customThemes, theme] })),
       removeCustomTheme: (id) => set(s => ({
         customThemes: s.customThemes.filter(t => t.id !== id),
-        theme: s.theme === `custom-${id}` ? 'teal' : s.theme,
+        theme: s.theme === `custom-${id}` ? 'obsidian' : s.theme,
       })),
       updateCustomTheme: (id, updates) => set(s => ({
         customThemes: s.customThemes.map(t => t.id === id ? { ...t, ...updates } : t),

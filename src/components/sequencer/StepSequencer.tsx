@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayCircleOutlined, PauseCircleOutlined, StepBackwardOutlined, StepForwardOutlined } from '@ant-design/icons';
 import { PadConfig } from '../../stores/padStore';
@@ -35,6 +35,12 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   onTriggerPad,
 }) => {
   const { t } = useTranslation();
+  const paintRef = useRef<{ active: boolean; value: boolean; seen: Set<string> }>({ active: false, value: false, seen: new Set() });
+  useEffect(() => {
+    const stop = () => { paintRef.current.active = false; paintRef.current.seen.clear(); };
+    window.addEventListener('pointerup', stop);
+    return () => window.removeEventListener('pointerup', stop);
+  }, []);
 
   const handleStepClick = useCallback((padId: string, stepIndex: number) => {
     onToggleStep(currentPatternIndex, padId, stepIndex);
@@ -67,7 +73,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
     const step = track?.[stepIndex];
     if (!step?.active) return '';
     const intensity = Math.round(step.velocity * 255);
-    return `rgba(99, 102, 241, ${0.3 + step.velocity * 0.7})`;
+    return 'var(--brand-primary)';
   };
 
   return (
@@ -172,7 +178,22 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                   key={stepIndex}
                   className={`${s.step} ${isActive ? s.active : ''} ${stepIndex === currentStep ? s.current : ''}`}
                   style={isActive ? { backgroundColor: getStepColor(pad.id, stepIndex) } : undefined}
-                  onClick={() => handleStepClick(pad.id, stepIndex)}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.preventDefault();
+                    const next = !isActive;
+                    paintRef.current = { active: true, value: next, seen: new Set([`${pad.id}:${stepIndex}`]) };
+                    handleStepClick(pad.id, stepIndex);
+                  }}
+                  onPointerEnter={(e) => {
+                    if (!paintRef.current.active) return;
+                    if ((e.buttons & 1) === 0) { paintRef.current.active = false; return; }
+                    const k = `${pad.id}:${stepIndex}`;
+                    if (paintRef.current.seen.has(k)) return;
+                    paintRef.current.seen.add(k);
+                    handleStepClick(pad.id, stepIndex);
+                  }}
+                  onClick={(e) => { if (e.detail === 0) handleStepClick(pad.id, stepIndex); }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     if (isActive) {

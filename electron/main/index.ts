@@ -74,8 +74,8 @@ const toolWindows = new Map<string, BrowserWindow>()
 function createToolWindow(type: 'pad' | 'sequencer') {
   const windowIcon = loadWindowIcon()
   const title = type === 'pad' ? "Drum Pad - SamplerHub" : "Step Sequencer - SamplerHub"
-  const width = type === 'pad' ? 720 : 900
-  const height = type === 'pad' ? 580 : 700
+  const width = type === 'pad' ? 900 : 1240
+  const height = type === 'pad' ? 880 : 820
 
   const toolWin = new BrowserWindow({
     width,

@@ -1,20 +1,20 @@
-import React, { useState, useCallback, useRef, lazy, Suspense } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import {
   SettingOutlined,
   UnorderedListOutlined,
   AppstoreOutlined,
   ControlOutlined,
+  BgColorsOutlined,
+  CloseOutlined,
 } from '@ant-design/icons';
-import { useShortcutStore, SHORTCUT_LABELS, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
-import { ModLoader } from '../../mods/ModLoader';
-import { createModAPI } from '../../mods/createModAPI';
+import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
 import { ModManager } from '../mods/ModManager';
 import GeneralTab from './GeneralTab';
 import ShortcutsPanel from './ShortcutsTab';
+import s from '../../styles/components/settings-modal.module.css';
 
 const ClassificationRuleEditor = lazy(() => import('./ClassificationRuleEditor'));
 
@@ -22,135 +22,120 @@ interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   onOpenDocs?: (tab?: string) => void;
+  onOpenLayout?: () => void;
 }
 
 type TabId = 'general' | 'shortcuts' | 'rules' | 'mods';
 
-interface TabConfig {
-  id: TabId;
-  icon: React.ReactNode;
-  labelKey: string;
-}
-
-const TABS: TabConfig[] = [
-  { id: 'general', icon: <SettingOutlined />, labelKey: 'settings.general' },
+const TABS: { id: TabId; icon: React.ReactNode; labelKey: string }[] = [
+  { id: 'general', icon: <BgColorsOutlined />, labelKey: 'settings.general' },
   { id: 'shortcuts', icon: <ControlOutlined />, labelKey: 'settings.shortcuts' },
   { id: 'rules', icon: <UnorderedListOutlined />, labelKey: 'settings.rules' },
   { id: 'mods', icon: <AppstoreOutlined />, labelKey: 'mods.title' },
 ];
 
-const getTabButtonStyle = (isActive: boolean): React.CSSProperties => ({
-  flex: 1,
-  padding: '6px 0',
-  borderRadius: 6,
-  border: 'none',
-  cursor: 'pointer',
-  fontSize: 13,
-  fontWeight: 500,
-  background: isActive ? 'var(--bg-elevated)' : 'transparent',
-  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-  boxShadow: isActive ? '0 1px 3px rgba(0,0,0,0.2)' : 'none',
-  transition: 'all 0.15s ease',
-});
-
-const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs, onOpenLayout }) => {
   const [activeTab, setActiveTab] = useState<TabId>('general');
-
   const { t } = useTranslation();
 
-  // Shortcuts state (only used when shortcuts tab is active)
-  const shortcuts = useShortcutStore(s => s.shortcuts);
-  const updateShortcut = useShortcutStore(s => s.updateShortcut);
-  const resetShortcuts = useShortcutStore(s => s.resetShortcuts);
-  const exportShortcuts = useShortcutStore(s => s.exportShortcuts);
-  const importShortcuts = useShortcutStore(s => s.importShortcuts);
+  const shortcuts = useShortcutStore(st => st.shortcuts);
+  const updateShortcut = useShortcutStore(st => st.updateShortcut);
+  const resetShortcuts = useShortcutStore(st => st.resetShortcuts);
+  const exportShortcuts = useShortcutStore(st => st.exportShortcuts);
+  const importShortcuts = useShortcutStore(st => st.importShortcuts);
   const [recordingKey, setRecordingKey] = useState<keyof typeof SHORTCUT_LABELS | null>(null);
 
   return (
     <Modal
-      title={
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <SettingOutlined style={{ color: 'var(--brand-primary)' }} />
-          <span>{t('settings.title')}</span>
-        </div>
-      }
       open={open}
       onCancel={onClose}
       footer={null}
-      width={activeTab === 'rules' ? 700 : 520}
+      closable={false}
+      width={920}
+      title={null}
       styles={{
-        content: {
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-default)',
-          borderRadius: 'var(--radius-lg)',
-        },
-        header: {
-          background: 'var(--bg-surface)',
-          borderBottom: '1px solid var(--border-subtle)',
-        },
-        body: {
-          background: 'var(--bg-surface)',
-        },
+        content: { background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 16, padding: 0, overflow: 'hidden' },
+        body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
-      {/* Tab switcher */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 16, background: 'var(--bg-active)', borderRadius: 8, padding: 2 }} role="tablist" aria-label={t('settings.title')}>
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            id={`tab-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            aria-controls={`tabpanel-${tab.id}`}
-            style={getTabButtonStyle(activeTab === tab.id)}
-          >
-            <span style={{ marginRight: 6 }}>{tab.icon}</span>{t(tab.labelKey)}
-          </button>
-        ))}
+      <div className={s.customHeader} style={{ justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className={s.headerIconBox}><SettingOutlined /></div>
+          <div>
+            <div className={s.title}>{t('settings.title')}</div>
+            <div className={s.subtitle}>外观、音频与播放器偏好 · 所有更改自动保存</div>
+          </div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={s.railLayoutBtn} style={{ width: 32, height: 32, padding: 0, borderRadius: 8, background: 'transparent' }}>
+          <CloseOutlined />
+        </button>
       </div>
 
-      {activeTab === 'general' && <GeneralTab />}
-
-      {activeTab === 'shortcuts' && (
-        <ShortcutsPanel
-          shortcuts={shortcuts}
-          updateShortcut={updateShortcut}
-          resetShortcuts={resetShortcuts}
-          exportShortcuts={exportShortcuts}
-          importShortcuts={importShortcuts}
-          recordingKey={recordingKey}
-          setRecordingKey={setRecordingKey}
-        />
-      )}
-
-      {activeTab === 'rules' && (
-        <Suspense fallback={
-          <div style={{ padding: 20, maxWidth: 800 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ width: 140, height: 24, background: 'var(--bg-active)', borderRadius: 4 }} />
-              <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ width: 80, height: 24, background: 'var(--bg-active)', borderRadius: 4 }} />
-                <div style={{ width: 80, height: 24, background: 'var(--bg-active)', borderRadius: 4 }} />
-                <div style={{ width: 80, height: 24, background: 'var(--bg-active)', borderRadius: 4 }} />
-                <div style={{ width: 80, height: 24, background: 'var(--bg-active)', borderRadius: 4 }} />
-              </div>
-            </div>
-            <div style={{ height: 44, background: 'var(--bg-active)', borderRadius: 8, marginBottom: 16 }} />
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} style={{ height: 44, background: 'var(--bg-active)', borderRadius: 8, marginBottom: 8 }} />
-            ))}
+      <div className={s.shell}>
+        <aside className={s.rail}>
+          <div className={s.railList} role="tablist" aria-label={t('settings.title')} style={{ flexDirection: 'column' }}>
+            {TABS.map(tab => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  id={`tab-${tab.id}`}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`tabpanel-${tab.id}`}
+                  className={`${s.navItem} ${active ? s.navActive : ''}`}
+                >
+                  <span className={s.navIcon}>{tab.icon}</span>
+                  <span>{t(tab.labelKey)}</span>
+                </button>
+              );
+            })}
           </div>
-        }>
-          <ClassificationRuleEditor />
-        </Suspense>
-      )}
 
-      {activeTab === 'mods' && (
-        <div id="tabpanel-mods" role="tabpanel" aria-labelledby="tab-mods" style={{ padding: '8px 0' }}>
-          <ModManager modLoader={modLoader} onOpenDocs={onOpenDocs} />
+          <div className={s.railFoot}>
+            <div>想调整侧栏宽度、行高或缩放比例？</div>
+            <button
+              type="button"
+              className={s.railLayoutBtn}
+              onClick={() => { onClose(); onOpenLayout?.(); }}
+            >
+              页面比例与布局定制
+            </button>
+          </div>
+        </aside>
+
+        <div className={s.pane}>
+          {activeTab === 'general' && <GeneralTab />}
+
+          {activeTab === 'shortcuts' && (
+            <div id="tabpanel-shortcuts" role="tabpanel" aria-labelledby="tab-shortcuts">
+              <ShortcutsPanel
+                shortcuts={shortcuts}
+                updateShortcut={updateShortcut}
+                resetShortcuts={resetShortcuts}
+                exportShortcuts={exportShortcuts}
+                importShortcuts={importShortcuts}
+                recordingKey={recordingKey}
+                setRecordingKey={setRecordingKey}
+              />
+            </div>
+          )}
+
+          {activeTab === 'rules' && (
+            <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-tertiary)' }}>Loading...</div>}>
+              <ClassificationRuleEditor />
+            </Suspense>
+          )}
+
+          {activeTab === 'mods' && (
+            <div id="tabpanel-mods" role="tabpanel" aria-labelledby="tab-mods">
+              <ModManager modLoader={modLoader} onOpenDocs={onOpenDocs} />
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </Modal>
   );
 };

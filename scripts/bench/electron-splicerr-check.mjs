@@ -175,7 +175,7 @@ try {
     return true;
   })()`);
   await sleep(300);
-  await cdp.eval(`document.querySelector('.ant-modal-close')?.click(); true`);
+  await cdp.eval(`document.querySelector('[data-settings-close]')?.click(); document.querySelector('.ant-modal-close')?.click(); true`);
   await sleep(350);
   const opened = await cdp.eval(`document.querySelector('[aria-label="在线采样"], [aria-label="Online Samples"]')?.click(); true`);
   const lockShown = await cdp.waitFor(`!!document.querySelector('[data-splice-lock]')`, 8000);

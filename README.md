@@ -37,7 +37,9 @@ SamplerHub is an intelligent sample management workstation built for music produ
 - Auto-scan & index local sample libraries with real-time folder monitoring
 - Classification into 40+ categories (Drums, Bass, Synths, FX, etc.)
 - Duplicate detection, smart tags, favorites, recent history, playlists & smart folders
-- Multi-view browsing: **List / Grid / Waveform rows**, instant search highlighting, column sorting (BPM / Key / Duration)
+- Multi-view browsing: **List / Grid / Waveform rows**, instant search highlighting, **pixel-aligned column headers** (Name / Waveform / BPM / Key / Duration)
+- **Rich real waveforms on every row & card** loaded straight from precomputed analyzer data (never fake placeholders), played portion lit in brand color, **click any waveform to seek**
+- Detail inspector with **BPM / Key / Duration stat tiles**, large interactive waveform (click to seek, drag to DAW), tags, inferred audio features, similar-sample radar
 
 **Global PlayerBar for Local & Online Audio**
 - Online samples play directly through the **bottom global PlayerBar**, showing the online badge, track name, equalizer, **real decoded waveform**, and live progress
@@ -48,7 +50,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 **Online Sample Discovery (with Mandatory Agreement Gate)**
 - **Splice channel (Splicerr native direct pipeline)**: connects directly to Splice's public search GraphQL endpoint (`surfaces-graphql.splice.com`) with no account, token, or middleman relay
 - Full native filters: **8 sort types** (relevance, popularity, random, recency, name, duration, key, BPM), ASC/DESC order, random seed shuffle, loop/one-shot, **key + major/minor** (37 options), BPM range, `tag_summary` tag chips, and search **autocomplete**
-- Real cover art & S3 gzip/zlib waveform blobs decompressed in the main process (256 peak points, LRU cache)
+- Real cover art & S3 gzip/zlib waveform blobs decompressed in the main process (**silence-padding trimmed**, energy-blended peak/mean bins, LRU cache), rendered as **continuous SVG envelope waveforms** (Splice-style), fetched **8-at-a-time in parallel**
 - Descrambled preview MP3 playback (cached in memory and on disk for instant replay); **drag or download exports delay-trimmed (1105-sample LAME/decoder delay), BPM-aligned 16-bit PCM WAV** in `<PackName>/<SampleName>.wav`
 - Also integrates free sources: **Freesound, Pixabay, SND.dev, Lotsofsounds** (Freesound/Pixabay require user-supplied API keys)
 - **Enforced agreement gate**: searching, previewing, waveforms, dragging, and downloading the Splice channel are all blocked in the **main process** (`AGREEMENT_REQUIRED`) until the user explicitly checks and accepts the versioned agreement; consent is stored locally, versioned, and revocable at any time
@@ -67,22 +69,35 @@ SamplerHub is an intelligent sample management workstation built for music produ
 - **Drag handles directly on the live preview canvas** (sidebar edge, detail panel edge, first row bottom edge, player bar top edge) — the preview and the real app update **together in real time**
 - 4 quick presets (Standard, Compact, Comfort Wide, Large Screen), **Reset to Default**, **Cancel** (rolls back to snapshot), and **Save & Apply** (persisted across restarts)
 
-**Motion & UI Polish**
-- GSAP choreography across the app (card stagger, 3D modal entrance, wave bars, ambient glow) respecting `prefers-reduced-motion`, plus Framer Motion transitions
-- Crisp **inline SVG icons** throughout the online UI (no emoji icons)
+**Precision Audio Workstation Design System**
+- Cohesive **theme-token-driven surfaces**: hairline translucent borders, layered elevation (no muddy background blobs), subtle ambient top tint, unified focus rings
+- Signature default **Obsidian** theme: deep ink charcoal + warm **vermilion coral (`#FF5A3C`)** + **amber (`#FFB547`)** signal colors — plus 15 other curated dark/light themes (Aurora, Cyberpunk, Teal, Sakura, Lavender, etc.), all updating Ant Design tokens via CSS variables
+- Crisp vector brand mark, tabular monospace BPM/Key/time readouts, `<kbd>` keycap chips, styled faders, and **inline SVG icons everywhere** (zero emoji icons)
+- Redesigned shell: labeled **Studio tools** entry (Drum Pad & Step Sequencer) in the top bar, quick navigation at top of sidebar, full-width search & aligned lists
+- **Settings dialog** with left navigation rail, **mini-window preview theme gallery**, clean rule editor; redesigned **Agreement**, **Help**, **Docs**, **Context Menu**, and **Onboarding** wizard card
+
+**GarageBand-style Step Sequencer & Tactile Drum Pad**
+- **Compact stacked step matrix inspired by Apple GarageBand**: 30px cells with just 2px vertical gaps (~32px row pitch), single-line track headers, beat-start ticks and alternating beat-group shading so bars are effortless to count in a tight grid
+- **Continuous drag painting & erasing**: press on an empty cell and drag across the grid to draw notes, or press on an active cell and drag to erase — each cell toggles at most once per stroke; click and keyboard (Enter/Space) also work
+- **Per-track accent palette**, clean transport bar, velocity / step-count controls, loop tracks with waveforms, and docked mixer drawer
+- **9-pad tactile Drum Pad** (`Q W E` / `A S D` / `Z X C`): color-coded velocity pads with physical press feedback, compact core **VOL / PAN** faders plus an expandable **Pitch / Delay / Reverb** tuning drawer, collapsible pattern sequencer, so **all 9 pads fit on one screen**
 - **11 languages**: English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, Uyghur
 
 ### Screenshots
 
 <div align="center">
 
-| Main Library | Category Tree |
+| Main Library & Inspector | Sidebar Navigation |
 |:---:|:---:|
-| <img src="screenshots/main-library.png" width="400"> | <img src="screenshots/category-tree.png" width="200"> |
+| <img src="screenshots/main-library.png" width="480"> | <img src="screenshots/category-tree.png" width="170"> |
 
-| Drum Pad | Step Sequencer |
+| Online Samples (Splice Direct) | Settings & Theme Gallery |
 |:---:|:---:|
-| <img src="screenshots/drum-pad.png" width="400"> | <img src="screenshots/step-sequencer.png" width="400"> |
+| <img src="screenshots/online-samples.png" width="480"> | <img src="screenshots/settings-themes.png" width="480"> |
+
+| Drum Pad | Step Sequencer (Compact Drag-Paint Grid) |
+|:---:|:---:|
+| <img src="screenshots/drum-pad.png" width="480"> | <img src="screenshots/step-sequencer.png" width="480"> |
 
 </div>
 
@@ -195,7 +210,9 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 **智能采样管理**
 - 本地采样库自动扫描入库与文件夹实时监听同步
 - 40+ 智能分类（鼓组、贝斯、合成器、音效等），支持标签、收藏、最近播放、播放列表与智能文件夹
-- **列表 / 网格 / 波形行**三种视图，搜索关键词实时高亮，按 BPM / 调性 / 时长列头排序
+- **列表 / 网格 / 波形行**三种视图，搜索关键词实时高亮，**与卡片列像素级对齐的排序表头**（名称 / 波形 / BPM / 调性 / 时长）
+- **每行每卡都有饱满的真实波形**（直接读取预计算波形，不再显示假波形），已播放部分用主题品牌色点亮，**点击波形任意位置直接跳转试听**
+- 详情面板带 **BPM / 调性 / 时长仪表卡**、可交互大波形（点击跳转、按住拖进 DAW）、标签、频谱特征与相似推荐
 
 **本地与在线共用的底部全局播放栏**
 - 在线采样播放时，**底部播放栏直接显示「在线」粉色徽标、歌名、律动均衡器、真实解码波形与实时进度**
@@ -205,7 +222,7 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 **在线采样检索与强制协议门禁**
 - **Splice 直连渠道（Splicerr 原生协议链路）**：直连公开检索接口 `surfaces-graphql.splice.com`，无需账号、Token 或中转站
 - 原生完整筛选：**8 种排序**（相关度、热度、随机、最新、文件名、时长、调性、BPM）、升/降序切换、随机种子重摇、Loop / One-shot、**调性 + 大小调**（37 项）、BPM 区间、`tag_summary` **标签聚合胶囊**、**搜索自动补全**（键盘上下/回车/鼠标点击）
-- 封面直显，S3 波形（gzip/zlib/JSON）在主进程自动解压并做峰值降采样，LRU 缓存
+- 封面直显，S3 波形在主进程解压并做**首尾静音裁剪 + 能量包络降采样**（LRU 缓存），前端绘制 **Splice 式连续 SVG 包络波形**，**8 路并发拉取**秒级全部点亮
 - 去扰预览 MP3 即时试听（内存 + 磁盘双缓存）；**下载或拖拽导出经去扰、裁掉 1105 采样编码延迟、Loop 按 BPM 整拍对齐的 16-bit PCM WAV**，按 `<包名>/<文件名>.wav` 归档
 - 同时集成免费来源：**Freesound、Pixabay、SND.dev、Lotsofsounds**（Freesound / Pixabay 需用户自行填写 API Key）
 - **强制协议门禁**：未勾选并同意版本化协议前，Splice 渠道的搜索、试听、波形、拖拽与下载在**主进程**全部强制拦截（`AGREEMENT_REQUIRED`）；同意记录本地持久化并与版本绑定，支持随时撤销，撤销后立即恢复锁定
@@ -223,9 +240,17 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 - **在右侧预览画布上直接拖动彩色手柄**（侧栏右缘、详情左缘、首行下缘、播放栏上缘），预览和背后的真实页面**同步实时变化**
 - 4 套快速预设（标准默认 / 紧凑高效 / 舒适宽屏 / 大屏高可读），支持**恢复默认**、**取消回滚**（完整还原打开前快照）与**保存应用**（跨重启持久化）
 
-**动效与界面细节**
-- GSAP 全局动效（卡片错峰入场、弹窗 3D 入场、波形律动、背景氛围光），尊重系统 `prefers-reduced-motion`，配合 Framer Motion 过渡
-- 在线界面图标全部为**内联 SVG**（无 emoji 图标）
+**Precision Audio 精密音频工作站设计系统**
+- 全局统一走**主题令牌与 CSS 变量**：半透明发丝边框、清晰的四阶表面层级（去除脏乱的彩色大光团）、统一聚焦光圈
+- 全新默认旗舰 **Obsidian 黑曜石主题**：深炭黑底 + **暖珊瑚朱橙（`#FF5A3C`）+ 琥珀金（`#FFB547`）**专业信号色，另有 15 套精调深浅主题（极光、赛博朋克、青绿、樱花、薰衣草等），Ant Design 组件也跟随主题变量同步换肤
+- 矢量品牌 Logo、等宽对齐的 BPM / 调性 / 时间数字、`<kbd>` 立体键帽、统一推子滑块，**全软件纯内联 SVG 图标（零 emoji）**
+- 重构顶栏（新增带文字的「打击垫 / 步进音序器」工作室入口）、侧栏（顶部快捷导航 + 主导入按钮）、**左侧导航栏式设置中心（缩略窗口主题预览画廊）**、规则编辑器、协议弹窗、帮助/文档与新手引导卡片
+
+**库乐队式紧凑步进音序器与手感打击垫**
+- **致敬 Apple GarageBand 的紧凑叠排矩阵**：30px 步进格、行间距仅 2px（约 32px 行距），单行紧凑轨道头，拍首刻度线 + 小节明暗交替底色，格子挨得紧也能一眼数清拍子
+- **按住拖动连续刷格**：在空格上按住左键拖动连续**刷入音符**，在亮格上按住左键拖动连续**擦除**（一次笔画同一格只翻转一次），同样支持单击与键盘回车/空格操作
+- 轨道专属配色、全宽弹性列宽、Loop 轨道波形与底部混音台抽屉
+- **9 键彩色触觉打击垫**（`QWE / ASD / ZXC`）：物理按压反馈、默认只显示精简 **VOL / PAN** 推子、一键展开 **Pitch / Delay / Reverb** 精调抽屉，折叠步进音序器，**9 个垫一屏完整呈现**
 - **11 种语言**：中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语、俄语、维吾尔语
 
 ### 系统要求

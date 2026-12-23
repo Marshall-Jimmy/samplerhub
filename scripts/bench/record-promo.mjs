@@ -357,7 +357,7 @@ try {
   const pickTheme = async (labelText) => {
     await clickEl(openSettings, { afterMs: 600 });
     await clickText(labelText, 'button', 500);
-    await ev(`document.querySelector('.ant-modal-close')?.click(); true`);
+    await ev(`document.querySelector('[data-settings-close]')?.click(); document.querySelector('.ant-modal-close')?.click(); true`);
     await sleep(1400);
   };
   await pickTheme('极光');
@@ -365,7 +365,7 @@ try {
   // Switch back to 青绿 (teal) matching Splice pink/cyan palette
   await clickEl(openSettings, { afterMs: 600 });
   await clickText('青绿', 'button', 400);
-  await ev(`document.querySelector('.ant-modal-close')?.click(); true`);
+  await ev(`document.querySelector('[data-settings-close]')?.click(); document.querySelector('.ant-modal-close')?.click(); true`);
   await sleep(1000);
 
   // ---------- Scene 4.5: Page scale & layout customizer with live preview drag ----------

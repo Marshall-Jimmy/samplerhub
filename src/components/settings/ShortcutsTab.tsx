@@ -96,7 +96,7 @@ const ShortcutsPanel: React.FC<{
               justifyContent: 'space-between',
               padding: '8px 12px',
               borderRadius: 'var(--radius-sm)',
-              background: recordingKey === key ? 'var(--brand-primary)15' : 'var(--bg-elevated)',
+              background: recordingKey === key ? 'var(--brand-soft)' : 'var(--bg-base)',
               border: recordingKey === key ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',

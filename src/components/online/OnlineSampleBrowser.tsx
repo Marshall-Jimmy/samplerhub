@@ -113,55 +113,80 @@ const useDebounce = <T,>(value: T, delay: number): T => {
   return debounced;
 };
 
-const WAVE_BAR_COUNT = 56;
-const PLACEHOLDER_BARS = Array.from({ length: WAVE_BAR_COUNT }, (_, i) => 0.25 + 0.55 * Math.abs(Math.sin(i * 0.7) * Math.cos(i * 0.21)));
+const WAVE_POINTS = 96;
+const PLACEHOLDER_SHAPE = Array.from({ length: WAVE_POINTS }, (_, i) => {
+  const u = i / WAVE_POINTS;
+  return 0.18 + 0.36 * Math.abs(Math.sin(u * 9.5) * Math.cos(u * 3.1)) + 0.12 * Math.sin(u * 31);
+});
 
 const MiniWaveform = React.memo<{ values?: number[]; active?: boolean; progressPct?: number }>(({ values, active, progressPct = 0 }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const bars = useMemo(() => {
+  const gradId = React.useMemo(() => 'mw-grad-' + Math.random().toString(36).slice(2, 10), []);
+
+  const points = useMemo(() => {
     if (!values || values.length === 0) return null;
-    const step = Math.max(1, Math.floor(values.length / WAVE_BAR_COUNT));
-    return Array.from({ length: WAVE_BAR_COUNT }, (_, i) => {
-      let sum = 0;
-      let count = 0;
-      const end = Math.min(values.length, (i + 1) * step);
-      for (let j = i * step; j < end; j++) { sum += values[j]; count++; }
-      return Math.max(0.1, Math.min(1, count > 0 ? sum / count : 0));
+    const raw = new Array<number>(WAVE_POINTS);
+    for (let i = 0; i < WAVE_POINTS; i++) {
+      const start = Math.floor((i / WAVE_POINTS) * values.length);
+      const end = Math.max(start + 1, Math.floor(((i + 1) / WAVE_POINTS) * values.length));
+      let peak = 0;
+      for (let j = start; j < Math.min(values.length, end); j++) {
+        const v = Math.abs(values[j]);
+        if (v > peak) peak = v;
+      }
+      raw[i] = peak;
+    }
+    // Smooth neighbors & normalize with perceptual lift curve so quiet tails stay lush
+    const smooth = raw.map((v, i) => {
+      const l = raw[Math.max(0, i - 1)];
+      const r = raw[Math.min(raw.length - 1, i + 1)];
+      return v * 0.74 + (l + r) * 0.13;
     });
+    const mx = Math.max(...smooth, 0.001);
+    return smooth.map(v => Math.max(0.12, Math.min(1, Math.pow(v / mx, 0.34) * 0.92)));
   }, [values]);
 
-  // Bars grow in once waveform data arrives
-  useEffect(() => {
-    if (!bars || !ref.current || !motionEnabled()) return;
-    const els = ref.current.querySelectorAll('[data-wave-bar]');
-    const tween = gsap.fromTo(els, { scaleY: 0 }, { scaleY: 1, duration: 0.42, stagger: 0.007, ease: 'power2.out', clearProps: 'transform' });
-    return () => { tween.kill(); };
-  }, [bars]);
-
-  if (!bars) {
-    return (
-      <div className={`${s.waveform} ${s.waveformPlaceholder}`} aria-hidden="true">
-        {PLACEHOLDER_BARS.map((h, i) => (
-          <span key={i} className={s.waveBar} style={{ height: `${Math.round(h * 100)}%`, animationDelay: `${(i % 8) * 0.08}s` }} />
-        ))}
-      </div>
-    );
-  }
+  const data = points || PLACEHOLDER_SHAPE;
+  const buildPath = (arr: number[]) => {
+    const W = 1000, H = 200, mid = H / 2;
+    const step = W / arr.length;
+    const seg: string[] = [`M 0 ${mid}`];
+    for (let i = 0; i < arr.length; i++) {
+      const x = (i + 0.5) * step;
+      const y = mid - arr[i] * (mid - 6);
+      seg.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
+    }
+    seg.push(`L ${W} ${mid}`);
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const x = (i + 0.5) * step;
+      const y = mid + arr[i] * (mid - 6);
+      seg.push(`L ${x.toFixed(1)} ${y.toFixed(1)}`);
+    }
+    seg.push('Z');
+    return seg.join(' ');
+  };
+  const pathD = useMemo(() => buildPath(data), [JSON.stringify(data.map(v => Math.round(v * 500)))]);
+  const pct = active ? Math.max(0, Math.min(100, progressPct)) : 0;
+  const clipX = (pct / 100) * 1000;
 
   return (
-    <div ref={ref} className={`${s.waveform} ${active ? s.waveformActive : ''}`} aria-hidden="true">
-      {bars.map((h, i) => {
-        const lit = active && ((i + 0.5) / bars.length) * 100 <= progressPct;
-        return (
-          <span
-            key={i}
-            data-wave-bar
-            className={`${s.waveBar} ${lit ? s.waveBarLit : ''}`}
-            style={{ height: `${Math.round(h * 100)}%` }}
-          />
-        );
-      })}
-    </div>
+    <svg
+      className={`${s.waveformSvg} ${active ? s.waveformActive : ''} ${points ? '' : s.waveformPlaceholder}`}
+      viewBox="0 0 1000 200"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset={`${pct}%`} stopColor="var(--brand-primary)" />
+          <stop offset={`${pct}%`} stopColor={points ? 'var(--brand-wave-unplayed)' : 'var(--text-disabled)'} stopOpacity={points ? 0.42 : 0.22} />
+        </linearGradient>
+      </defs>
+      <line x1="0" y1="100" x2="1000" y2="100" stroke="var(--brand-wave-unplayed)" strokeOpacity="0.16" strokeWidth="2" />
+      <path d={pathD} fill={`url(#${gradId})`} strokeLinejoin="round" />
+      {active && pct > 0 && (
+        <line x1={clipX} y1="2" x2={clipX} y2="198" stroke="var(--text-primary)" strokeWidth="2.5" />
+      )}
+    </svg>
   );
 });
 MiniWaveform.displayName = 'MiniWaveform';
@@ -203,6 +228,7 @@ const OnlineSampleBrowser: React.FC = () => {
   const [bpmMinInput, setBpmMinInput] = useState('');
   const [bpmMaxInput, setBpmMaxInput] = useState('');
   const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
+  const waveformsRef = useRef<Record<string, number[]>>({});
   // Online playback runs through the global PlayerBar (playerStore / Howl) — persists across view changes
   const currentOnlineKey = usePlayerStore(st => st.currentOnlineKey);
   const globalIsPlaying = usePlayerStore(st => st.isPlaying);
@@ -501,35 +527,37 @@ const OnlineSampleBrowser: React.FC = () => {
     }
   }, [samples]);
 
-  // Lazy-load Splice waveforms in small batches
+  // Concurrent Splice waveform loading (8 parallel workers, deduped via ref, never cancelled by sibling completions)
   useEffect(() => {
     if (activeSource !== 'splice' || !spliceStatus?.accepted) return;
     const pending = samples
-      .filter(item => item.source === 'splice' && item.extras?.waveformUrl && !waveforms[item.id] && !requestedWavesRef.current.has(item.id))
-      .slice(0, 10);
+      .filter(item => item.source === 'splice' && item.extras?.waveformUrl && !waveformsRef.current[item.id] && !requestedWavesRef.current.has(item.id))
+      .slice(0, 40);
     if (pending.length === 0) return;
-    let cancelled = false;
     pending.forEach(item => requestedWavesRef.current.add(item.id));
 
+    let cursor = 0;
     const worker = async () => {
-      for (const item of pending) {
-        if (cancelled) return;
+      while (cursor < pending.length) {
+        const item = pending[cursor++];
         const url = item.extras?.waveformUrl;
         if (!url) continue;
         try {
           const data = await ipcClient.onlineSpliceWaveform(url);
-          if (!cancelled && Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data) && data.length > 0) {
+            waveformsRef.current[item.id] = data;
             setWaveforms(prev => ({ ...prev, [item.id]: data }));
+          } else {
+            requestedWavesRef.current.delete(item.id);
           }
         } catch {
           requestedWavesRef.current.delete(item.id);
         }
       }
     };
-    void worker();
-    return () => { cancelled = true; };
-  }, [samples, activeSource, spliceStatus?.accepted, waveforms]);
-
+    const workers = Array.from({ length: Math.min(8, pending.length) }, () => worker());
+    void Promise.all(workers);
+  }, [samples, activeSource, spliceStatus?.accepted]);
   // ===== Preview playback via global PlayerBar =====
   const getHeadersForSample = useCallback((sample: OnlineSampleItem): Record<string, string> | undefined => {
     if (sample.source === 'freesound' && freesoundApiKey) return { Authorization: `Token ${freesoundApiKey}` };
@@ -755,9 +783,47 @@ const OnlineSampleBrowser: React.FC = () => {
     <div className={s.container} ref={rootRef}>
       {/* Header */}
       <div className={s.header} data-online-enter>
-        <CloudOutlined className={s.headerIcon} />
-        <span className={s.headerTitle}>{t('onlineSample.title', '在线采样')}</span>
-        <span className={s.headerSub}>{activeLabel}{total > 0 ? ` · ${total.toLocaleString()}` : ''}</span>
+        <div className={s.headerLeft}>
+          <span className={s.headerIcon}><CloudOutlined /></span>
+          <span className={s.headerTitle}>{t('onlineSample.title', '在线采样')}</span>
+          <span className={s.headerSub}>
+            {isSplice && isSpliceReady && <span className={s.statusDot} aria-hidden="true" />}
+            {isSplice && isSpliceReady ? '直连' : activeLabel}{total > 0 && isSpliceReady ? ` · ${total.toLocaleString()}` : ''}
+          </span>
+        </div>
+        <div className={s.headerRight}>
+          {(!isSplice || isSpliceReady) && (
+            <div className={s.downloadPathBar}>
+              <span className={s.downloadPathLabel}><FolderOpenOutlined /> 下载目录</span>
+              <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'}>
+                {onlineDownloadFolder || '默认监视文件夹'}
+              </span>
+              <button
+                type="button"
+                className={s.downloadPathBtn}
+                onClick={async () => {
+                  try {
+                    const result = await ipcClient.selectOnlineDownloadFolder();
+                    setOnlineDownloadFolder(result.folder);
+                    toast.success('下载目录已设置: ' + result.folder);
+                  } catch { /* user cancelled */ }
+                }}
+              >
+                更改
+              </button>
+              {onlineDownloadFolder && (
+                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }} title="恢复默认">
+                  默认
+                </button>
+              )}
+            </div>
+          )}
+          {isSplice && (
+            <button type="button" className={s.agreementLink} onClick={() => setAgreementOpen(true)}>
+              <SafetyCertificateOutlined /> {t('onlineSample.viewAgreement', '查看协议')}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Source Tabs */}
@@ -786,19 +852,6 @@ const OnlineSampleBrowser: React.FC = () => {
         })}
       </div>
 
-      {/* Splice info strip */}
-      {isSplice && (
-        <div className={s.spliceHint} data-online-enter>
-          <span className={s.spliceHintText}>
-            <SafetyCertificateOutlined style={{ color: '#fa4c8c', flexShrink: 0 }} />
-            <span>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV（裁延迟/整拍对齐）· 仅限个人试听评估')}</span>
-          </span>
-          <button type="button" className={s.agreementLink} onClick={() => setAgreementOpen(true)}>
-            {t('onlineSample.viewAgreement', '查看协议')}
-          </button>
-        </div>
-      )}
-
       {/* API Key hints */}
       {activeSource === 'freesound' && !freesoundApiKey && (
         <div className={s.keyHint}><span>{t('onlineSample.freesoundKeyHint')}</span></div>
@@ -806,31 +859,6 @@ const OnlineSampleBrowser: React.FC = () => {
       {activeSource === 'pixabay' && !pixabayApiKey && (
         <div className={s.keyHint}><span>{t('onlineSample.pixabayKeyHint')}</span></div>
       )}
-
-      {/* Download path */}
-      <div className={s.downloadPathBar} data-online-enter>
-        <span className={s.downloadPathLabel}><FolderOpenOutlined /> 下载目录:</span>
-        <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'}>
-          {onlineDownloadFolder || '默认（第一个监视文件夹）'}
-        </span>
-        <button
-          className={s.downloadPathBtn}
-          onClick={async () => {
-            try {
-              const result = await ipcClient.selectOnlineDownloadFolder();
-              setOnlineDownloadFolder(result.folder);
-              toast.success('下载目录已设置: ' + result.folder);
-            } catch { /* user cancelled */ }
-          }}
-        >
-          更改
-        </button>
-        {onlineDownloadFolder && (
-          <button className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }}>
-            恢复默认
-          </button>
-        )}
-      </div>
 
       {/* Search Bar + Splicerr autocomplete */}
       {activeSource !== 'snddev' && (
@@ -1107,47 +1135,24 @@ const OnlineSampleBrowser: React.FC = () => {
 
                     {/* Info */}
                     <div className={s.sampleInfo}>
-                      <span className={s.sampleName} title={sample.name}>{sample.name}</span>
-                      <div className={s.sampleMeta}>
-                        <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
-                        {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
-                        {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`}>{bpm} BPM</span>}
-                        {isSpliceItem && key && <span className={`${s.pill} ${s.pillKey}`}>{key}</span>}
+                      <div className={s.sampleTitleRow}>
+                        <span className={s.sampleName} title={sample.name}>{sample.name}</span>
                         {isSpliceItem && category && (
                           <span className={`${s.pill} ${category === 'loop' ? s.pillLoop : s.pillOneshot}`}>
                             {category === 'loop' ? 'LOOP' : 'ONE-SHOT'}
                           </span>
                         )}
-                        <span className={s.sampleDuration}>{formatDuration(sample.duration)}</span>
-                        {sample.extras?.viewCount && (
-                          <Tooltip title={`${sample.extras.viewCount} 次播放`}>
-                            <span className={s.statBadge}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
-                          </Tooltip>
-                        )}
-                        {sample.extras?.downloadCount && (
-                          <Tooltip title={`${sample.extras.downloadCount} 次下载`}>
-                            <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
-                          </Tooltip>
-                        )}
-                        {sample.extras?.likeCount && (
-                          <Tooltip title={`${sample.extras.likeCount} 次收藏`}>
-                            <span className={s.statBadge}><HeartOutlined /> {formatCount(sample.extras.likeCount)}</span>
-                          </Tooltip>
-                        )}
-                        {sample.license && (
-                          <Tooltip title={sample.license}>
-                            <span className={s.licenseTag}>CC</span>
-                          </Tooltip>
-                        )}
+                        {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`}>{bpm} BPM</span>}
+                        {isSpliceItem && key && <span className={`${s.pill} ${s.pillKey}`}>{key}</span>}
                       </div>
 
-                      {/* Splice waveform */}
-                      {isSpliceItem && sample.extras?.waveformUrl && (
-                        <MiniWaveform values={waveforms[sample.id]} active={playing} progressPct={progressPct} />
-                      )}
+                      {isSpliceItem && sample.extras?.waveformUrl ? (
+                        <div onClick={() => handlePreview(sample)} style={{ width: '100%' }} title={playing ? '暂停试听' : '点击试听'}>
+                          <MiniWaveform values={waveforms[sample.id]} active={playing || isCurrentOnlineTrack} progressPct={progressPct} />
+                        </div>
+                      ) : null}
 
-                      {/* Progress bar (active track) */}
-                      {isCurrentOnlineTrack && (
+                      {isCurrentOnlineTrack ? (
                         <div className={s.progressContainer} onClick={(e) => handleSeek(sample.id, e)}>
                           <div className={s.progressTrack}>
                             <div className={s.progressFill} style={{ width: `${progressPct}%` }} />
@@ -1155,6 +1160,23 @@ const OnlineSampleBrowser: React.FC = () => {
                           <span className={s.progressTime}>
                             {formatDuration(globalCurrentTime)} / {formatDuration(globalDuration > 0 ? globalDuration : sample.duration)}
                           </span>
+                        </div>
+                      ) : (
+                        <div className={s.sampleMeta}>
+                          <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
+                          {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
+                          <span className={s.sampleDuration}>{formatDuration(sample.duration)}</span>
+                          {sample.extras?.viewCount && (
+                            <span className={s.statBadge}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
+                          )}
+                          {sample.extras?.downloadCount && (
+                            <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
+                          )}
+                          {sample.license && (
+                            <Tooltip title={sample.license}>
+                              <span className={s.licenseTag}>CC</span>
+                            </Tooltip>
+                          )}
                         </div>
                       )}
                     </div>

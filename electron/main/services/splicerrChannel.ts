@@ -489,19 +489,36 @@ const waveCache = new Map<string, number[]>();
 const WAVE_CACHE_MAX = 600;
 
 function downsampleWaveform(data: number[], points = 256): number[] {
-  const clean = data.map(v => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0));
+  const clean = data.map(v => (Number.isFinite(Number(v)) ? Math.abs(Number(v)) : 0));
+  if (clean.length === 0) return [];
   const maxVal = clean.reduce((m, v) => (v > m ? v : m), 0);
-  const norm = maxVal > 1 ? clean.map(v => v / maxVal) : clean;
-  if (norm.length <= points) return norm;
-  const out = new Array<number>(points);
-  for (let i = 0; i < points; i++) {
-    const start = Math.floor((i * norm.length) / points);
-    const end = Math.floor(((i + 1) * norm.length) / points);
-    let peak = 0;
-    for (let j = start; j < end; j++) if (norm[j] > peak) peak = norm[j];
-    out[i] = peak;
+  if (maxVal <= 0) return [];
+  // Trim leading/trailing near-silent padding (Splice waveform JSON often pads silent tail to fixed length)
+  const thresh = maxVal * 0.015;
+  let first = 0;
+  while (first < clean.length && clean[first] <= thresh) first++;
+  let last = clean.length - 1;
+  while (last > first && clean[last] <= thresh) last--;
+  const sStart = Math.max(0, first - 1);
+  const sEnd = Math.min(clean.length, last + 2);
+  const sliced = clean.slice(sStart, sEnd);
+  const n = sliced.length;
+  const bins = Math.min(points, Math.max(16, n));
+  const out = new Array<number>(bins);
+  for (let i = 0; i < bins; i++) {
+    const start = Math.floor((i * n) / bins);
+    const end = Math.max(start + 1, Math.floor(((i + 1) * n) / bins));
+    let peak = 0, sum = 0, count = 0;
+    for (let j = start; j < Math.min(n, end); j++) {
+      const v = sliced[j];
+      if (v > peak) peak = v;
+      sum += v; count++;
+    }
+    out[i] = (peak * 0.65 + (count > 0 ? sum / count : 0) * 0.35) / maxVal;
   }
-  return out;
+  const sorted = [...out].sort((a, b) => a - b);
+  const ref = Math.max(sorted[Math.floor(sorted.length * 0.9)] || 0, 1e-6);
+  return out.map(v => Math.min(1, v / ref));
 }
 
 function decodeWaveformBytes(buf: Buffer): any {

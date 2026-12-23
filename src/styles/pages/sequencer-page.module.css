@@ -656,3 +656,222 @@
     width: 30px;
   }
 }
+
+
+/* ── Precision Studio Sequencer overrides ─────── */
+.container { padding: 20px 24px 76px; max-width: 1360px; background: var(--bg-base); }
+.title { font-size: 22px; letter-spacing: -0.025em; }
+
+.controls {
+  background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; gap: 14px;
+}
+.playBtn { background: var(--brand-primary); border-radius: 9px; padding: 8px 18px; }
+.playBtn:hover { background: var(--brand-primary-hover); }
+
+.gridContainer {
+  background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  border-radius: 14px; padding: 14px 16px; gap: 5px; overflow-x: auto;
+}
+
+.gridHeader { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
+.trackLabelCell { width: 196px; flex-shrink: 0; }
+
+.stepNumbersGrid {
+  flex: 1; width: 100%; display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 3px; min-width: 640px;
+}
+.stepNumber {
+  height: 22px; grid-column: span 2; min-width: 0;
+  font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+  color: var(--text-disabled); border-radius: 5px;
+  background: transparent; border: none;
+}
+.stepNumberBeat { color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+.stepNumberActive { background: var(--brand-primary) !important; color: #fff !important; }
+
+.trackRow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 0; border-radius: 10px;
+  transition: background 0.12s ease;
+}
+.trackRow:hover { background: color-mix(in srgb, var(--text-primary) 2%, transparent); }
+.trackInfo { width: 196px; flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 4px 6px; }
+.trackNameBtn {
+  background: var(--bg-base); border: 1px solid var(--border-subtle);
+  color: var(--text-primary); font-weight: 550; font-size: 12px; padding: 6px 9px; border-radius: 7px;
+}
+.trackNameBtn:hover { border-color: color-mix(in srgb, var(--track-color, var(--brand-primary)) 40%, transparent); background: var(--bg-elevated); }
+.trackNameBtn .anticon { color: var(--track-color, var(--brand-primary)) !important; font-size: 13px; }
+.removeTrackBtn { width: 26px; height: 30px; border-radius: 7px; background: var(--bg-base); border-color: var(--border-subtle); }
+.trackTypeBadge { font-family: var(--font-mono); font-size: 9.5px; }
+.trackTypeDrum { background: color-mix(in srgb, var(--track-color, var(--brand-primary)) 14%, transparent); color: var(--track-color, var(--brand-primary)); }
+.trackTypeLoop { background: var(--brand-accent-dim); color: var(--brand-accent); }
+.velocitySlider { height: 3px !important; }
+
+.trackStepsGrid {
+  flex: 1; width: 100%; display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 3px; align-items: center; min-width: 640px;
+}
+
+.stepButton {
+  height: 42px; min-width: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  cursor: pointer;
+  transition: background 0.09s ease, transform 0.08s ease, box-shadow 0.1s ease;
+  position: relative; overflow: hidden;
+}
+.stepButton::after {
+  content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 4px; height: 4px; border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+.stepButton:hover { background: var(--bg-elevated); border-color: var(--border-strong); }
+.stepButtonBeat { background: color-mix(in srgb, var(--text-primary) 5%, var(--bg-base)); }
+
+.stepButtonActive {
+  background: var(--track-color, var(--brand-primary)) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--track-color, var(--brand-primary)) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.stepButtonActive::after { background: rgba(255, 255, 255, 0.75); width: 5px; height: 5px; }
+.stepButtonActive:hover { filter: brightness(1.1); }
+
+.stepButtonCurrent {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 16px var(--brand-primary) !important;
+  animation: none !important;
+}
+.stepButtonCurrent::after { background: #FFFFFF; }
+.stepButtonCurrent.stepButtonActive { box-shadow: 0 0 0 2px #FFFFFF, 0 0 20px var(--track-color, var(--brand-primary)) !important; }
+
+.loopWaveformContainer { flex: 1; min-width: 0; min-height: 52px; border-radius: 9px; border: 1px solid var(--border-subtle); background: var(--bg-base); }
+
+.addTrackRow { padding-top: 8px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
+.addTrackBtn {
+  padding: 8px 14px; border-radius: 9px; border: 1px dashed var(--border-default);
+  background: transparent; color: var(--text-tertiary); font-size: 12px; cursor: pointer; transition: all 0.14s ease;
+}
+.addTrackBtn:hover:not(:disabled) { border-color: var(--brand-primary); color: var(--brand-primary); background: var(--brand-soft); }
+
+
+/* ── GarageBand-style Compact Stacked Step Matrix ── */
+.gridContainer {
+  gap: 2px !important;
+  padding: 12px 14px !important;
+  border-radius: 12px;
+}
+.gridHeader { padding-bottom: 5px !important; margin-bottom: 2px; gap: 10px !important; }
+.trackLabelCell { width: 240px !important; }
+
+.trackRow {
+  padding: 0 !important;
+  margin: 0 !important;
+  gap: 10px !important;
+  align-items: center !important;
+  min-height: 32px !important;
+  background: transparent !important;
+}
+
+/* Single-line compact track header (32px tall so cells stack snugly) */
+.trackInfo {
+  width: 240px !important;
+  height: 32px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 0 !important;
+}
+
+
+.trackNameBtn {
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 550 !important;
+  background: var(--bg-base) !important;
+  border: 1px solid var(--border-subtle) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.trackNameBtn:hover { border-color: color-mix(in srgb, var(--track-color, var(--brand-primary)) 45%, transparent) !important; }
+
+.trackStepSelect { width: 54px !important; flex-shrink: 0 !important; }
+.trackStepSelect .ant-select-selector,
+.trackStepSelect.ant-select .ant-select-selector {
+  height: 28px !important;
+  background: var(--bg-base) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  padding: 0 6px !important;
+}
+.trackLoopTag {
+  width: 54px; flex-shrink: 0; text-align: center;
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+  color: var(--brand-accent); letter-spacing: 0.04em;
+}
+.removeTrackBtn {
+  width: 26px !important; height: 28px !important;
+  border-radius: 7px !important; background: transparent !important;
+  border-color: transparent !important; flex-shrink: 0 !important;
+}
+.removeTrackBtn:hover { background: rgba(239, 68, 68, 0.12) !important; }
+
+.trackStepsGrid {
+  gap: 2px !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+.stepNumbersGrid {
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.stepButton {
+  height: 30px !important;
+  border-radius: 5px !important;
+  border: 1px solid rgba(255, 255, 255, 0.04) !important;
+  transition: background 0.06s ease, transform 0.06s ease !important;
+  user-select: none;
+  touch-action: none;
+}
+.stepButton::after { display: none !important; }
+
+/* Beat start subtle left tick (GarageBand beat grouping without wide gaps) */
+.stepButtonBeat {
+  border-left-color: color-mix(in srgb, var(--text-primary) 22%, transparent) !important;
+}
+
+.stepButtonActive {
+  background: var(--track-color, var(--brand-primary)) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 8px color-mix(in srgb, var(--track-color, var(--brand-primary)) 28%, transparent) !important;
+}
+
+.stepButtonCurrent {
+  box-shadow: inset 0 0 0 2px #FFFFFF !important;
+}
+.stepButtonCurrent.stepButtonActive {
+  box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 12px var(--track-color, var(--brand-primary)) !important;
+}
+.stepButton:hover { transform: scaleY(1.06); }
+
+.stepNumber { height: 18px !important; }
+
+.loopWaveformContainer { height: 30px !important; min-height: 30px !important; border-radius: 5px !important; }
+
+.addTrackRow { padding-top: 10px !important; margin-top: 8px !important; }
+
+.paintHintBar {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; color: var(--text-tertiary);
+  margin: -6px 0 12px 2px;
+}
+.paintHintDot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand-primary); }

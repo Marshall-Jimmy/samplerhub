@@ -238,7 +238,7 @@ const ClassificationRuleEditor: React.FC = () => {
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 800 }}>
+    <div style={{ padding: '2px 0' }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
@@ -255,9 +255,10 @@ const ClassificationRuleEditor: React.FC = () => {
       {/* Test area */}
       <div style={{
         background: 'var(--bg-base)',
-        borderRadius: 8,
-        padding: 12,
-        marginBottom: 16,
+        borderRadius: 10,
+        padding: '10px 12px',
+        border: '1px solid var(--border-subtle)',
+        marginBottom: 14,
         display: 'flex',
         gap: 8,
         alignItems: 'center',
@@ -307,8 +308,8 @@ const ClassificationRuleEditor: React.FC = () => {
           return (
             <div key={rule.id} style={{
               background: 'var(--bg-base)',
-              borderRadius: 8,
-              padding: 12,
+              borderRadius: 10,
+              padding: '10px 12px',
               border: isEditing ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
               opacity: rule.isActive ? 1 : 0.5,
             }}>
@@ -332,28 +333,42 @@ const ClassificationRuleEditor: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Switch size="small" checked={rule.isActive} onChange={() => handleToggleActive(rule.id, rule.isActive)} />
-                  <Tag color={rule.typeColor} style={{ margin: 0, fontSize: 10 }}>{rule.typeLabel}</Tag>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-primary)', flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'nowrap' }}>
+                  <div style={{ flexShrink: 0, display: 'flex' }}>
+                    <Switch size="small" checked={rule.isActive} onChange={() => handleToggleActive(rule.id, rule.isActive)} />
+                  </div>
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0,
+                    padding: '2px 7px', borderRadius: 6, fontSize: 10.5, fontWeight: 500,
+                    background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)',
+                  }}>
+                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: rule.typeColor, display: 'inline-block' }} />
+                    {rule.typeLabel}
+                  </span>
+                  <span title={rule.name} style={{
+                    fontSize: 12.5, fontWeight: 550, color: 'var(--text-primary)',
+                    flex: '0 1 190px', minWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  }}>
                     {rule.name}
                   </span>
-                  <code style={{
-                    fontSize: 11, color: 'var(--text-secondary)',
-                    background: 'var(--bg-active)', padding: '2px 6px',
-                    borderRadius: 4, maxWidth: 200, overflow: 'hidden',
-                    textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                  <code title={rule.pattern} style={{
+                    flex: 1, minWidth: 80, fontSize: 11, color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)',
+                    background: 'var(--bg-elevated)', padding: '3px 8px',
+                    borderRadius: 6, overflow: 'hidden',
+                    textOverflow: 'ellipsis', whiteSpace: 'nowrap', border: '1px solid var(--border-subtle)',
                   }}>
                     {rule.pattern}
                   </code>
-                  <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--brand-accent)', flexShrink: 0, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     → {categoryMap.get(rule.targetCategoryId) || `ID:${rule.targetCategoryId}`}
                   </span>
-                  <span style={{ fontSize: 10, color: 'var(--text-tertiary)', width: 30, textAlign: 'right' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-tertiary)', width: 26, textAlign: 'right', flexShrink: 0 }}>
                     P{rule.priority}
                   </span>
-                  <Button size="small" type="text" onClick={() => handleStartEdit(rule)} style={{ fontSize: 11 }}>{t('rules.edit')}</Button>
-                  <Button size="small" type="text" danger onClick={() => handleDelete(rule.id)} icon={<DeleteOutlined />} />
+                  <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                    <Button size="small" type="text" onClick={() => handleStartEdit(rule)} style={{ fontSize: 11, padding: '0 6px' }}>{t('rules.edit')}</Button>
+                    <Button size="small" type="text" danger onClick={() => handleDelete(rule.id)} icon={<DeleteOutlined />} style={{ padding: '0 4px' }} />
+                  </div>
                 </div>
               )}
             </div>

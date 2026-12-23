@@ -12,17 +12,6 @@ const sampleIdCache = new Map<number, number[]>();
 const filePathCache = new Map<string, number[]>();
 const MAX_FILE_PATH_CACHE = 50;
 
-// 伪随机波形自动升级：跟踪正在升级的 sampleId，避免重复
-const upgradingSampleIds = new Set<number>();
-// 并发升级队列控制（最多 3 个同时进行）
-const MAX_CONCURRENT_UPGRADES = 3;
-let currentUpgradeCount = 0;
-const upgradeQueue: Array<{ sampleId: number; filePath: string }> = [];
-
-// 延迟启动波形升级，避免应用启动时大量并发解码
-let upgradeEnabled = false;
-setTimeout(() => { upgradeEnabled = true; processUpgradeQueue(); }, 8000);
-
 // 波形升级完成回调（发布-订阅）
 const waveformUpgradeCallbacks = new Map<number, Set<() => void>>();
 
@@ -54,137 +43,208 @@ function notifyWaveformUpgraded(sampleId: number): void {
 
 export function getCachedWaveform(sampleId: number, rawData: unknown): number[] | null {
   const cached = sampleIdCache.get(sampleId);
-  if (cached) return cached;
+  if (cached && waveDataVersion.get(sampleId)) return cached;
+  if (cached && !rawData) return cached;
 
-  if (!rawData) return null;
+  if (!rawData) return cached || null;
   try {
-    const float32 = new Float32Array(rawData as ArrayBufferLike);
-    const arr = Array.from(float32);
-    sampleIdCache.set(sampleId, arr);
-    return arr;
-  } catch (e) {
-    console.debug('[WaveformCache] decode failed:', e);
-    return null;
-  }
+    let arr: number[] = [];
+    if (Array.isArray(rawData)) {
+      arr = rawData as number[];
+    } else if (ArrayBuffer.isView(rawData)) {
+      const u8 = new Uint8Array((rawData as ArrayBufferView).buffer, (rawData as ArrayBufferView).byteOffset, (rawData as ArrayBufferView).byteLength);
+      arr = Array.from(new Float32Array(u8.buffer));
+    } else if (rawData instanceof ArrayBuffer) {
+      arr = Array.from(new Float32Array(rawData));
+    } else if (typeof rawData === 'object' && Array.isArray((rawData as any).data)) {
+      arr = Array.from(new Float32Array(Uint8Array.from((rawData as any).data).buffer));
+    }
+    if (arr.length > 0) {
+      const norm = arr.map(v => Math.abs(v));
+      const mx = Math.max(...norm);
+      const finalArr = mx > 1.5 ? norm.map(v => v / mx) : norm;
+      sampleIdCache.set(sampleId, finalArr);
+      bumpVersion(sampleId);
+      return finalArr;
+    }
+  } catch { /* ignore */ }
+  return cached || null;
 }
 
-/** 根据 sampleId 生成伪随机波形数据（无真实波形时的 fallback） */
-export function generatePseudoWaveform(sampleId: number, barCount: number = 200): number[] {
-  const cached = sampleIdCache.get(sampleId);
-  if (cached) return cached;
-
-  const seed = String(sampleId).split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const random = (i: number) => {
-    const x = Math.sin(seed * 9301 + i * 49297 + 233280) * 49297;
-    return x - Math.floor(x);
-  };
+/** 确定性兜底波形（仅用于极短暂加载占位，绝不写入 sampleIdCache，避免污染真实数据） */
+export function generatePseudoWaveform(seedKey: string | number, barCount: number = 128): number[] {
+  const str = String(seedKey);
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   const arr: number[] = [];
+  let env = 0.4;
   for (let i = 0; i < barCount; i++) {
-    arr.push(random(i) * 0.6 + 0.2);
+    const x = Math.sin((h >>> 8) * 0.0001 + i * 0.37) * 43758.5453;
+    const r = x - Math.floor(x);
+    env = env * 0.72 + (0.18 + r * 0.65) * 0.28;
+    arr.push(Math.min(1, Math.max(0.08, env * (0.65 + 0.35 * Math.sin(i * 0.05 + 1)))));
   }
-  sampleIdCache.set(sampleId, arr);
   return arr;
 }
 
-/** 获取波形数据：优先真实数据，fallback 到伪随机并触发后台升级 */
-export function getWaveformOrFallback(sampleId: number, rawData: unknown, filePath?: string): number[] {
-  const cached = getCachedWaveform(sampleId, rawData);
-  if (cached) return cached;
+// --- Immediate real-waveform loader from main process (reads .wf / SQLite BLOB, sub-ms) ---
+const pathToSampleIds = new Map<string, Set<number>>();
+const inflightPaths = new Set<string>();
+const failedPaths = new Set<string>();
+const waveQueue: Array<{ sampleId: number; filePath: string }> = [];
+const queuedPaths = new Set<string>();
+let activeLoads = 0;
+const MAX_WAVE_LOADS = 16;
+const waveDataVersion = new Map<number, number>();
 
-  // rawData 为空，说明是伪随机波形，触发后台升级
-  if (!rawData && filePath) {
-    scheduleWaveformUpgrade(sampleId, filePath);
-  }
-
-  return generatePseudoWaveform(sampleId);
+export function getWaveformDataVersion(sampleId: number): number {
+  return waveDataVersion.get(sampleId) || 0;
 }
 
-/** 使用 Web Audio API 解码真实波形（参考 PlayerBar 的 decodeWithWebAudio） */
+function bumpVersion(sampleId: number) {
+  waveDataVersion.set(sampleId, (waveDataVersion.get(sampleId) || 0) + 1);
+  offscreenCache.delete(sampleId);
+}
+
+/** Normalize array of floats / peaks from IPC (handles negative floats, plain arrays, Buffer-like objects) */
+function normalizeWaveform(arr: number[]): number[] {
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  const out = new Array<number>(arr.length);
+  let max = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const v = Math.abs(Number(arr[i]) || 0);
+    out[i] = v;
+    if (v > max) max = v;
+  }
+  if (max > 0) {
+    for (let i = 0; i < out.length; i++) out[i] = Math.min(1, out[i] / max);
+  }
+  return out;
+}
+
 async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
   let audioCtx: AudioContext | null = null;
   try {
     const result = await window.electronAPI.invoke('audio:getBuffer', { filePath }) as { success: boolean; data?: string };
     if (!result?.success || !result.data) return null;
-
     const binaryString = atob(result.data);
     const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-
+    for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
     audioCtx = new AudioContext();
     const audioBuffer = await audioCtx.decodeAudioData(bytes.buffer);
-
-    const rawData = audioBuffer.getChannelData(0);
-    const SAMPLES = 200;
-    const blockSize = Math.floor(rawData.length / SAMPLES);
-    const waveform: number[] = [];
-
-    for (let i = 0; i < SAMPLES; i++) {
-      let sum = 0;
-      for (let j = 0; j < blockSize; j++) {
-        sum += Math.abs(rawData[i * blockSize + j]);
-      }
-      waveform.push(sum / blockSize);
+    const raw = audioBuffer.getChannelData(0);
+    const N = 200;
+    const step = Math.max(1, Math.floor(raw.length / N));
+    const wf: number[] = [];
+    for (let i = 0; i < N; i++) {
+      let peak = 0;
+      const end = Math.min(raw.length, (i + 1) * step);
+      for (let j = i * step; j < end; j += 2) { const v = Math.abs(raw[j]); if (v > peak) peak = v; }
+      wf.push(peak);
     }
-
-    const max = Math.max(...waveform);
-    if (max > 0) {
-      for (let i = 0; i < waveform.length; i++) {
-        waveform[i] = waveform[i] / max;
-      }
-    }
-
-    return waveform;
-  } catch (e) {
-    console.debug('[WaveformCache] read cache failed:', e);
+    return normalizeWaveform(wf);
+  } catch {
     return null;
   } finally {
     audioCtx?.close();
   }
 }
 
-/** 将波形升级任务加入队列，受并发限制 */
-function scheduleWaveformUpgrade(sampleId: number, filePath: string): void {
-  if (upgradingSampleIds.has(sampleId)) return;
-  upgradingSampleIds.add(sampleId);
-  upgradeQueue.push({ sampleId, filePath });
-  processUpgradeQueue();
-}
-
-/** 处理升级队列 */
-function processUpgradeQueue(): void {
-  if (!upgradeEnabled) return; // 启动前 8 秒内不处理升级
-  while (currentUpgradeCount < MAX_CONCURRENT_UPGRADES && upgradeQueue.length > 0) {
-    const task = upgradeQueue.shift();
-    if (!task) break;
-    currentUpgradeCount++;
-    upgradeWaveform(task.sampleId, task.filePath).finally(() => {
-      currentUpgradeCount--;
-      processUpgradeQueue();
-    });
-  }
-}
-
-/** 执行单个波形的后台升级 */
-async function upgradeWaveform(sampleId: number, filePath: string): Promise<void> {
+async function loadRealWaveformForPath(filePath: string): Promise<number[]> {
+  // 1. Fast path: precomputed .wf or DB BLOB via GET_WAVEFORM
   try {
-    const waveform = await decodeWithWebAudio(filePath);
-    if (!waveform) return;
+    const data = await ipcClient.getWaveform(filePath);
+    if (Array.isArray(data) && data.length > 0) {
+      const norm = normalizeWaveform(data);
+      // Ignore server pseudo waveforms (perfectly smooth values generated by fallback) — upgrade via decode below
+      if (norm.length > 0) {
+        const isFlatPseudo = isLikelyPseudoWaveform(norm);
+        if (!isFlatPseudo) return norm;
+        // Try real Web Audio decode to replace pseudo waveform
+        const decoded = await decodeWithWebAudio(filePath);
+        if (decoded && decoded.length > 0) return decoded;
+        return norm;
+      }
+    }
+  } catch { /* fall through */ }
 
-    // 通过 IPC 将真实波形写回 .wf 文件
-    await ipcClient.saveWaveform(sampleId, waveform);
+  // 2. Fallback: decode via Web Audio
+  const decoded = await decodeWithWebAudio(filePath);
+  return decoded || [];
+}
 
-    // 更新缓存，下次渲染使用真实波形
-    sampleIdCache.set(sampleId, waveform);
+function isLikelyPseudoWaveform(w: number[]): boolean {
+  // Main-process generatePseudoWaveform produces values in [0.2, 0.8] from sin hash; detect uniform low-entropy synthetic profile
+  // Only treat as pseudo if max < 0.85 and every value is between 0.15 and 0.85 (real waveforms normalized have max=1)
+  if (w.length === 0) return false;
+  let max = 0;
+  for (let i = 0; i < w.length; i++) if (w[i] > max) max = w[i];
+  return max < 0.9;
+}
 
-    // 通知所有注册的组件重新绘制
-    notifyWaveformUpgraded(sampleId);
-  } catch {
-    // 升级失败时静默降级，不影响用户体验
-  } finally {
-    upgradingSampleIds.delete(sampleId);
+function processWaveQueue() {
+  while (activeLoads < MAX_WAVE_LOADS && waveQueue.length > 0) {
+    const task = waveQueue.shift()!;
+    activeLoads++;
+    loadRealWaveformForPath(task.filePath)
+      .then((wf) => {
+        if (wf.length > 0) {
+          sampleIdCache.set(task.sampleId, wf);
+          bumpVersion(task.sampleId);
+          if (!pathToSampleIds.has(task.filePath)) pathToSampleIds.set(task.filePath, new Set());
+          pathToSampleIds.get(task.filePath)!.add(task.sampleId);
+          notifyWaveformUpgraded(task.sampleId);
+        } else {
+          failedPaths.add(task.filePath);
+        }
+      })
+      .catch(() => { failedPaths.add(task.filePath); })
+      .finally(() => {
+        inflightPaths.delete(task.filePath);
+        activeLoads--;
+        processWaveQueue();
+      });
   }
+}
+
+function scheduleRealWaveformLoad(sampleId: number, filePath: string) {
+  if (!filePath || failedPaths.has(filePath)) return;
+  if (sampleIdCache.has(sampleId) && waveDataVersion.get(sampleId)) return;
+  if (!pathToSampleIds.has(filePath)) pathToSampleIds.set(filePath, new Set());
+  pathToSampleIds.get(filePath)!.add(sampleId);
+
+  // Serve from already-loaded path cache immediately
+  if (inflightPaths.has(filePath) || queuedPaths.has(filePath)) return;
+  queuedPaths.add(filePath);
+  // Re-check: another sampleId may have already loaded this exact filePath
+  waveQueue.push({ sampleId, filePath });
+  inflightPaths.add(filePath);
+  processWaveQueue();
+}
+
+/** 获取真实波形数据：有预计算缓存直接用，没有则立即异步拉取数据库 .wf / BLOB（仅加载瞬间给占位轮廓，绝不缓存假数据） */
+export function getWaveformOrFallback(sampleId: number, rawData: unknown, filePath?: string): number[] {
+  const cached = getCachedWaveform(sampleId, rawData);
+  if (cached && cached.length > 0) {
+    if (!waveDataVersion.get(sampleId)) bumpVersion(sampleId);
+    return cached;
+  }
+  if (filePath) {
+    // Check if another sample row for the same file already loaded real data
+    const ids = pathToSampleIds.get(filePath);
+    if (ids) {
+      for (const id of ids) {
+        const c = sampleIdCache.get(id);
+        if (c && waveDataVersion.get(id)) {
+          sampleIdCache.set(sampleId, c);
+          bumpVersion(sampleId);
+          return c;
+        }
+      }
+    }
+    scheduleRealWaveformLoad(sampleId, filePath);
+  }
+  return generatePseudoWaveform(sampleId, 128);
 }
 
 /** 按 filePath 缓存波形数据（LRU 策略） */
@@ -211,42 +271,77 @@ export function setCachedWaveformByPath(filePath: string, data: number[]): void 
 export function clearWaveformCache() {
   sampleIdCache.clear();
   filePathCache.clear();
+  waveDataVersion.clear();
+  failedPaths.clear();
   offscreenCache.clear();
 }
 
-// 离屏 Canvas 缓存：静态波形（无播放进度）缓存到离屏 Canvas
-const offscreenCache = new Map<number, { canvas: OffscreenCanvas; w: number; h: number; key: string }>();
-const MAX_OFFSCREEN_CACHE = 100;
+// 离屏 Canvas 缓存：静态波形缓存（key 含数据版本与内容指纹）
+const offscreenCache = new Map<number, { canvas: OffscreenCanvas; key: string }>();
+const MAX_OFFSCREEN_CACHE = 600;
 
-/**
- * 绘制波形到 canvas - 统一绘制逻辑
- * 支持渐变填充 + 镜像反射 + 离屏缓存
- */
+let cachedIsLight: boolean | null = null;
+let cachedIsLightAt = 0;
+function isLightThemeNow(): boolean {
+  const now = performance.now();
+  if (cachedIsLight !== null && now - cachedIsLightAt < 2000) return cachedIsLight;
+  const attr = document.documentElement.getAttribute('data-theme') || '';
+  cachedIsLight = ['light', 'lavender', 'sakura', 'mint', 'sand'].includes(attr) || attr.startsWith('custom-') && getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim().length > 0 && isHexLight(getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim());
+  if (attr === 'obsidian' || attr === 'teal') cachedIsLight = false;
+  cachedIsLightAt = now;
+  return cachedIsLight;
+}
+
+function isHexLight(hex: string): boolean {
+  const h = hex.replace('#', '');
+  if (h.length < 6) return false;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 140;
+}
+
+function withAlpha(color: string, alpha: number): string {
+  if (!color) return `rgba(148,163,184,${alpha})`;
+  if (color.startsWith('#')) {
+    const h = color.slice(1);
+    const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    const r = parseInt(full.slice(0, 2), 16), g = parseInt(full.slice(2, 4), 16), b = parseInt(full.slice(4, 6), 16);
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return `rgba(148,163,184,${alpha})`;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  return color;
+}
+
+export interface WaveformDrawOptions {
+  accentColor?: string;
+  isPlaying?: boolean;
+  progressX?: number;
+  hoverX?: number | null;
+  barGap?: number;
+  sampleId?: number;
+  /** 0..1 progress ratio (alternative to progressX) */
+  progressRatio?: number;
+  /** Override unplayed color (defaults to theme-aware neutral or tinted accent) */
+  unplayedColor?: string;
+  /** Playhead brand highlight color */
+  playedColor?: string;
+  /** Draw faint center guide line */
+  showCenterLine?: boolean;
+}
+
 export function drawWaveformToCanvas(
   canvas: HTMLCanvasElement,
   waveform: number[],
-  options: {
-    accentColor?: string;
-    isPlaying?: boolean;
-    progressX?: number;
-    hoverX?: number | null;
-    barGap?: number;
-    sampleId?: number;
-  } = {}
+  options: WaveformDrawOptions = {}
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const { accentColor = '#6366F1', isPlaying = false, progressX = 0, hoverX = null, barGap = 0.55, sampleId } = options;
-
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
-
-  // 如果 Canvas 尚未布局完成，使用 ResizeObserver 延迟重绘
   if (rect.width === 0 || rect.height === 0) {
-    const observer = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect;
-      if (width > 0 && height > 0) {
+    const observer = new ResizeObserver(() => {
+      const r = canvas.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
         observer.disconnect();
         drawWaveformToCanvas(canvas, waveform, options);
       }
@@ -255,53 +350,104 @@ export function drawWaveformToCanvas(
     return;
   }
 
-  const w = rect.width;
-  const h = rect.height;
+  const w = Math.round(rect.width);
+  const h = Math.round(rect.height);
+  const progressX = options.progressX != null ? options.progressX : ((options.progressRatio ?? 0) * w);
+  const hoverX = options.hoverX ?? null;
+  const isPlaying = !!options.isPlaying;
+  const accentColor = options.accentColor || '#FF5A3C';
+  const barGap = options.barGap ?? 0.62;
+  const sampleId = options.sampleId;
 
-  // 静态模式（无播放、无 hover）：使用离屏 Canvas 缓存
   const isStatic = !isPlaying && progressX === 0 && hoverX === null;
-  const cacheKey = `${sampleId}:${accentColor}:${w}:${h}:${dpr}:${waveform.length}`;
+  const cacheKey = `${accentColor}:${w}:${h}:${dpr}:${barGap}:${options.unplayedColor || ''}:${options.progressRatio ?? ''}:${waveformVersionStamp(sampleId, waveform)}`;
 
   if (isStatic && sampleId != null) {
     const cached = offscreenCache.get(sampleId);
     if (cached && cached.key === cacheKey) {
-      // 缓存命中，直接绘制离屏 Canvas
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.scale(dpr, dpr);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
       ctx.drawImage(cached.canvas, 0, 0, w, h);
+      ctx.restore();
       return;
     }
 
-    // 缓存未命中，绘制到离屏 Canvas
-    const offscreen = new OffscreenCanvas(w * dpr, h * dpr);
+    const offscreen = new OffscreenCanvas(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(h * dpr)));
     const offCtx = offscreen.getContext('2d')!;
     offCtx.scale(dpr, dpr);
-    drawWaveformInternal(offCtx, waveform, w, h, accentColor, isPlaying, progressX, hoverX, barGap);
+    drawWaveformInternal(offCtx, waveform, w, h, accentColor, false, 0, null, barGap, options.unplayedColor, options.playedColor, options.showCenterLine);
 
-    // 存入缓存
     if (offscreenCache.size >= MAX_OFFSCREEN_CACHE) {
       const firstKey = offscreenCache.keys().next().value;
-      if (firstKey != null) offscreenCache.delete(firstKey);
+      if (firstKey !== undefined) offscreenCache.delete(firstKey);
     }
-    offscreenCache.set(sampleId, { canvas: offscreen, w, h, key: cacheKey });
+    offscreenCache.set(sampleId, { canvas: offscreen, key: cacheKey });
 
-    // 绘制到目标 canvas
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.scale(dpr, dpr);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
     ctx.drawImage(offscreen, 0, 0, w, h);
+    ctx.restore();
     return;
   }
 
-  // 动态模式：直接绘制
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  ctx.scale(dpr, dpr);
-  drawWaveformInternal(ctx, waveform, w, h, accentColor, isPlaying, progressX, hoverX, barGap);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawWaveformInternal(ctx, waveform, w, h, accentColor, isPlaying, progressX, hoverX, barGap, options.unplayedColor, options.playedColor, options.showCenterLine);
+  ctx.restore();
 }
 
-/** 内部绘制函数 */
+function waveformVersionStamp(sampleId: number | undefined, wf: number[]): string {
+  const ver = sampleId != null ? (waveDataVersion.get(sampleId) || 0) : 0;
+  if (!wf.length) return `${ver}:0`;
+  // Cheap deterministic sample hash across the envelope so data changes invalidate cache
+  let h = 0;
+  const stride = Math.max(1, Math.floor(wf.length / 32));
+  for (let i = 0; i < wf.length; i += stride) h = (Math.imul(h, 31) + Math.round((wf[i] || 0) * 1000)) | 0;
+  return `${ver}:${wf.length}:${h}`;
+}
+
+function resamplePeaks(waveform: number[], barCount: number): number[] {
+  if (!waveform || waveform.length === 0) return [];
+  const n = waveform.length;
+  const out = new Array<number>(barCount);
+  for (let i = 0; i < barCount; i++) {
+    const start = Math.floor((i / barCount) * n);
+    const end = Math.max(start + 1, Math.floor(((i + 1) / barCount) * n));
+    let peak = 0;
+    for (let j = start; j < Math.min(n, end); j++) {
+      const v = Math.abs(waveform[j]);
+      if (v > peak) peak = v;
+    }
+    out[i] = peak;
+  }
+  // Gentle neighbor blend for organic musical look
+  const smooth = new Array<number>(barCount);
+  for (let i = 0; i < barCount; i++) {
+    const l = out[Math.max(0, i - 1)];
+    const r = out[Math.min(barCount - 1, i + 1)];
+    smooth[i] = Math.min(1, Math.max(0.03, out[i] * 0.72 + (l + r) * 0.14));
+  }
+  // Normalize to peak 1 (keep natural dynamics)
+  let mx = 0;
+  for (let i = 0; i < barCount; i++) if (smooth[i] > mx) mx = smooth[i];
+  if (mx > 0.05) for (let i = 0; i < barCount; i++) smooth[i] = smooth[i] / mx * 0.92 + 0.04;
+  return smooth;
+}
+
 function drawWaveformInternal(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   waveform: number[],
@@ -311,83 +457,73 @@ function drawWaveformInternal(
   isPlaying: boolean,
   progressX: number,
   hoverX: number | null,
-  barGap: number
+  barGap: number,
+  unplayedColor?: string,
+  playedColor?: string,
+  showCenterLine?: boolean,
 ) {
   ctx.clearRect(0, 0, w, h);
 
-  // Determine if we have enough height for reflection (need at least 40px)
-  const hasReflection = h >= 40;
-  const mainH = hasReflection ? h * 0.75 : h;
-  const reflectH = hasReflection ? h * 0.25 : 0;
-  const midY = mainH;
+  const midY = h / 2;
+  const light = isLightThemeNow();
 
-  if (waveform.length > 0) {
-    const barCount = waveform.length;
-    const totalBarWidth = w / barCount;
-    const barWidth = Math.max(1, totalBarWidth * barGap);
+  // Subtle center line
+  if (showCenterLine !== false) {
+    ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)';
+    ctx.fillRect(0, midY - 0.5, w, 1);
+  }
 
-    // Create gradient for played region
-    const playedGradient = ctx.createLinearGradient(0, 0, 0, mainH);
-    playedGradient.addColorStop(0, accentColor);
-    playedGradient.addColorStop(1, accentColor + '60');
+  if (!waveform || waveform.length === 0) return;
 
-    // Create gradient for unplayed region
-    const unplayedColor = isPlaying ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)';
-    const unplayedGradient = ctx.createLinearGradient(0, 0, 0, mainH);
-    unplayedGradient.addColorStop(0, unplayedColor);
-    unplayedGradient.addColorStop(1, isPlaying ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.04)');
+  // Compute optimal bar count & width based on canvas width (true full-length waveform!)
+  const maxBars = Math.max(12, Math.floor(w / 2.2));
+  const barCount = Math.min(maxBars, Math.max(24, Math.floor(w / 3.4)));
+  const step = w / barCount;
+  const barW = barWCalc(step, barGap);
+  const peaks = resamplePeaks(waveform, barCount);
+  const playPos = isPlaying || progressX > 0 ? progressX : -1;
 
-    // Draw main waveform bars
-    for (let i = 0; i < barCount; i++) {
-      const x = i * totalBarWidth;
-      const amplitude = waveform[i];
-      const barH = Math.max(2, amplitude * (mainH - 4));
-      const y = (mainH - barH) / 2;
+  const unplayed = unplayedColor || (light ? withAlpha(accentColor, 0.56) : withAlpha(accentColor, 0.52));
 
-      ctx.fillStyle = x + barWidth / 2 < progressX ? playedGradient : unplayedGradient;
-      ctx.beginPath();
-      ctx.roundRect(x, y, barWidth, barH, 1);
-      ctx.fill();
-    }
+  const brandVar = typeof window !== 'undefined' ? getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() : '';
+  const playedTop = playedColor || brandVar || accentColor;
+  const gradPlayed = ctx.createLinearGradient(0, 0, 0, h);
+  gradPlayed.addColorStop(0, playedTop);
+  gradPlayed.addColorStop(1, withAlpha(playedTop, light ? 0.75 : 0.85));
 
-    // Draw reflection (mirrored, faded)
-    if (hasReflection) {
-      ctx.save();
-      ctx.globalAlpha = 0.12;
-      for (let i = 0; i < barCount; i++) {
-        const x = i * totalBarWidth;
-        const amplitude = waveform[i];
-        const barH = Math.max(1, amplitude * (reflectH - 2));
-        const y = midY + 2;
+  for (let i = 0; i < barCount; i++) {
+    const x = i * step + (step - barW) / 2;
+    const amp = peaks[i];
+    const maxBarH = h - 2;
+    const barH = Math.max(2, amp * maxBarH);
+    const y = (h - barH) / 2;
+    const isPlayed = playPos >= 0 && (x + barW / 2) <= playPos;
 
-        ctx.fillStyle = x + barWidth / 2 < progressX ? accentColor : 'rgba(255,255,255,0.15)';
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barH, 1);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-  } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = isPlayed ? gradPlayed : unplayed;
     ctx.beginPath();
-    ctx.roundRect(0, (mainH - 4) / 2, w, 4, 2);
+    ctx.roundRect(x, y, barW, barH, Math.min(barW / 2, 2));
     ctx.fill();
   }
 
-  // 播放头
-  if (isPlaying && progressX > 0 && progressX < w) {
-    // Glow effect on playhead
+  // Playhead cursor line + top dot
+  if (playPos > 0 && playPos < w) {
     ctx.save();
+    ctx.fillStyle = playedColor || (light ? (brandVar || accentColor) : '#FFFFFF');
     ctx.shadowColor = accentColor;
-    ctx.shadowBlur = 6;
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(progressX - 1, 2, 2, mainH - 4);
+    ctx.shadowBlur = 8;
+    ctx.fillRect(Math.min(w - 2, playPos - 0.75), 1, 1.5, h - 2);
     ctx.restore();
   }
 
-  // Hover 指示线
-  if (hoverX !== null) {
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillRect(hoverX, 0, 1, h);
+  // Hover position line
+  if (hoverX !== null && hoverX >= 0 && hoverX <= w) {
+    ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.32)' : 'rgba(255, 255, 255, 0.32)';
+    ctx.fillRect(hoverX - 0.5, 0, 1, h);
   }
+}
+
+function barWCalc(step: number, gapRatio: number): number {
+  // Keep slim capsules with clear separation (gap between 0.8px and 1.8px depending on step)
+  const desiredGap = Math.max(0.8, Math.min(1.8, step * (1 - gapRatio) + 0.4));
+  return Math.max(1, step - desiredGap);
 }

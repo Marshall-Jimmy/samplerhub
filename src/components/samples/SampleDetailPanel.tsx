@@ -17,7 +17,8 @@ import type { Sample } from '@shared/types/sample.types';
 import { ipcClient } from '../../services/ipcClient';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { getCachedWaveform, drawWaveformToCanvas } from '../../utils/waveformCache';
+import { getWaveformOrFallback, onWaveformUpgraded, drawWaveformToCanvas } from '../../utils/waveformCache';
+import { getCategoryColor } from '../../utils/categoryColors';
 import { formatDuration, formatFileSize } from '../../utils/format';
 import { normalizeSampleTags, getInferredTags, getSampleCategoryName } from '../../utils/sampleFields';
 import SimilarityRadar, { computeSimilarityRadar } from './SimilarityRadar';
@@ -39,6 +40,8 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
+  const [wfVersion, setWfVersion] = useState(0);
+  useEffect(() => { if (sample?.id != null) return onWaveformUpgraded(sample.id, () => setWfVersion(v => v + 1)); }, [sample?.id]);
   const panelWidth = useSettingsStore(s => s.detailPanelWidth);
   const setLayoutPrefs = useSettingsStore(s => s.setLayoutPrefs);
   const isDragging = useRef(false);
@@ -100,17 +103,19 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
   useEffect(() => {
     if (!sample || !canvasRef.current) return;
-    const waveform = getCachedWaveform(sample.id, sample.waveformData);
+    const waveform = getWaveformOrFallback(sample.id, sample.waveformData, sample.filePath);
+    const catColor = getCategoryColor(getSampleCategoryName(sample.category, 'uncategorized'));
     const progressX = isCurrentPlaying && sample.duration > 0
       ? (currentTime / sample.duration) * canvasRef.current.getBoundingClientRect().width
       : 0;
     drawWaveformToCanvas(canvasRef.current, waveform || [], {
-      accentColor: '#6366F1',
+      accentColor: catColor,
       isPlaying: !!isCurrentPlaying,
       progressX,
       hoverX,
+      showCenterLine: true,
     });
-  }, [sample, isCurrentPlaying, currentTime, hoverX]);
+  }, [sample, isCurrentPlaying, currentTime, hoverX, wfVersion]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!sample || sample.duration <= 0) return;
@@ -140,9 +145,6 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
   const metaItems = [
     { label: t('detail.fileName'), value: sample.fileName },
-    { label: t('detail.duration'), value: formatDuration(sample.duration) },
-    { label: 'BPM', value: sample.bpm != null ? String(Math.round(sample.bpm)) : '-' },
-    { label: 'Key', value: sample.key || '-' },
     { label: t('detail.sampleRate'), value: sample.sampleRate ? `${(sample.sampleRate / 1000).toFixed(1)} kHz` : '-' },
     { label: t('detail.bitRate'), value: sample.bitRate ? `${Math.round(sample.bitRate / 1000)} kbps` : '-' },
     { label: t('detail.channels'), value: sample.channels === 1 ? t('detail.mono') : sample.channels === 2 ? t('detail.stereo') : `${sample.channels} ch` },
@@ -273,10 +275,40 @@ const DetailContent: React.FC<DetailContentProps> = ({
 
   return (
     <>
+    {/* Hero title & badges */}
+    <h2 className={s.heroTitle}>{sample.fileName}</h2>
+    <div className={s.heroBadges}>
+      <span className={s.heroChip} style={{ color: getCategoryColor(getSampleCategoryName(sample.category, 'uncategorized')) }}>
+        {getSampleCategoryName(sample.category, t('detail.uncategorized'))}
+      </span>
+      <span className={s.heroChip}>{sample.fileName.split('.').pop()?.toUpperCase()}</span>
+    </div>
+
+    {/* Stat tiles */}
+    <div className={s.statGrid}>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>BPM</span>
+        <span className={s.statValue}>{sample.bpm != null ? Math.round(sample.bpm) : '—'}</span>
+      </div>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>KEY</span>
+        <span className={`${s.statValue} ${s.statValueAccent}`}>{sample.key || '—'}</span>
+      </div>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>{t('detail.duration')}</span>
+        <span className={s.statValue} style={{ fontSize: 15 }}>{sample.duration != null ? `${sample.duration.toFixed(2)}s` : '—'}</span>
+      </div>
+    </div>
+
     {/* MIDI 文件显示钢琴卷帘，音频文件显示波形 */}
     {sample.fileType === 'midi' ? (
       <MidiPreview sample={sample} />
     ) : (
+      <div className={s.waveCard}>
+      <div className={s.waveCardHead}>
+        <span>{t('detail.waveformPreview', '波形预览')}</span>
+        <span>{t('detail.dragHintShort', '点击跳转 · 拖到 DAW')}</span>
+      </div>
       <div
         className={s.waveformWrap}
         draggable
@@ -294,6 +326,12 @@ const DetailContent: React.FC<DetailContentProps> = ({
           onMouseLeave={() => setHoverX(null)}
           className={s.waveform}
         />
+      </div>
+      <div className={s.waveRuler}>
+        <span>0.00s</span>
+        <span>{sample.duration ? `${(sample.duration / 2).toFixed(2)}s` : ''}</span>
+        <span>{sample.duration ? `${sample.duration.toFixed(2)}s` : ''}</span>
+      </div>
       </div>
     )}
 

@@ -211,8 +211,8 @@ const App: React.FC = () => {
   // 监听托盘图标的播放/暂停事件
   useEffect(() => {
     const cleanup = window.electronAPI.on('tray:toggle-play', () => {
-      const { isPlaying, pause, resume, currentSampleId } = usePlayerStore.getState();
-      if (currentSampleId) {
+      const { isPlaying, pause, resume, currentSampleId, currentOnlineKey } = usePlayerStore.getState();
+      if (currentSampleId || currentOnlineKey) {
         if (isPlaying) pause();
         else resume();
       }
@@ -238,9 +238,11 @@ const App: React.FC = () => {
 
       // Space: 播放/暂停（不在输入框时）
       if (e.key === ' ' && !isInput) {
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === 'BUTTON' || activeTag === 'SELECT' || (document.activeElement as HTMLElement | null)?.getAttribute('role') === 'button') return;
         e.preventDefault();
-        const { isPlaying, pause, resume, currentSampleId } = usePlayerStore.getState();
-        if (currentSampleId) {
+        const { isPlaying, pause, resume, currentSampleId, currentOnlineKey } = usePlayerStore.getState();
+        if (currentSampleId || currentOnlineKey) {
           if (isPlaying) pause();
           else resume();
         }
@@ -295,28 +297,28 @@ const App: React.FC = () => {
           algorithm: isLightTheme ? theme.defaultAlgorithm : theme.darkAlgorithm,
           token: {
             colorPrimary: primaryColor,
-            colorBgContainer: isLightTheme ? '#F1F3F5' : '#1C1C21',
-            colorBgElevated: isLightTheme ? '#FFFFFF' : '#141417',
-            colorText: isLightTheme ? '#212529' : '#F0F0F3',
-            colorTextSecondary: isLightTheme ? '#495057' : '#A0A0AB',
-            colorBorder: isLightTheme ? '#DEE2E6' : '#2A2A32',
-            borderRadius: 8,
+            colorBgContainer: 'var(--bg-elevated)',
+            colorBgElevated: 'var(--bg-elevated)',
+            colorText: 'var(--text-primary)',
+            colorTextSecondary: 'var(--text-secondary)',
+            colorBorder: 'var(--border-default)',
+            borderRadius: 9,
             fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
             fontSize: 13,
           },
           components: {
             Menu: {
               darkItemBg: 'transparent',
-              darkItemColor: '#A0A0AB',
-              darkItemSelectedBg: '#25252D',
-              darkItemSelectedColor: '#F0F0F3',
-              darkItemHoverBg: '#1C1C21',
+              darkItemColor: 'var(--text-secondary)',
+              darkItemSelectedBg: 'var(--brand-soft)',
+              darkItemSelectedColor: 'var(--brand-primary)',
+              darkItemHoverBg: 'var(--bg-hover)',
             },
             Input: {
-              colorBgContainer: isLightTheme ? '#F1F3F5' : '#1C1C21',
-              colorBorder: isLightTheme ? '#DEE2E6' : '#2A2A32',
+              colorBgContainer: 'var(--bg-elevated)',
+              colorBorder: 'var(--border-default)',
               activeBorderColor: primaryColor,
-              hoverBorderColor: isLightTheme ? '#CED4DA' : '#3A3A44',
+              hoverBorderColor: 'var(--border-strong)',
             },
             Button: {
               colorPrimary: primaryColor,

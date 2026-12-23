@@ -1,5 +1,5 @@
 import React, { useRef, useCallback, useState } from 'react';
-import { UploadOutlined, SoundOutlined } from '@ant-design/icons';
+import { UploadOutlined, SoundOutlined, DownOutlined, UpOutlined, CustomerServiceOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { PadConfig } from '../../stores/padStore';
 import s from '../../styles/components/pad/drum-pad.module.css';
@@ -19,6 +19,12 @@ interface DrumPadProps {
   onDropSample?: (id: string, filePath: string, fileName: string) => void;
 }
 
+const PAD_HUES: Record<string, string> = {
+  Q: '#FF5A3C', W: '#FFB020', E: '#E5D549',
+  A: '#2DD4BF', S: '#38BDF8', D: '#818CF8',
+  Z: '#C084FC', X: '#F472B6', C: '#34D399',
+};
+
 const DrumPad: React.FC<DrumPadProps> = ({
   pad,
   isActive,
@@ -36,33 +42,23 @@ const DrumPad: React.FC<DrumPadProps> = ({
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
-  const handleClick = useCallback(() => {
-    onTrigger(pad.id);
-  }, [pad.id, onTrigger]);
+  const hue = PAD_HUES[pad.key] || '#FF5A3C';
+  const hasSample = !!pad.filePath || !!pad.sampleId;
+
+  const handleClick = useCallback(() => onTrigger(pad.id), [pad.id, onTrigger]);
 
   const handleFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file && file.type.startsWith('audio/')) {
-      onFileUpload(pad.id, file);
-    }
+    if (file && file.type.startsWith('audio/')) onFileUpload(pad.id, file);
+    event.target.value = '';
   }, [pad.id, onFileUpload]);
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-    setIsDragOver(true);
-  }, []);
-
-  const handleDragLeave = useCallback(() => {
-    setIsDragOver(false);
-  }, []);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
     let filePath = e.dataTransfer.getData('text/x-file-path');
-    // Fallback: 支持从文件系统直接拖放
     if (!filePath && e.dataTransfer.files.length > 0) {
       const file = e.dataTransfer.files[0];
       if (file.type.startsWith('audio/') || /\.(wav|mp3|flac|aiff|ogg|m4a)$/i.test(file.name)) {
@@ -75,15 +71,15 @@ const DrumPad: React.FC<DrumPadProps> = ({
     }
   }, [pad.id, onDropSample]);
 
-  const hasSample = !!pad.filePath || !!pad.sampleId;
-
   return (
     <div
       className={`${s.padContainer} ${!hasSample ? s.padEmpty : ''} ${isDragOver ? s.padDragOver : ''}`}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
+      style={{ '--pad-color': hue } as React.CSSProperties}
+      onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setIsDragOver(true); }}
+      onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
     >
+      {/* Tactile velocity pad */}
       <div
         className={`${s.padButton} ${isActive ? s.padActive : ''}`}
         onClick={handleClick}
@@ -91,139 +87,97 @@ const DrumPad: React.FC<DrumPadProps> = ({
         tabIndex={0}
         aria-label={`${t('pad.play')} ${pad.name}`}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleClick();
-          }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); }
         }}
       >
-        <span className={s.padKey}>{pad.key}</span>
-        <span className={s.padName}>{pad.name}</span>
+        <span className={s.padKeyCap}>{pad.key}</span>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onModeChange(pad.id, pad.mode === 'oneshot' ? 'loop' : 'oneshot'); }}
+          className={`${s.padModeChip} ${pad.mode === 'loop' ? s.padModeLoop : ''}`}
+          title={pad.mode === 'oneshot' ? t('pad.oneshot') : t('pad.loop')}
+        >
+          {pad.mode === 'loop' ? 'LOOP' : '1-SHOT'}
+        </button>
+
+        <div className={s.padGlyph} aria-hidden="true">
+          <SoundOutlined />
+        </div>
+        <span className={s.padName}>{pad.filePath ? (pad.name.length > 14 ? pad.name.slice(0, 14) + '…' : pad.name) : pad.name}</span>
       </div>
 
+      {/* Compact core controls */}
       <div className={s.padControls}>
-        <div className={s.controlRow}>
-          <SoundOutlined className={s.controlIcon} />
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={pad.volume}
-            onChange={(e) => onVolumeChange(pad.id, parseFloat(e.target.value))}
-            className={s.slider}
-            aria-label={`${pad.name} volume`}
-          />
-          <span className={s.controlValue}>{Math.round(pad.volume * 100)}</span>
+        <div className={s.coreSliders}>
+          <div className={s.controlRow}>
+            <span className={s.panLabel}>VOL</span>
+            <input
+              type="range" min="0" max="1" step="0.01" value={pad.volume}
+              onChange={(e) => onVolumeChange(pad.id, parseFloat(e.target.value))}
+              className={s.slider} aria-label={`${pad.name} volume`}
+            />
+            <span className={s.controlValue}>{Math.round(pad.volume * 100)}</span>
+          </div>
+          <div className={s.controlRow}>
+            <span className={s.panLabel}>PAN</span>
+            <input
+              type="range" min="-1" max="1" step="0.01" value={pad.pan}
+              onChange={(e) => onPanChange(pad.id, parseFloat(e.target.value))}
+              className={s.slider} aria-label={`${pad.name} pan`}
+            />
+            <span className={s.controlValue}>
+              {pad.pan > 0 ? `R${Math.round(pad.pan * 100)}` : pad.pan < 0 ? `L${Math.round(-pad.pan * 100)}` : 'C'}
+            </span>
+          </div>
         </div>
 
-        <div className={s.controlRow}>
-          <span className={s.panLabel}>PAN</span>
-          <input
-            type="range"
-            min="-1"
-            max="1"
-            step="0.01"
-            value={pad.pan}
-            onChange={(e) => onPanChange(pad.id, parseFloat(e.target.value))}
-            className={s.slider}
-            aria-label={`${pad.name} pan`}
-          />
-          <span className={s.controlValue}>
-            {pad.pan > 0 ? `R${Math.round(pad.pan * 100)}` : pad.pan < 0 ? `L${Math.round(-pad.pan * 100)}` : 'C'}
-          </span>
-        </div>
+        {expanded && (
+          <div className={s.extraControls}>
+            {onPitchChange && (
+              <div className={s.controlRow}>
+                <span className={s.panLabel}>PITCH</span>
+                <input type="range" min="-12" max="12" step="1" value={pad.pitch}
+                  onChange={(e) => onPitchChange(pad.id, parseInt(e.target.value))} className={s.slider} aria-label={`${pad.name} pitch`} />
+                <span className={s.controlValue}>{pad.pitch > 0 ? `+${pad.pitch}` : pad.pitch}</span>
+              </div>
+            )}
+            {onDelaySendChange && (
+              <div className={s.controlRow}>
+                <span className={s.panLabel}>DEL</span>
+                <input type="range" min="0" max="1" step="0.01" value={pad.delaySend}
+                  onChange={(e) => onDelaySendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} delay send`} />
+                <span className={s.controlValue}>{Math.round(pad.delaySend * 100)}</span>
+              </div>
+            )}
+            {onReverbSendChange && (
+              <div className={s.controlRow}>
+                <span className={s.panLabel}>REV</span>
+                <input type="range" min="0" max="1" step="0.01" value={pad.reverbSend}
+                  onChange={(e) => onReverbSendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} reverb send`} />
+                <span className={s.controlValue}>{Math.round(pad.reverbSend * 100)}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={s.padActions}>
-          <button
-            onClick={() => onModeChange(pad.id, pad.mode === 'oneshot' ? 'loop' : 'oneshot')}
-            className={`${s.actionBtn} ${pad.mode === 'loop' ? s.actionBtnActive : ''}`}
-            title={pad.mode === 'oneshot' ? t('pad.oneshot') : t('pad.loop')}
-          >
-            <span>{pad.mode === 'oneshot' ? t('pad.oneshot') : t('pad.loop')}</span>
+          <button type="button" onClick={() => setExpanded(!expanded)} className={`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`} title="Pitch / Delay / Reverb">
+            {expanded ? <UpOutlined /> : <DownOutlined />}
+            <span>{expanded ? '收起' : '精调'}</span>
           </button>
-        </div>
-
-        {onPitchChange && (
-          <div className={s.controlRow}>
-            <span className={s.panLabel}>PITCH</span>
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              step="1"
-              value={pad.pitch}
-              onChange={(e) => onPitchChange(pad.id, parseInt(e.target.value))}
-              className={s.slider}
-              aria-label={`${pad.name} pitch`}
-            />
-            <span className={s.controlValue}>{pad.pitch > 0 ? `+${pad.pitch}` : pad.pitch}</span>
-          </div>
-        )}
-
-        {onDelaySendChange && (
-          <div className={s.controlRow}>
-            <span className={s.panLabel}>DELAY</span>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={pad.delaySend}
-              onChange={(e) => onDelaySendChange(pad.id, parseFloat(e.target.value))}
-              className={s.slider}
-              aria-label={`${pad.name} delay send`}
-            />
-            <span className={s.controlValue}>{Math.round(pad.delaySend * 100)}</span>
-          </div>
-        )}
-
-        {onReverbSendChange && (
-          <div className={s.controlRow}>
-            <span className={s.panLabel}>REVERB</span>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={pad.reverbSend}
-              onChange={(e) => onReverbSendChange(pad.id, parseFloat(e.target.value))}
-              className={s.slider}
-              aria-label={`${pad.name} reverb send`}
-            />
-            <span className={s.controlValue}>{Math.round(pad.reverbSend * 100)}</span>
-          </div>
-        )}
-        <div className={s.padActions}>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className={s.actionBtn}
-            title={t('pad.loadAudio')}
-          >
+          <button type="button" onClick={() => fileInputRef.current?.click()} className={s.actionBtn} title={t('pad.loadAudio')}>
             <UploadOutlined />
-            <span>{t('pad.load')}</span>
           </button>
           {onSelectSample && (
-            <button
-              onClick={() => onSelectSample(pad.id)}
-              className={s.actionBtn}
-              title={t('pad.selectFromLibrary')}
-            >
-              <span>{t('pad.library')}</span>
+            <button type="button" onClick={() => onSelectSample(pad.id)} className={s.actionBtn} title={t('pad.selectFromLibrary')}>
+              <CustomerServiceOutlined />
             </button>
           )}
         </div>
       </div>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="audio/*"
-        onChange={handleFileChange}
-        className={s.hiddenInput}
-      />
+      <input ref={fileInputRef} type="file" accept="audio/*" onChange={handleFileChange} className={s.hiddenInput} />
     </div>
   );
 };
 
-export default React.memo(DrumPad);
+export default DrumPad;

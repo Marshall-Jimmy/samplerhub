@@ -69,7 +69,7 @@ try {
     if (sw && sw.getAttribute('aria-checked') !== 'true') sw.click(); return true;
   })()`);
   await sleep(300);
-  await ev(`document.querySelector('.ant-modal-close')?.click(); true`);
+  await ev(`document.querySelector('[data-settings-close]')?.click(); document.querySelector('.ant-modal-close')?.click(); true`);
   await sleep(400);
 
   await ev(`window.electronAPI.invoke('scan:start', { folderPath: ${JSON.stringify(lib1)} })`);

@@ -501,3 +501,48 @@ pnpm exec vitest run test/main/rustCore.test.ts
 ### 11.4 文档
 
 - 重写并更新 `README.md`（修正 Electron 44 / TailwindCSS 4 徽标，补全 Rust 加速、在线播放栏、Splicerr 直连与门禁、全场景拖拽进 DAW、布局比例定制、测试脚本与版权边界说明），并将原为模板上游样板文的 `README.zh-CN.md` 替换为对应的中文说明文档；`rust-core/README.md` 补充 `mp3-wav` 子命令说明。
+
+
+---
+
+## 12. 第八轮：全站视觉与版式重构（Precision Audio 设计系统）+ 库乐队式紧凑步进音序器
+
+### 12.1 设计系统与主题统一
+
+- 默认旗舰主题改为 **Obsidian 黑曜石**（`settingsStore` 默认 `theme: 'obsidian'`；已持久化的老用户主题不受影响）：深墨底 `#0C0D10` / 面板 `#121419` / 抬升 `#181B22`，发丝边框 `rgba(255,255,255,0.055)`，主品牌色 **暖珊瑚朱橙 `#FF5A3C`** + 辅色 **琥珀金 `#FFB547`**。
+- 全部组件样式去除硬编码 `#fa4c8c` 粉 / `#22d3ee` 青 / `#6366F1` 紫，统一改用 `var(--brand-primary)`、`var(--brand-soft)`、`var(--brand-border)`、`var(--brand-accent)` 与 `color-mix()`；浅色主题同步修正未播放波形透明度与边框对比度。
+- 移除 `Layout` 三块大范围紫/青/粉“极光光团”漂移（改为极淡顶部品牌色环境光，不糊内容层）；`App.tsx` AntD `ConfigProvider` 背景/边框/文字全部改 CSS 变量驱动，深色下拉不再残留固定色。
+- 新增矢量品牌 Logo（圆角渐变声波方块 SVG）替代 hue-rotate PNG 滤镜；全站纯 SVG 图标零 emoji（清扫了新手引导国旗与模式 emoji、游戏工具 `🔍📦✏️`、交付质检 `❌⚠️ℹ️`、MIDI `✕`、文档 `🎵🌊` 等所有残留）。
+
+### 12.2 波形引擎三大根因修复（列表/网格/在线全面显示真波形）
+
+- **列表查询不含 `waveformData`**，而旧 `waveformCache` 在拿不到 `rawData` 时只返回伪随机假波形并**写入 `sampleIdCache` 永久缓存**，且后台升级要等 **8 秒**才启动。改为立即调用主进程 `ipcClient.getWaveform(filePath)` 读取预计算 `.wf` / SQLite BLOB（**16 路并发、按路径去重**），占位数据绝不写入正式缓存；仅主进程返回伪波形时才回退 Web Audio 解码升级。
+- 离屏 Canvas 缓存 key 原来只有 `waveform.length`（假波形与真波形长度都是 200 导致升级后仍画旧的），现加入 **waveDataVersion + 内容指纹采样哈希**，升级立即重绘。
+- 统一 `drawWaveformToCanvas` 绘制器：按画布宽度自适应条数（不再只在 64px 内画前 21 个点），峰值重采样 + 邻域平滑，胶囊圆角镜像条、品牌色渐变已播放段 + 白色播放头、主题/浅色自适应颜色，离屏缓存上限扩至 600；新建共享 Hook `src/hooks/useSampleWaveform.ts`（IntersectionObserver 懒绘制 + 播放中 20fps 轻量进度刷新）。
+
+### 12.3 在线波形并发加载修复 + 连续 SVG 包络
+
+- 发现并修复旧在线波形 effect 的真 Bug：单个串行 `worker()` 逐个 `await` 10 条波形，且 `useEffect` 依赖 `waveforms` —— 第 1 条返回触发 `setWaveforms` 后立刻把剩下 9 条循环 `cancelled = true` 取消，而这些条目已被标记进 `requestedWavesRef` 不再重试，导致**每页只有第 1 张卡有波形**。改为 **8 路并发 worker + ref 去重 + 不随 setState 取消在途请求**。
+- 后端 `downsampleWaveform` 增加 **首尾静音填充裁剪**（Splice 部分 S3 波形 800 点里后 570 点为静音 0 值，导致波形挤在左 29%）与 **峰值+均值能量混合（0.65 peak + 0.35 mean）+ 90 分位归一化**。
+- 前端 `MiniWaveform` 改为与 Splicerr 原版一致的 **连续镜像面积 SVG path**（`preserveAspectRatio="none"`，96 点包络，邻域平滑 + `pow(v,0.34)` 对数域响度提升 + 渐变进度点亮），消除弱音细虚线，且把每张卡 88 个 DOM `<span>` 降为 1 个 `<path>`，大幅减少 DOM 节点。
+
+### 12.4 步进音序器：Apple GarageBand 式紧凑叠排 + 连续刷格
+
+- 原布局每行轨道头堆 3 行控件（名称按钮 + 步数/类型徽标 + 力度滑杆）使每行高达约 95px，步进格被隔成孤岛。重构为 **单行 32px 轨道头**（彩色图标名称按钮 + 紧凑步数 Select / LOOP 标 + 删除钮），步进格高 **30px**、纵向间距 **2px**（实测 `rowHeight: 32, pitch: 34`），速度调节在底部混音台通道推子中完整保留。
+- 视觉采用**拍首细亮左刻度 + 按拍分组的明暗交替底色**，全宽弹性 `repeat(32, minmax(0, 1fr))` 列网格，轨道专属配色 `--track-color`。
+- 新增 **Pointer 拖拽连续刷格**：`onPointerDown` 根据起始格状态决定本次笔画为刷入或擦除并立即生效，`onPointerEnter` 在按住左键进入新格时应用目标状态，用 `Set` 记录本笔画已处理格子避免重复翻转，`pointerup/blur` 自动结束；同时 `onClick` 带 `e.detail === 0` 分支兼容键盘与程序化点击。Pad 窗口内嵌小音序器同样支持紧凑叠排与拖拽刷格。
+- 真实 CDP 鼠标端到端实测（`ui-visual-audit.mjs`）：从第 0 格按住拖到第 13 格一次点亮 **14 格**，再按住第 5 格拖到第 9 格精准擦除 5 格、剩余 **9 格**，0 错误。
+
+### 12.5 启动体验与各子页面重构
+
+- 删除 `electron/preload/index.ts` 中残留自 `vite-plugin-electron` 模板的 **5 秒灰底白块遮罩脚本**（`useLoading` 默认 4999ms 才兜底移除，且主进程从未给工具窗口发送 `removeLoading`，导致 Pad/音序器窗口每次启动都白看 5 秒灰屏）。现在窗口启动直接进入应用内容，仅保留原生 splash 与 400ms 的 React `AppLoader`。
+- 重构本地列表（宽幅中央波形 + 像素对齐表头 + 状态左指示条）、网格卡片、波形行、详情面板（Hero 标题 + BPM/Key/时长三宫格 + 大波形刻度尺）、底部播放栏（品牌色播放钮、主题色波形、分组控制区）、侧栏（顶部主导入 CTA + 快捷导航上移，含新增「全部采样」导航项）、Toolbar（「打击垫 / 步进音序器」带文字入口组）、在线页（合并精简顶部信息、单行筛选与横向标签胶囊、锁定面板重设计）、协议弹窗（标题单行显示、4 张条款卡片）、设置中心（左侧导航 920px 弹窗 + 带显式 `data-settings-close` 关闭按钮 + 缩略窗口主题预览画廊 + `<kbd>` 键帽）、分类规则行单行排版、布局定制、帮助/文档弹窗（左侧导航）、Onboarding 居中向导卡片，以及 Pad（9 色按键 + 精简滑杆 + 折叠精调）与音序器窗口默认尺寸。
+
+### 12.6 验证汇总
+
+- `pnpm typecheck` 零错误；`pnpm test` **118 tests / 19 files 全部通过**；`vite build` 通过。
+- 新增全页面视觉巡检脚本 `scripts/bench/ui-visual-audit.mjs`（覆盖库三视图/右键/详情/筛选/5 套主题/在线锁定与协议与搜索与补全与播放/设置各 Tab/布局定制/帮助文档/Pad/音序器，1440×900 真实 Electron 渲染，**0 运行时错误**）。
+- 既有专项 E2E 全量回归通过：
+  - 播放栏与拖拽 `electron-playerbar-drag-check.mjs`：本地 6 类拖拽（含多选 2 文件）、门禁 `AGREEMENT_REQUIRED`、播放栏 seek、跨页续播、卡片与播放栏拖拽导出 16-bit WAV、无效 token 拦截全部通过（`rendererErrors: 0`）。
+  - 布局定制 `electron-layout-customizer-check.mjs`：预览拖拽实时同步（256→345）、取消回滚、保存与刷新持久化、零 emoji 全部通过。
+  - Splicerr 直连 `electron-splicerr-check.mjs`：协议门禁与撤销、30 结果卡、标签筛选、自动补全、试听、`amen break` Loop 导出 16-bit WAV（20.21s 对齐）自动入库全部通过（`rendererErrors: []`）。

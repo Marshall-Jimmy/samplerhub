@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { Tooltip, Modal, Input, InputNumber, Select } from 'antd';
+import { HomeOutlined, LoadingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { handleIpcError } from '../utils/ipcError';
@@ -35,11 +36,11 @@ const COMPACT_HEIGHT = 720; // 低于此高度进入紧凑模式
 
 const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNavigateLibrary }) => {
   const { t } = useTranslation();
-  const [activeSection, setActiveSection] = useState<string>('library');
+  const [activeSection, setActiveSection] = useState<string>('all');
   const [isCompact, setIsCompact] = useState(false);
   const onlineSampleEnabled = useSettingsStore(s => s.onlineSampleEnabled);
   const appMode = useProfileStore(s => s.appMode);
-  const { setActiveSection: setStoreSection, setScanning } = useLibraryStore();
+  const { setActiveSection: setStoreSection, setScanning, isScanning } = useLibraryStore();
   const { playlists, activePlaylistId, fetchPlaylists, createPlaylist, deletePlaylist, setActivePlaylist, updatePlaylist, exportPlaylist } = usePlaylistStore();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState('');
@@ -93,7 +94,10 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
   const handleSectionChange = useCallback((key: string) => {
     setActiveSection(key);
     setActivePlaylist(null);
-    if (key === 'favorites') {
+    if (key === 'all') {
+      setStoreSection('all');
+      onNavigateLibrary?.();
+    } else if (key === 'favorites') {
       setStoreSection('favorites');
       onNavigateLibrary?.();
     } else if (key === 'recent') {
@@ -198,6 +202,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
   }, []);
 
   const sections = [
+    { key: 'all', icon: <HomeOutlined style={{ fontSize: 15 }} />, label: t('sidebar.library'), color: 'var(--brand-primary)' },
     { key: 'favorites', icon: <CategoryIcon name="favorites" size={16} />, label: t('sidebar.favorites'), color: '#F59E0B' },
     { key: 'recent', icon: <CategoryIcon name="recent" size={16} />, label: t('sidebar.recent'), color: '#818CF8' },
     { key: 'midi', icon: <CustomerServiceOutlined style={{ fontSize: 16 }} />, label: t('sidebar.midi'), color: '#8B5CF6' },
@@ -268,18 +273,32 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
   // Expanded mode: full sidebar
   return (
     <div className={s.sidebar}>
-      {/* Header */}
+      {/* Header: primary import action */}
       <div className={s.header}>
-        <div className={s.headerRow}>
-          <span className={s.sectionLabel}>{t('sidebar.library')}</span>
-          <button
-            onClick={handleAddFolder}
-            className={s.iconBtn}
-            title={t('sidebar.addFolder')}
-          >
-            <FolderAddOutlined />
-          </button>
-        </div>
+        <button onClick={handleAddFolder} className={s.importCta} disabled={isScanning} title={t('sidebar.addFolder')}>
+          {isScanning ? <LoadingOutlined /> : <FolderAddOutlined />}
+          <span>{isScanning ? t('library.scanning') : t('sidebar.addFolder')}</span>
+        </button>
+      </div>
+
+      {/* Primary quick navigation */}
+      <div className={s.navGroup} role="navigation" aria-label={t('sidebar.library')}>
+        {sections.map((section) => {
+          const isActive = activeSection === section.key || (section.key === 'all' && activeSection === 'library');
+          return (
+            <button
+              key={section.key}
+              onClick={() => handleSectionChange(section.key)}
+              className={`${s.quickSectionItem} ${isActive ? s.quickSectionItemActive : ''}`}
+              type="button"
+              aria-label={section.label}
+              aria-pressed={isActive}
+            >
+              <span className={s.quickSectionIcon} style={{ color: section.color }}>{section.icon}</span>
+              <span className={s.quickSectionLabel}>{section.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Category Tree / Mode-specific Tree */}
@@ -427,30 +446,6 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
           </div>
         </div>
       )}
-
-      {/* Bottom Quick Sections - compact icon strip when height is tight */}
-      <div className={`${s.quickSections} ${isCompact ? s.quickSectionsCompact : ''}`} role="navigation" aria-label="快捷导航">
-        {sections.map((section) => {
-          const isActive = activeSection === section.key;
-          const item = (
-            <div
-              key={section.key}
-              onClick={() => handleSectionChange(section.key)}
-              className={`${s.quickSectionItem} ${isActive ? s.quickSectionItemActive : ''} ${isCompact ? s.quickSectionItemCompact : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-label={section.label}
-              title={isCompact ? section.label : undefined}
-              aria-pressed={isActive}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSectionChange(section.key); } }}
-            >
-              <span className={s.quickSectionIcon} style={{ color: section.color }}>{section.icon}</span>
-              {!isCompact && <span className={s.quickSectionLabel}>{section.label}</span>}
-            </div>
-          );
-          return isCompact ? <Tooltip key={section.key} title={section.label} placement="right">{item}</Tooltip> : item;
-        })}
-      </div>
 
       {/* Footer - hidden in compact mode */}
       {!isCompact && (

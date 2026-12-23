@@ -10,6 +10,8 @@ import { ipcClient } from '../services/ipcClient';
 import { getSamplesForPad, getAllAudioSamples } from '../utils/sampleFilter';
 import s from '../styles/pages/sequencer-page.module.css';
 
+const TRACK_PALETTE = ['#FF5A3C', '#FFB020', '#2DD4BF', '#38BDF8', '#818CF8', '#C084FC', '#F472B6', '#34D399', '#E5D549', '#FB7185'];
+
 /** Loop 轨道波形组件 */
 function LoopWaveform({ trackId, engineRef, isPlaying, accentColor }: {
   trackId: string;
@@ -254,6 +256,15 @@ const SequencerPage: React.FC = () => {
     toggleStep(trackId, stepIndex);
   }, [toggleStep]);
 
+  // GarageBand-style continuous drag painting across tightly packed step cells
+  const paintStrokeRef = useRef<{ active: boolean; value: boolean; seen: Set<string> }>({ active: false, value: false, seen: new Set() });
+  useEffect(() => {
+    const stop = () => { paintStrokeRef.current.active = false; paintStrokeRef.current.seen.clear(); };
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('blur', stop);
+    return () => { window.removeEventListener('pointerup', stop); window.removeEventListener('blur', stop); };
+  }, []);
+
   const handleSelectSample = useCallback(async (trackId: string) => {
     setSelectingTrackId(trackId);
     try {
@@ -491,6 +502,11 @@ const SequencerPage: React.FC = () => {
         </div>
       </div>
 
+      <div className={s.paintHintBar}>
+        <span className={s.paintHintDot} />
+        拖动格子可连续刷入 / 擦除步进（按亮格拖动为擦除，按空格拖动为刷入）
+      </div>
+
       {/* Step Grid */}
       <div className={s.gridContainer}>
         {/* 扫描线 */}
@@ -512,60 +528,48 @@ const SequencerPage: React.FC = () => {
         </div>
 
         {/* Tracks */}
-        {tracks.map((track) => (
+        {tracks.map((track, trackIdx) => (
           <div
             key={track.id}
+            style={{ '--track-color': TRACK_PALETTE[trackIdx % TRACK_PALETTE.length] } as React.CSSProperties}
             className={s.trackRow}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, track.id)}
           >
             <div className={s.trackInfo}>
-              <div className={s.trackInfoTop}>
-                <button
-                  className={s.trackNameBtn}
-                  onClick={() => handleSelectSample(track.id)}
-                  title={track.filePath ? track.name : t('sequencer.clickToSelect')}
-                >
-                  <CustomerServiceOutlined />
-                  <span>{track.name}</span>
-                </button>
-                <button
-                  className={s.removeTrackBtn}
-                  onClick={() => removeTrack(track.id)}
-                  title={t('sequencer.removeTrack')}
-                >
-                  <CloseOutlined />
-                </button>
-              </div>
-              <div className={s.trackMeta}>
-                <span className={`${s.trackTypeBadge} ${track.type === 'loop' ? s.trackTypeLoop : s.trackTypeDrum}`}>
-                  {t(`sequencer.${track.type}`)}
-                </span>
-                {track.type !== 'loop' && (
-                  <Select
-                    value={track.stepCount}
-                    onChange={(v) => setTrackStepCount(track.id, v as StepCount)}
-                    options={[
-                      { value: 8, label: '8' },
-                      { value: 16, label: '16' },
-                      { value: 32, label: '32' },
-                    ]}
-                    size="small"
-                    style={{ width: 60 }}
-                    title={t('sequencer.stepCount')}
-                  />
-                )}
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={track.velocity}
-                onChange={(e) => setTrackVelocity(track.id, parseFloat(e.target.value))}
-                className={s.velocitySlider}
-                title={`${t('sequencer.velocity')}: ${Math.round(track.velocity * 100)}%`}
-              />
+              <button
+                type="button"
+                className={s.trackNameBtn}
+                onClick={() => handleSelectSample(track.id)}
+                title={`${track.filePath ? track.name : t('sequencer.clickToSelect')} · ${t('sequencer.velocity')}: ${Math.round(track.velocity * 100)}%`}
+              >
+                <CustomerServiceOutlined />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{track.name}</span>
+              </button>
+              {track.type !== 'loop' ? (
+                <Select
+                  value={track.stepCount}
+                  onChange={(v) => setTrackStepCount(track.id, v as StepCount)}
+                  options={[
+                    { value: 8, label: '8' },
+                    { value: 16, label: '16' },
+                    { value: 32, label: '32' },
+                  ]}
+                  size="small"
+                  className={s.trackStepSelect}
+                  title={t('sequencer.stepCount')}
+                />
+              ) : (
+                <span className={s.trackLoopTag}>LOOP</span>
+              )}
+              <button
+                type="button"
+                className={s.removeTrackBtn}
+                onClick={() => removeTrack(track.id)}
+                title={t('sequencer.removeTrack')}
+              >
+                <CloseOutlined />
+              </button>
             </div>
             {track.type === 'loop' ? (
               /* Loop 轨道：显示波形预览 */
@@ -589,13 +593,41 @@ const SequencerPage: React.FC = () => {
                 {track.steps.map((isActive, stepIndex) => {
                   const span = getStepSpan(track.stepCount);
                   const globalIndex = Math.round(stepIndex * span);
+                  const groupSize = Math.max(1, Math.round(32 / (Number(timeSignature.split('/')[0]) || 4)));
+                  const beatParity = Math.floor(globalIndex / groupSize) % 2 === 1;
+                  const isBeatStart = globalIndex % groupSize === 0;
+                  const key = `${track.id}:${stepIndex}`;
                   return (
                     <button
                       key={stepIndex}
-                      className={`${s.stepButton} ${isActive ? s.stepButtonActive : ''} ${currentStep === globalIndex ? s.stepButtonCurrent : ''} ${beatMarkers.includes(globalIndex) ? s.stepButtonBeat : ''}`}
-                      style={{ gridColumn: `span ${span}` }}
-                      onClick={() => handleToggleStep(track.id, stepIndex)}
+                      type="button"
+                      className={`${s.stepButton} ${isActive ? s.stepButtonActive : ''} ${currentStep === globalIndex ? s.stepButtonCurrent : ''} ${isBeatStart ? s.stepButtonBeat : ''}`}
+                      style={{
+                        gridColumn: `span ${span}`,
+                        ...(isActive ? {} : { background: beatParity ? 'var(--bg-elevated)' : 'var(--bg-base)' }),
+                      }}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.preventDefault();
+                        const next = !isActive;
+                        paintStrokeRef.current = { active: true, value: next, seen: new Set([key]) };
+                        handleToggleStep(track.id, stepIndex);
+                      }}
+                      onPointerEnter={(e) => {
+                        if (!paintStrokeRef.current.active) return;
+                        if ((e.buttons & 1) === 0) { paintStrokeRef.current.active = false; return; }
+                        if (paintStrokeRef.current.seen.has(key)) return;
+                        paintStrokeRef.current.seen.add(key);
+                        handleToggleStep(track.id, stepIndex);
+                      }}
+                      onClick={(e) => {
+                        if (e.detail === 0) handleToggleStep(track.id, stepIndex);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleToggleStep(track.id, stepIndex); }
+                      }}
                       aria-label={`${track.name} step ${stepIndex + 1}`}
+                      aria-pressed={isActive}
                     />
                   );
                 })}
