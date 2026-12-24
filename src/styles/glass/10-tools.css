@@ -1,171 +1,171 @@
 /* Glass adapter layer — tools (cascade order preserved; loaded by glass-theme.css) */
 /* ── Tool Windows: Sequencer (.ui-sequencer) & Pad (.ui-pad-page) ─ */
-html[data-theme^="glass-"] .ui-sequencer button[class*="_headerBtn_"],
-html[data-theme^="glass-"] .ui-pad-page button[class*="_headerBtn_"] {
-  height: 28px !important;
-  padding: 0 11px !important;
-  border-radius: 7px !important;
-  background: var(--glass-bezel-bg) !important;
-  border: none !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
-  color: var(--text-primary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="headerBtn"],
+html[data-theme^="glass-"]:root .ui-pad-page button[data-ui~="headerBtn"] {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--glass-bezel-bg);
+  border: none;
+  box-shadow: var(--glass-bezel-shadow);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
 }
-html[data-theme^="glass-"] .ui-sequencer button[class*="_headerBtn_"]:hover,
-html[data-theme^="glass-"] .ui-pad-page button[class*="_headerBtn_"]:hover {
-  background: var(--glass-card-bg) !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="headerBtn"]:hover,
+html[data-theme^="glass-"]:root .ui-pad-page button[data-ui~="headerBtn"]:hover {
+  background: var(--glass-card-bg);
 }
-html[data-theme^="glass-"] .ui-sequencer [class*="_headerBtnActive_"],
-html[data-theme^="glass-"] .ui-pad-page [class*="_headerBtnActive_"] {
-  background: var(--brand-soft) !important;
-  color: var(--brand-primary) !important;
-  box-shadow: inset 0 0 0 0.5px var(--brand-border) !important;
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="headerBtnActive"],
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="headerBtnActive"] {
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+  box-shadow: inset 0 0 0 0.5px var(--brand-border);
 }
 
 /* Sequencer */
-html[data-theme^="glass-"] .ui-sequencer div[class*="_controls_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
-  border-radius: 11px !important;
-  padding: 10px 14px !important;
+html[data-theme^="glass-"]:root .ui-sequencer div[data-ui~="controls"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow);
+  border-radius: 11px;
+  padding: 10px 14px;
 }
-html[data-theme^="glass-"] .ui-sequencer div[class*="_controls_"] button[class*="_playBtn_"] {
-  width: auto !important;
-  height: 28px !important;
-  padding: 0 14px !important;
-  border-radius: 7px !important;
-  background: var(--brand-primary) !important;
-  color: #fff !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.15) !important;
+html[data-theme^="glass-"]:root .ui-sequencer div[data-ui~="controls"] button[data-ui~="playBtn"] {
+  width: auto;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 7px;
+  background: var(--brand-primary);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.15);
 }
-html[data-theme^="glass-"] .ui-sequencer input[class*="_bpmInput_"],
-html[data-theme^="glass-"] .ui-sequencer select[class*="_selectInput_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: 0 0 0 0.5px rgba(120, 120, 128, 0.28) !important;
-  border-radius: 6px !important;
-  font-size: 12.5px !important;
+html[data-theme^="glass-"]:root .ui-sequencer input[data-ui~="bpmInput"],
+html[data-theme^="glass-"]:root .ui-sequencer select[data-ui~="selectInput"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: 0 0 0 0.5px rgba(120, 120, 128, 0.28);
+  border-radius: 6px;
+  font-size: 12.5px;
 }
-html[data-theme^="glass-"] .ui-sequencer input[class*="_bpmInput_"]:focus,
-html[data-theme^="glass-"] .ui-sequencer select[class*="_selectInput_"]:focus { box-shadow: var(--glass-focus-ring) !important; }
-html[data-theme^="glass-"] .ui-sequencer div[class*="_gridContainer_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
-  border-radius: 12px !important;
+html[data-theme^="glass-"]:root .ui-sequencer input[data-ui~="bpmInput"]:focus,
+html[data-theme^="glass-"]:root .ui-sequencer select[data-ui~="selectInput"]:focus { box-shadow: var(--glass-focus-ring); }
+html[data-theme^="glass-"]:root .ui-sequencer div[data-ui~="gridContainer"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow);
+  border-radius: 12px;
   overflow: hidden;
 }
-html[data-theme^="glass-"] .ui-sequencer [class*="_trackRow_"] {
-  border-bottom: 0.5px solid var(--glass-hairline-soft) !important;
-  background: transparent !important;
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="trackRow"] {
+  border-bottom: 0.5px solid var(--glass-hairline-soft);
+  background: transparent;
 }
-html[data-theme^="glass-"] .ui-sequencer [class*="_trackNameBtn_"] {
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  color: var(--text-primary) !important;
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="trackNameBtn"] {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
-html[data-theme^="glass-"] .ui-sequencer select[class*="_stepCountSelect_"] {
-  background: var(--glass-fill-2) !important;
-  border: none !important;
-  border-radius: 5px !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-sequencer select[data-ui~="stepCountSelect"] {
+  background: var(--glass-fill-2);
+  border: none;
+  border-radius: 5px;
+  color: var(--text-secondary);
 }
-html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumber_"] { color: var(--text-tertiary) !important; }
-html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumberBeat_"] { color: var(--text-secondary) !important; font-weight: 600; }
-html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumberActive_"] { color: var(--brand-primary) !important; }
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="stepNumber"] { color: var(--text-tertiary); }
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="stepNumberBeat"] { color: var(--text-secondary); font-weight: 600; }
+html[data-theme^="glass-"]:root .ui-sequencer [data-ui~="stepNumberActive"] { color: var(--brand-primary); }
 
-html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"] {
-  border: none !important;
-  border-radius: 5px !important;
-  background: var(--glass-step-inactive) !important;
-  box-shadow: inset 0 0 0 0.5px rgba(120, 120, 128, 0.18) !important;
-  transition: background-color 90ms ease, transform 120ms var(--spring-snappy), box-shadow 120ms ease !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="stepButton"] {
+  border: none;
+  border-radius: 5px;
+  background: var(--glass-step-inactive);
+  box-shadow: inset 0 0 0 0.5px rgba(120, 120, 128, 0.18);
+  transition: background-color 90ms ease, transform 120ms var(--spring-snappy), box-shadow 120ms ease;
 }
-html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"]:hover {
-  background: var(--glass-fill-1) !important;
-  box-shadow: inset 0 0 0 0.5px rgba(120, 120, 128, 0.3) !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="stepButton"]:hover {
+  background: var(--glass-fill-1);
+  box-shadow: inset 0 0 0 0.5px rgba(120, 120, 128, 0.3);
 }
-html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButtonActive_"],
-html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"][aria-pressed="true"] {
-  background: var(--track-color, var(--brand-primary)) !important;
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.12) !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="stepButtonActive"],
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="stepButton"][aria-pressed="true"] {
+  background: var(--track-color, var(--brand-primary));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.12);
 }
-html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButtonCurrent_"] {
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.2) !important;
-  animation: none !important;
+html[data-theme^="glass-"]:root .ui-sequencer button[data-ui~="stepButtonCurrent"] {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.2);
+  animation: none;
 }
-html[data-theme^="glass-"] .ui-sequencer div[class*="_addTrackRow_"] {
-  background: transparent !important;
-  border: 1px dashed rgba(120, 120, 128, 0.25) !important;
-  border-radius: 8px !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-sequencer div[data-ui~="addTrackRow"] {
+  background: transparent;
+  border: 1px dashed rgba(120, 120, 128, 0.25);
+  border-radius: 8px;
+  color: var(--text-secondary);
 }
 
 /* Drum pads */
-html[data-theme^="glass-"] .ui-pad-page [class*="_masterControl_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
-  border-radius: 11px !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="masterControl"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow);
+  border-radius: 11px;
 }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padContainer_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
-  border-radius: 14px !important;
-  padding: 10px !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padContainer"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow);
+  border-radius: 14px;
+  padding: 10px;
 }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padButton_"] {
-  border-radius: 11px !important;
-  border: 0 none !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 15%, var(--glass-card-bg)), color-mix(in srgb, var(--pad-color) 9%, var(--glass-card-bg))) !important;
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--pad-color) 26%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.6), 0 2px 5px rgba(0, 0, 0, 0.05) !important;
-  transition: transform 140ms var(--spring-snappy), box-shadow 140ms ease, background 140ms ease !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padButton"] {
+  border-radius: 11px;
+  border: 0 none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 15%, var(--glass-card-bg)), color-mix(in srgb, var(--pad-color) 9%, var(--glass-card-bg)));
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--pad-color) 26%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.6), 0 2px 5px rgba(0, 0, 0, 0.05);
+  transition: transform 140ms var(--spring-snappy), box-shadow 140ms ease, background 140ms ease;
 }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padButton_"]:hover {
-  transform: none !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 21%, var(--glass-card-bg)), color-mix(in srgb, var(--pad-color) 12%, var(--glass-card-bg))) !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padButton"]:hover {
+  transform: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 21%, var(--glass-card-bg)), color-mix(in srgb, var(--pad-color) 12%, var(--glass-card-bg)));
 }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padActive_"],
-html[data-theme^="glass-"] .ui-pad-page [class*="_padActive_"]:hover {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 88%, #fff 12%), var(--pad-color)) !important;
-  transform: scale(0.975) !important;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--pad-color) 34%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.4) !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padActive"],
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padActive"]:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pad-color) 88%, #fff 12%), var(--pad-color));
+  transform: scale(0.975);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--pad-color) 34%, transparent), inset 0 0.5px 0 rgba(255, 255, 255, 0.4);
 }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padKeyCap_"] {
-  background: rgba(255, 255, 255, 0.55) !important;
-  border: none !important;
-  box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.08) !important;
-  font-family: var(--font-sans) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padKeyCap"] {
+  background: rgba(255, 255, 255, 0.55);
+  border: none;
+  box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.08);
+  font-family: var(--font-sans);
+  font-weight: 600;
 }
-html[data-theme="glass-dark"] .ui-pad-page [class*="_padKeyCap_"] { background: rgba(0, 0, 0, 0.24) !important; }
-html[data-theme^="glass-"] .ui-pad-page [class*="_padModeChip_"] {
-  background: transparent !important;
-  border: none !important;
-  font-family: var(--font-sans) !important;
-  letter-spacing: 0 !important;
+html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="padKeyCap"] { background: rgba(0, 0, 0, 0.24); }
+html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padModeChip"] {
+  background: transparent;
+  border: none;
+  font-family: var(--font-sans);
+  letter-spacing: 0;
 }
-html[data-theme^="glass-"] .ui-pad-page input[class*="_slider_"] { background: rgba(120, 120, 128, 0.2) !important; }
-html[data-theme^="glass-"] .ui-pad-page input[class*="_slider_"]::-webkit-slider-thumb {
-  background: var(--glass-thumb-bg) !important;
-  box-shadow: var(--glass-thumb-shadow) !important;
+html[data-theme^="glass-"]:root .ui-pad-page input[data-ui~="slider"] { background: rgba(120, 120, 128, 0.2); }
+html[data-theme^="glass-"]:root .ui-pad-page input[data-ui~="slider"]::-webkit-slider-thumb {
+  background: var(--glass-thumb-bg);
+  box-shadow: var(--glass-thumb-shadow);
 }
-html[data-theme^="glass-"] .ui-pad-page button[class*="_sectionToggle_"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
-  border-radius: 8px !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-pad-page button[data-ui~="sectionToggle"] {
+  background: var(--glass-card-bg);
+  border: none;
+  box-shadow: var(--glass-bezel-shadow);
+  border-radius: 8px;
+  color: var(--text-secondary);
 }
 
 /* Reduce transparency support */
 @media (prefers-reduced-transparency: reduce) {
-  html[data-theme="glass-light"] {
+  html[data-theme="glass-light"]:root {
     --glass-chrome: #F6F6F8;
     --glass-sidebar: #EAEAF0;
     --glass-regular: #FAFAFC;
@@ -174,7 +174,7 @@ html[data-theme^="glass-"] .ui-pad-page button[class*="_sectionToggle_"] {
     --glass-material-filter: none;
     --glass-material-filter-thick: none;
   }
-  html[data-theme="glass-dark"] {
+  html[data-theme="glass-dark"]:root {
     --glass-chrome: #28282B;
     --glass-sidebar: #1C1C1F;
     --glass-regular: #202023;

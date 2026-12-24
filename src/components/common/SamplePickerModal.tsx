@@ -10,6 +10,7 @@
  *    double-click or “选用” commits it.
  *  - Explicit loading / error states; never silently swallows decode failures.
  */
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { FixedSizeList as List } from 'react-window';
@@ -358,29 +359,29 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
           }
         }}
         title={`${sample.fileName}\n单击试听，双击直接选用`}
-      >
+       data-ui={uiClassTokens([s], (`${s.row} ${isSelected ? s.rowSelected : ''}`))}>
         <button
           type="button"
           tabIndex={-1}
           className={`${s.playBtn} ${isPlayingPreview ? s.playBtnPlaying : ''}`}
           onClick={(e) => { e.stopPropagation(); setSelectedId(sample.id); void previewSample(sample); }}
           aria-label="试听"
-        >
+         data-ui={uiClassTokens([s], (`${s.playBtn} ${isPlayingPreview ? s.playBtnPlaying : ''}`))}>
           {isPlayingPreview ? <PauseOutlined /> : <CaretRightOutlined />}
         </button>
-        <span className={s.info}>
-          <span className={s.fileName}>{sample.fileName}</span>
-          <span className={s.meta}>
+        <span className={s.info} data-ui={uiClassTokens([s], (s.info))}>
+          <span className={s.fileName} data-ui={uiClassTokens([s], (s.fileName))}>{sample.fileName}</span>
+          <span className={s.meta} data-ui={uiClassTokens([s], (s.meta))}>
             {[sample.duration > 0 ? `${sample.duration.toFixed(2)}s` : '', sample.bpm ? `${Math.round(sample.bpm)} BPM` : '', sample.key || ''].filter(Boolean).join(' · ') || '音频采样'}
           </span>
         </span>
-        {isCurrent && <span className={s.badge}>当前</span>}
+        {isCurrent && <span className={s.badge} data-ui={uiClassTokens([s], (s.badge))}>当前</span>}
         <button
           type="button"
           disabled={assigning}
           className={s.assignBtn}
           onClick={(e) => { e.stopPropagation(); setSelectedId(sample.id); void commitSelection(sample); }}
-        >
+         data-ui={uiClassTokens([s], (s.assignBtn))}>
           选用
         </button>
       </div>
@@ -388,17 +389,17 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   };
 
   return createPortal(
-    <div className={`${s.overlay} sh-modal-backdrop`} data-modal-state={leaving ? 'leaving' : 'open'} onMouseDown={(e) => { if (!leaving && e.target === e.currentTarget) onClose(); }}>
-      <div className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'}>
-        <div className={s.header}>
-          <h3 className={s.title}>
+    <div className={`${s.overlay} sh-modal-backdrop`} data-modal-state={leaving ? 'leaving' : 'open'} onMouseDown={(e) => { if (!leaving && e.target === e.currentTarget) onClose(); }} data-ui={uiClassTokens([s], (`${s.overlay} sh-modal-backdrop`))}>
+      <div className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'} data-ui={uiClassTokens([s], (`${s.card} sh-modal-card`))}>
+        <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
+          <h3 className={s.title} data-ui={uiClassTokens([s], (s.title))}>
             {title || '选择音色'}
-            <span className={s.subtitle}>目标轨道 / 打击垫：{targetLabel}</span>
+            <span className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>目标轨道 / 打击垫：{targetLabel}</span>
           </h3>
-          <button type="button" className={s.closeBtn} onClick={onClose} aria-label="关闭">×</button>
+          <button type="button" className={s.closeBtn} onClick={onClose} aria-label="关闭" data-ui={uiClassTokens([s], (s.closeBtn))}>×</button>
         </div>
 
-        <div className={s.toolbar}>
+        <div className={s.toolbar} data-ui={uiClassTokens([s], (s.toolbar))}>
           <input
             ref={searchInputRef}
             className={s.searchInput}
@@ -417,35 +418,35 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
                 if (selectedSample) void commitSelection(selectedSample);
               }
             }}
-          />
-          <div className={s.tabs}>
-            <button type="button" className={`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`} onClick={() => setTab('recommended')}>
+           data-ui={uiClassTokens([s], (s.searchInput))}/>
+          <div className={s.tabs} data-ui={uiClassTokens([s], (s.tabs))}>
+            <button type="button" className={`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`} onClick={() => setTab('recommended')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`))}>
               推荐 · {resolvedHints.label}
             </button>
-            <button type="button" className={`${s.tab} ${tab === 'all' ? s.tabActive : ''}`} onClick={() => setTab('all')}>
+            <button type="button" className={`${s.tab} ${tab === 'all' ? s.tabActive : ''}`} onClick={() => setTab('all')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'all' ? s.tabActive : ''}`))}>
               全部采样
             </button>
-            <button type="button" className={`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`} onClick={() => setTab('favorites')}>
+            <button type="button" className={`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`} onClick={() => setTab('favorites')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`))}>
               收藏
             </button>
           </div>
         </div>
 
-        <div className={s.hintLine}>
+        <div className={s.hintLine} data-ui={uiClassTokens([s], (s.hintLine))}>
           <span>{hintText}</span>
           <span>{totalCount > 0 ? `${totalCount.toLocaleString()} 个匹配` : ''}</span>
         </div>
 
-        <div className={s.body}>
+        <div className={s.body} data-ui={uiClassTokens([s], (s.body))}>
           {isLoading ? (
-            <div className={s.loading}>正在搜索采样…</div>
+            <div className={s.loading} data-ui={uiClassTokens([s], (s.loading))}>正在搜索采样…</div>
           ) : isError ? (
-            <div className={s.empty}>加载列表失败，请检查曲库数据库后重试。</div>
+            <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>加载列表失败，请检查曲库数据库后重试。</div>
           ) : items.length === 0 ? (
-            <div className={s.empty}>
+            <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>
               <span>{tab === 'recommended' && debouncedQuery ? '推荐分类内没有匹配这个关键词的采样' : '没有找到匹配的音频采样'}</span>
               {tab === 'recommended' && debouncedQuery && (
-                <button type="button" className={s.btn} onClick={() => setTab('all')}>去「全部采样」搜索</button>
+                <button type="button" className={s.btn} onClick={() => setTab('all')} data-ui={uiClassTokens([s], (s.btn))}>去「全部采样」搜索</button>
               )}
             </div>
           ) : (
@@ -470,18 +471,18 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
           )}
         </div>
 
-        <div className={s.footer}>
-          <span className={s.statusText} title={selectedSample?.fileName}>
+        <div className={s.footer} data-ui={uiClassTokens([s], (s.footer))}>
+          <span className={s.statusText} title={selectedSample?.fileName} data-ui={uiClassTokens([s], (s.statusText))}>
             {selectedSample ? `已选：${selectedSample.fileName}` : '单击任意行可试听，双击直接选用'}
           </span>
-          <div className={s.actions}>
-            <button type="button" className={s.btn} onClick={onClose} disabled={assigning}>取消</button>
+          <div className={s.actions} data-ui={uiClassTokens([s], (s.actions))}>
+            <button type="button" className={s.btn} onClick={onClose} disabled={assigning} data-ui={uiClassTokens([s], (s.btn))}>取消</button>
             <button
               type="button"
               className={`${s.btn} ${s.btnPrimary}`}
               disabled={!selectedSample || assigning}
               onClick={() => { void commitSelection(selectedSample); }}
-            >
+             data-ui={uiClassTokens([s], (`${s.btn} ${s.btnPrimary}`))}>
               {assigning ? '加载中…' : '使用此音色'}
             </button>
           </div>

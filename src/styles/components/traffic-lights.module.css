@@ -44,11 +44,11 @@
 .lights:hover .glyph { opacity: 1; }
 
 .inactive .light {
-  background: rgba(0, 0, 0, 0.12) !important;
-  box-shadow: none !important;
+  background: rgba(0, 0, 0, 0.12);
+  box-shadow: none;
 }
-.inactive .glyph { opacity: 0 !important; }
+.inactive .glyph { opacity: 0; }
 
 [data-theme="glass-dark"] .inactive .light {
-  background: rgba(255, 255, 255, 0.17) !important;
+  background: rgba(255, 255, 255, 0.17);
 }

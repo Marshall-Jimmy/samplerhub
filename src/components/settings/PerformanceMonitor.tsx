@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -21,28 +22,28 @@ const PerformanceMonitor: React.FC = () => {
   const memory = perfData?.memory;
 
   return (
-    <div className={s.c1}>
-      <div className={s.c2}>
-        <span className={s.c3}>{t('settings.startupTime')}</span>
-        <span className={s.c4}>
+    <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+        <span className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>{t('settings.startupTime')}</span>
+        <span className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
           {isLoading ? '...' : `${perfData?.startupTime || 0}ms`}
         </span>
       </div>
       {memory && (
-        <div className={s.c2}>
-          <span className={s.c3}>{t('settings.memoryUsage')}</span>
-          <span className={s.c4}>{memory.rss} MB</span>
+        <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+          <span className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>{t('settings.memoryUsage')}</span>
+          <span className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>{memory.rss} MB</span>
         </div>
       )}
-      <div className={s.c2}>
-        <span className={s.c3}>{t('settings.databaseSize')}</span>
-        <span className={s.c4}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+        <span className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>{t('settings.databaseSize')}</span>
+        <span className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
           {isLoading ? '...' : formatBytes(perfData?.databaseSize || 0)}
         </span>
       </div>
-      <div className={s.c2}>
-        <span className={s.c3}>{t('settings.sampleCount')}</span>
-        <span className={s.c4}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+        <span className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>{t('settings.sampleCount')}</span>
+        <span className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
           {isLoading ? '...' : (perfData?.sampleCount || 0).toLocaleString()}
         </span>
       </div>

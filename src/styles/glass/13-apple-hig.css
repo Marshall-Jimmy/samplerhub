@@ -1,14 +1,20 @@
 /* ==========================================================================
-   Glass Adapter Layer — 13 Apple HIG Final Polish (级联最末端)
+   Glass Adapter Layer — 13 Apple HIG Final Polish（第 5 层，级联最末端）
    遵循 Apple Human Interface Guidelines：
    - 材质层次与发丝分隔线（Hairline 0.5px）取代厚重边框与嵌套灰盒
    - 语义色与字阶（主文字高对比、辅助文字收敛、数字等宽 tabular-nums）
    - 8pt 间距节奏、同心圆角、克制的强调色、弹簧缓动与按压反馈
+   约定：
+   - 仅消费 --ui-* / --glass-* 令牌与稳定契约（.ui-* / [data-ui~="…"] / .ant-*），
+     不匹配 CSS Modules 哈希类名，也不新增 important 提升（当前唯一例外为
+     .general-tab section > div:first-child 对 CollapsibleSection 行内 margin 的兼容）。
+   - 本层不再承担任意覆盖：组件布局与尺寸归各 .module.css，控件外观归于
+     ui/primitives.css，本层只做跨组件的一致性与 Apple HIG 收口。
    注：虚拟列表行严禁改动高度，所有行样式保持 height: 100% / 原有盒模型。
    ========================================================================== */
 
 /* ── 0. 全局字体栈、字重与滚动条（玻璃 + 自定义主题通用） ───────────────── */
-html[data-theme] body {
+html[data-theme]:root body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
     "PingFang SC", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -16,1684 +22,1685 @@ html[data-theme] body {
 }
 
 /* 消除 450/550/650/750 非标准字重在非可变字体上的伪合成 */
-html[data-theme] .ui-nav-item__label,
-html[data-theme] .ui-rail-item { font-weight: 400 !important; }
+html[data-theme]:root .ui-nav-item__label,
+html[data-theme]:root .ui-rail-item { font-weight: 400; }
 
 /* 纤细 Overlay 风格滚动条（无灰色轨道块） */
-html[data-theme] * {
+html[data-theme]:root * {
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 120, 128, 0.28) transparent;
 }
-html[data-theme] ::-webkit-scrollbar {
-  width: 6px !important;
-  height: 6px !important;
+html[data-theme]:root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-html[data-theme] ::-webkit-scrollbar-track,
-html[data-theme] ::-webkit-scrollbar-corner {
-  background: transparent !important;
+html[data-theme]:root ::-webkit-scrollbar-track,
+html[data-theme]:root ::-webkit-scrollbar-corner {
+  background: transparent;
 }
-html[data-theme] ::-webkit-scrollbar-thumb {
-  background: rgba(120, 120, 128, 0.28) !important;
-  border-radius: 999px !important;
-  border: none !important;
-  background-clip: padding-box !important;
+html[data-theme]:root ::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.28);
+  border-radius: 999px;
+  border: none;
+  background-clip: padding-box;
 }
-html[data-theme] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 120, 128, 0.48) !important;
+html[data-theme]:root ::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 120, 128, 0.48);
 }
 
 /* ── 1. 顶栏 Topbar ─────────────────────────────────────────────────── */
-html[data-theme] .ui-topbar .ui-segment { margin-right: 0 !important; }
-html[data-theme] .ui-topbar [class*="_divider_"] {
-  width: 0.5px !important;
-  height: 18px !important;
-  background: var(--glass-hairline-soft, var(--border-subtle)) !important;
-  margin: 0 6px !important;
+html[data-theme]:root .ui-topbar .ui-segment { margin-right: 0; }
+html[data-theme]:root .ui-topbar [data-ui~="divider"] {
+  width: 0.5px;
+  height: 18px;
+  background: var(--glass-hairline-soft, var(--border-subtle));
+  margin: 0 6px;
   opacity: 0.9;
 }
-html[data-theme] .ui-topbar [class*="_brandSub_"] {
-  margin-left: 4px !important;
-  font-weight: 600 !important;
-  letter-spacing: -0.01em !important;
+html[data-theme]:root .ui-topbar [data-ui~="brandSub"] {
+  margin-left: 4px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
-html[data-theme] .ui-topbar [class*="_brandAccent_"] {
-  font-weight: 700 !important;
-  letter-spacing: -0.01em !important;
+html[data-theme]:root .ui-topbar [data-ui~="brandAccent"] {
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
-html[data-theme] .ui-topbar .ui-icon-btn {
-  color: var(--text-secondary) !important;
+html[data-theme]:root .ui-topbar .ui-icon-btn {
+  color: var(--text-secondary);
 }
-html[data-theme] .ui-topbar .ui-icon-btn:hover {
-  color: var(--text-primary) !important;
+html[data-theme]:root .ui-topbar .ui-icon-btn:hover {
+  color: var(--text-primary);
 }
-html[data-theme] .ui-topbar [class*="_studioLabel_"] {
-  font-weight: 500 !important;
+html[data-theme]:root .ui-topbar [data-ui~="studioLabel"] {
+  font-weight: 500;
 }
 
 /* ── 2. 侧边栏与分类树 Source List ───────────────────────────────────── */
-html[data-theme] .ui-sidebar [class*="_node_"],
-html[data-theme] .ui-sidebar [class*="_nodeActive_"] {
-  height: 28px !important;
-  min-height: 28px !important;
-  max-height: 28px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  margin-top: 1px !important;
-  margin-bottom: 1px !important;
-  border-radius: 6px !important;
-  border: none !important;
+html[data-theme]:root .ui-sidebar [data-ui~="node"],
+html[data-theme]:root .ui-sidebar [data-ui~="nodeActive"] {
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 1px;
+  margin-bottom: 1px;
+  border-radius: 6px;
+  border: none;
 }
-html[data-theme] .ui-sidebar [class*="_nodeName_"] {
-  font-size: 12.5px !important;
-  font-weight: 400 !important;
+html[data-theme]:root .ui-sidebar [data-ui~="nodeName"] {
+  font-size: 12.5px;
+  font-weight: 400;
 }
-html[data-theme] .ui-sidebar [class*="_nodeActive_"] [class*="_nodeName_"] {
-  font-weight: 600 !important;
+html[data-theme]:root .ui-sidebar [data-ui~="nodeActive"] [data-ui~="nodeName"] {
+  font-weight: 600;
 }
-html[data-theme] .ui-sidebar [class*="_nodeCount_"] {
-  background: transparent !important;
-  padding: 0 0 0 6px !important;
-  border-radius: 0 !important;
-  font-family: var(--font-sans) !important;
-  font-size: 11px !important;
-  font-variant-numeric: tabular-nums !important;
-  color: var(--text-tertiary) !important;
+html[data-theme]:root .ui-sidebar [data-ui~="nodeCount"] {
+  background: transparent;
+  padding: 0 0 0 6px;
+  border-radius: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
   min-width: 24px;
   text-align: right;
 }
-html[data-theme] .ui-sidebar [class*="_nodeIcon_"] {
-  background: transparent !important;
+html[data-theme]:root .ui-sidebar [data-ui~="nodeIcon"] {
+  background: transparent;
 }
-html[data-theme] .ui-sidebar [class*="_groupHeader_"]:hover,
-html[data-theme] .ui-sidebar [class*="_sectionHeader_"]:hover {
-  background: var(--glass-hover-bg, var(--bg-hover)) !important;
+html[data-theme]:root .ui-sidebar [data-ui~="groupHeader"]:hover,
+html[data-theme]:root .ui-sidebar [data-ui~="sectionHeader"]:hover {
+  background: var(--glass-hover-bg, var(--bg-hover));
 }
 
 /* 非 glass 的自定义主题：侧边栏与分类树基础清理 */
-html[data-theme^="custom-"] .ui-sidebar [class*="_node_"],
-html[data-theme^="custom-"] .ui-sidebar [class*="_nodeActive_"] {
-  height: 28px !important;
-  min-height: 28px !important;
-  margin: 1px 8px !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  border: none !important;
-  width: auto !important;
+html[data-theme^="custom-"]:root .ui-sidebar [data-ui~="node"],
+html[data-theme^="custom-"]:root .ui-sidebar [data-ui~="nodeActive"] {
+  height: 28px;
+  min-height: 28px;
+  margin: 1px 8px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 6px;
+  background: transparent;
+  border: none;
+  width: auto;
 }
-html[data-theme^="custom-"] .ui-sidebar [class*="_nodeActive_"] {
-  background: var(--bg-active) !important;
+html[data-theme^="custom-"]:root .ui-sidebar [data-ui~="nodeActive"] {
+  background: var(--bg-active);
 }
-html[data-theme^="custom-"] .ui-sidebar [class*="_nodeCount_"] {
-  background: transparent !important;
-  color: var(--text-tertiary) !important;
-  font-family: var(--font-sans) !important;
+html[data-theme^="custom-"]:root .ui-sidebar [data-ui~="nodeCount"] {
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: var(--font-sans);
 }
 
 /* ── 3. 库页 Header、搜索与筛选面板 ─────────────────────────────────── */
-html[data-theme^="glass-"] .ui-library h1[class*="_title_"] {
-  font-size: 24px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.024em !important;
+html[data-theme^="glass-"]:root .ui-library h1[data-ui~="title"] {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.024em;
 }
-html[data-theme] .ui-library p[class*="_subtitle_"] {
-  font-variant-numeric: tabular-nums !important;
+html[data-theme]:root .ui-library p[data-ui~="subtitle"] {
+  font-variant-numeric: tabular-nums;
 }
 
 /* 主 CTA 按钮（Apple Blue Bezel） */
-html[data-theme] .ui-library button.ant-btn-primary:not(.ant-btn-dangerous) {
-  height: 30px !important;
-  border-radius: 8px !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  box-shadow: 0 0.5px 1.5px rgba(0, 122, 255, 0.22), inset 0 0.5px 0 rgba(255, 255, 255, 0.24) !important;
-  transition: background-color 140ms ease, transform 120ms ease, box-shadow 140ms ease !important;
+html[data-theme]:root .ui-library button.ant-btn-primary:not(.ant-btn-dangerous) {
+  height: 30px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 0.5px 1.5px rgba(0, 122, 255, 0.22), inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
+  transition: background-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
 }
-html[data-theme] .ui-library button.ant-btn-primary:not(.ant-btn-dangerous):active {
+html[data-theme]:root .ui-library button.ant-btn-primary:not(.ant-btn-dangerous):active {
   transform: scale(0.98);
 }
 
 /* 搜索框：柔和单层聚焦环，面板打开时轻提示而非生硬蓝框 */
-html[data-theme^="glass-"] .ui-library .ui-search-field.ui-search-field--panel-open {
-  background: var(--ui-fill-1) !important;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.14) !important;
+html[data-theme^="glass-"]:root .ui-library .ui-search-field.ui-search-field--panel-open {
+  background: var(--ui-fill-1);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.14);
 }
-html[data-theme^="glass-"] .ui-library .ui-search-field.ui-search-field:focus-within {
-  background: var(--bg-elevated) !important;
-  box-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.2) !important;
+html[data-theme^="glass-"]:root .ui-library .ui-search-field.ui-search-field:focus-within {
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.2);
 }
 
 /* 高级筛选面板：浮层卡片而非描边大盒子 */
-.ui-library .filter-panel {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.16), 0 0.5px 2px rgba(0, 0, 0, 0.05) !important;
-  padding: 14px 16px !important;
+:root .ui-library .filter-panel {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.16), 0 0.5px 2px rgba(0, 0, 0, 0.05);
+  padding: 14px 16px;
 }
-.ui-library .filter-panel [class*="_section_"] { margin-bottom: 12px !important; }
-.ui-library .filter-panel [class*="_sectionLabel_"] {
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  color: var(--text-secondary) !important;
-  margin-bottom: 8px !important;
+:root .ui-library .filter-panel [data-ui~="section"] { margin-bottom: 12px; }
+:root .ui-library .filter-panel [data-ui~="sectionLabel"] {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
 }
-.ui-library .filter-panel [class*="_chip_"] {
-  border-radius: 999px !important;
-  height: 26px !important;
-  padding: 0 12px !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  background: var(--glass-fill-2, var(--bg-elevated)) !important;
-  border: none !important;
-  color: var(--text-secondary) !important;
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease !important;
+:root .ui-library .filter-panel [data-ui~="chip"] {
+  border-radius: 999px;
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--glass-fill-2, var(--bg-elevated));
+  border: none;
+  color: var(--text-secondary);
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
-.ui-library .filter-panel [class*="_chip_"]:hover {
-  background: var(--glass-fill-1, var(--bg-hover)) !important;
-  color: var(--text-primary) !important;
+:root .ui-library .filter-panel [data-ui~="chip"]:hover {
+  background: var(--glass-fill-1, var(--bg-hover));
+  color: var(--text-primary);
 }
-.ui-library .filter-panel [class*="_chipActive_"],
-.ui-library .filter-panel [class*="_chipActive_"]:hover {
-  background: var(--brand-primary) !important;
-  color: #fff !important;
+:root .ui-library .filter-panel [data-ui~="chipActive"],
+:root .ui-library .filter-panel [data-ui~="chipActive"]:hover {
+  background: var(--brand-primary);
+  color: #fff;
 }
 
 /* ── 4. 列表行：Apple Music / Finder 式平面列表 + 细线分隔 ───────────── */
 
 /* 4A. 波形视图行（WaveformSampleRow）——保持 height: calc(100% - 2px) 防虚拟列表重叠 */
-html[data-theme] .ui-library [data-motion-row] div[class*="_row_"] {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
-  border-radius: 8px !important;
-  margin: 1px 0 !important;
-  height: calc(100% - 2px) !important;
-  padding: 4px 10px !important;
-  box-shadow: none !important;
-  transition: background-color 120ms ease !important;
+html[data-theme]:root .ui-library [data-motion-row] div[data-ui~="row"] {
+  background: transparent;
+  border: none;
+  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
+  border-radius: 8px;
+  margin: 1px 0;
+  height: calc(100% - 2px);
+  padding: 4px 10px;
+  box-shadow: none;
+  transition: background-color 120ms ease;
 }
-html[data-theme] .ui-library [data-motion-row] div[class*="_row_"]:hover {
-  background: var(--glass-hover-bg, var(--bg-hover)) !important;
-  border-bottom-color: transparent !important;
+html[data-theme]:root .ui-library [data-motion-row] div[data-ui~="row"]:hover {
+  background: var(--glass-hover-bg, var(--bg-hover));
+  border-bottom-color: transparent;
 }
-html[data-theme] .ui-library [data-motion-row] div[class*="_rowSelected_"],
-html[data-theme] .ui-library [data-motion-row] div[class*="_rowPlaying_"] {
-  background: var(--brand-soft, color-mix(in srgb, var(--brand-primary) 11%, transparent)) !important;
-  border-bottom-color: transparent !important;
+html[data-theme]:root .ui-library [data-motion-row] div[data-ui~="rowSelected"],
+html[data-theme]:root .ui-library [data-motion-row] div[data-ui~="rowPlaying"] {
+  background: var(--brand-soft, color-mix(in srgb, var(--brand-primary) 11%, transparent));
+  border-bottom-color: transparent;
 }
 /* 悬停或选中时，相邻下一行分隔线也隐去，形成完整连续胶囊 */
-html[data-theme] .ui-library [data-motion-row]:hover + [data-motion-row] div[class*="_row_"] {
-  border-bottom-color: transparent !important;
+html[data-theme]:root .ui-library [data-motion-row]:hover + [data-motion-row] div[data-ui~="row"] {
+  border-bottom-color: transparent;
 }
 
 /* 波形列去掉灰色底盒 */
-html[data-theme] .ui-library div[class*="_waveformCol_"],
-html[data-theme] .ui-library div[class*="_waveWrap_"] {
-  background: transparent !important;
-  padding-left: 0 !important;
-  padding-right: 8px !important;
-  height: auto !important;
-  border: none !important;
-  box-shadow: none !important;
+html[data-theme]:root .ui-library div[data-ui~="waveformCol"],
+html[data-theme]:root .ui-library div[data-ui~="waveWrap"] {
+  background: transparent;
+  padding-left: 0;
+  padding-right: 8px;
+  height: auto;
+  border: none;
+  box-shadow: none;
 }
-html[data-theme] .ui-library div[class*="_waveformCol_"] canvas,
-html[data-theme] .ui-library div[class*="_waveWrap_"] canvas {
-  height: 30px !important;
+html[data-theme]:root .ui-library div[data-ui~="waveformCol"] canvas,
+html[data-theme]:root .ui-library div[data-ui~="waveWrap"] canvas {
+  height: 30px;
 }
-html[data-theme^="custom-"] .ui-library [class*="_waveWrap_"] {
-  background: transparent !important;
+html[data-theme^="custom-"]:root .ui-library [data-ui~="waveWrap"] {
+  background: transparent;
 }
 
 /* 行内播放按钮：平时单色简洁，悬停品牌蓝柔光，播放中实心品牌蓝 */
-html[data-theme] .ui-library div[class*="_waveformCol_"] canvas { cursor: crosshair; }
-html[data-theme] .ui-library [data-motion-row] button[class*="_playBtn_"] {
-  width: 28px !important;
-  height: 28px !important;
-  border: none !important;
-  border-radius: 50% !important;
-  background: transparent !important;
-  color: var(--text-secondary) !important;
-  box-shadow: none !important;
+html[data-theme]:root .ui-library div[data-ui~="waveformCol"] canvas { cursor: crosshair; }
+html[data-theme]:root .ui-library [data-motion-row] button[data-ui~="playBtn"] {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
 }
-html[data-theme] .ui-library [data-motion-row] button[class*="_playBtn_"]:hover {
-  background: var(--brand-soft, color-mix(in srgb, var(--brand-primary) 12%, transparent)) !important;
-  color: var(--brand-primary) !important;
-  transform: none !important;
+html[data-theme]:root .ui-library [data-motion-row] button[data-ui~="playBtn"]:hover {
+  background: var(--brand-soft, color-mix(in srgb, var(--brand-primary) 12%, transparent));
+  color: var(--brand-primary);
+  transform: none;
 }
-html[data-theme] .ui-library [data-motion-row] button[class*="_playBtnPlaying_"] {
-  background: var(--brand-primary) !important;
-  color: #fff !important;
+html[data-theme]:root .ui-library [data-motion-row] button[data-ui~="playBtnPlaying"] {
+  background: var(--brand-primary);
+  color: #fff;
 }
 
 /* 副信息：字族统一、格式标签清晰可读 */
-html[data-theme] .ui-library div[class*="_subInfo_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 11px !important;
-  gap: 7px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme]:root .ui-library div[data-ui~="subInfo"] {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  gap: 7px;
+  color: var(--text-tertiary);
 }
-html[data-theme] .ui-library div[class*="_subInfo_"] span:last-child {
+html[data-theme]:root .ui-library div[data-ui~="subInfo"] span:last-child {
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.03em;
-  color: var(--text-secondary) !important;
+  color: var(--text-secondary);
   background: var(--glass-fill-2, rgba(120, 120, 128, 0.1));
   padding: 0.5px 4px;
   border-radius: 4px;
 }
-html[data-theme] .ui-library div[class*="_name_"] {
-  font-weight: 500 !important;
-  letter-spacing: -0.008em !important;
+html[data-theme]:root .ui-library div[data-ui~="name"] {
+  font-weight: 500;
+  letter-spacing: -0.008em;
 }
-html[data-theme] .ui-library span[class*="_duration_"],
-html[data-theme] .ui-library div[class*="_duration_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 11.5px !important;
-  font-variant-numeric: tabular-nums !important;
-  color: var(--text-secondary) !important;
+html[data-theme]:root .ui-library span[data-ui~="duration"],
+html[data-theme]:root .ui-library div[data-ui~="duration"] {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 /* 收藏心形：未收藏默认隐藏，悬停行或已收藏才出现（大幅减少右侧视觉噪音） */
-html[data-theme] .ui-library button[class*="_favBtn_"] {
-  opacity: 0 !important;
-  transition: opacity 140ms ease, color 140ms ease, transform 120ms ease !important;
-  color: var(--text-tertiary) !important;
+html[data-theme]:root .ui-library button[data-ui~="favBtn"] {
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease, transform 120ms ease;
+  color: var(--text-tertiary);
 }
-html[data-theme] .ui-library div[class*="_row_"]:hover button[class*="_favBtn_"],
-html[data-theme] .ui-library [class*="_card_"]:hover button[class*="_favBtn_"],
-html[data-theme] .ui-library button[class*="_favBtnActive_"],
-html[data-theme] .ui-library button[class*="_favBtnVisible_"] {
-  opacity: 1 !important;
-}
-html[data-theme] .ui-library button[class*="_favBtnActive_"] {
-  color: #FF375F !important;
-}
-html[data-theme] .ui-library [class*="_actions_"] button[class*="_actionBtn_"] {
-  opacity: 0.65;
-}
-html[data-theme] .ui-library [class*="_card_"]:hover [class*="_actions_"] button[class*="_actionBtn_"] {
+html[data-theme]:root .ui-library div[data-ui~="row"]:hover button[data-ui~="favBtn"],
+html[data-theme]:root .ui-library [data-ui~="card"]:hover button[data-ui~="favBtn"],
+html[data-theme]:root .ui-library button[data-ui~="favBtnActive"],
+html[data-theme]:root .ui-library button[data-ui~="favBtnVisible"] {
   opacity: 1;
 }
-html[data-theme] .ui-library [class*="_fmtTag_"] {
-  font-size: 9.5px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.04em !important;
-  color: var(--text-secondary) !important;
-  background: var(--glass-fill-2, rgba(120,120,128,0.1)) !important;
+html[data-theme]:root .ui-library button[data-ui~="favBtnActive"] {
+  color: #FF375F;
+}
+html[data-theme]:root .ui-library [data-ui~="actions"] button[data-ui~="actionBtn"] {
+  opacity: 0.65;
+}
+html[data-theme]:root .ui-library [data-ui~="card"]:hover [data-ui~="actions"] button[data-ui~="actionBtn"] {
+  opacity: 1;
+}
+html[data-theme]:root .ui-library [data-ui~="fmtTag"] {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--glass-fill-2, rgba(120,120,128,0.1));
 }
 
 /* 列头与列对齐说明文字 */
-html[data-theme] .ui-library div[class*="_listHeader_"] {
-  border-bottom: 0.5px solid var(--glass-separator, var(--border-subtle)) !important;
-  margin-bottom: 2px !important;
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] {
+  border-bottom: 0.5px solid var(--glass-separator, var(--border-subtle));
+  margin-bottom: 2px;
 }
 
 /* 网格卡片（GridSampleCard）：干净卡片 + 柔和内舞台 */
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] {
-  border-radius: 12px !important;
-  transition: transform 220ms var(--ease-fluid), box-shadow 220ms var(--ease-fluid) !important;
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] {
+  border-radius: 12px;
+  transition: transform 220ms var(--ease-fluid), box-shadow 220ms var(--ease-fluid);
 }
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"]:hover {
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"]:hover {
   transform: translateY(-2px);
-  box-shadow: 0 0 0 0.5px var(--brand-border), 0 10px 24px -10px rgba(0, 0, 0, 0.16) !important;
+  box-shadow: 0 0 0 0.5px var(--brand-border), 0 10px 24px -10px rgba(0, 0, 0, 0.16);
 }
-html[data-theme] .ui-library div[style*="--card-accent"] div[class*="_waveBox_"] {
-  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06)) !important;
-  border-radius: 8px !important;
-  padding: 6px 8px !important;
-  border: 0.5px solid var(--glass-hairline-soft, transparent) !important;
+html[data-theme]:root .ui-library div[style*="--card-accent"] div[data-ui~="waveBox"] {
+  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06));
+  border-radius: 8px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--glass-hairline-soft, transparent);
 }
-html[data-theme] .ui-library div[style*="--card-accent"] div[class*="_waveBox_"] canvas {
-  height: 100% !important;
+html[data-theme]:root .ui-library div[style*="--card-accent"] div[data-ui~="waveBox"] canvas {
+  height: 100%;
 }
-html[data-theme] .ui-library div[style*="--card-accent"] span[class*="_bpmVal_"],
-html[data-theme] .ui-library div[style*="--card-accent"] span[class*="_durVal_"] {
-  font-family: var(--font-sans) !important;
-  font-variant-numeric: tabular-nums !important;
+html[data-theme]:root .ui-library div[style*="--card-accent"] span[data-ui~="bpmVal"],
+html[data-theme]:root .ui-library div[style*="--card-accent"] span[data-ui~="durVal"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 非 glass 自定义主题下列表行基础清理 */
-html[data-theme^="custom-"] .ui-library [data-motion-row] [class*="_card_"],
-html[data-theme^="custom-"] .ui-library [data-motion-row] [class*="_row_"] {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 0.5px solid var(--border-subtle) !important;
-  box-shadow: none !important;
+html[data-theme^="custom-"]:root .ui-library [data-motion-row] [data-ui~="card"],
+html[data-theme^="custom-"]:root .ui-library [data-motion-row] [data-ui~="row"] {
+  background: transparent;
+  border: none;
+  border-bottom: 0.5px solid var(--border-subtle);
+  box-shadow: none;
 }
-html[data-theme^="custom-"] .ui-library [data-motion-row] [class*="_card_"]:hover,
-html[data-theme^="custom-"] .ui-library [data-motion-row] [class*="_row_"]:hover {
-  background: var(--bg-hover) !important;
-  border-bottom-color: transparent !important;
+html[data-theme^="custom-"]:root .ui-library [data-motion-row] [data-ui~="card"]:hover,
+html[data-theme^="custom-"]:root .ui-library [data-motion-row] [data-ui~="row"]:hover {
+  background: var(--bg-hover);
+  border-bottom-color: transparent;
 }
 
 /* ── 5. 底部播放栏 PlayerBar ───────────────────────────────────────── */
-html[data-theme^="glass-"] .ui-playerbar [class*="_waveformArea_"] {
-  height: 56px !important;
-  justify-content: flex-start !important;
-  gap: 2px !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="waveformArea"] {
+  height: 56px;
+  justify-content: flex-start;
+  gap: 2px;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_sampleNameRow_"] {
-  height: 17px !important;
-  min-height: 17px !important;
-  max-height: 17px !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="sampleNameRow"] {
+  height: 17px;
+  min-height: 17px;
+  max-height: 17px;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_waveformContainer_"] {
-  height: 26px !important;
-  flex: 1 1 auto !important;
-  min-height: 24px !important;
-  position: relative !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="waveformContainer"] {
+  height: 26px;
+  flex: 1 1 auto;
+  min-height: 24px;
+  position: relative;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_waveformCanvas_"] {
-  height: 26px !important;
-  width: 100% !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="waveformCanvas"] {
+  height: 26px;
+  width: 100%;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_timeDisplay_"] {
-  height: 11px !important;
-  line-height: 11px !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="timeDisplay"] {
+  height: 11px;
+  line-height: 11px;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_timeLabel_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 10.5px !important;
-  font-weight: 500 !important;
-  line-height: 11px !important;
-  font-variant-numeric: tabular-nums !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="timeLabel"] {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_hoverTooltip_"] {
-  max-width: calc(100% - 48px) !important;
-  padding: 2px 7px !important;
-  font-size: 10.5px !important;
-  font-variant-numeric: tabular-nums !important;
-  z-index: 30 !important;
+html[data-theme^="glass-"]:root .ui-playerbar [data-ui~="hoverTooltip"] {
+  max-width: calc(100% - 48px);
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  z-index: 30;
 }
-html[data-theme] .ui-playerbar [data-player-song-name] {
-  font-weight: 600 !important;
-  font-size: 12.5px !important;
-  letter-spacing: -0.01em !important;
+html[data-theme]:root .ui-playerbar [data-player-song-name] {
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
 }
-html[data-theme] .ui-playerbar [class*="_eqBar_"] {
-  background: var(--brand-primary) !important;
+html[data-theme]:root .ui-playerbar [data-ui~="eqBar"] {
+  background: var(--brand-primary);
 }
 
 /* ── 6. 右侧详情检查器 Detail Inspector ────────────────────────────── */
-html[data-theme] .ui-detail-panel [class*="_heroChip_"] {
-  background: var(--glass-fill-2, var(--bg-elevated)) !important;
-  color: var(--text-primary) !important;
-  border: none !important;
-  border-radius: 999px !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  padding: 2px 9px !important;
-  display: inline-flex !important;
-  align-items: center !important;
+html[data-theme]:root .ui-detail-panel [data-ui~="heroChip"] {
+  background: var(--glass-fill-2, var(--bg-elevated));
+  color: var(--text-primary);
+  border: none;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 9px;
+  display: inline-flex;
+  align-items: center;
 }
-html[data-theme] .ui-detail-panel [class*="_statValue_"] {
-  font-family: var(--font-sans) !important;
-  font-weight: 600 !important;
-  font-variant-numeric: tabular-nums !important;
+html[data-theme]:root .ui-detail-panel [data-ui~="statValue"] {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-html[data-theme] .ui-detail-panel button[class*="_quickBtn_"] {
-  height: 30px !important;
-  border-radius: 7px !important;
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  padding: 0 4px !important;
-  gap: 4px !important;
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border, var(--border-subtle)) !important;
+html[data-theme]:root .ui-detail-panel button[data-ui~="quickBtn"] {
+  height: 30px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 0 4px;
+  gap: 4px;
+  background: var(--glass-card-bg, var(--bg-surface));
+  box-shadow: 0 0 0 0.5px var(--glass-card-border, var(--border-subtle));
   overflow: hidden;
   white-space: nowrap;
 }
-html[data-theme] .ui-detail-panel [class*="_waveCardHead_"] {
-  font-size: 11px !important;
-  font-weight: 500 !important;
+html[data-theme]:root .ui-detail-panel [data-ui~="waveCardHead"] {
+  font-size: 11px;
+  font-weight: 500;
 }
-html[data-theme] .ui-detail-panel button[class*="_closeBtn_"] {
-  box-shadow: none !important;
-  background: transparent !important;
+html[data-theme]:root .ui-detail-panel button[data-ui~="closeBtn"] {
+  box-shadow: none;
+  background: transparent;
 }
-html[data-theme] .ui-detail-panel button[class*="_closeBtn_"]:hover {
-  background: var(--glass-hover-bg, var(--bg-hover)) !important;
+html[data-theme]:root .ui-detail-panel button[data-ui~="closeBtn"]:hover {
+  background: var(--glass-hover-bg, var(--bg-hover));
 }
 
 /* ── 7. 设置弹窗 Settings Sheet（全 Tab） ───────────────────────────── */
-html[data-theme] .ui-settings-modal [class*="_railFoot_"] {
-  background: transparent !important;
-  border: none !important;
-  padding: 8px 10px !important;
-  font-size: 11px !important;
-  line-height: 1.45 !important;
+html[data-theme]:root .ui-settings-modal [data-ui~="railFoot"] {
+  background: transparent;
+  border: none;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.45;
 }
-html[data-theme] .ui-settings-modal [class*="_railLayoutBtn_"] {
-  margin-top: 8px !important;
-  height: 28px !important;
-  border-radius: 7px !important;
-  font-size: 11.5px !important;
-  box-shadow: var(--ui-bezel-shadow, 0 0.5px 1.5px rgba(0,0,0,0.08)) !important;
+html[data-theme]:root .ui-settings-modal [data-ui~="railLayoutBtn"] {
+  margin-top: 8px;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  box-shadow: var(--ui-bezel-shadow, 0 0.5px 1.5px rgba(0,0,0,0.08));
 }
-html[data-theme] .ui-sheet__pane {
-  background: var(--bg-base) !important;
+html[data-theme]:root .ui-sheet__pane {
+  background: var(--bg-base);
 }
-html[data-theme] .ui-settings-modal [class*="_rail_"] {
-  background: rgba(120, 120, 128, 0.05) !important;
+html[data-theme]:root .ui-settings-modal [data-ui~="rail"] {
+  background: rgba(120, 120, 128, 0.05);
 }
-html[data-theme] .ui-settings-modal .ui-sheet__header {
-  padding: 12px 20px !important;
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
+html[data-theme]:root .ui-settings-modal .ui-sheet__header {
+  padding: 12px 20px;
+  background: var(--glass-card-bg, var(--bg-surface));
 }
-html[data-theme] .ui-settings-modal [class*="_subtitle_"] {
-  font-size: 11.5px !important;
+html[data-theme]:root .ui-settings-modal [data-ui~="subtitle"] {
+  font-size: 11.5px;
 }
-html[data-theme] .ui-settings-modal .ui-sheet__pane > div[class*="_c3_"] > h2 {
-  font-size: 17px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.015em !important;
+html[data-theme]:root .ui-settings-modal .ui-sheet__pane > div[data-ui~="c3"] > h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 /* 7A. 通用 Tab：macOS System Settings 分组卡片 */
-.general-tab {
-  gap: 12px !important;
+:root .general-tab {
+  gap: 12px;
 }
-.general-tab > section {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  padding: 14px 16px !important;
-  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.03) !important;
+:root .general-tab > section {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.03);
 }
-.general-tab > .ant-divider,
-.general-tab hr { display: none !important; }
-.general-tab section > div:first-child {
+:root .general-tab > .ant-divider,
+:root .general-tab hr { display: none; }
+:root .general-tab section > div:first-child {
+  /* 例外：CollapsibleSection 以行内 marginBottom 表达开合状态，此处需保持历史 8px 间距 */
   margin-bottom: 8px !important;
 }
-.general-tab section > div:first-child span {
-  font-size: 13px !important;
-  font-weight: 600 !important;
+:root .general-tab section > div:first-child span {
+  font-size: 13px;
+  font-weight: 600;
 }
-.general-tab [class*="_c7_"] {
-  padding-left: 0 !important;
-  gap: 0 !important;
+:root .general-tab [data-ui~="c7"] {
+  padding-left: 0;
+  gap: 0;
 }
-.general-tab [class*="_c8_"] {
-  padding: 8px 0 !important;
-  min-height: 34px !important;
+:root .general-tab [data-ui~="c8"] {
+  padding: 8px 0;
+  min-height: 34px;
 }
-.general-tab [class*="_c8_"] + [class*="_c8_"] {
-  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
+:root .general-tab [data-ui~="c8"] + [data-ui~="c8"] {
+  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
 }
-.general-tab [class*="_c9_"] {
-  color: var(--text-primary) !important;
-  font-size: 13px !important;
-  font-weight: 400 !important;
+:root .general-tab [data-ui~="c9"] {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 400;
 }
-.general-tab [class*="_c10_"] {
-  width: auto !important;
-  gap: 0 !important;
+:root .general-tab [data-ui~="c10"] {
+  width: auto;
+  gap: 0;
 }
 
 /* 主题色卡：统一卡片底 + 居中标签，彻底修复浅色/深色标签位置不一 */
-.general-tab .ui-swatch.glass-theme-swatch {
-  background: var(--glass-grouped-bg, var(--bg-base)) !important;
-  border: 1.5px solid transparent !important;
-  border-radius: 12px !important;
-  padding: 7px !important;
-  box-shadow: inset 0 0 0 0.5px var(--glass-hairline-soft, var(--border-subtle)) !important;
-  gap: 8px !important;
+:root .general-tab .ui-swatch.glass-theme-swatch {
+  background: var(--glass-grouped-bg, var(--bg-base));
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  padding: 7px;
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline-soft, var(--border-subtle));
+  gap: 8px;
 }
-.general-tab .ui-swatch.glass-theme-swatch:hover {
-  box-shadow: inset 0 0 0 1px var(--brand-border, rgba(0,122,255,0.35)) !important;
+:root .general-tab .ui-swatch.glass-theme-swatch:hover {
+  box-shadow: inset 0 0 0 1px var(--brand-border, rgba(0,122,255,0.35));
 }
-.general-tab .ui-swatch.glass-theme-swatch.ui-swatch--active {
-  background: var(--brand-soft, rgba(0,122,255,0.1)) !important;
-  border-color: var(--brand-primary) !important;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.12) !important;
+:root .general-tab .ui-swatch.glass-theme-swatch.ui-swatch--active {
+  background: var(--brand-soft, rgba(0,122,255,0.1));
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.12);
 }
-.general-tab .ui-swatch.glass-theme-swatch > span:last-child {
-  display: block !important;
-  width: 100% !important;
-  text-align: center !important;
-  padding-left: 0 !important;
-  font-size: 12px !important;
-  color: var(--text-primary) !important;
-  font-weight: 500 !important;
+:root .general-tab .ui-swatch.glass-theme-swatch > span:last-child {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding-left: 0;
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 500;
 }
-.general-tab .ui-swatch.glass-theme-swatch.ui-swatch--active > span:last-child {
-  color: var(--brand-primary) !important;
-  font-weight: 600 !important;
+:root .general-tab .ui-swatch.glass-theme-swatch.ui-swatch--active > span:last-child {
+  color: var(--brand-primary);
+  font-weight: 600;
 }
-.general-tab [class*="_c21_"] {
-  gap: 12px !important;
+:root .general-tab [data-ui~="c21"] {
+  gap: 12px;
 }
 
 /* 7B. 快捷键 Tab：成组列表 + Apple Keycap 键帽 */
-.shortcuts-list {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  padding: 2px 14px !important;
-  gap: 0 !important;
+:root .shortcuts-list {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  padding: 2px 14px;
+  gap: 0;
   overflow: hidden;
 }
-.shortcut-row {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
-  border-radius: 0 !important;
-  padding: 10px 2px !important;
+:root .shortcut-row {
+  background: transparent;
+  border: none;
+  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
+  border-radius: 0;
+  padding: 10px 2px;
 }
-.shortcut-row:last-child { border-bottom: none !important; }
-.shortcut-row:hover { background: var(--glass-hover-bg, var(--bg-hover)) !important; }
-.shortcut-row--recording,
-.shortcut-row--recording:hover {
-  background: var(--brand-soft, rgba(0,122,255,0.1)) !important;
-  border-radius: 8px !important;
-  margin: 0 -8px !important;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+:root .shortcut-row:last-child { border-bottom: none; }
+:root .shortcut-row:hover { background: var(--glass-hover-bg, var(--bg-hover)); }
+:root .shortcut-row--recording,
+:root .shortcut-row--recording:hover {
+  background: var(--brand-soft, rgba(0,122,255,0.1));
+  border-radius: 8px;
+  margin: 0 -8px;
+  padding-left: 10px;
+  padding-right: 10px;
 }
-.shortcuts-list .shortcut-row > span:last-child {
-  font-family: var(--font-sans) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.01em !important;
-  padding: 2px 8px !important;
-  min-width: 28px !important;
-  text-align: center !important;
-  border-radius: 5px !important;
-  background: var(--glass-bezel-bg, var(--bg-elevated)) !important;
-  border: 0.5px solid rgba(120, 120, 128, 0.24) !important;
-  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.7) !important;
-  color: var(--text-primary) !important;
+:root .shortcuts-list .shortcut-row > span:last-child {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 2px 8px;
+  min-width: 28px;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--glass-bezel-bg, var(--bg-elevated));
+  border: 0.5px solid rgba(120, 120, 128, 0.24);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.7);
+  color: var(--text-primary);
 }
 
 /* 7C. 分类规则编辑器：成组列表 + 干净排版 */
-.rules-header-actions {
-  gap: 6px !important;
+:root .rules-header-actions {
+  gap: 6px;
   flex-wrap: wrap;
 }
-.rules-header-actions .ant-btn {
-  border-radius: 7px !important;
-  font-weight: 500 !important;
+:root .rules-header-actions .ant-btn {
+  border-radius: 7px;
+  font-weight: 500;
 }
-.rules-list {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  padding: 2px 12px !important;
-  gap: 0 !important;
+:root .rules-list {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  padding: 2px 12px;
+  gap: 0;
 }
-.rule-row {
-  background: transparent !important;
-  border: none !important;
-  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
-  border-radius: 0 !important;
-  padding: 8px 2px !important;
+:root .rule-row {
+  background: transparent;
+  border: none;
+  border-bottom: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
+  border-radius: 0;
+  padding: 8px 2px;
 }
-.rule-row:last-child { border-bottom: none !important; }
-.rule-row:hover { background: var(--glass-hover-bg, var(--bg-hover)) !important; }
-.rule-row--editing {
-  background: var(--brand-soft, rgba(0,122,255,0.08)) !important;
-  border-radius: 8px !important;
-  margin: 4px -8px !important;
-  padding: 10px !important;
-  box-shadow: inset 0 0 0 0.5px var(--brand-border, rgba(0,122,255,0.3)) !important;
+:root .rule-row:last-child { border-bottom: none; }
+:root .rule-row:hover { background: var(--glass-hover-bg, var(--bg-hover)); }
+:root .rule-row--editing {
+  background: var(--brand-soft, rgba(0,122,255,0.08));
+  border-radius: 8px;
+  margin: 4px -8px;
+  padding: 10px;
+  box-shadow: inset 0 0 0 0.5px var(--brand-border, rgba(0,122,255,0.3));
 }
-.rule-row > div > span:nth-of-type(2) {
-  background: var(--glass-fill-2, rgba(120,120,128,0.1)) !important;
-  border-radius: 5px !important;
+:root .rule-row > div > span:nth-of-type(2) {
+  background: var(--glass-fill-2, rgba(120,120,128,0.1));
+  border-radius: 5px;
 }
-.rule-row [class*="_c17_"] {
-  background: var(--glass-fill-2, rgba(120,120,128,0.1)) !important;
-  color: var(--text-secondary) !important;
-  font-weight: 500 !important;
-  border-radius: 5px !important;
+:root .rule-row [data-ui~="c17"] {
+  background: var(--glass-fill-2, rgba(120,120,128,0.1));
+  color: var(--text-secondary);
+  font-weight: 500;
+  border-radius: 5px;
 }
-.rule-row [class*="_c18_"] {
-  font-weight: 500 !important;
-  color: var(--text-primary) !important;
+:root .rule-row [data-ui~="c18"] {
+  font-weight: 500;
+  color: var(--text-primary);
 }
-.rule-row [class*="_c19_"] {
-  background: transparent !important;
-  padding: 0 4px !important;
-  color: var(--text-tertiary) !important;
-  font-size: 11px !important;
+:root .rule-row [data-ui~="c19"] {
+  background: transparent;
+  padding: 0 4px;
+  color: var(--text-tertiary);
+  font-size: 11px;
 }
-.rule-row [class*="_c20_"] {
-  color: var(--brand-primary) !important;
-  font-weight: 500 !important;
+:root .rule-row [data-ui~="c20"] {
+  color: var(--brand-primary);
+  font-weight: 500;
 }
-.rule-row [class*="_c21_"] {
-  font-family: var(--font-sans) !important;
-  width: 36px !important;
+:root .rule-row [data-ui~="c21"] {
+  font-family: var(--font-sans);
+  width: 36px;
   font-variant-numeric: tabular-nums;
 }
 
 /* 7D. 模组管理 Tab */
-.ui-sheet__pane [class*="_modManager_"] [class*="_dropzone_"],
-.ui-sheet__pane [class*="_modManager_"] [class*="_drop_"] {
-  border-radius: 12px !important;
+:root .ui-sheet__pane [data-ui~="modManager"] [data-ui~="dropzone"],
+:root .ui-sheet__pane [data-ui~="modManager"] [data-ui~="drop"] {
+  border-radius: 12px;
 }
-.ui-sheet__pane [class*="_modManager_"] [class*="_devHint_"] {
-  background: var(--glass-fill-3, rgba(120,120,128,0.06)) !important;
-  border-radius: 8px !important;
-  color: var(--text-tertiary) !important;
+:root .ui-sheet__pane [data-ui~="modManager"] [data-ui~="devHint"] {
+  background: var(--glass-fill-3, rgba(120,120,128,0.06));
+  border-radius: 8px;
+  color: var(--text-tertiary);
 }
 
 /* ── 8. 右键菜单 Context Menu ──────────────────────────────────────── */
-html[data-theme] .ui-menu {
-  min-width: 204px !important;
-  padding: 5px !important;
-  border-radius: 11px !important;
+html[data-theme]:root .ui-menu {
+  min-width: 204px;
+  padding: 5px;
+  border-radius: 11px;
 }
-html[data-theme] .ui-menu .ui-menu__item {
-  font-size: 12.5px !important;
-  font-weight: 400 !important;
-  padding: 0 10px !important;
-  gap: 8px !important;
+html[data-theme]:root .ui-menu .ui-menu__item {
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 0 10px;
+  gap: 8px;
 }
-html[data-theme] .ui-menu .ui-menu__item svg {
-  color: var(--text-tertiary) !important;
+html[data-theme]:root .ui-menu .ui-menu__item svg {
+  color: var(--text-tertiary);
 }
-html[data-theme] .ui-menu .ui-menu__item:hover svg,
-html[data-theme] .ui-menu .ui-menu__item--focused svg {
-  color: #fff !important;
+html[data-theme]:root .ui-menu .ui-menu__item:hover svg,
+html[data-theme]:root .ui-menu .ui-menu__item--focused svg {
+  color: #fff;
 }
-html[data-theme] .ui-menu .ui-menu__item--focused {
-  background: var(--brand-primary, #0A84FF) !important;
+html[data-theme]:root .ui-menu .ui-menu__item--focused {
+  background: var(--brand-primary, #0A84FF);
 }
 
 /* ── 9. AI 选样页（ui-ai-finder） ─────────────────────────────────── */
-.ui-ai-finder {
-  padding: 20px 22px !important;
+:root .ui-ai-finder {
+  padding: 20px 22px;
 }
-.ui-ai-finder [class*="_hero_"] {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.03) !important;
-  padding: 20px 22px !important;
+:root .ui-ai-finder [data-ui~="hero"] {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 14px;
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.03);
+  padding: 20px 22px;
 }
-.ui-ai-finder [class*="_heroTitle_"] {
-  font-size: 21px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.02em !important;
+:root .ui-ai-finder [data-ui~="heroTitle"] {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.ui-ai-finder [class*="_heroIcon_"] {
-  background: var(--brand-soft, rgba(10,132,255,0.1)) !important;
-  border-radius: 10px !important;
+:root .ui-ai-finder [data-ui~="heroIcon"] {
+  background: var(--brand-soft, rgba(10,132,255,0.1));
+  border-radius: 10px;
 }
-.ui-ai-finder [class*="_inputShell_"] {
-  background: var(--glass-fill-2, rgba(120,120,128,0.08)) !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 9px !important;
+:root .ui-ai-finder [data-ui~="inputShell"] {
+  background: var(--glass-fill-2, rgba(120,120,128,0.08));
+  border: none;
+  box-shadow: none;
+  border-radius: 9px;
 }
-.ui-ai-finder [class*="_inputShell_"]:focus-within {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  box-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.2) !important;
+:root .ui-ai-finder [data-ui~="inputShell"]:focus-within {
+  background: var(--glass-card-bg, var(--bg-surface));
+  box-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.2);
 }
-.ui-ai-finder button[class*="_analyzeBtn_"] {
-  border-radius: 9px !important;
-  height: 36px !important;
-  font-weight: 600 !important;
-  background: var(--brand-primary) !important;
-  box-shadow: 0 1px 3px rgba(0, 122, 255, 0.24), inset 0 0.5px 0 rgba(255,255,255,0.24) !important;
+:root .ui-ai-finder button[data-ui~="analyzeBtn"] {
+  border-radius: 9px;
+  height: 36px;
+  font-weight: 600;
+  background: var(--brand-primary);
+  box-shadow: 0 1px 3px rgba(0, 122, 255, 0.24), inset 0 0.5px 0 rgba(255,255,255,0.24);
 }
-.ui-ai-finder [class*="_quickChip_"] {
-  border-radius: 999px !important;
-  background: var(--glass-fill-2, rgba(120,120,128,0.08)) !important;
-  border: none !important;
-  color: var(--text-secondary) !important;
-  font-weight: 500 !important;
+:root .ui-ai-finder [data-ui~="quickChip"] {
+  border-radius: 999px;
+  background: var(--glass-fill-2, rgba(120,120,128,0.08));
+  border: none;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
-.ui-ai-finder [class*="_quickChip_"]:hover {
-  background: var(--brand-soft, rgba(10,132,255,0.12)) !important;
-  color: var(--brand-primary) !important;
+:root .ui-ai-finder [data-ui~="quickChip"]:hover {
+  background: var(--brand-soft, rgba(10,132,255,0.12));
+  color: var(--brand-primary);
 }
-.ui-ai-finder [class*="_guideGrid_"] [class*="_guideCard_"] {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.03) !important;
+:root .ui-ai-finder [data-ui~="guideGrid"] [data-ui~="guideCard"] {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.03);
 }
-.ui-ai-finder [class*="_guideTitle_"] {
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  color: var(--text-primary) !important;
+:root .ui-ai-finder [data-ui~="guideTitle"] {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 /* ── 10. 工具窗口：步进音序器（ui-sequencer） ───────────────────────── */
-.ui-sequencer [class*="_header_"] [class*="_title_"] {
-  font-size: 20px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.02em !important;
+:root .ui-sequencer [data-ui~="header"] [data-ui~="title"] {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.ui-sequencer [class*="_headerBtn_"] {
-  height: 28px !important;
-  border-radius: 7px !important;
-  background: var(--glass-bezel-bg, var(--bg-elevated)) !important;
-  border: none !important;
-  box-shadow: var(--glass-bezel-shadow, 0 0.5px 1.5px rgba(0,0,0,0.1)) !important;
-  color: var(--text-primary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+:root .ui-sequencer [data-ui~="headerBtn"] {
+  height: 28px;
+  border-radius: 7px;
+  background: var(--glass-bezel-bg, var(--bg-elevated));
+  border: none;
+  box-shadow: var(--glass-bezel-shadow, 0 0.5px 1.5px rgba(0,0,0,0.1));
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
 }
-.ui-sequencer [class*="_controls_"] {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 12px !important;
-  box-shadow: none !important;
+:root .ui-sequencer [data-ui~="controls"] {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 12px;
+  box-shadow: none;
 }
-.ui-sequencer button[class*="_playBtn_"] {
-  border-radius: 8px !important;
-  height: 32px !important;
-  font-weight: 600 !important;
-  background: var(--brand-primary) !important;
-  color: #fff !important;
+:root .ui-sequencer button[data-ui~="playBtn"] {
+  border-radius: 8px;
+  height: 32px;
+  font-weight: 600;
+  background: var(--brand-primary);
+  color: #fff;
 }
 
 /* 轨道头：名称+副标题双行选择按钮 + 步数下拉 + 移除按钮，单行清晰排布 */
-.ui-sequencer [class*="_trackInfo_"] {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  flex-wrap: nowrap !important;
-  gap: 6px !important;
-  padding: 6px 8px 6px 2px !important;
-  box-sizing: border-box !important;
+:root .ui-sequencer [data-ui~="trackInfo"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 8px 6px 2px;
+  box-sizing: border-box;
 }
-.ui-sequencer .track-sel-btn {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  width: auto !important;
-  height: 36px !important;
-  max-height: 36px !important;
-  box-sizing: border-box !important;
-  padding: 4px 9px !important;
-  margin: 0 !important;
-  border-radius: 8px !important;
-  border: none !important;
-  background: var(--glass-fill-2, rgba(118, 120, 128, 0.07)) !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  justify-content: center !important;
-  gap: 3px !important;
-  line-height: 1.2 !important;
-  overflow: hidden !important;
-  text-align: left !important;
-  transition: background-color 140ms ease, box-shadow 140ms ease !important;
+:root .ui-sequencer .track-sel-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: 36px;
+  max-height: 36px;
+  box-sizing: border-box;
+  padding: 4px 9px;
+  margin: 0;
+  border-radius: 8px;
+  border: none;
+  background: var(--glass-fill-2, rgba(118, 120, 128, 0.07));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-align: left;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
-.ui-sequencer .track-sel-btn:hover {
-  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12)) !important;
-  box-shadow: inset 0 0 0 0.5px var(--brand-border, rgba(0, 122, 255, 0.25)) !important;
+:root .ui-sequencer .track-sel-btn:hover {
+  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12));
+  box-shadow: inset 0 0 0 0.5px var(--brand-border, rgba(0, 122, 255, 0.25));
 }
-.ui-sequencer .track-sel-title {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  width: 100% !important;
-  height: 14px !important;
-  line-height: 14px !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-  color: var(--text-primary) !important;
+:root .ui-sequencer .track-sel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 14px;
+  line-height: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
-.ui-sequencer .track-sel-icon {
-  font-size: 12px !important;
-  line-height: 1 !important;
-  flex-shrink: 0 !important;
-  color: var(--track-color, var(--brand-primary)) !important;
+:root .ui-sequencer .track-sel-icon {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  color: var(--track-color, var(--brand-primary));
 }
-.ui-sequencer .track-sel-name {
+:root .ui-sequencer .track-sel-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  line-height: 14px !important;
+  line-height: 14px;
 }
-.ui-sequencer .track-sel-sub {
-  display: block !important;
-  width: 100% !important;
-  height: 11px !important;
-  line-height: 11px !important;
-  font-size: 10px !important;
-  font-weight: 400 !important;
-  color: var(--text-tertiary) !important;
-  opacity: 1 !important;
-  padding: 0 !important;
-  margin: 0 !important;
+:root .ui-sequencer .track-sel-sub {
+  display: block;
+  width: 100%;
+  height: 11px;
+  line-height: 11px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  opacity: 1;
+  padding: 0;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ui-sequencer .track-sel-sub--empty {
-  color: var(--text-secondary) !important;
+:root .ui-sequencer .track-sel-sub--empty {
+  color: var(--text-secondary);
 }
-.ui-sequencer .track-sel-btn:hover .track-sel-sub--empty {
-  color: var(--brand-primary) !important;
+:root .ui-sequencer .track-sel-btn:hover .track-sel-sub--empty {
+  color: var(--brand-primary);
 }
-.ui-sequencer [class*="_trackStepSelect_"] {
-  width: 54px !important;
-  flex: 0 0 54px !important;
+:root .ui-sequencer [data-ui~="trackStepSelect"] {
+  width: 54px;
+  flex: 0 0 54px;
 }
-.ui-sequencer button[class*="_removeTrackBtn_"] {
-  width: 24px !important;
-  height: 28px !important;
-  flex-shrink: 0 !important;
-  border-radius: 6px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  color: var(--text-tertiary) !important;
-  background: transparent !important;
-  border: none !important;
+:root .ui-sequencer button[data-ui~="removeTrackBtn"] {
+  width: 24px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: none;
 }
-.ui-sequencer button[class*="_removeTrackBtn_"]:hover {
-  background: rgba(255, 59, 48, 0.1) !important;
-  color: #FF3B30 !important;
+:root .ui-sequencer button[data-ui~="removeTrackBtn"]:hover {
+  background: rgba(255, 59, 48, 0.1);
+  color: #FF3B30;
 }
 
 /* 步进格子：更紧凑、拍组层次清晰、播放列高亮 */
-html[data-theme] .ui-sequencer button[class*="_stepButton_"] {
-  height: 30px !important;
-  border-radius: 6px !important;
-  transition: transform 100ms ease, filter 120ms ease, box-shadow 140ms ease !important;
+html[data-theme]:root .ui-sequencer button[data-ui~="stepButton"] {
+  height: 30px;
+  border-radius: 6px;
+  transition: transform 100ms ease, filter 120ms ease, box-shadow 140ms ease;
 }
-html[data-theme] .ui-sequencer button[class*="_stepButtonCurrent_"] {
-  box-shadow: inset 0 0 0 1.5px var(--brand-primary) !important;
+html[data-theme]:root .ui-sequencer button[data-ui~="stepButtonCurrent"] {
+  box-shadow: inset 0 0 0 1.5px var(--brand-primary);
 }
 
 /* ── 11. 工具窗口：打击垫（ui-pad-page） ──────────────────────────── */
-.ui-pad-page [class*="_header_"] h1 {
-  font-size: 20px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.02em !important;
+:root .ui-pad-page [data-ui~="header"] h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
-.ui-pad-page [class*="_padContainer_"] {
-  background: var(--glass-card-bg, var(--bg-surface)) !important;
-  border: 0.5px solid var(--glass-card-border, var(--border-subtle)) !important;
-  border-radius: 14px !important;
-  padding: 10px !important;
-  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.04) !important;
-  transition: transform 180ms var(--ease-fluid, cubic-bezier(0.22,1,0.36,1)), box-shadow 180ms ease !important;
+:root .ui-pad-page [data-ui~="padContainer"] {
+  background: var(--glass-card-bg, var(--bg-surface));
+  border: 0.5px solid var(--glass-card-border, var(--border-subtle));
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.04);
+  transition: transform 180ms var(--ease-fluid, cubic-bezier(0.22,1,0.36,1)), box-shadow 180ms ease;
 }
-.ui-pad-page [class*="_padContainer_"]:hover {
-  box-shadow: 0 0.5px 2px rgba(0,0,0,0.05), 0 8px 20px -10px rgba(0,0,0,0.12) !important;
+:root .ui-pad-page [data-ui~="padContainer"]:hover {
+  box-shadow: 0 0.5px 2px rgba(0,0,0,0.05), 0 8px 20px -10px rgba(0,0,0,0.12);
 }
-.ui-pad-page div[class*="_padButton_"] {
-  border-radius: 11px !important;
-  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 12%, var(--glass-card-bg, #fff)) !important;
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--pad-color, var(--brand-primary)) 22%, transparent) !important;
-  transition: transform 110ms ease, background-color 140ms ease, box-shadow 140ms ease !important;
+:root .ui-pad-page div[data-ui~="padButton"] {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 12%, var(--glass-card-bg, #fff));
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--pad-color, var(--brand-primary)) 22%, transparent);
+  transition: transform 110ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
-.ui-pad-page div[class*="_padButton_"]:hover {
-  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 18%, var(--glass-card-bg, #fff)) !important;
+:root .ui-pad-page div[data-ui~="padButton"]:hover {
+  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 18%, var(--glass-card-bg, #fff));
 }
-.ui-pad-page div[class*="_padButtonActive_"],
-.ui-pad-page div[class*="_padButton_"]:active {
-  transform: scale(0.965) !important;
-  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 34%, var(--glass-card-bg, #fff)) !important;
+:root .ui-pad-page div[data-ui~="padButtonActive"],
+:root .ui-pad-page div[data-ui~="padButton"]:active {
+  transform: scale(0.965);
+  background: color-mix(in srgb, var(--pad-color, var(--brand-primary)) 34%, var(--glass-card-bg, #fff));
 }
-.ui-pad-page [class*="_padKeyCap_"] {
-  min-width: 22px !important;
-  height: 20px !important;
-  padding: 0 6px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  border-radius: 5px !important;
-  background: rgba(255, 255, 255, 0.82) !important;
-  color: #1d1d1f !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 -0.5px 0 rgba(0, 0, 0, 0.08) !important;
+:root .ui-pad-page [data-ui~="padKeyCap"] {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.82);
+  color: #1d1d1f;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 -0.5px 0 rgba(0, 0, 0, 0.08);
 }
-html[data-theme="glass-dark"] .ui-pad-page [class*="_padKeyCap_"] {
-  background: rgba(44, 44, 48, 0.88) !important;
-  color: #f2f2f7 !important;
+html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="padKeyCap"] {
+  background: rgba(44, 44, 48, 0.88);
+  color: #f2f2f7;
 }
-.ui-pad-page [class*="_padModeChip_"] {
-  background: rgba(255, 255, 255, 0.5) !important;
-  border: none !important;
-  border-radius: 5px !important;
-  font-size: 9px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.04em !important;
-  color: var(--text-secondary) !important;
+:root .ui-pad-page [data-ui~="padModeChip"] {
+  background: rgba(255, 255, 255, 0.5);
+  border: none;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
 }
-html[data-theme="glass-dark"] .ui-pad-page [class*="_padModeChip_"] {
-  background: rgba(0, 0, 0, 0.22) !important;
+html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="padModeChip"] {
+  background: rgba(0, 0, 0, 0.22);
 }
-.ui-pad-page [class*="_padGlyph_"] {
-  font-size: 22px !important;
+:root .ui-pad-page [data-ui~="padGlyph"] {
+  font-size: 22px;
   opacity: 0.78;
-  margin-bottom: 2px !important;
+  margin-bottom: 2px;
 }
-.ui-pad-page [class*="_padName_"] {
-  font-size: 14px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  color: var(--text-primary) !important;
+:root .ui-pad-page [data-ui~="padName"] {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
 }
 /* 鼓垫内部推子：精致小圆钮 + 等宽数值列 */
-.ui-pad-page div[class*="_controlRow_"] input[type="range"] {
-  height: 3px !important;
+:root .ui-pad-page div[data-ui~="controlRow"] input[type="range"] {
+  height: 3px;
 }
-.ui-pad-page div[class*="_controlRow_"] input[type="range"]::-webkit-slider-thumb {
-  width: 11px !important;
-  height: 11px !important;
+:root .ui-pad-page div[data-ui~="controlRow"] input[type="range"]::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
 }
-.ui-pad-page [class*="_controlValue_"] {
-  min-width: 30px !important;
-  width: 30px !important;
-  text-align: right !important;
-  font-variant-numeric: tabular-nums !important;
+:root .ui-pad-page [data-ui~="controlValue"] {
+  min-width: 30px;
+  width: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
-.ui-pad-page div[class*="_padActions_"] {
-  display: flex !important;
-  gap: 6px !important;
+:root .ui-pad-page div[data-ui~="padActions"] {
+  display: flex;
+  gap: 6px;
 }
-.ui-pad-page div[class*="_padActions_"] button[class*="_actionBtn_"] {
-  height: 26px !important;
-  border-radius: 6px !important;
-  font-size: 11px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 !important;
+:root .ui-pad-page div[data-ui~="padActions"] button[data-ui~="actionBtn"] {
+  height: 26px;
+  border-radius: 6px;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
-.ui-pad-page div[class*="_padActions_"] button[class*="_actionBtn_"]:first-child {
-  flex: 1 1 auto !important;
-  gap: 4px !important;
+:root .ui-pad-page div[data-ui~="padActions"] button[data-ui~="actionBtn"]:first-child {
+  flex: 1 1 auto;
+  gap: 4px;
 }
-.ui-pad-page div[class*="_padActions_"] button[class*="_actionBtn_"]:not(:first-child) {
-  flex: 0 0 30px !important;
-  width: 30px !important;
+:root .ui-pad-page div[data-ui~="padActions"] button[data-ui~="actionBtn"]:not(:first-child) {
+  flex: 0 0 30px;
+  width: 30px;
 }
 
 /* 打击垫页折叠音序器开关 */
-.ui-pad-page [class*="_sectionToggle_"] {
-  border-radius: 9px !important;
-  font-weight: 500 !important;
+:root .ui-pad-page [data-ui~="sectionToggle"] {
+  border-radius: 9px;
+  font-weight: 500;
 }
-.ui-pad-page [class*="_keyboardHint_"] {
-  background: transparent !important;
-  border: none !important;
-  color: var(--text-tertiary) !important;
-  font-size: 11.5px !important;
+:root .ui-pad-page [data-ui~="keyboardHint"] {
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
 }
 
 /* ── 12. 底部混音台停靠条（Pad / Sequencer 共用） ──────────────────── */
-button[data-mixer-toggle] {
-  background: var(--glass-thick, var(--bg-surface)) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  border-top: 0.5px solid var(--glass-separator, var(--border-subtle)) !important;
-  border-left: none !important;
-  border-right: none !important;
-  border-bottom: none !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
-  min-height: 38px !important;
+:root button[data-mixer-toggle] {
+  background: var(--glass-thick, var(--bg-surface));
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-top: 0.5px solid var(--glass-separator, var(--border-subtle));
+  border-left: none;
+  border-right: none;
+  border-bottom: none;
+  box-shadow: none;
+  border-radius: 0;
+  min-height: 38px;
 }
-button[data-mixer-toggle] [class*="_barTitle_"] {
-  font-weight: 600 !important;
-  color: var(--text-primary) !important;
+:root button[data-mixer-toggle] [data-ui~="barTitle"] {
+  font-weight: 600;
+  color: var(--text-primary);
 }
-button[data-mixer-toggle] [class*="_barSummary_"],
-button[data-mixer-toggle] [class*="_barCount_"],
-button[data-mixer-toggle] [class*="_barMaster_"] {
-  font-size: 11.5px !important;
-  color: var(--text-tertiary) !important;
-  font-variant-numeric: tabular-nums !important;
+:root button[data-mixer-toggle] [data-ui~="barSummary"],
+:root button[data-mixer-toggle] [data-ui~="barCount"],
+:root button[data-mixer-toggle] [data-ui~="barMaster"] {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── 13. 弹窗通用收敛（Docs / Help / Layout Customizer / 确认框） ─────── */
-html[data-theme^="glass-"] .ant-modal .ant-modal-content {
-  border-radius: 14px !important;
-  box-shadow: var(--glass-shadow-modal) !important;
+html[data-theme^="glass-"]:root .ant-modal .ant-modal-content {
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow-modal);
 }
-html[data-theme^="glass-"] .ant-dropdown .ant-dropdown-menu,
-html[data-theme^="glass-"] .ant-select-dropdown .ant-select-item {
-  font-size: 12.5px !important;
+html[data-theme^="glass-"]:root .ant-dropdown .ant-dropdown-menu,
+html[data-theme^="glass-"]:root .ant-select-dropdown .ant-select-item {
+  font-size: 12.5px;
 }
 
 /* ── Round-2 Precision Fixes ───────────────────────────────────────── */
 
 /* 顶栏品牌徽标：无底色透明青绿气泡图形（覆盖 01-topbar.css 的蓝底方块） */
-html[data-theme^="glass-"] .ui-topbar [data-brand-mark] {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: visible !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-brand-mark] {
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
-html[data-theme^="glass-"] .ui-topbar [data-brand-mark] img {
-  width: 26px !important;
-  height: 26px !important;
-  border-radius: 0 !important;
-  filter: drop-shadow(0 2px 5px rgba(6, 182, 212, 0.24)) !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-brand-mark] img {
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+  filter: drop-shadow(0 2px 5px rgba(6, 182, 212, 0.24));
 }
-html[data-theme] .ui-topbar [data-brand-mark] {
-  background: transparent !important;
-  box-shadow: none !important;
+html[data-theme]:root .ui-topbar [data-brand-mark] {
+  background: transparent;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_brand_"] {
-  gap: 4px !important;
-  margin-left: 4px !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="brand"] {
+  gap: 4px;
+  margin-left: 4px;
 }
-html[data-theme^="glass-"] .ui-topbar span[class*="_brandAccent_"] {
-  color: var(--brand-primary) !important;
-  font-weight: 700 !important;
-  font-size: 13px !important;
-  letter-spacing: -0.01em !important;
+html[data-theme^="glass-"]:root .ui-topbar span[data-ui~="brandAccent"] {
+  color: var(--brand-primary);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: -0.01em;
 }
-html[data-theme^="glass-"] .ui-topbar span[class*="_brandSub_"] {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
-  font-size: 13px !important;
-  margin-left: 0 !important;
-  letter-spacing: -0.01em !important;
+html[data-theme^="glass-"]:root .ui-topbar span[data-ui~="brandSub"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 13px;
+  margin-left: 0;
+  letter-spacing: -0.01em;
 }
 
 /* 所有 antd 弹窗：聚焦外框 div[role=dialog] 时不画整窗蓝色光圈，焦点环留给内部交互控件 */
-html[data-theme^="glass-"] .ant-modal [role="dialog"]:focus,
-html[data-theme^="glass-"] .ant-modal [role="dialog"]:focus-visible,
-html[data-theme^="glass-"] .ant-modal-content:focus,
-html[data-theme^="glass-"] .ant-modal-content:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ant-modal [role="dialog"]:focus,
+html[data-theme^="glass-"]:root .ant-modal [role="dialog"]:focus-visible,
+html[data-theme^="glass-"]:root .ant-modal-content:focus,
+html[data-theme^="glass-"]:root .ant-modal-content:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content,
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content:focus,
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content:focus-visible {
-  box-shadow: var(--glass-shadow-modal) !important;
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content,
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content:focus,
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content:focus-visible {
+  box-shadow: var(--glass-shadow-modal);
 }
 
 /* 设置弹窗去掉聚焦时整窗蓝色光圈，保留柔和的中性材质阴影 */
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content,
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content:focus,
-html[data-theme^="glass-"] .ui-settings-modal .ant-modal-content:focus-visible,
-html[data-theme^="glass-"] .ant-modal .ant-modal-content:focus-visible {
-  outline: none !important;
-  border: 0.5px solid rgba(120, 120, 128, 0.18) !important;
-  box-shadow: var(--glass-shadow-modal) !important;
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content,
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content:focus,
+html[data-theme^="glass-"]:root .ui-settings-modal .ant-modal-content:focus-visible,
+html[data-theme^="glass-"]:root .ant-modal .ant-modal-content:focus-visible {
+  outline: none;
+  border: 0.5px solid rgba(120, 120, 128, 0.18);
+  box-shadow: var(--glass-shadow-modal);
 }
 
 /* 规则行：名称列适度收窄，给匹配表达式更多可读空间 */
-.rule-row [class*="_c18_"] {
-  flex: 0 1 164px !important;
-  min-width: 84px !important;
+:root .rule-row [data-ui~="c18"] {
+  flex: 0 1 164px;
+  min-width: 84px;
 }
 
 /* 通用 Tab 工作模式卡片内部间距 */
-.general-tab [class*="_p14_"] {
-  border-radius: 9px !important;
-  min-height: 44px !important;
-  padding: 8px 12px !important;
+:root .general-tab [data-ui~="p14"] {
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 8px 12px;
 }
-.general-tab [class*="_p16_"] {
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  line-height: 1.25 !important;
+:root .general-tab [data-ui~="p16"] {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 /* 自定义主题下隐藏旧版左侧竖条激活指示器，保持干净圆角选中胶囊 */
-html[data-theme^="custom-"] .ui-sidebar [class*="_activeIndicator_"] { display: none !important; }
+html[data-theme^="custom-"]:root .ui-sidebar [data-ui~="activeIndicator"] { display: none; }
 
 /* 音序器：表头与轨道头首列严格同宽（232px），48px 轨道槽内 36px 选择器零溢出 */
-html[data-theme] .ui-sequencer [class*="_trackLabelCell_"],
-html[data-theme] .ui-sequencer [class*="_trackInfo_"] {
-  width: 232px !important;
-  box-sizing: border-box !important;
-  flex: 0 0 232px !important;
+html[data-theme]:root .ui-sequencer [data-ui~="trackLabelCell"],
+html[data-theme]:root .ui-sequencer [data-ui~="trackInfo"] {
+  width: 232px;
+  box-sizing: border-box;
+  flex: 0 0 232px;
 }
-html[data-theme] .ui-sequencer [class*="_trackInfo_"] {
-  height: 48px !important;
-  max-height: 48px !important;
-  min-height: 0 !important;
-  padding: 6px 8px 6px 2px !important;
-  gap: 6px !important;
-  overflow: visible !important;
+html[data-theme]:root .ui-sequencer [data-ui~="trackInfo"] {
+  height: 48px;
+  max-height: 48px;
+  min-height: 0;
+  padding: 6px 8px 6px 2px;
+  gap: 6px;
+  overflow: visible;
 }
-html[data-theme] .ui-sequencer [class*="_trackRow_"] {
-  height: 48px !important;
-  min-height: 48px !important;
-  align-items: center !important;
-  box-sizing: border-box !important;
+html[data-theme]:root .ui-sequencer [data-ui~="trackRow"] {
+  height: 48px;
+  min-height: 48px;
+  align-items: center;
+  box-sizing: border-box;
 }
-.ui-sequencer [class*="_trackStepsGrid_"] {
-  align-items: center !important;
+:root .ui-sequencer [data-ui~="trackStepsGrid"] {
+  align-items: center;
 }
-html[data-theme] .ui-sequencer button[class*="_stepButton_"] {
-  height: 32px !important;
+html[data-theme]:root .ui-sequencer button[data-ui~="stepButton"] {
+  height: 32px;
 }
-.ui-sequencer [class*="_loopWaveformContainer_"] {
-  height: 34px !important;
+:root .ui-sequencer [data-ui~="loopWaveformContainer"] {
+  height: 34px;
 }
-.ui-sequencer [class*="_trackStepSelect_"] .ant-select-selector {
-  padding: 0 16px 0 8px !important;
+:root .ui-sequencer [data-ui~="trackStepSelect"] .ant-select-selector {
+  padding: 0 16px 0 8px;
 }
-.ui-sequencer [class*="_trackStepSelect_"] .ant-select-selection-item {
-  padding-right: 0 !important;
+:root .ui-sequencer [data-ui~="trackStepSelect"] .ant-select-selector .ant-select-selection-item {
+  padding-right: 0;
 }
-.ui-sequencer [class*="_trackStepSelect_"] .ant-select-arrow {
-  right: 5px !important;
-  font-size: 8px !important;
-  width: 10px !important;
-  margin: 0 !important;
+:root .ui-sequencer [data-ui~="trackStepSelect"] .ant-select-arrow {
+  right: 5px;
+  font-size: 8px;
+  width: 10px;
+  margin: 0;
 }
-html[data-theme="glass-dark"] .ui-sequencer button[class*="_stepButtonBeat_"] {
-  background: rgba(120, 120, 128, 0.28) !important;
+html[data-theme="glass-dark"]:root .ui-sequencer button[data-ui~="stepButtonBeat"] {
+  background: rgba(120, 120, 128, 0.28);
 }
-html[data-theme="glass-dark"] .ui-sequencer button[class*="_stepButton_"] {
-  background: rgba(120, 120, 128, 0.16) !important;
+html[data-theme="glass-dark"]:root .ui-sequencer button[data-ui~="stepButton"] {
+  background: rgba(120, 120, 128, 0.16);
 }
-html[data-theme="glass-dark"] .ui-sequencer button[class*="_stepButtonActive_"] {
-  background: var(--track-color, var(--brand-primary)) !important;
-}
-
-/* ── Careful Cross-Page Layout & Typography Pass ─────────────────────── */
-
-/* 1) 根除所有 antd 弹窗聚焦包装层（div[tabindex=-1] / .ant-modal 自身）时的整窗蓝光圈 */
-html[data-theme] .ant-modal:focus,
-html[data-theme] .ant-modal:focus-visible,
-html[data-theme] .ant-modal > div:focus,
-html[data-theme] .ant-modal > div:focus-visible,
-html[data-theme] .ant-modal div[tabindex="-1"]:focus,
-html[data-theme] .ant-modal div[tabindex="-1"]:focus-visible,
-html[data-theme] .ant-modal-content:focus,
-html[data-theme] .ant-modal-content:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-}
-html[data-theme^="glass-"] .ant-modal .ant-modal-content {
-  box-shadow: var(--glass-shadow-modal) !important;
-}
-
-/* 2) 列表视图：去掉波形与 BPM 之间无表头的冗余小图标列（其余列顺序与宽度不变自动对齐） */
-html[data-theme] .ui-library div[class*="_listHeader_"] div[class*="_colCat_"],
-html[data-theme] .ui-library [role="list"] div[class*="_catCell_"] {
-  display: none !important;
-}
-/* 波形列表头文字清晰、左对齐与波形起点对齐 */
-html[data-theme] .ui-library div[class*="_listHeader_"] div[class*="_colWave_"] {
-  color: var(--text-tertiary) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  text-align: left !important;
-  padding-left: 0 !important;
-}
-/* 副信息标签：去彩虹色微文字，统一为平静的中性次级灰，与 WAV/格式胶囊拉开间距 */
-html[data-theme] .ui-library [class*="_catLabel_"] {
-  color: var(--text-tertiary) !important;
-  font-weight: 400 !important;
-  font-size: 11px !important;
-}
-html[data-theme] .ui-library [class*="_subRow_"] {
-  gap: 8px !important;
-}
-html[data-theme] .ui-library [class*="_fmtTag_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 9px !important;
-  font-weight: 600 !important;
-  line-height: 13px !important;
-  padding: 0 5px !important;
-  border-radius: 4px !important;
-  letter-spacing: 0.04em !important;
-}
-/* 时长列数字统一 Apple Music m:ss 右对齐等宽数字 */
-html[data-theme] .ui-library [class*="_durCell_"],
-html[data-theme] .ui-library div[class*="_duration_"] {
-  font-family: var(--font-sans) !important;
-  font-variant-numeric: tabular-nums !important;
-  font-size: 12px !important;
-  color: var(--text-secondary) !important;
-}
-
-/* 3) 模组管理 Dropzone：或者 独立成行居中，不再贴按钮；按钮干净 Bezels */
-html[data-theme] .ui-sheet__pane [class*="_dropZone_"] > span {
-  display: block !important;
-  margin: 8px 0 10px !important;
-  font-size: 11.5px !important;
-  color: var(--text-tertiary) !important;
-}
-html[data-theme] .ui-sheet__pane [class*="_dropZone_"] p {
-  margin: 8px 0 0 !important;
-  font-size: 12.5px !important;
-  color: var(--text-secondary) !important;
-}
-html[data-theme] .ui-sheet__pane [class*="_browseBtn_"] {
-  height: 30px !important;
-  padding: 0 16px !important;
-  border-radius: 8px !important;
-  border: none !important;
-  background: var(--glass-bezel-bg, var(--bg-elevated)) !important;
-  box-shadow: var(--glass-bezel-shadow, 0 0.5px 2px rgba(0,0,0,0.12)) !important;
-  color: var(--text-primary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-}
-html[data-theme] .ui-sheet__pane [class*="_dropIcon_"] {
-  font-size: 20px !important;
-  color: var(--brand-primary) !important;
-  opacity: 0.85;
-}
-
-/* 4) 帮助弹窗：键帽宽度充足、箭头不挤；键帽间距舒适 */
-html[data-theme] kbd {
-  min-width: 28px !important;
-  height: 23px !important;
-  padding: 0 8px !important;
-  font-family: var(--font-sans) !important;
-  font-size: 11.5px !important;
-  font-weight: 500 !important;
-  line-height: 1 !important;
-  color: var(--text-primary) !important;
-}
-html[data-theme] .ant-modal [class*="_c14_"] {
-  gap: 6px !important;
-}
-html[data-theme] .ant-modal [class*="_c12_"] {
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  text-transform: none !important;
-}
-
-/* 5) 打击垫“精调”展开：非展开卡片保持自然高度，不再出现卡片底部大块空白 */
-html[data-theme] .ui-pad-page [class*="_padGrid_"] {
-  align-items: start !important;
-}
-html[data-theme] .ui-pad-page [class*="_padContainer_"] {
-  height: auto !important;
-}
-
-/* 6) 混音台混响卡片：文字不顶右边，旋钮与说明排版清爽 */
-html[data-theme] .ui-pad-page [class*="_reverbBody_"],
-html[data-theme] .ui-sequencer [class*="_reverbBody_"] {
-  padding-left: 0 !important;
-  gap: 8px !important;
-}
-html[data-theme] [class*="_reverbInfo_"] {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  gap: 2px !important;
-}
-html[data-theme] [class*="_reverbInfoSub_"] {
-  white-space: normal !important;
-  line-height: 1.35 !important;
-  font-size: 9.5px !important;
-  color: var(--text-tertiary) !important;
-}
-html[data-theme] [class*="_reverbInfoTitle_"] {
-  font-size: 10.5px !important;
-  color: var(--text-primary) !important;
-}
-
-/* 7) 打击垫内置步进音序器：未激活格子清晰可辨（不再白块融进白底） */
-html[data-theme] .ui-pad-page [class*="_sequencer_"] button[class*="_step_"]:not([class*="_active_"]) {
-  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12)) !important;
-  border: 0.5px solid rgba(120, 120, 128, 0.16) !important;
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35) !important;
-}
-html[data-theme="glass-dark"] .ui-pad-page [class*="_sequencer_"] button[class*="_step_"]:not([class*="_active_"]) {
-  background: rgba(120, 120, 128, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-/* 8) 音序器顶部控制栏：分组间距清晰、数值固定宽不挤下一个图标 */
-html[data-theme] .ui-sequencer [class*="_controls_"] {
-  gap: 20px !important;
-}
-html[data-theme] .ui-sequencer [class*="_controlGroup_"] {
-  gap: 8px !important;
-}
-html[data-theme] .ui-sequencer [class*="_controlGroup_"] > span:last-child {
-  display: inline-block !important;
-  min-width: 32px !important;
-  text-align: right !important;
-  font-variant-numeric: tabular-nums !important;
-}
-/* 添加轨道展开表单：宽度贴合内容而非整行空框 */
-html[data-theme] .ui-sequencer [class*="_addTrackForm_"] {
-  width: fit-content !important;
-  max-width: 100% !important;
-  padding: 8px 10px !important;
-  border-radius: 10px !important;
-  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06)) !important;
-  border: 0.5px solid var(--glass-hairline-soft, transparent) !important;
-}
-
-/* 9) 自定义主题内嵌编辑器：精致子卡片外观，预览行垂直居中 */
-html[data-theme] .general-tab [class*="_c1_"]:has(> div input) {
-  background: var(--glass-grouped-bg, rgba(120, 120, 128, 0.05)) !important;
-  border: 0.5px solid var(--glass-card-border, rgba(0,0,0,0.08)) !important;
-  border-radius: 12px !important;
-  padding: 14px !important;
-}
-html[data-theme] .general-tab [class*="_p1_"] {
-  align-items: center !important;
-  border-radius: 9px !important;
-  padding: 12px !important;
-}
-html[data-theme] .general-tab [class*="_c3_"] {
-  gap: 8px !important;
-  flex-shrink: 0 !important;
-}
-
-/* 10) AI 设置服务商预设：统一 Apple 胶囊筛选钮 */
-html[data-theme] .ai-preset-chip {
-  height: 28px !important;
-  border-radius: 999px !important;
-  padding: 0 12px !important;
-  border: none !important;
-  font-size: 12px !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
-}
-
-/* 11) 智能文件夹表单标签可读性 + InputNumber 等宽填满 */
-html[data-theme] .form-field-label {
-  display: block !important;
-  color: var(--text-secondary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  margin-bottom: 6px !important;
-}
-html[data-theme] .ant-modal .ant-input-number {
-  width: 100% !important;
-}
-
-/* 12) 单行标签行高略大于字号，给字符留舒适呼吸感 */
-html[data-theme] [class*="_readout_"] {
-  line-height: 14px !important;
-}
-html[data-theme] .ui-menu .ui-menu__shortcut {
-  line-height: 16px !important;
+html[data-theme="glass-dark"]:root .ui-sequencer button[data-ui~="stepButtonActive"] {
+  background: var(--track-color, var(--brand-primary));
 }
 
 /* ── Careful Cross-Page Layout & Typography Pass ─────────────────────── */
 
 /* 1) 根除所有 antd 弹窗聚焦包装层（div[tabindex=-1] / .ant-modal 自身）时的整窗蓝光圈 */
-html[data-theme] .ant-modal:focus,
-html[data-theme] .ant-modal:focus-visible,
-html[data-theme] .ant-modal > div:focus,
-html[data-theme] .ant-modal > div:focus-visible,
-html[data-theme] .ant-modal div[tabindex="-1"]:focus,
-html[data-theme] .ant-modal div[tabindex="-1"]:focus-visible,
-html[data-theme] .ant-modal-content:focus,
-html[data-theme] .ant-modal-content:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+html[data-theme]:root .ant-modal:focus,
+html[data-theme]:root .ant-modal:focus-visible,
+html[data-theme]:root .ant-modal > div:focus,
+html[data-theme]:root .ant-modal > div:focus-visible,
+html[data-theme]:root .ant-modal div[tabindex="-1"]:focus,
+html[data-theme]:root .ant-modal div[tabindex="-1"]:focus-visible,
+html[data-theme]:root .ant-modal-content:focus,
+html[data-theme]:root .ant-modal-content:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ant-modal .ant-modal-content {
-  box-shadow: var(--glass-shadow-modal) !important;
+html[data-theme^="glass-"]:root .ant-modal .ant-modal-content {
+  box-shadow: var(--glass-shadow-modal);
 }
 
 /* 2) 列表视图：去掉波形与 BPM 之间无表头的冗余小图标列（其余列顺序与宽度不变自动对齐） */
-html[data-theme] .ui-library div[class*="_listHeader_"] div[class*="_colCat_"],
-html[data-theme] .ui-library [role="list"] div[class*="_catCell_"] {
-  display: none !important;
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] div[data-ui~="colCat"],
+html[data-theme]:root .ui-library [role="list"] div[data-ui~="catCell"] {
+  display: none;
 }
 /* 波形列表头文字清晰、左对齐与波形起点对齐 */
-html[data-theme] .ui-library div[class*="_listHeader_"] div[class*="_colWave_"] {
-  color: var(--text-tertiary) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  text-align: left !important;
-  padding-left: 0 !important;
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] div[data-ui~="colWave"] {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  padding-left: 0;
 }
 /* 副信息标签：去彩虹色微文字，统一为平静的中性次级灰，与 WAV/格式胶囊拉开间距 */
-html[data-theme] .ui-library [class*="_catLabel_"] {
-  color: var(--text-tertiary) !important;
-  font-weight: 400 !important;
-  font-size: 11px !important;
+html[data-theme]:root .ui-library [data-ui~="catLabel"] {
+  color: var(--text-tertiary);
+  font-weight: 400;
+  font-size: 11px;
 }
-html[data-theme] .ui-library [class*="_subRow_"] {
-  gap: 8px !important;
+html[data-theme]:root .ui-library [data-ui~="subRow"] {
+  gap: 8px;
 }
-html[data-theme] .ui-library [class*="_fmtTag_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 9px !important;
-  font-weight: 600 !important;
-  line-height: 13px !important;
-  padding: 0 5px !important;
-  border-radius: 4px !important;
-  letter-spacing: 0.04em !important;
+html[data-theme]:root .ui-library [data-ui~="fmtTag"] {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  padding: 0 5px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
 }
 /* 时长列数字统一 Apple Music m:ss 右对齐等宽数字 */
-html[data-theme] .ui-library [class*="_durCell_"],
-html[data-theme] .ui-library div[class*="_duration_"] {
-  font-family: var(--font-sans) !important;
-  font-variant-numeric: tabular-nums !important;
-  font-size: 12px !important;
-  color: var(--text-secondary) !important;
+html[data-theme]:root .ui-library [data-ui~="durCell"],
+html[data-theme]:root .ui-library div[data-ui~="duration"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 /* 3) 模组管理 Dropzone：或者 独立成行居中，不再贴按钮；按钮干净 Bezels */
-html[data-theme] .ui-sheet__pane [class*="_dropZone_"] > span {
-  display: block !important;
-  margin: 8px 0 10px !important;
-  font-size: 11.5px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropZone"] > span {
+  display: block;
+  margin: 8px 0 10px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
 }
-html[data-theme] .ui-sheet__pane [class*="_dropZone_"] p {
-  margin: 8px 0 0 !important;
-  font-size: 12.5px !important;
-  color: var(--text-secondary) !important;
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropZone"] p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
 }
-html[data-theme] .ui-sheet__pane [class*="_browseBtn_"] {
-  height: 30px !important;
-  padding: 0 16px !important;
-  border-radius: 8px !important;
-  border: none !important;
-  background: var(--glass-bezel-bg, var(--bg-elevated)) !important;
-  box-shadow: var(--glass-bezel-shadow, 0 0.5px 2px rgba(0,0,0,0.12)) !important;
-  color: var(--text-primary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+html[data-theme]:root .ui-sheet__pane [data-ui~="browseBtn"] {
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: none;
+  background: var(--glass-bezel-bg, var(--bg-elevated));
+  box-shadow: var(--glass-bezel-shadow, 0 0.5px 2px rgba(0,0,0,0.12));
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
 }
-html[data-theme] .ui-sheet__pane [class*="_dropIcon_"] {
-  font-size: 20px !important;
-  color: var(--brand-primary) !important;
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropIcon"] {
+  font-size: 20px;
+  color: var(--brand-primary);
   opacity: 0.85;
 }
 
 /* 4) 帮助弹窗：键帽宽度充足、箭头不挤；键帽间距舒适 */
-html[data-theme] kbd {
-  min-width: 28px !important;
-  height: 23px !important;
-  padding: 0 8px !important;
-  font-family: var(--font-sans) !important;
-  font-size: 11.5px !important;
-  font-weight: 500 !important;
-  line-height: 1 !important;
-  color: var(--text-primary) !important;
+html[data-theme]:root kbd {
+  min-width: 28px;
+  height: 23px;
+  padding: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-primary);
 }
-html[data-theme] .ant-modal [class*="_c14_"] {
-  gap: 6px !important;
+html[data-theme]:root .ant-modal [data-ui~="c14"] {
+  gap: 6px;
 }
-html[data-theme] .ant-modal [class*="_c12_"] {
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  text-transform: none !important;
+html[data-theme]:root .ant-modal [data-ui~="c12"] {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
 /* 5) 打击垫“精调”展开：非展开卡片保持自然高度，不再出现卡片底部大块空白 */
-html[data-theme] .ui-pad-page [class*="_padGrid_"] {
-  align-items: start !important;
+html[data-theme]:root .ui-pad-page [data-ui~="padGrid"] {
+  align-items: start;
 }
-html[data-theme] .ui-pad-page [class*="_padContainer_"] {
-  height: auto !important;
+html[data-theme]:root .ui-pad-page [data-ui~="padContainer"] {
+  height: auto;
 }
 
 /* 6) 混音台混响卡片：文字不顶右边，旋钮与说明排版清爽 */
-html[data-theme] .ui-pad-page [class*="_reverbBody_"],
-html[data-theme] .ui-sequencer [class*="_reverbBody_"] {
-  padding-left: 0 !important;
-  gap: 8px !important;
+html[data-theme]:root .ui-pad-page [data-ui~="reverbBody"],
+html[data-theme]:root .ui-sequencer [data-ui~="reverbBody"] {
+  padding-left: 0;
+  gap: 8px;
 }
-html[data-theme] [class*="_reverbInfo_"] {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  gap: 2px !important;
+html[data-theme]:root [data-ui~="reverbInfo"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
 }
-html[data-theme] [class*="_reverbInfoSub_"] {
-  white-space: normal !important;
-  line-height: 1.35 !important;
-  font-size: 9.5px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme]:root [data-ui~="reverbInfoSub"] {
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 9.5px;
+  color: var(--text-tertiary);
 }
-html[data-theme] [class*="_reverbInfoTitle_"] {
-  font-size: 10.5px !important;
-  color: var(--text-primary) !important;
+html[data-theme]:root [data-ui~="reverbInfoTitle"] {
+  font-size: 10.5px;
+  color: var(--text-primary);
 }
 
 /* 7) 打击垫内置步进音序器：未激活格子清晰可辨（不再白块融进白底） */
-html[data-theme] .ui-pad-page [class*="_sequencer_"] button[class*="_step_"]:not([class*="_active_"]) {
-  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12)) !important;
-  border: 0.5px solid rgba(120, 120, 128, 0.16) !important;
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35) !important;
+html[data-theme]:root .ui-pad-page [data-ui~="sequencer"] button[data-ui~="step"]:not([data-ui~="active"]) {
+  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12));
+  border: 0.5px solid rgba(120, 120, 128, 0.16);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35);
 }
-html[data-theme="glass-dark"] .ui-pad-page [class*="_sequencer_"] button[class*="_step_"]:not([class*="_active_"]) {
-  background: rgba(120, 120, 128, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="sequencer"] button[data-ui~="step"]:not([data-ui~="active"]) {
+  background: rgba(120, 120, 128, 0.2);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* 8) 音序器顶部控制栏：分组间距清晰、数值固定宽不挤下一个图标 */
-html[data-theme] .ui-sequencer [class*="_controls_"] {
-  gap: 20px !important;
+html[data-theme]:root .ui-sequencer [data-ui~="controls"] {
+  gap: 20px;
 }
-html[data-theme] .ui-sequencer [class*="_controlGroup_"] {
-  gap: 8px !important;
+html[data-theme]:root .ui-sequencer [data-ui~="controlGroup"] {
+  gap: 8px;
 }
-html[data-theme] .ui-sequencer [class*="_controlGroup_"] > span:last-child {
-  display: inline-block !important;
-  min-width: 32px !important;
-  text-align: right !important;
-  font-variant-numeric: tabular-nums !important;
+html[data-theme]:root .ui-sequencer [data-ui~="controlGroup"] > span:last-child {
+  display: inline-block;
+  min-width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 /* 添加轨道展开表单：宽度贴合内容而非整行空框 */
-html[data-theme] .ui-sequencer [class*="_addTrackForm_"] {
-  width: fit-content !important;
-  max-width: 100% !important;
-  padding: 8px 10px !important;
-  border-radius: 10px !important;
-  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06)) !important;
-  border: 0.5px solid var(--glass-hairline-soft, transparent) !important;
+html[data-theme]:root .ui-sequencer [data-ui~="addTrackForm"] {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06));
+  border: 0.5px solid var(--glass-hairline-soft, transparent);
 }
 
 /* 9) 自定义主题内嵌编辑器：精致子卡片外观，预览行垂直居中 */
-html[data-theme] .general-tab [class*="_c1_"]:has(> div input) {
-  background: var(--glass-grouped-bg, rgba(120, 120, 128, 0.05)) !important;
-  border: 0.5px solid var(--glass-card-border, rgba(0,0,0,0.08)) !important;
-  border-radius: 12px !important;
-  padding: 14px !important;
+html[data-theme]:root .general-tab [data-ui~="c1"]:has(> div input) {
+  background: var(--glass-grouped-bg, rgba(120, 120, 128, 0.05));
+  border: 0.5px solid var(--glass-card-border, rgba(0,0,0,0.08));
+  border-radius: 12px;
+  padding: 14px;
 }
-html[data-theme] .general-tab [class*="_p1_"] {
-  align-items: center !important;
-  border-radius: 9px !important;
-  padding: 12px !important;
+html[data-theme]:root .general-tab [data-ui~="p1"] {
+  align-items: center;
+  border-radius: 9px;
+  padding: 12px;
 }
-html[data-theme] .general-tab [class*="_c3_"] {
-  gap: 8px !important;
-  flex-shrink: 0 !important;
+html[data-theme]:root .general-tab [data-ui~="c3"] {
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* 10) AI 设置服务商预设：统一 Apple 胶囊筛选钮 */
-html[data-theme] .ai-preset-chip {
-  height: 28px !important;
-  border-radius: 999px !important;
-  padding: 0 12px !important;
-  border: none !important;
-  font-size: 12px !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
+html[data-theme]:root .ai-preset-chip {
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 12px;
+  border: none;
+  font-size: 12px;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 /* 11) 智能文件夹表单标签可读性 + InputNumber 等宽填满 */
-html[data-theme] .form-field-label {
-  display: block !important;
-  color: var(--text-secondary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  margin-bottom: 6px !important;
+html[data-theme]:root .form-field-label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 6px;
 }
-html[data-theme] .ant-modal .ant-input-number {
-  width: 100% !important;
+html[data-theme]:root .ant-modal .ant-input-number {
+  width: 100%;
 }
 
 /* 12) 单行标签行高略大于字号，给字符留舒适呼吸感 */
-html[data-theme] [class*="_readout_"] {
-  line-height: 14px !important;
+html[data-theme]:root [data-ui~="readout"] {
+  line-height: 14px;
 }
-html[data-theme] .ui-menu .ui-menu__shortcut {
-  line-height: 16px !important;
+html[data-theme]:root .ui-menu .ui-menu__shortcut {
+  line-height: 16px;
+}
+
+/* ── Careful Cross-Page Layout & Typography Pass ─────────────────────── */
+
+/* 1) 根除所有 antd 弹窗聚焦包装层（div[tabindex=-1] / .ant-modal 自身）时的整窗蓝光圈 */
+html[data-theme]:root .ant-modal:focus,
+html[data-theme]:root .ant-modal:focus-visible,
+html[data-theme]:root .ant-modal > div:focus,
+html[data-theme]:root .ant-modal > div:focus-visible,
+html[data-theme]:root .ant-modal div[tabindex="-1"]:focus,
+html[data-theme]:root .ant-modal div[tabindex="-1"]:focus-visible,
+html[data-theme]:root .ant-modal-content:focus,
+html[data-theme]:root .ant-modal-content:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+html[data-theme^="glass-"]:root .ant-modal .ant-modal-content {
+  box-shadow: var(--glass-shadow-modal);
+}
+
+/* 2) 列表视图：去掉波形与 BPM 之间无表头的冗余小图标列（其余列顺序与宽度不变自动对齐） */
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] div[data-ui~="colCat"],
+html[data-theme]:root .ui-library [role="list"] div[data-ui~="catCell"] {
+  display: none;
+}
+/* 波形列表头文字清晰、左对齐与波形起点对齐 */
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] div[data-ui~="colWave"] {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  padding-left: 0;
+}
+/* 副信息标签：去彩虹色微文字，统一为平静的中性次级灰，与 WAV/格式胶囊拉开间距 */
+html[data-theme]:root .ui-library [data-ui~="catLabel"] {
+  color: var(--text-tertiary);
+  font-weight: 400;
+  font-size: 11px;
+}
+html[data-theme]:root .ui-library [data-ui~="subRow"] {
+  gap: 8px;
+}
+html[data-theme]:root .ui-library [data-ui~="fmtTag"] {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  padding: 0 5px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+/* 时长列数字统一 Apple Music m:ss 右对齐等宽数字 */
+html[data-theme]:root .ui-library [data-ui~="durCell"],
+html[data-theme]:root .ui-library div[data-ui~="duration"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* 3) 模组管理 Dropzone：或者 独立成行居中，不再贴按钮；按钮干净 Bezels */
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropZone"] > span {
+  display: block;
+  margin: 8px 0 10px;
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+}
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropZone"] p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+html[data-theme]:root .ui-sheet__pane [data-ui~="browseBtn"] {
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: none;
+  background: var(--glass-bezel-bg, var(--bg-elevated));
+  box-shadow: var(--glass-bezel-shadow, 0 0.5px 2px rgba(0,0,0,0.12));
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+html[data-theme]:root .ui-sheet__pane [data-ui~="dropIcon"] {
+  font-size: 20px;
+  color: var(--brand-primary);
+  opacity: 0.85;
+}
+
+/* 4) 帮助弹窗：键帽宽度充足、箭头不挤；键帽间距舒适 */
+html[data-theme]:root kbd {
+  min-width: 28px;
+  height: 23px;
+  padding: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-primary);
+}
+html[data-theme]:root .ant-modal [data-ui~="c14"] {
+  gap: 6px;
+}
+html[data-theme]:root .ant-modal [data-ui~="c12"] {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* 5) 打击垫“精调”展开：非展开卡片保持自然高度，不再出现卡片底部大块空白 */
+html[data-theme]:root .ui-pad-page [data-ui~="padGrid"] {
+  align-items: start;
+}
+html[data-theme]:root .ui-pad-page [data-ui~="padContainer"] {
+  height: auto;
+}
+
+/* 6) 混音台混响卡片：文字不顶右边，旋钮与说明排版清爽 */
+html[data-theme]:root .ui-pad-page [data-ui~="reverbBody"],
+html[data-theme]:root .ui-sequencer [data-ui~="reverbBody"] {
+  padding-left: 0;
+  gap: 8px;
+}
+html[data-theme]:root [data-ui~="reverbInfo"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+html[data-theme]:root [data-ui~="reverbInfoSub"] {
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 9.5px;
+  color: var(--text-tertiary);
+}
+html[data-theme]:root [data-ui~="reverbInfoTitle"] {
+  font-size: 10.5px;
+  color: var(--text-primary);
+}
+
+/* 7) 打击垫内置步进音序器：未激活格子清晰可辨（不再白块融进白底） */
+html[data-theme]:root .ui-pad-page [data-ui~="sequencer"] button[data-ui~="step"]:not([data-ui~="active"]) {
+  background: var(--glass-fill-1, rgba(118, 120, 128, 0.12));
+  border: 0.5px solid rgba(120, 120, 128, 0.16);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35);
+}
+html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="sequencer"] button[data-ui~="step"]:not([data-ui~="active"]) {
+  background: rgba(120, 120, 128, 0.2);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 8) 音序器顶部控制栏：分组间距清晰、数值固定宽不挤下一个图标 */
+html[data-theme]:root .ui-sequencer [data-ui~="controls"] {
+  gap: 20px;
+}
+html[data-theme]:root .ui-sequencer [data-ui~="controlGroup"] {
+  gap: 8px;
+}
+html[data-theme]:root .ui-sequencer [data-ui~="controlGroup"] > span:last-child {
+  display: inline-block;
+  min-width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 添加轨道展开表单：宽度贴合内容而非整行空框 */
+html[data-theme]:root .ui-sequencer [data-ui~="addTrackForm"] {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--glass-fill-3, rgba(120, 120, 128, 0.06));
+  border: 0.5px solid var(--glass-hairline-soft, transparent);
+}
+
+/* 9) 自定义主题内嵌编辑器：精致子卡片外观，预览行垂直居中 */
+html[data-theme]:root .general-tab [data-ui~="c1"]:has(> div input) {
+  background: var(--glass-grouped-bg, rgba(120, 120, 128, 0.05));
+  border: 0.5px solid var(--glass-card-border, rgba(0,0,0,0.08));
+  border-radius: 12px;
+  padding: 14px;
+}
+html[data-theme]:root .general-tab [data-ui~="p1"] {
+  align-items: center;
+  border-radius: 9px;
+  padding: 12px;
+}
+html[data-theme]:root .general-tab [data-ui~="c3"] {
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 10) AI 设置服务商预设：统一 Apple 胶囊筛选钮 */
+html[data-theme]:root .ai-preset-chip {
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 12px;
+  border: none;
+  font-size: 12px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+/* 11) 智能文件夹表单标签可读性 + InputNumber 等宽填满 */
+html[data-theme]:root .form-field-label {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+html[data-theme]:root .ant-modal .ant-input-number {
+  width: 100%;
+}
+
+/* 12) 单行标签行高略大于字号，给字符留舒适呼吸感 */
+html[data-theme]:root [data-ui~="readout"] {
+  line-height: 14px;
+}
+html[data-theme]:root .ui-menu .ui-menu__shortcut {
+  line-height: 16px;
 }
 
 /* ── Final Column Alignment & Modal Footer Rhythm ───────────────────── */
 
 /* 列表行播放按钮容器宽度与表头 colPlay(34px) 严格一致，消除下游列累积偏移 */
-html[data-theme] .ui-library [role="list"] button[class*="_playBtn_"] {
-  width: 34px !important;
+html[data-theme]:root .ui-library [role="list"] button[data-ui~="playBtn"] {
+  width: 34px;
 }
-html[data-theme] .ui-library div[class*="_listHeader_"] {
-  padding-left: 14px !important;
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] {
+  padding-left: 14px;
   /* 补偿 react-window 预留的 10px 滚动条宽度，使表头与行数据列严格对齐 */
-  padding-right: 24.7px !important;
+  padding-right: 24.7px;
 }
 
 /* 标准 antd 弹窗底部按钮栏：干净留白 + 顶部发丝线，不再贴死弹窗圆角底边 */
-html[data-theme] .ant-modal .ant-modal-footer {
-  padding: 12px 24px 18px !important;
-  margin: 0 !important;
-  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
-  border-bottom: none !important;
-  display: flex !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
-  gap: 8px !important;
-  background: transparent !important;
+html[data-theme]:root .ant-modal .ant-modal-footer {
+  padding: 12px 24px 18px;
+  margin: 0;
+  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
+  border-bottom: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
 }
-html[data-theme] .ant-modal .ant-modal-footer:empty {
-  display: none !important;
-  border-top: none !important;
+html[data-theme]:root .ant-modal .ant-modal-footer:empty {
+  display: none;
+  border-top: none;
 }
-html[data-theme] .ant-modal .ant-modal-footer > .ant-btn {
-  margin: 0 !important;
+html[data-theme]:root .ant-modal .ant-modal-footer > .ant-btn {
+  margin: 0;
 }
 
 /* ── Final Column Alignment & Modal Footer Rhythm ───────────────────── */
 
 /* 列表行播放按钮容器宽度与表头 colPlay(34px) 严格一致，消除下游列累积偏移 */
-html[data-theme] .ui-library [role="list"] button[class*="_playBtn_"] {
-  width: 34px !important;
+html[data-theme]:root .ui-library [role="list"] button[data-ui~="playBtn"] {
+  width: 34px;
 }
-html[data-theme] .ui-library div[class*="_listHeader_"] {
-  padding-left: 14px !important;
+html[data-theme]:root .ui-library div[data-ui~="listHeader"] {
+  padding-left: 14px;
   /* 补偿 react-window 预留的 10px 滚动条宽度，使表头与行数据列严格对齐 */
-  padding-right: 24.7px !important;
+  padding-right: 24.7px;
 }
 
 /* 标准 antd 弹窗底部按钮栏：干净留白 + 顶部发丝线，不再贴死弹窗圆角底边 */
-html[data-theme] .ant-modal .ant-modal-footer {
-  padding: 12px 24px 18px !important;
-  margin: 0 !important;
-  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle)) !important;
-  border-bottom: none !important;
-  display: flex !important;
-  justify-content: flex-end !important;
-  align-items: center !important;
-  gap: 8px !important;
-  background: transparent !important;
+html[data-theme]:root .ant-modal .ant-modal-footer {
+  padding: 12px 24px 18px;
+  margin: 0;
+  border-top: 0.5px solid var(--glass-hairline-soft, var(--border-subtle));
+  border-bottom: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
 }
-html[data-theme] .ant-modal .ant-modal-footer:empty {
-  display: none !important;
-  border-top: none !important;
+html[data-theme]:root .ant-modal .ant-modal-footer:empty {
+  display: none;
+  border-top: none;
 }
-html[data-theme] .ant-modal .ant-modal-footer > .ant-btn {
-  margin: 0 !important;
+html[data-theme]:root .ant-modal .ant-modal-footer > .ant-btn {
+  margin: 0;
 }

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, lazy, Suspense, useEffect, useRef, Component } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -13,9 +14,9 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Er
   render() {
     if (this.state.error) {
       return (
-        <div className={sInline.c1}>
-          <div className={sInline.c2}>Mod Panel Error</div>
-          <pre className={sInline.c3}>
+        <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>
+          <div className={sInline.c2} data-ui={uiClassTokens([s, sInline], (sInline.c2))}>Mod Panel Error</div>
+          <pre className={sInline.c3} data-ui={uiClassTokens([s, sInline], (sInline.c3))}>
             {this.state.error?.message}
           </pre>
         </div>
@@ -159,8 +160,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, []);
 
   return (
-    <div className={s.layout} ref={layoutRef} style={{ '--radius-md': `${uiRadius}px`, '--radius-lg': `${uiRadius + 4}px`, '--radius-sm': `${Math.max(2, uiRadius - 4)}px` } as React.CSSProperties}>
-      <div className={s.aurora} aria-hidden="true" />
+    <div className={s.layout} ref={layoutRef} style={{ '--radius-md': `${uiRadius}px`, '--radius-lg': `${uiRadius + 4}px`, '--radius-sm': `${Math.max(2, uiRadius - 4)}px` } as React.CSSProperties} data-ui={uiClassTokens([s, sInline], (s.layout))}>
+      <div className={s.aurora} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.aurora))}/>
 
       {/* Top Toolbar */}
       <Toolbar
@@ -175,7 +176,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       />
 
       {/* Main Content Area */}
-      <div className={s.mainArea}>
+      <div className={s.mainArea} data-ui={uiClassTokens([s, sInline], (s.mainArea))}>
         {/* Sidebar */}
         {sidebarMode === 'overlay' ? (
           <AnimatePresence>
@@ -203,15 +204,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           </AnimatePresence>
         ) : (
           sidebarVisible && (
-            <div className={s.sidebarWrapper} style={{ width: effectiveWidth }}>
+            <div className={s.sidebarWrapper} style={{ width: effectiveWidth }} data-ui={uiClassTokens([s, sInline], (s.sidebarWrapper))}>
               <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => { setShowAi(false); setShowOnline(true); }} onOpenAi={() => { setShowOnline(false); setShowAi(true); }} onNavigateLibrary={() => { setShowOnline(false); setShowAi(false); }} />
             </div>
           )
         )}
 
         {/* Content */}
-        <div className={s.contentArea} ref={contentRef}>
-          <div className={s.contentScroll}>
+        <div className={s.contentArea} ref={contentRef} data-ui={uiClassTokens([s, sInline], (s.contentArea))}>
+          <div className={s.contentScroll} data-ui={uiClassTokens([s, sInline], (s.contentScroll))}>
             {showOnline ? (
               <Suspense fallback={null}>
                 <OnlineSampleBrowser />
@@ -234,7 +235,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Bottom Player Bar */}
       {playerVisible && (
-        <div className={s.playerWrapper} style={{ height: playerBarHeight }}>
+        <div className={s.playerWrapper} style={{ height: playerBarHeight }} data-ui={uiClassTokens([s, sInline], (s.playerWrapper))}>
           <Suspense fallback={null}>
             <PlayerBar />
           </Suspense>
@@ -284,20 +285,20 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               onClick={e => e.stopPropagation()}
               className={sInline.c5}
             >
-              <div className={sInline.c6}>
+              <div className={sInline.c6} data-ui={uiClassTokens([s, sInline], (sInline.c6))}>
                 {t('app.closeTitle', '关闭窗口')}
               </div>
-              <div className={sInline.c7}>
+              <div className={sInline.c7} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>
                 {t('app.closeMessage', '缩小到托盘后可通过托盘图标重新打开。')}
               </div>
-              <div className={sInline.c8}>
+              <div className={sInline.c8} data-ui={uiClassTokens([s, sInline], (sInline.c8))}>
                 <button
                   onClick={() => {
                     setCloseDialogVisible(false);
                     window.electronAPI.send('window:minimize-to-tray');
                   }}
                   className={sInline.c9}
-                >
+                 data-ui={uiClassTokens([s, sInline], (sInline.c9))}>
                   {t('app.minimizeToTray', '缩小到托盘')}
                 </button>
                 <button
@@ -306,7 +307,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                     window.electronAPI.send('window:force-quit');
                   }}
                   className={sInline.c10}
-                >
+                 data-ui={uiClassTokens([s, sInline], (sInline.c10))}>
                   {t('app.forceQuit', '直接退出')}
                 </button>
               </div>

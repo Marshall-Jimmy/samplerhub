@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, BookOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
@@ -158,16 +159,16 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
   }, [installFiles]);
 
   return (
-    <div className={s.modManager}>
-      <div className={s.header}>
-        <h2 className={s.title}>{t('mods.title')}</h2>
-        <div className={s.headerActions}>
-          <button className={s.examplesBtn} onClick={handleInstallExamples} disabled={installing}>
+    <div className={s.modManager} data-ui={uiClassTokens([s, sInline], (s.modManager))}>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <h2 className={s.title} data-ui={uiClassTokens([s, sInline], (s.title))}>{t('mods.title')}</h2>
+        <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
+          <button className={s.examplesBtn} onClick={handleInstallExamples} disabled={installing} data-ui={uiClassTokens([s, sInline], (s.examplesBtn))}>
             <ThunderboltOutlined />
             <span>{installing ? '安装中…' : '安装官方示例'}</span>
           </button>
           {onOpenDocs && (
-            <button className={s.docsLink} onClick={() => onOpenDocs('mod-api')}>
+            <button className={s.docsLink} onClick={() => onOpenDocs('mod-api')} data-ui={uiClassTokens([s, sInline], (s.docsLink))}>
               <BookOutlined />
               <span>{t('mods.viewDocs')}</span>
             </button>
@@ -181,8 +182,8 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-      >
-        <UploadOutlined className={s.dropIcon} />
+       data-ui={uiClassTokens([s, sInline], (`${s.dropZone} ${dragOver ? s.dragOver : ''}`))}>
+        <UploadOutlined className={s.dropIcon} data-ui="dropIcon" />
         <p>{t('mods.dropToInstall')}</p>
         <span>{t('mods.or')}</span>
         <button
@@ -190,7 +191,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
           onClick={() => fileInputRef.current?.click()}
           disabled={installing}
           style={{ opacity: installing ? 0.5 : 1, cursor: installing ? 'not-allowed' : 'pointer' }}
-        >
+         data-ui={uiClassTokens([s, sInline], (s.browseBtn))}>
           {installing ? '...' : t('mods.browse')}
         </button>
         <input
@@ -200,61 +201,61 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
           multiple
           className={s.fileInput}
           onChange={handleFileSelect}
-        />
+         data-ui={uiClassTokens([s, sInline], (s.fileInput))}/>
       </div>
 
       {/* Error message */}
       {error && (
-        <div className={s.error}>
+        <div className={s.error} data-ui={uiClassTokens([s, sInline], (s.error))}>
           <CloseCircleOutlined /> {error}
         </div>
       )}
 
       {/* Mod list */}
-      <div className={s.modList}>
+      <div className={s.modList} data-ui={uiClassTokens([s, sInline], (s.modList))}>
         {mods.length === 0 ? (
-          <div className={s.empty}>{t('mods.noMods')}</div>
+          <div className={s.empty} data-ui={uiClassTokens([s, sInline], (s.empty))}>{t('mods.noMods')}</div>
         ) : (
           mods.map((mod) => (
-            <div key={mod.manifest.id} className={`${s.modItem} ${mod.enabled ? s.enabled : s.disabled}`}>
-              <div className={s.modInfo}>
-                <div className={s.modHeader}>
-                  <h3 className={s.modName}>{mod.manifest.name}</h3>
-                  <span className={s.modVersion}>v{mod.manifest.version}</span>
+            <div key={mod.manifest.id} className={`${s.modItem} ${mod.enabled ? s.enabled : s.disabled}`} data-ui={uiClassTokens([s, sInline], (`${s.modItem} ${mod.enabled ? s.enabled : s.disabled}`))}>
+              <div className={s.modInfo} data-ui={uiClassTokens([s, sInline], (s.modInfo))}>
+                <div className={s.modHeader} data-ui={uiClassTokens([s, sInline], (s.modHeader))}>
+                  <h3 className={s.modName} data-ui={uiClassTokens([s, sInline], (s.modName))}>{mod.manifest.name}</h3>
+                  <span className={s.modVersion} data-ui={uiClassTokens([s, sInline], (s.modVersion))}>v{mod.manifest.version}</span>
                   {(() => {
                     const compat = isApiCompatible(mod.manifest.apiVersion);
                     if (!compat.compatible) {
-                      return <span className={`${s.apiBadge} ${sInline.c1}`}  title={compat.reason}>API 不兼容</span>;
+                      return <span className={`${s.apiBadge} ${sInline.c1}`}  title={compat.reason} data-ui={uiClassTokens([s, sInline], (`${s.apiBadge} ${sInline.c1}`))}>API 不兼容</span>;
                     }
                     if (mod.manifest.apiVersion) {
-                      return <span className={`${s.apiBadge} ${sInline.c2}`}  title={`API v${mod.manifest.apiVersion}`}>API {mod.manifest.apiVersion}</span>;
+                      return <span className={`${s.apiBadge} ${sInline.c2}`}  title={`API v${mod.manifest.apiVersion}`} data-ui={uiClassTokens([s, sInline], (`${s.apiBadge} ${sInline.c2}`))}>API {mod.manifest.apiVersion}</span>;
                     }
-                    return <span className={`${s.apiBadge} ${sInline.c3}`}  title="Legacy mod (no apiVersion declared)">Legacy</span>;
+                    return <span className={`${s.apiBadge} ${sInline.c3}`}  title="Legacy mod (no apiVersion declared)" data-ui={uiClassTokens([s, sInline], (`${s.apiBadge} ${sInline.c3}`))}>Legacy</span>;
                   })()}
                 </div>
-                <p className={s.modDescription}>{mod.manifest.description}</p>
-                <div className={s.modMeta}>
+                <p className={s.modDescription} data-ui={uiClassTokens([s, sInline], (s.modDescription))}>{mod.manifest.description}</p>
+                <div className={s.modMeta} data-ui={uiClassTokens([s, sInline], (s.modMeta))}>
                   <span>{t('mods.author')}: {mod.manifest.author}</span>
-                  <span className={s.modId}>ID: {mod.manifest.id}</span>
+                  <span className={s.modId} data-ui={uiClassTokens([s, sInline], (s.modId))}>ID: {mod.manifest.id}</span>
                 </div>
-                <div className={s.modPermissions}>
+                <div className={s.modPermissions} data-ui={uiClassTokens([s, sInline], (s.modPermissions))}>
                   {mod.manifest.permissions.map((perm) => (
-                    <span key={perm} className={s.permissionTag}>{perm}</span>
+                    <span key={perm} className={s.permissionTag} data-ui={uiClassTokens([s, sInline], (s.permissionTag))}>{perm}</span>
                   ))}
                 </div>
                 {mod.lastError && (
-                  <div className={s.modError} title={mod.lastError}>
+                  <div className={s.modError} title={mod.lastError} data-ui={uiClassTokens([s, sInline], (s.modError))}>
                     <WarningOutlined /> <span>{mod.lastError}</span>
                   </div>
                 )}
               </div>
 
-              <div className={s.modActions}>
+              <div className={s.modActions} data-ui={uiClassTokens([s, sInline], (s.modActions))}>
                 <button
                   className={`${s.actionBtn} ${mod.enabled ? s.disableBtn : s.enableBtn}`}
                   onClick={() => handleToggle(mod.manifest.id)}
                   title={mod.enabled ? t('mods.disable') : t('mods.enable')}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.actionBtn} ${mod.enabled ? s.disableBtn : s.enableBtn}`))}>
                   {mod.enabled ? <CloseCircleOutlined /> : <CheckCircleOutlined />}
                   <span>{mod.enabled ? t('mods.disable') : t('mods.enable')}</span>
                 </button>
@@ -263,7 +264,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
                   className={`${s.actionBtn} ${s.uninstallBtn}`}
                   onClick={() => handleUninstall(mod.manifest.id)}
                   title={t('mods.uninstall')}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.actionBtn} ${s.uninstallBtn}`))}>
                   <DeleteOutlined />
                   <span>{t('mods.uninstall')}</span>
                 </button>
@@ -274,7 +275,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
       </div>
 
       {/* Developer mode hint */}
-      <div className={s.devHint}>
+      <div className={s.devHint} data-ui={uiClassTokens([s, sInline], (s.devHint))}>
         <CodeOutlined />
         <span>{t('mods.devHint')}</span>
       </div>

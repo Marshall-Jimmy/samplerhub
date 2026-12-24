@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useCallback, useState } from 'react';
 import { UploadOutlined, SoundOutlined, DownOutlined, UpOutlined, CustomerServiceOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ const DrumPad: React.FC<DrumPadProps> = ({
       onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setIsDragOver(true); }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
-    >
+     data-ui={uiClassTokens([s], (`${s.padContainer} ${!hasSample ? s.padEmpty : ''} ${isDragOver ? s.padDragOver : ''}`))}>
       {/* Tactile velocity pad */}
       <div
         className={`${s.padButton} ${isActive ? s.padActive : ''}`}
@@ -89,21 +90,21 @@ const DrumPad: React.FC<DrumPadProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); }
         }}
-      >
-        <span className={s.padKeyCap}>{pad.key}</span>
+       data-ui={uiClassTokens([s], (`${s.padButton} ${isActive ? s.padActive : ''}`))}>
+        <span className={s.padKeyCap} data-ui={uiClassTokens([s], (s.padKeyCap))}>{pad.key}</span>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onModeChange(pad.id, pad.mode === 'oneshot' ? 'loop' : 'oneshot'); }}
           className={`${s.padModeChip} ${pad.mode === 'loop' ? s.padModeLoop : ''}`}
           title={pad.mode === 'oneshot' ? t('pad.oneshot') : t('pad.loop')}
-        >
+         data-ui={uiClassTokens([s], (`${s.padModeChip} ${pad.mode === 'loop' ? s.padModeLoop : ''}`))}>
           {pad.mode === 'loop' ? 'LOOP' : '1-SHOT'}
         </button>
 
-        <div className={s.padGlyph} aria-hidden="true">
+        <div className={s.padGlyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.padGlyph))}>
           <SoundOutlined />
         </div>
-        <span className={s.padName}>{pad.name}</span>
+        <span className={s.padName} data-ui={uiClassTokens([s], (s.padName))}>{pad.name}</span>
         {pad.sampleName && (
           <span
             title={pad.sampleName}
@@ -115,75 +116,75 @@ const DrumPad: React.FC<DrumPadProps> = ({
       </div>
 
       {/* Compact core controls */}
-      <div className={s.padControls}>
-        <div className={s.coreSliders}>
-          <div className={s.controlRow}>
-            <span className={s.panLabel}>VOL</span>
+      <div className={s.padControls} data-ui={uiClassTokens([s], (s.padControls))}>
+        <div className={s.coreSliders} data-ui={uiClassTokens([s], (s.coreSliders))}>
+          <div className={s.controlRow} data-ui={uiClassTokens([s], (s.controlRow))}>
+            <span className={s.panLabel} data-ui={uiClassTokens([s], (s.panLabel))}>VOL</span>
             <input
               type="range" min="0" max="1" step="0.01" value={pad.volume}
               onChange={(e) => onVolumeChange(pad.id, parseFloat(e.target.value))}
               className={s.slider} aria-label={`${pad.name} volume`}
-            />
-            <span className={s.controlValue}>{Math.round(pad.volume * 100)}</span>
+             data-ui={uiClassTokens([s], (s.slider))}/>
+            <span className={s.controlValue} data-ui={uiClassTokens([s], (s.controlValue))}>{Math.round(pad.volume * 100)}</span>
           </div>
-          <div className={s.controlRow}>
-            <span className={s.panLabel}>PAN</span>
+          <div className={s.controlRow} data-ui={uiClassTokens([s], (s.controlRow))}>
+            <span className={s.panLabel} data-ui={uiClassTokens([s], (s.panLabel))}>PAN</span>
             <input
               type="range" min="-1" max="1" step="0.01" value={pad.pan}
               onChange={(e) => onPanChange(pad.id, parseFloat(e.target.value))}
               className={s.slider} aria-label={`${pad.name} pan`}
-            />
-            <span className={s.controlValue}>
+             data-ui={uiClassTokens([s], (s.slider))}/>
+            <span className={s.controlValue} data-ui={uiClassTokens([s], (s.controlValue))}>
               {pad.pan > 0 ? `R${Math.round(pad.pan * 100)}` : pad.pan < 0 ? `L${Math.round(-pad.pan * 100)}` : 'C'}
             </span>
           </div>
         </div>
 
         {expanded && (
-          <div className={s.extraControls}>
+          <div className={s.extraControls} data-ui={uiClassTokens([s], (s.extraControls))}>
             {onPitchChange && (
-              <div className={s.controlRow}>
-                <span className={s.panLabel}>PITCH</span>
+              <div className={s.controlRow} data-ui={uiClassTokens([s], (s.controlRow))}>
+                <span className={s.panLabel} data-ui={uiClassTokens([s], (s.panLabel))}>PITCH</span>
                 <input type="range" min="-12" max="12" step="1" value={pad.pitch}
-                  onChange={(e) => onPitchChange(pad.id, parseInt(e.target.value))} className={s.slider} aria-label={`${pad.name} pitch`} />
-                <span className={s.controlValue}>{pad.pitch > 0 ? `+${pad.pitch}` : pad.pitch}</span>
+                  onChange={(e) => onPitchChange(pad.id, parseInt(e.target.value))} className={s.slider} aria-label={`${pad.name} pitch`}  data-ui={uiClassTokens([s], (s.slider))}/>
+                <span className={s.controlValue} data-ui={uiClassTokens([s], (s.controlValue))}>{pad.pitch > 0 ? `+${pad.pitch}` : pad.pitch}</span>
               </div>
             )}
             {onDelaySendChange && (
-              <div className={s.controlRow}>
-                <span className={s.panLabel}>DEL</span>
+              <div className={s.controlRow} data-ui={uiClassTokens([s], (s.controlRow))}>
+                <span className={s.panLabel} data-ui={uiClassTokens([s], (s.panLabel))}>DEL</span>
                 <input type="range" min="0" max="1" step="0.01" value={pad.delaySend}
-                  onChange={(e) => onDelaySendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} delay send`} />
-                <span className={s.controlValue}>{Math.round(pad.delaySend * 100)}</span>
+                  onChange={(e) => onDelaySendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} delay send`}  data-ui={uiClassTokens([s], (s.slider))}/>
+                <span className={s.controlValue} data-ui={uiClassTokens([s], (s.controlValue))}>{Math.round(pad.delaySend * 100)}</span>
               </div>
             )}
             {onReverbSendChange && (
-              <div className={s.controlRow}>
-                <span className={s.panLabel}>REV</span>
+              <div className={s.controlRow} data-ui={uiClassTokens([s], (s.controlRow))}>
+                <span className={s.panLabel} data-ui={uiClassTokens([s], (s.panLabel))}>REV</span>
                 <input type="range" min="0" max="1" step="0.01" value={pad.reverbSend}
-                  onChange={(e) => onReverbSendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} reverb send`} />
-                <span className={s.controlValue}>{Math.round(pad.reverbSend * 100)}</span>
+                  onChange={(e) => onReverbSendChange(pad.id, parseFloat(e.target.value))} className={s.slider} aria-label={`${pad.name} reverb send`}  data-ui={uiClassTokens([s], (s.slider))}/>
+                <span className={s.controlValue} data-ui={uiClassTokens([s], (s.controlValue))}>{Math.round(pad.reverbSend * 100)}</span>
               </div>
             )}
           </div>
         )}
 
-        <div className={s.padActions}>
-          <button type="button" onClick={() => setExpanded(!expanded)} className={`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`} title="Pitch / Delay / Reverb">
+        <div className={s.padActions} data-ui={uiClassTokens([s], (s.padActions))}>
+          <button type="button" onClick={() => setExpanded(!expanded)} className={`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`} title="Pitch / Delay / Reverb" data-ui={uiClassTokens([s], (`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`))}>
             {expanded ? <UpOutlined /> : <DownOutlined />}
             <span>{expanded ? '收起' : '精调'}</span>
           </button>
-          <button type="button" onClick={() => fileInputRef.current?.click()} className={s.actionBtn} title={t('pad.loadAudio')}>
+          <button type="button" onClick={() => fileInputRef.current?.click()} className={s.actionBtn} title={t('pad.loadAudio')} data-ui={uiClassTokens([s], (s.actionBtn))}>
             <UploadOutlined />
           </button>
           {onSelectSample && (
-            <button type="button" onClick={() => onSelectSample(pad.id)} className={s.actionBtn} title={t('pad.selectFromLibrary')}>
+            <button type="button" onClick={() => onSelectSample(pad.id)} className={s.actionBtn} title={t('pad.selectFromLibrary')} data-ui={uiClassTokens([s], (s.actionBtn))}>
               <CustomerServiceOutlined />
             </button>
           )}
         </div>
       </div>
-      <input ref={fileInputRef} type="file" accept="audio/*" onChange={handleFileChange} className={s.hiddenInput} />
+      <input ref={fileInputRef} type="file" accept="audio/*" onChange={handleFileChange} className={s.hiddenInput}  data-ui={uiClassTokens([s], (s.hiddenInput))}/>
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -101,20 +102,20 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
       onClick={e => e.stopPropagation()}
     >
       {/* Header */}
-      <div className={s.header}>
-        <span className={s.headerTitle}>
-          <TagOutlined className={sInline.c1} />
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <span className={s.headerTitle} data-ui={uiClassTokens([s, sInline], (s.headerTitle))}>
+          <TagOutlined className={sInline.c1} data-ui="c1" />
           {t('tagManager.title')}
         </span>
-        <button onClick={onClose} className={s.closeBtn}>
+        <button onClick={onClose} className={s.closeBtn} data-ui={uiClassTokens([s, sInline], (s.closeBtn))}>
           <CloseOutlined className={sInline.c1} />
         </button>
       </div>
 
       {/* Existing tags */}
-      <div className={s.tagList}>
+      <div className={s.tagList} data-ui={uiClassTokens([s, sInline], (s.tagList))}>
         {tags.length === 0 && (
-          <span className={s.emptyHint}>{t('tagManager.emptyHint')}</span>
+          <span className={s.emptyHint} data-ui={uiClassTokens([s, sInline], (s.emptyHint))}>{t('tagManager.emptyHint')}</span>
         )}
         {tags.map((tag: Tag) => {
           const isSelected = sampleTags.includes(tag.id);
@@ -124,20 +125,20 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
               className={`${s.tagItem} ${isSelected ? s.tagItemSelected : ''}`}
               onClick={() => handleToggleTag(tag.id)}
               style={isSelected ? { background: `${tag.color}12` } : undefined}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.tagItem} ${isSelected ? s.tagItemSelected : ''}`))}>
               <div
                 className={`${s.tagCheck} ${isSelected ? s.tagCheckSelected : ''}`}
                 style={isSelected ? { background: tag.color } : { borderColor: `${tag.color}40` }}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.tagCheck} ${isSelected ? s.tagCheckSelected : ''}`))}>
                 {isSelected && <CheckOutlined className={sInline.c2} />}
               </div>
-              <span className={s.tagName} style={{ color: isSelected ? tag.color : undefined }}>
+              <span className={s.tagName} style={{ color: isSelected ? tag.color : undefined }} data-ui={uiClassTokens([s, sInline], (s.tagName))}>
                 {tag.name}
               </span>
               <button
                 onClick={e => { e.stopPropagation(); handleDeleteTag(tag.id); }}
                 className={s.deleteBtn}
-              >
+               data-ui={uiClassTokens([s, sInline], (s.deleteBtn))}>
                 <DeleteOutlined className={sInline.c3} />
               </button>
             </div>
@@ -147,7 +148,7 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
 
       {/* Create new tag */}
       {showCreate ? (
-        <div className={s.createSection}>
+        <div className={s.createSection} data-ui={uiClassTokens([s, sInline], (s.createSection))}>
           <input
             value={newTagName}
             onChange={e => setNewTagName(e.target.value)}
@@ -155,8 +156,8 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
             autoFocus
             onKeyDown={e => { if (e.key === 'Enter') handleCreateTag(); }}
             className={s.createInput}
-          />
-          <div className={s.colorPicker}>
+           data-ui={uiClassTokens([s, sInline], (s.createInput))}/>
+          <div className={s.colorPicker} data-ui={uiClassTokens([s, sInline], (s.colorPicker))}>
             {TAG_COLORS.map(c => (
               <button
                 key={c}
@@ -166,27 +167,27 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
                   background: c,
                   border: newTagColor === c ? `2px solid ${c}` : '2px solid transparent',
                 }}
-              />
+               data-ui={uiClassTokens([s, sInline], (s.colorBtn))}/>
             ))}
           </div>
-          <div className={s.createActions}>
+          <div className={s.createActions} data-ui={uiClassTokens([s, sInline], (s.createActions))}>
             <button
               onClick={handleCreateTag}
               disabled={!newTagName.trim()}
               className={`${s.createBtn} ${newTagName.trim() ? s.createBtnEnabled : ''}`}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.createBtn} ${newTagName.trim() ? s.createBtnEnabled : ''}`))}>
               {t('tagManager.create')}
             </button>
             <button
               onClick={() => { setShowCreate(false); setNewTagName(''); }}
               className={s.cancelBtn}
-            >
+             data-ui={uiClassTokens([s, sInline], (s.cancelBtn))}>
               {t('tagManager.cancel')}
             </button>
           </div>
         </div>
       ) : (
-        <button onClick={() => setShowCreate(true)} className={s.addBtn}>
+        <button onClick={() => setShowCreate(true)} className={s.addBtn} data-ui={uiClassTokens([s, sInline], (s.addBtn))}>
           <PlusOutlined />
           {t('tagManager.newTag')}
         </button>

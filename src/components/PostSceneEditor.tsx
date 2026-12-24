@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Input, Button, Tag, Popconfirm, Select, Tooltip } from 'antd';
@@ -274,13 +275,13 @@ const PostSceneEditor: React.FC = () => {
   /* ──────────────────────── Render ──────────────────────── */
 
   return (
-    <div className={sInline.c1}>
+    <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
       {/* ═══════════════════ Scenes ═══════════════════ */}
-      <div className={sInline.c2}>
-        <div className={sInline.c3}>
-          <div className={sInline.c4}>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
+          <div className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>
             <VideoCameraOutlined className={sInline.c5} />
-            <span className={sInline.c6}>
+            <span className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
               {t('post.scenes', '场次')}
             </span>
           </div>
@@ -292,12 +293,12 @@ const PostSceneEditor: React.FC = () => {
             }}
             className={sInline.c7}
             title={t('post.addScene', '添加场次')}
-          >
+           data-ui={uiClassTokens([sInline], (sInline.c7))}>
             <PlusOutlined />
           </button>
         </div>
         {scenes.length === 0 ? (
-          <div className={sInline.c8}>
+          <div className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>
             {t('post.noScenes', '暂无场次')}
           </div>
         ) : (
@@ -306,14 +307,14 @@ const PostSceneEditor: React.FC = () => {
               key={scene.id}
               onClick={() => setSelectedScene(scene.id === selectedScene ? null : scene.id)}
               className={sInline.p1} style={{ background: selectedScene === scene.id ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: selectedScene === scene.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selectedScene === scene.id ? 600 : 400 }}
-            >
-              <span className={sInline.p2} style={{ background: scene.color }} />
-              <span className={sInline.c9}>{scene.name}</span>
+             data-ui={uiClassTokens([sInline], (sInline.p1))}>
+              <span className={sInline.p2} style={{ background: scene.color }}  data-ui={uiClassTokens([sInline], (sInline.p2))}/>
+              <span className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>{scene.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteScene(scene.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
                   className={sInline.p3} style={{ visibility: selectedScene === scene.id ? 'visible' : 'hidden' }}
-                >
+                 data-ui={uiClassTokens([sInline], (sInline.p3))}>
                   <DeleteOutlined />
                 </button>
               </Popconfirm>
@@ -323,9 +324,9 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Characters ═══════════════════ */}
-      <div className={sInline.c2}>
-        <div className={sInline.c3}>
-          <span className={sInline.c6}>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
+          <span className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
             {t('post.characters', '角色')}
           </span>
           <button
@@ -336,12 +337,12 @@ const PostSceneEditor: React.FC = () => {
             }}
             className={sInline.c7}
             title={t('post.addCharacter', '添加角色')}
-          >
+           data-ui={uiClassTokens([sInline], (sInline.c7))}>
             <PlusOutlined />
           </button>
         </div>
         {characters.length === 0 ? (
-          <div className={sInline.c8}>
+          <div className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>
             {t('post.noCharacters', '暂无角色')}
           </div>
         ) : (
@@ -350,14 +351,14 @@ const PostSceneEditor: React.FC = () => {
               key={char.id}
               onClick={() => setSelectedChar(char.id === selectedChar ? null : char.id)}
               className={sInline.p4} style={{ color: selectedChar === char.id ? char.color : 'var(--text-tertiary)', fontWeight: selectedChar === char.id ? 500 : 400 }}
-            >
-              <span className={sInline.p5} style={{ background: char.color }} />
-              <span className={sInline.c9}>{char.name}</span>
+             data-ui={uiClassTokens([sInline], (sInline.p4))}>
+              <span className={sInline.p5} style={{ background: char.color }}  data-ui={uiClassTokens([sInline], (sInline.p5))}/>
+              <span className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>{char.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteChar(char.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
                   className={sInline.p3} style={{ visibility: selectedChar === char.id ? 'visible' : 'hidden' }}
-                >
+                 data-ui={uiClassTokens([sInline], (sInline.p3))}>
                   <DeleteOutlined />
                 </button>
               </Popconfirm>
@@ -367,14 +368,14 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Divider ═══════════════════ */}
-      <div className={sInline.c10} />
+      <div className={sInline.c10}  data-ui={uiClassTokens([sInline], (sInline.c10))}/>
 
       {/* ═══════════════════ Audio Category Filter ═══════════════════ */}
-      <div className={sInline.c2}>
-        <div className={sInline.c3}>
-          <div className={sInline.c4}>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
+          <div className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>
             <SoundOutlined className={sInline.c5} />
-            <span className={sInline.c6}>
+            <span className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
               {t('post.audioCategories', '用途分类')}
             </span>
           </div>
@@ -383,14 +384,14 @@ const PostSceneEditor: React.FC = () => {
               onClick={clearCategoryFilter}
               className={sInline.c11}
               title={t('post.clearFilter', '清除筛选')}
-            >
+             data-ui={uiClassTokens([sInline], (sInline.c11))}>
               <DeleteOutlined className={sInline.c12} />
               {t('post.clearFilter', '清除筛选')}
             </button>
           )}
         </div>
 
-        <div className={sInline.c13}>
+        <div className={sInline.c13} data-ui={uiClassTokens([sInline], (sInline.c13))}>
           {AUDIO_CATEGORIES.map(cat => {
             const isActive = activeCategories.includes(cat.key);
             return (
@@ -402,11 +403,11 @@ const PostSceneEditor: React.FC = () => {
                 <div
                   onClick={() => toggleCategory(cat.key)}
                   className={sInline.p6} style={{ fontWeight: isActive ? 600 : 400, border: `1px solid ${isActive ? cat.color : 'var(--border-secondary, rgba(255,255,255,0.1))'}`, background: isActive ? `${cat.color}18` : 'transparent', color: isActive ? cat.color : 'var(--text-secondary)' }}
-                >
-                  <span className={sInline.c14}>{cat.icon}</span>
+                 data-ui={uiClassTokens([sInline], (sInline.p6))}>
+                  <span className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>{cat.icon}</span>
                   <span>{t(cat.labelKey, cat.fallback)}</span>
                   {isActive && (
-                    <span className={sInline.p7} style={{ background: cat.color }}>
+                    <span className={sInline.p7} style={{ background: cat.color }} data-ui={uiClassTokens([sInline], (sInline.p7))}>
                       &#10003;
                     </span>
                   )}
@@ -418,7 +419,7 @@ const PostSceneEditor: React.FC = () => {
 
         {/* Active filter summary */}
         {activeCategories.length > 0 && (
-          <div className={sInline.c15}>
+          <div className={sInline.c15} data-ui={uiClassTokens([sInline], (sInline.c15))}>
             <InfoCircleOutlined className={sInline.c16} />
             <span>
               {t('post.filterActive', '当前筛选')}: {activeCategories.join(' / ')}
@@ -430,26 +431,26 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Divider ═══════════════════ */}
-      <div className={sInline.c10} />
+      <div className={sInline.c10}  data-ui={uiClassTokens([sInline], (sInline.c10))}/>
 
       {/* ═══════════════════ Project Info ═══════════════════ */}
-      <div className={sInline.c2}>
-        <div className={sInline.c17}>
-          <div className={sInline.c4}>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <div className={sInline.c17} data-ui={uiClassTokens([sInline], (sInline.c17))}>
+          <div className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>
             <SettingOutlined className={sInline.c5} />
-            <span className={sInline.c6}>
+            <span className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
               {t('post.projectInfo', '项目信息')}
             </span>
           </div>
-          <div className={sInline.c18}>
+          <div className={sInline.c18} data-ui={uiClassTokens([sInline], (sInline.c18))}>
             <SaveOutlined className={sInline.c19} />
             <span>{t('post.autoSaved', '自动保存')}</span>
           </div>
         </div>
 
         {/* Project Name */}
-        <div className={sInline.c20}>
-          <label className={sInline.c21}>
+        <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
+          <label className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
             {t('post.projectName', '项目名称')}
           </label>
           <Input
@@ -462,8 +463,8 @@ const PostSceneEditor: React.FC = () => {
         </div>
 
         {/* Frame Rate */}
-        <div className={sInline.c20}>
-          <label className={sInline.c21}>
+        <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
+          <label className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
             {t('post.frameRate', '帧率')}
           </label>
           <Select
@@ -477,8 +478,8 @@ const PostSceneEditor: React.FC = () => {
         </div>
 
         {/* Loudness Standard */}
-        <div className={sInline.c22}>
-          <label className={sInline.c21}>
+        <div className={sInline.c22} data-ui={uiClassTokens([sInline], (sInline.c22))}>
+          <label className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
             {t('post.loudnessStandard', '交付响度标准')}
           </label>
           <Select
@@ -493,8 +494,8 @@ const PostSceneEditor: React.FC = () => {
 
         {/* Custom Loudness (conditional) */}
         {projectInfo.loudnessStandard === 'custom' && (
-          <div className={sInline.c20}>
-            <label className={sInline.c21}>
+          <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
+            <label className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
               {t('post.customLoudness', '自定义响度 (LUFS)')}
             </label>
             <Input
@@ -510,24 +511,24 @@ const PostSceneEditor: React.FC = () => {
         )}
 
         {/* Loudness summary badge */}
-        <div className={sInline.c23}>
-          <div className={sInline.c24}>
+        <div className={sInline.c23} data-ui={uiClassTokens([sInline], (sInline.c23))}>
+          <div className={sInline.c24} data-ui={uiClassTokens([sInline], (sInline.c24))}>
             LU
           </div>
-          <div className={sInline.c9}>
-            <div className={sInline.c25}>
+          <div className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>
+            <div className={sInline.c25} data-ui={uiClassTokens([sInline], (sInline.c25))}>
               {t('post.targetLoudness', '目标响度')}
             </div>
-            <div className={sInline.c26}>
+            <div className={sInline.c26} data-ui={uiClassTokens([sInline], (sInline.c26))}>
               {resolvedLoudness} LUFS
             </div>
           </div>
           {projectInfo.frameRate && (
-            <div className={sInline.c27}>
-              <div className={sInline.c25}>
+            <div className={sInline.c27} data-ui={uiClassTokens([sInline], (sInline.c27))}>
+              <div className={sInline.c25} data-ui={uiClassTokens([sInline], (sInline.c25))}>
                 {t('post.frameRate', '帧率')}
               </div>
-              <div className={sInline.c28}>
+              <div className={sInline.c28} data-ui={uiClassTokens([sInline], (sInline.c28))}>
                 {projectInfo.frameRate} fps
               </div>
             </div>
@@ -545,7 +546,7 @@ const PostSceneEditor: React.FC = () => {
         cancelText={t('common.cancel', '取消')}
         width={360}
       >
-        <div className={sInline.c29}>
+        <div className={sInline.c29} data-ui={uiClassTokens([sInline], (sInline.c29))}>
           <Input
             value={sceneForm.name}
             onChange={e => setSceneForm(f => ({ ...f, name: e.target.value }))}
@@ -553,13 +554,13 @@ const PostSceneEditor: React.FC = () => {
             autoFocus
             onPressEnter={handleAddScene}
           />
-          <div className={sInline.c30}>
+          <div className={sInline.c30} data-ui={uiClassTokens([sInline], (sInline.c30))}>
             {DEFAULT_SCENE_COLORS.map(c => (
               <button
                 key={c}
                 onClick={() => setSceneForm(f => ({ ...f, color: c }))}
                 className={sInline.p8} style={{ border: sceneForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent', background: c }}
-              />
+               data-ui={uiClassTokens([sInline], (sInline.p8))}/>
             ))}
           </div>
         </div>
@@ -575,7 +576,7 @@ const PostSceneEditor: React.FC = () => {
         cancelText={t('common.cancel', '取消')}
         width={360}
       >
-        <div className={sInline.c29}>
+        <div className={sInline.c29} data-ui={uiClassTokens([sInline], (sInline.c29))}>
           <Input
             value={charForm.name}
             onChange={e => setCharForm(f => ({ ...f, name: e.target.value }))}
@@ -583,13 +584,13 @@ const PostSceneEditor: React.FC = () => {
             autoFocus
             onPressEnter={handleAddChar}
           />
-          <div className={sInline.c30}>
+          <div className={sInline.c30} data-ui={uiClassTokens([sInline], (sInline.c30))}>
             {DEFAULT_CHAR_COLORS.map(c => (
               <button
                 key={c}
                 onClick={() => setCharForm(f => ({ ...f, color: c }))}
                 className={sInline.p8} style={{ border: charForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent', background: c }}
-              />
+               data-ui={uiClassTokens([sInline], (sInline.p8))}/>
             ))}
           </div>
         </div>

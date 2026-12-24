@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NiceSelect } from '../common/NiceSelect';
@@ -100,23 +101,23 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   };
 
   return (
-    <div className={s.sequencer}>
+    <div className={s.sequencer} data-ui={uiClassTokens([s], (s.sequencer))}>
       {/* Toolbar */}
-      <div className={s.toolbar}>
-        <div className={s.transport}>
+      <div className={s.toolbar} data-ui={uiClassTokens([s], (s.toolbar))}>
+        <div className={s.transport} data-ui={uiClassTokens([s], (s.transport))}>
           <button
             className={s.transportBtn}
             onClick={() => onPatternChange(Math.max(0, currentPatternIndex - 1))}
             disabled={currentPatternIndex === 0}
             aria-label="Previous pattern"
-          >
+           data-ui={uiClassTokens([s], (s.transportBtn))}>
             <StepBackwardOutlined />
           </button>
           <button
             className={`${s.transportBtn} ${s.playBtn}`}
             onClick={isPlaying ? onStop : onPlay}
             aria-label={isPlaying ? 'Stop' : 'Play'}
-          >
+           data-ui={uiClassTokens([s], (`${s.transportBtn} ${s.playBtn}`))}>
             {isPlaying ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
           </button>
           <button
@@ -124,18 +125,18 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             onClick={() => onPatternChange(currentPatternIndex + 1)}
             disabled={patternCount !== undefined ? currentPatternIndex >= patternCount - 1 : false}
             aria-label="Next pattern"
-          >
+           data-ui={uiClassTokens([s], (s.transportBtn))}>
             <StepForwardOutlined />
           </button>
         </div>
 
-        <div className={s.patternInfo}>
-          <span className={s.patternName}>{pattern.name}</span>
-          <span className={s.patternNumber}>P{currentPatternIndex + 1}</span>
+        <div className={s.patternInfo} data-ui={uiClassTokens([s], (s.patternInfo))}>
+          <span className={s.patternName} data-ui={uiClassTokens([s], (s.patternName))}>{pattern.name}</span>
+          <span className={s.patternNumber} data-ui={uiClassTokens([s], (s.patternNumber))}>P{currentPatternIndex + 1}</span>
         </div>
 
-        <div className={s.controls}>
-          <div className={s.control}>
+        <div className={s.controls} data-ui={uiClassTokens([s], (s.controls))}>
+          <div className={s.control} data-ui={uiClassTokens([s], (s.control))}>
             <label>{t('sequencer.steps')}</label>
             <NiceSelect
               size="md"
@@ -150,7 +151,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             />
           </div>
 
-          <div className={s.control}>
+          <div className={s.control} data-ui={uiClassTokens([s], (s.control))}>
             <label>{t('sequencer.bpm')}</label>
             <input
               type="number"
@@ -167,7 +168,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             />
           </div>
 
-          <div className={s.control}>
+          <div className={s.control} data-ui={uiClassTokens([s], (s.control))}>
             <label>{t('sequencer.swing')}</label>
             <input
               type="range"
@@ -183,15 +184,15 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       </div>
 
       {/* Step Grid */}
-      <div className={s.grid}>
+      <div className={s.grid} data-ui={uiClassTokens([s], (s.grid))}>
         {/* Step numbers header */}
-        <div className={s.row}>
-          <div className={s.padLabel}></div>
+        <div className={s.row} data-ui={uiClassTokens([s], (s.row))}>
+          <div className={s.padLabel} data-ui={uiClassTokens([s], (s.padLabel))}></div>
           {Array.from({ length: pattern.steps }, (_, i) => (
             <div
               key={i}
               className={`${s.stepNumber} ${i === currentStep ? s.currentStep : ''} ${i % 4 === 0 ? s.beatStep : ''}`}
-            >
+             data-ui={uiClassTokens([s], (`${s.stepNumber} ${i === currentStep ? s.currentStep : ''} ${i % 4 === 0 ? s.beatStep : ''}`))}>
               {i + 1}
             </div>
           ))}
@@ -199,10 +200,10 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 
         {/* Pad rows */}
         {pads.map((pad) => (
-          <div key={pad.id} className={s.row}>
-            <div className={s.padLabel} title={pad.sampleName || pad.name}>
-              <span className={s.padKey}>{pad.key}</span>
-              <span className={s.padName}>{pad.name}</span>
+          <div key={pad.id} className={s.row} data-ui={uiClassTokens([s], (s.row))}>
+            <div className={s.padLabel} title={pad.sampleName || pad.name} data-ui={uiClassTokens([s], (s.padLabel))}>
+              <span className={s.padKey} data-ui={uiClassTokens([s], (s.padKey))}>{pad.key}</span>
+              <span className={s.padName} data-ui={uiClassTokens([s], (s.padName))}>{pad.name}</span>
             </div>
             {Array.from({ length: pattern.steps }, (_, stepIndex) => {
               const track = pattern.tracks[pad.id];
@@ -245,12 +246,12 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
                     }
                   }}
                   title={isActive ? `Velocity: ${Math.round(velocity * 100)}%` : t('sequencer.clickToActivate')}
-                >
+                 data-ui={uiClassTokens([s], (`${s.step} ${isActive ? s.active : ''} ${stepIndex === currentStep ? s.current : ''}`))}>
                   {isActive && (
                     <div
                       className={s.velocityIndicator}
                       style={{ opacity: velocity }}
-                    />
+                     data-ui={uiClassTokens([s], (s.velocityIndicator))}/>
                   )}
                 </div>
               );
@@ -260,7 +261,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
       </div>
 
       {/* Velocity legend */}
-      <div className={s.legend}>
+      <div className={s.legend} data-ui={uiClassTokens([s], (s.legend))}>
         <span>{t('sequencer.rightClickToChangeVelocity')}</span>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
@@ -338,21 +339,21 @@ const PadPage: React.FC = () => {
   const getMixerLevels = useCallback(() => engineRef.current.getLevels(), []);
 
   return (
-    <div className={`${s.pageShell} ui-pad-page`}>
+    <div className={`${s.pageShell} ui-pad-page`} data-ui={uiClassTokens([s, sInline], (`${s.pageShell} ui-pad-page`))}>
       <WindowTitleStrip title={t('pad.title')} />
-      <div className={s.container}>
+      <div className={s.container} data-ui={uiClassTokens([s, sInline], (s.container))}>
       {/* Header */}
-      <div className={s.header}>
-        <div className={s.headerLeft}>
-          <h1 className={s.title}>{t('pad.title')}</h1>
-          <p className={s.subtitle}>{t('pad.subtitle')}</p>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <div className={s.headerLeft} data-ui={uiClassTokens([s, sInline], (s.headerLeft))}>
+          <h1 className={s.title} data-ui={uiClassTokens([s, sInline], (s.title))}>{t('pad.title')}</h1>
+          <p className={s.subtitle} data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('pad.subtitle')}</p>
         </div>
-        <div className={s.headerActions}>
-          <button onClick={() => engineRef.current.stopAll()} className={s.headerBtn} title={t('pad.stopAll')}>
+        <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
+          <button onClick={() => engineRef.current.stopAll()} className={s.headerBtn} title={t('pad.stopAll')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <StopOutlined />
             <span>{t('pad.stopAll')}</span>
           </button>
-          <button onClick={resetPads} className={s.headerBtn} title={t('pad.reset')}>
+          <button onClick={resetPads} className={s.headerBtn} title={t('pad.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <RedoOutlined />
             <span>{t('pad.reset')}</span>
           </button>
@@ -364,19 +365,19 @@ const PadPage: React.FC = () => {
             }}
             className={`${s.headerBtn} ${isPinned ? s.headerBtnActive : ''}`}
             title={isPinned ? t('pad.unpin') : t('pad.pin')}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.headerBtn} ${isPinned ? s.headerBtnActive : ''}`))}>
             {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
           </button>
         </div>
       </div>
 
       {/* Step Sequencer - collapsible */}
-      <div className={s.sequencerSection}>
+      <div className={s.sequencerSection} data-ui={uiClassTokens([s, sInline], (s.sequencerSection))}>
         <button
           className={s.sectionToggle}
           onClick={() => setSequencerVisible(!sequencerVisible)}
-        >
-          <span className={sInline.c1}>{sequencerVisible ? <DownOutlined /> : <RightOutlined />}</span>
+         data-ui={uiClassTokens([s, sInline], (s.sectionToggle))}>
+          <span className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{sequencerVisible ? <DownOutlined /> : <RightOutlined />}</span>
           <span>{t('sequencer.title')}</span>
         </button>
         {sequencerVisible && (
@@ -400,7 +401,7 @@ const PadPage: React.FC = () => {
       </div>
 
       {/* Pad Grid */}
-      <div className={s.padGrid}>
+      <div className={s.padGrid} data-ui={uiClassTokens([s, sInline], (s.padGrid))}>
         {pads.map((pad) => (
           <DrumPad
             key={pad.id}
@@ -421,7 +422,7 @@ const PadPage: React.FC = () => {
       </div>
 
       {/* Keyboard hint */}
-      <div className={s.keyboardHint}>
+      <div className={s.keyboardHint} data-ui={uiClassTokens([s, sInline], (s.keyboardHint))}>
         {t('pad.keyboardHint')}
       </div>
 

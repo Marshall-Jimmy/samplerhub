@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, PlayCircleFilled, PauseCircleFilled } from '@ant-design/icons';
@@ -77,27 +78,27 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, sample) : undefined}
       style={{ '--card-accent': accentColor } as React.CSSProperties}
       className={`${s.card} ${isSelected ? s.cardSelected : ''} ${isPlaying ? s.cardPlaying : ''} ${isDragging ? s.cardDragging : ''}`}
-    >
-      <div className={s.accentBar} style={{ background: isPlaying ? 'var(--brand-primary)' : accentColor }} />
+     data-ui={uiClassTokens([s, sInline], (`${s.card} ${isSelected ? s.cardSelected : ''} ${isPlaying ? s.cardPlaying : ''} ${isDragging ? s.cardDragging : ''}`))}>
+      <div className={s.accentBar} style={{ background: isPlaying ? 'var(--brand-primary)' : accentColor }}  data-ui={uiClassTokens([s, sInline], (s.accentBar))}/>
 
       {/* Top row: category chip + favorite */}
-      <div className={s.topRow}>
-        <span className={s.catChip} style={{ color: accentColor }}>
+      <div className={s.topRow} data-ui={uiClassTokens([s, sInline], (s.topRow))}>
+        <span className={s.catChip} style={{ color: accentColor }} data-ui={uiClassTokens([s, sInline], (s.catChip))}>
           <CategoryIcon name={catName} size={11} stroke={2} color={accentColor} />
-          <span className={sInline.c1}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
+          <span className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
         </span>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onFavorite(sample.id); }}
           className={`${s.favBtn} ${sample.isFavorite ? s.favBtnVisible : ''}`}
           aria-label={sample.isFavorite ? 'Unfavorite' : 'Favorite'}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.favBtn} ${sample.isFavorite ? s.favBtnVisible : ''}`))}>
           {sample.isFavorite ? <HeartFilled /> : <HeartOutlined />}
         </button>
       </div>
 
       {/* Waveform / MIDI Shape */}
-      <div className={s.waveBox}>
+      <div className={s.waveBox} data-ui={uiClassTokens([s, sInline], (s.waveBox))}>
         {sample.fileType === 'midi' ? (
           <MidiShapeCanvas
             filePath={sample.filePath}
@@ -109,20 +110,20 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
             ariaLabel={`${sample.fileName} MIDI 音符序列`}
           />
         ) : (
-          <canvas ref={canvasRef} className={s.waveform} />
+          <canvas ref={canvasRef} className={s.waveform}  data-ui={uiClassTokens([s, sInline], (s.waveform))}/>
         )}
       </div>
 
       {/* Info */}
-      <div className={s.info}>
-        <span className={`${s.name} ${isPlaying ? s.namePlaying : ''}`} title={sample.fileName}>
+      <div className={s.info} data-ui={uiClassTokens([s, sInline], (s.info))}>
+        <span className={`${s.name} ${isPlaying ? s.namePlaying : ''}`} title={sample.fileName} data-ui={uiClassTokens([s, sInline], (`${s.name} ${isPlaying ? s.namePlaying : ''}`))}>
           {sample.fileName.replace(/\.[^/.]+$/, '')}
         </span>
-        <div className={s.meta}>
-          {sample.fileType === 'midi' && <span className={s.midiBadge}>MIDI</span>}
-          {sample.bpm != null && <span className={s.bpmVal}>{Math.round(sample.bpm)} BPM</span>}
-          {sample.key && <span className={s.keyVal}>{sample.key}</span>}
-          <span className={s.durVal}>{sample.duration ? `${sample.duration.toFixed(1)}s` : '--'}</span>
+        <div className={s.meta} data-ui={uiClassTokens([s, sInline], (s.meta))}>
+          {sample.fileType === 'midi' && <span className={s.midiBadge} data-ui={uiClassTokens([s, sInline], (s.midiBadge))}>MIDI</span>}
+          {sample.bpm != null && <span className={s.bpmVal} data-ui={uiClassTokens([s, sInline], (s.bpmVal))}>{Math.round(sample.bpm)} BPM</span>}
+          {sample.key && <span className={s.keyVal} data-ui={uiClassTokens([s, sInline], (s.keyVal))}>{sample.key}</span>}
+          <span className={s.durVal} data-ui={uiClassTokens([s, sInline], (s.durVal))}>{sample.duration ? `${sample.duration.toFixed(1)}s` : '--'}</span>
         </div>
       </div>
     </div>

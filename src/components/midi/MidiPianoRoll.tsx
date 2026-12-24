@@ -2,6 +2,7 @@
  * MIDI 钢琴卷帘组件（完整详情视图）
  * 自适应宽度、深浅主题自适应、悬停音符详情气泡、播放进度光柱与实时琴键点亮。
  */
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
 import { buildMidiShape, useMidiShape, type MidiShapeModel } from '../../services/midiShapeCache';
 import { drawMidiShape, hitTestNote, noteName } from '../../utils/midiDraw';
@@ -143,7 +144,7 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
   const hoveredNote = hoverIdx !== null && model ? model.notes[hoverIdx] : null;
 
   return (
-    <div ref={wrapRef} className={s.wrapper} style={{ height }}>
+    <div ref={wrapRef} className={s.wrapper} style={{ height }} data-ui={uiClassTokens([s], (s.wrapper))}>
       {model && model.notes.length > 0 ? (
         <canvas
           ref={canvasRef}
@@ -152,9 +153,9 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
           onMouseMove={handleMove}
           onMouseLeave={() => { setHoverIdx(null); setHoverPos(null); }}
           onClick={handleClick}
-        />
+         data-ui={uiClassTokens([s], (s.canvas))}/>
       ) : (
-        <div className={s.empty}>{filePath ? '正在解析音符…' : '暂无音符数据'}</div>
+        <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>{filePath ? '正在解析音符…' : '暂无音符数据'}</div>
       )}
       {hoveredNote && hoverPos && (
         <div
@@ -163,9 +164,9 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
             left: Math.min(Math.max(42, hoverPos.x - 48), Math.max(46, width - 158)),
             top: Math.max(4, hoverPos.y - 52),
           }}
-        >
-          <span className={s.tipPitch}>{hoveredNote.name || noteName(hoveredNote.midi)}</span>
-          <span className={s.tipMeta}>
+         data-ui={uiClassTokens([s], (s.tooltip))}>
+          <span className={s.tipPitch} data-ui={uiClassTokens([s], (s.tipPitch))}>{hoveredNote.name || noteName(hoveredNote.midi)}</span>
+          <span className={s.tipMeta} data-ui={uiClassTokens([s], (s.tipMeta))}>
             力度 {Math.round(hoveredNote.vel * 127)} · {hoveredNote.dur.toFixed(2)}s
           </span>
         </div>

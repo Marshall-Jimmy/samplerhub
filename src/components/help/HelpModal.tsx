@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { Modal } from 'antd';
 import {
@@ -31,7 +32,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
   return (
     <Modal
       title={
-        <div className={sInline.c1}>
+        <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
           <QuestionCircleOutlined className={sInline.c2} />
           <span>{t('help.title')}</span>
         </div>
@@ -41,13 +42,13 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
       footer={null}
       width={780}
     >
-      <div className={sInline.c3}>
+      <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
         {/* Left: Quick start */}
         <div>
-          <h3 className={sInline.c4}>
+          <h3 className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>
             {t('help.quickStart')}
           </h3>
-          <div className={sInline.c5}>
+          <div className={sInline.c5} data-ui={uiClassTokens([sInline], (sInline.c5))}>
             {[
               { icon: <FolderOutlined />, title: t('help.addSampleFolder'), desc: t('help.addSampleFolderDesc') },
               { icon: <SearchOutlined />, title: t('help.searchAndFilter'), desc: t('help.searchAndFilterDesc') },
@@ -57,26 +58,26 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
               <div key={i} style={cardStyle}>
                 <span style={iconBox}>{item.icon}</span>
                 <div>
-                  <p className={sInline.c6}>{item.title}</p>
-                  <p className={sInline.c7}>{item.desc}</p>
+                  <p className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>{item.title}</p>
+                  <p className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>{item.desc}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <h3 className={sInline.c8}>
+          <h3 className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>
             {t('help.supportedFormats')}
           </h3>
-          <div className={sInline.c9}>
+          <div className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>
             {['WAV', 'MP3', 'FLAC', 'OGG', 'AAC', 'AIFF', 'M4A', 'WMA', 'MIDI'].map(fmt => (
-              <span key={fmt} className={sInline.c10}>{fmt}</span>
+              <span key={fmt} className={sInline.c10} data-ui={uiClassTokens([sInline], (sInline.c10))}>{fmt}</span>
             ))}
           </div>
         </div>
 
         {/* Right: Shortcuts */}
-        <div className={sInline.c11}>
-          <h3 className={sInline.c12}>
+        <div className={sInline.c11} data-ui={uiClassTokens([sInline], (sInline.c11))}>
+          <h3 className={sInline.c12} data-ui={uiClassTokens([sInline], (sInline.c12))}>
             {t('help.keyboardShortcuts')}
           </h3>
           {[
@@ -88,8 +89,8 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
             { label: t('help.shortcutVolumeDown'), keys: ['Ctrl', '↓'] },
           ].map((s, i, arr) => (
             <div key={i} style={{ ...row, borderBottom: i === arr.length - 1 ? 'none' : row.borderBottom }}>
-              <span className={sInline.c13}>{s.label}</span>
-              <div className={sInline.c14}>
+              <span className={sInline.c13} data-ui={uiClassTokens([sInline], (sInline.c13))}>{s.label}</span>
+              <div className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>
                 {s.keys.map((k, ki) => <kbd key={ki}>{k}</kbd>)}
               </div>
             </div>

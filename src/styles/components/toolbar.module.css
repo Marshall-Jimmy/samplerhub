@@ -211,9 +211,9 @@
 .modBtn:focus-visible,
 .modMoreBtn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
 .modBtnActive {
-  background: var(--ui-segment-active-bg, var(--bg-surface)) !important;
-  color: var(--brand-primary) !important;
-  box-shadow: var(--ui-segment-active-shadow, 0 1px 3px rgba(0, 0, 0, 0.12)) !important;
+  background: var(--ui-segment-active-bg, var(--bg-surface));
+  color: var(--brand-primary);
+  box-shadow: var(--ui-segment-active-shadow, 0 1px 3px rgba(0, 0, 0, 0.12));
 }
 .modMoreBtn { color: var(--text-secondary); }
 

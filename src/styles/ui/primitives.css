@@ -2,76 +2,78 @@
    UI Primitives — 语义基元层（消费 --ui-* tokens）
    这是控件外观的唯一维护点；组件 CSS Module 只保留布局与尺寸。
    全部规则限定在 html[data-theme^="glass-"] 下，旧主题不受影响。
+   选择器约定：只使用 .ui-*、[data-ui~="…"]、.ant-* 等稳定契约钩子；
+   禁止匹配 CSS Modules 哈希类名，禁止新增 important 提升。
    动效（transition / animation）与静态样式同等重要，修改前先跑
    scripts/bench/ui-style-snapshot.mjs 留存前后快照。
    ========================================================================== */
 
 /* ── 1. Search / Text Field (.ui-field, .ui-search-field) ────────
    32px 单层灰底胶囊：外层唯一聚焦环，内层 input 全透明零边框。 */
-html[data-theme^="glass-"] .ui-search-field.ui-search-field {
-  height: 32px !important;
-  min-height: 32px !important;
-  padding: 0 12px !important;
-  border-radius: var(--ui-radius-lg) !important;
-  background: var(--ui-fill-2) !important;
-  border: 0 none !important;
-  box-shadow: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
+html[data-theme^="glass-"]:root .ui-search-field.ui-search-field {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-fill-2);
+  border: 0 none;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
 }
-html[data-theme^="glass-"] .ui-search-field.ui-search-field:hover {
-  background: var(--ui-fill-1) !important;
-  border: 0 none !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-search-field.ui-search-field:hover {
+  background: var(--ui-fill-1);
+  border: 0 none;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-search-field.ui-search-field.ant-input-affix-wrapper-focused,
-html[data-theme^="glass-"] .ui-search-field.ui-search-field:focus-within {
-  background: var(--bg-elevated) !important;
-  border: 0 none !important;
-  box-shadow: var(--ui-focus-ring) !important;
+html[data-theme^="glass-"]:root .ui-search-field.ui-search-field.ant-input-affix-wrapper-focused,
+html[data-theme^="glass-"]:root .ui-search-field.ui-search-field:focus-within {
+  background: var(--bg-elevated);
+  border: 0 none;
+  box-shadow: var(--ui-focus-ring);
 }
-html[data-theme^="glass-"] .ui-search-field > input.ant-input,
-html[data-theme^="glass-"] .ui-search-field > input.ant-input:hover,
-html[data-theme^="glass-"] .ui-search-field > input.ant-input:focus {
-  height: 30px !important;
-  line-height: 30px !important;
-  font-size: 13px !important;
-  background: transparent !important;
-  border: 0 none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
+html[data-theme^="glass-"]:root .ui-search-field > input.ant-input,
+html[data-theme^="glass-"]:root .ui-search-field > input.ant-input:hover,
+html[data-theme^="glass-"]:root .ui-search-field > input.ant-input:focus {
+  height: 30px;
+  line-height: 30px;
+  font-size: 13px;
+  background: transparent;
+  border: 0 none;
+  box-shadow: none;
+  padding: 0;
 }
-html[data-theme^="glass-"] .ui-search-field .ant-input-prefix {
-  margin-inline-end: var(--ui-space-2) !important;
-  margin-right: var(--ui-space-2) !important;
+html[data-theme^="glass-"]:root .ui-search-field .ant-input-prefix {
+  margin-inline-end: var(--ui-space-2);
+  margin-right: var(--ui-space-2);
 }
-html[data-theme^="glass-"] .ui-search-field input::placeholder {
-  color: rgba(0, 0, 0, 0.38) !important;
-  font-size: 13px !important;
+html[data-theme^="glass-"]:root .ui-search-field input::placeholder {
+  color: rgba(0, 0, 0, 0.38);
+  font-size: 13px;
 }
-html[data-theme="glass-dark"] .ui-search-field input::placeholder {
-  color: rgba(255, 255, 255, 0.32) !important;
+html[data-theme="glass-dark"]:root .ui-search-field input::placeholder {
+  color: rgba(255, 255, 255, 0.32);
 }
 
 /* ── 2. Icon Button (.ui-icon-btn, --active) ─────────────────────
    28×28 圆角图标按钮（顶栏工具、窗口控件）。
    动效：background-color 140ms ease, color 140ms ease, transform 120ms ease */
-html[data-theme^="glass-"] .ui-icon-btn {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: var(--ui-radius-md) !important;
-  color: var(--ui-text-secondary) !important;
-  background: transparent !important;
-  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease !important;
+html[data-theme^="glass-"]:root .ui-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ui-radius-md);
+  color: var(--ui-text-secondary);
+  background: transparent;
+  transition: background-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
-html[data-theme^="glass-"] .ui-icon-btn:hover {
-  background: var(--ui-fill-hover) !important;
-  color: var(--ui-text-primary) !important;
+html[data-theme^="glass-"]:root .ui-icon-btn:hover {
+  background: var(--ui-fill-hover);
+  color: var(--ui-text-primary);
 }
-html[data-theme^="glass-"] .ui-icon-btn:active { transform: scale(0.94); }
-html[data-theme^="glass-"] .ui-icon-btn.ui-icon-btn--active {
-  background: var(--ui-brand-soft) !important;
-  color: var(--ui-brand) !important;
+html[data-theme^="glass-"]:root .ui-icon-btn:active { transform: scale(0.94); }
+html[data-theme^="glass-"]:root .ui-icon-btn.ui-icon-btn--active {
+  background: var(--ui-brand-soft);
+  color: var(--ui-brand);
 }
 
 /* ── 3. Segmented Control (.ui-segment, .ui-segment__item) ──────
@@ -80,273 +82,273 @@ html[data-theme^="glass-"] .ui-icon-btn.ui-icon-btn--active {
    --labeled  : 文字段项（顶栏 Studio 工具组；动效 180ms ease-fluid 系列）
    --icon     : 图标段项（曲库视图切换；动效 200ms spring-snappy 系列）
    --active   : 选中态白色滑块（视图切换 / Tab 共用） */
-html[data-theme^="glass-"] .ui-segment {
-  background: var(--ui-fill-1) !important;
-  border: none !important;
-  border-radius: var(--ui-radius-lg) !important;
-  padding: 2px !important;
-  height: var(--ui-control-md) !important;
-  gap: 1px !important;
-  margin-right: var(--ui-space-2) !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-segment {
+  background: var(--ui-fill-1);
+  border: none;
+  border-radius: var(--ui-radius-lg);
+  padding: 2px;
+  height: var(--ui-control-md);
+  gap: 1px;
+  margin-right: var(--ui-space-2);
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-segment--flush { margin-right: 0 !important; }
-html[data-theme^="glass-"] .ui-segment__item {
-  height: var(--ui-control-sm) !important;
-  border-radius: var(--ui-radius-sm) !important;
-  background: transparent !important;
-  color: var(--ui-text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-segment--flush { margin-right: 0; }
+html[data-theme^="glass-"]:root .ui-segment__item {
+  height: var(--ui-control-sm);
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-text-secondary);
 }
-html[data-theme^="glass-"] .ui-segment__item--labeled {
-  padding: 0 10px !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  transition: background-color 180ms var(--ui-ease-fluid), color 140ms ease, box-shadow 180ms var(--ui-ease-fluid), transform 120ms ease !important;
+html[data-theme^="glass-"]:root .ui-segment__item--labeled {
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 180ms var(--ui-ease-fluid), color 140ms ease, box-shadow 180ms var(--ui-ease-fluid), transform 120ms ease;
 }
-html[data-theme^="glass-"] .ui-segment__item--labeled svg { color: var(--ui-brand) !important; }
-html[data-theme^="glass-"] .ui-segment__item--labeled:hover {
-  background: var(--ui-segment-active-bg) !important;
-  color: var(--ui-text-primary) !important;
-  box-shadow: var(--ui-segment-active-shadow) !important;
+html[data-theme^="glass-"]:root .ui-segment__item--labeled svg { color: var(--ui-brand); }
+html[data-theme^="glass-"]:root .ui-segment__item--labeled:hover {
+  background: var(--ui-segment-active-bg);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-segment-active-shadow);
 }
-html[data-theme^="glass-"] .ui-segment__item--labeled:active { transform: scale(0.97); }
-html[data-theme^="glass-"] .ui-segment__item--icon {
-  width: 32px !important;
-  box-shadow: none !important;
-  transition: background-color 200ms var(--ui-spring-snappy), color 140ms ease, box-shadow 200ms var(--ui-spring-snappy) !important;
+html[data-theme^="glass-"]:root .ui-segment__item--labeled:active { transform: scale(0.97); }
+html[data-theme^="glass-"]:root .ui-segment__item--icon {
+  width: 32px;
+  box-shadow: none;
+  transition: background-color 200ms var(--ui-spring-snappy), color 140ms ease, box-shadow 200ms var(--ui-spring-snappy);
 }
-html[data-theme^="glass-"] .ui-segment__item--icon:hover {
-  color: var(--ui-text-primary) !important;
-  background: rgba(255, 255, 255, 0.45) !important;
+html[data-theme^="glass-"]:root .ui-segment__item--icon:hover {
+  color: var(--ui-text-primary);
+  background: rgba(255, 255, 255, 0.45);
 }
-html[data-theme="glass-dark"] .ui-segment__item--icon:hover { background: rgba(255, 255, 255, 0.08) !important; }
-html[data-theme^="glass-"] .ui-segment__item.ui-segment__item--active,
-html[data-theme^="glass-"] .ui-segment__item.ui-segment__item--active:hover {
-  background: var(--ui-segment-active-bg) !important;
-  color: var(--ui-text-primary) !important;
-  box-shadow: var(--ui-segment-active-shadow) !important;
+html[data-theme="glass-dark"]:root .ui-segment__item--icon:hover { background: rgba(255, 255, 255, 0.08); }
+html[data-theme^="glass-"]:root .ui-segment__item.ui-segment__item--active,
+html[data-theme^="glass-"]:root .ui-segment__item.ui-segment__item--active:hover {
+  background: var(--ui-segment-active-bg);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-segment-active-shadow);
 }
 
 /* ── 4. Push Button (.ui-btn) ────────────────────────────────────
    AppKit 风格 bezel 按钮（28px 高、7px 圆角、内高光 + 细投影）。 */
-html[data-theme^="glass-"] .ui-btn {
-  height: var(--ui-control-md) !important;
-  border-radius: var(--ui-radius-md) !important;
-  background: var(--ui-bezel-bg) !important;
-  border: none !important;
-  box-shadow: var(--ui-bezel-shadow) !important;
-  color: var(--ui-text-primary) !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
+html[data-theme^="glass-"]:root .ui-btn {
+  height: var(--ui-control-md);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bezel-bg);
+  border: none;
+  box-shadow: var(--ui-bezel-shadow);
+  color: var(--ui-text-primary);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* ── 5. Slider (input[type="range"], .ui-slider) ─────────────────
    细轨道 + 白圆钮；圆钮 hover 用弹簧曲线放大（160ms spring-snappy）。 */
-html[data-theme^="glass-"] input[type="range"],
-html[data-theme^="glass-"] .ui-slider {
-  height: var(--ui-space-1) !important;
-  border-radius: 999px !important;
-  background: rgba(120, 120, 128, 0.2) !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root input[type="range"],
+html[data-theme^="glass-"]:root .ui-slider {
+  height: var(--ui-space-1);
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.2);
+  box-shadow: none;
 }
-html[data-theme^="glass-"] input[type="range"]::-webkit-slider-thumb,
-html[data-theme^="glass-"] .ui-slider::-webkit-slider-thumb {
-  width: 14px !important;
-  height: 14px !important;
-  border-radius: 50% !important;
-  background: var(--ui-thumb-bg) !important;
-  border: none !important;
-  box-shadow: var(--ui-thumb-shadow) !important;
-  transition: transform 160ms var(--ui-spring-snappy) !important;
+html[data-theme^="glass-"]:root input[type="range"]::-webkit-slider-thumb,
+html[data-theme^="glass-"]:root .ui-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ui-thumb-bg);
+  border: none;
+  box-shadow: var(--ui-thumb-shadow);
+  transition: transform 160ms var(--ui-spring-snappy);
 }
-html[data-theme^="glass-"] input[type="range"]::-webkit-slider-thumb:hover,
-html[data-theme^="glass-"] .ui-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.1) !important;
+html[data-theme^="glass-"]:root input[type="range"]::-webkit-slider-thumb:hover,
+html[data-theme^="glass-"]:root .ui-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
 }
 
 /* ── 6. Sidebar Nav Item (.ui-nav-item, --active, __icon, __label) ─
    30px 行高、7px 圆角、透明底；hover 轻填充、active 灰色胶囊。
    过渡由 sidebar.module.css 提供的 background/color 0.12s ease 驱动。 */
-html[data-theme^="glass-"] .ui-nav-item {
-  height: 30px !important;
-  width: calc(100% - 16px) !important;
-  margin: 0 8px 1px !important;
-  padding: 0 10px !important;
-  border-radius: var(--ui-radius-md) !important;
-  gap: 9px !important;
-  background: transparent !important;
-  border: none !important;
-  color: var(--ui-text-primary) !important;
+html[data-theme^="glass-"]:root .ui-nav-item {
+  height: 30px;
+  width: calc(100% - 16px);
+  margin: 0 8px 1px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius-md);
+  gap: 9px;
+  background: transparent;
+  border: none;
+  color: var(--ui-text-primary);
 }
-html[data-theme^="glass-"] .ui-nav-item::before { display: none !important; }
-html[data-theme^="glass-"] .ui-nav-item__label {
-  font-size: 13px !important;
-  font-weight: 450 !important;
-  color: var(--ui-text-primary) !important;
+html[data-theme^="glass-"]:root .ui-nav-item::before { display: none; }
+html[data-theme^="glass-"]:root .ui-nav-item__label {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ui-text-primary);
 }
-html[data-theme^="glass-"] .ui-nav-item__icon {
-  width: 18px !important;
-  color: var(--ui-brand) !important;
+html[data-theme^="glass-"]:root .ui-nav-item__icon {
+  width: 18px;
+  color: var(--ui-brand);
 }
-html[data-theme^="glass-"] .ui-nav-item:hover {
-  background: var(--ui-fill-hover) !important;
+html[data-theme^="glass-"]:root .ui-nav-item:hover {
+  background: var(--ui-fill-hover);
 }
-html[data-theme^="glass-"] .ui-nav-item.ui-nav-item--active,
-html[data-theme^="glass-"] .ui-nav-item.ui-nav-item--active:hover {
-  background: var(--ui-fill-selection) !important;
+html[data-theme^="glass-"]:root .ui-nav-item.ui-nav-item--active,
+html[data-theme^="glass-"]:root .ui-nav-item.ui-nav-item--active:hover {
+  background: var(--ui-fill-selection);
 }
-html[data-theme^="glass-"] .ui-nav-item.ui-nav-item--active .ui-nav-item__label {
-  color: var(--ui-text-primary) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-nav-item.ui-nav-item--active .ui-nav-item__label {
+  color: var(--ui-text-primary);
+  font-weight: 600;
 }
 
 /* ── 7. Context Menu (.ui-menu, __item, --danger/--disabled/--focused) ─
    磨砂弹出层 + 26px 菜单行；hover/focused 为品牌蓝底白字。 */
-html[data-theme^="glass-"] .ui-menu {
-  background: var(--ui-surface-popup) !important;
-  backdrop-filter: var(--ui-material-filter) !important;
-  -webkit-backdrop-filter: var(--ui-material-filter) !important;
-  border: none !important;
-  border-radius: 11px !important;
-  box-shadow: var(--ui-shadow-menu) !important;
-  padding: 5px !important;
+html[data-theme^="glass-"]:root .ui-menu {
+  background: var(--ui-surface-popup);
+  backdrop-filter: var(--ui-material-filter);
+  -webkit-backdrop-filter: var(--ui-material-filter);
+  border: none;
+  border-radius: 11px;
+  box-shadow: var(--ui-shadow-menu);
+  padding: 5px;
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item {
-  border-radius: var(--ui-radius-sm) !important;
-  font-size: 13px !important;
-  color: var(--ui-text-primary) !important;
-  min-height: 26px !important;
-  height: 26px !important;
-  padding: 0 10px !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item {
+  border-radius: var(--ui-radius-sm);
+  font-size: 13px;
+  color: var(--ui-text-primary);
+  min-height: 26px;
+  height: 26px;
+  padding: 0 10px;
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item:hover,
-html[data-theme^="glass-"] .ui-menu .ui-menu__item--focused {
-  background: var(--ui-brand) !important;
-  color: #fff !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item:hover,
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item--focused {
+  background: var(--ui-brand);
+  color: #fff;
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item--danger:hover {
-  background: #FF3B30 !important;
-  color: #fff !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item--danger:hover {
+  background: #FF3B30;
+  color: #fff;
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item--disabled {
-  color: var(--ui-text-disabled) !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item--disabled {
+  color: var(--ui-text-disabled);
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item--disabled:hover {
-  background: transparent !important;
-  color: var(--ui-text-disabled) !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item--disabled:hover {
+  background: transparent;
+  color: var(--ui-text-disabled);
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__shortcut {
-  color: var(--ui-text-tertiary) !important;
-  font-size: 12px !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__shortcut {
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__item--focused .ui-menu__shortcut {
-  color: rgba(255, 255, 255, 0.85) !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__item--focused .ui-menu__shortcut {
+  color: rgba(255, 255, 255, 0.85);
 }
-html[data-theme^="glass-"] .ui-menu .ui-menu__divider {
-  height: 0.5px !important;
-  background: var(--ui-hairline) !important;
-  margin: 4px 8px !important;
+html[data-theme^="glass-"]:root .ui-menu .ui-menu__divider {
+  height: 0.5px;
+  background: var(--ui-hairline);
+  margin: 4px 8px;
 }
 
 /* ── 8. Settings Sheet (.ui-sheet__*, .ui-rail*, .ui-swatch, close) ─
    设置弹层：标题栏 / 侧栏 rail / tab 行 / 关闭圆钮 / 主题色卡。
    色卡动效：box-shadow 180ms ease-fluid。 */
-html[data-theme^="glass-"] .ui-sheet__header {
-  background: var(--ui-surface-card) !important;
-  border-bottom: 0.5px solid var(--ui-hairline) !important;
-  padding: 14px 20px !important;
+html[data-theme^="glass-"]:root .ui-sheet__header {
+  background: var(--ui-surface-card);
+  border-bottom: 0.5px solid var(--ui-hairline);
+  padding: 14px 20px;
 }
-html[data-theme^="glass-"] .ui-sheet__icon {
-  width: var(--ui-control-md) !important;
-  height: var(--ui-control-md) !important;
-  border-radius: var(--ui-radius-md) !important;
-  background: linear-gradient(160deg, var(--ui-brand), color-mix(in srgb, var(--ui-brand) 75%, #1D4ED8)) !important;
-  color: #fff !important;
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3) !important;
+html[data-theme^="glass-"]:root .ui-sheet__icon {
+  width: var(--ui-control-md);
+  height: var(--ui-control-md);
+  border-radius: var(--ui-radius-md);
+  background: linear-gradient(160deg, var(--ui-brand), color-mix(in srgb, var(--ui-brand) 75%, #1D4ED8));
+  color: #fff;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.3);
 }
-html[data-theme^="glass-"] .ui-sheet__title {
-  font-size: 14px !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-sheet__title {
+  font-size: 14px;
+  font-weight: 600;
 }
-html[data-theme^="glass-"] .ui-rail {
-  background: rgba(120, 120, 128, 0.06) !important;
-  border-right: 0.5px solid var(--ui-hairline) !important;
-  padding: 12px 8px !important;
+html[data-theme^="glass-"]:root .ui-rail {
+  background: rgba(120, 120, 128, 0.06);
+  border-right: 0.5px solid var(--ui-hairline);
+  padding: 12px 8px;
 }
-html[data-theme^="glass-"] .ui-rail-item {
-  height: var(--ui-control-lg) !important;
-  padding: 0 10px !important;
-  border-radius: var(--ui-radius-md) !important;
-  font-size: 13px !important;
-  font-weight: 450 !important;
-  color: var(--ui-text-primary) !important;
-  gap: var(--ui-space-2) !important;
+html[data-theme^="glass-"]:root .ui-rail-item {
+  height: var(--ui-control-lg);
+  padding: 0 10px;
+  border-radius: var(--ui-radius-md);
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ui-text-primary);
+  gap: var(--ui-space-2);
 }
-html[data-theme^="glass-"] .ui-rail-item:hover { background: var(--ui-fill-hover) !important; }
-html[data-theme^="glass-"] .ui-rail-icon { color: var(--ui-brand) !important; }
-html[data-theme^="glass-"] .ui-rail-item.ui-rail-item--active,
-html[data-theme^="glass-"] .ui-rail-item.ui-rail-item--active:hover {
-  background: var(--ui-fill-selection) !important;
-  color: var(--ui-text-primary) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-rail-item:hover { background: var(--ui-fill-hover); }
+html[data-theme^="glass-"]:root .ui-rail-icon { color: var(--ui-brand); }
+html[data-theme^="glass-"]:root .ui-rail-item.ui-rail-item--active,
+html[data-theme^="glass-"]:root .ui-rail-item.ui-rail-item--active:hover {
+  background: var(--ui-fill-selection);
+  color: var(--ui-text-primary);
+  font-weight: 600;
 }
 /* Close button: combines .ui-btn bezel with a 26px width cap from [data-settings-close].
    Only width and hover feedback live here; height/radius/bezel come from .ui-btn. */
-html[data-theme^="glass-"] .ui-settings-modal [data-settings-close] {
-  width: 26px !important;
+html[data-theme^="glass-"]:root .ui-settings-modal [data-settings-close] {
+  width: 26px;
 }
-html[data-theme^="glass-"] .ui-settings-modal [data-settings-close]:hover {
-  background: var(--ui-fill-1) !important;
+html[data-theme^="glass-"]:root .ui-settings-modal [data-settings-close]:hover {
+  background: var(--ui-fill-1);
   filter: brightness(0.94);
-  color: var(--ui-text-primary) !important;
+  color: var(--ui-text-primary);
 }
-html[data-theme^="glass-"] .ui-sheet__pane { background: var(--bg-surface) !important; }
-html[data-theme^="glass-"] .ui-swatch {
-  border: none !important;
-  background: var(--ui-surface-card) !important;
-  box-shadow: 0 0 0 0.5px var(--ui-card-border), var(--ui-shadow-card) !important;
-  border-radius: 10px !important;
-  transition: box-shadow 180ms var(--ui-ease-fluid) !important;
+html[data-theme^="glass-"]:root .ui-sheet__pane { background: var(--bg-surface); }
+html[data-theme^="glass-"]:root .ui-swatch {
+  border: none;
+  background: var(--ui-surface-card);
+  box-shadow: 0 0 0 0.5px var(--ui-card-border), var(--ui-shadow-card);
+  border-radius: 10px;
+  transition: box-shadow 180ms var(--ui-ease-fluid);
 }
-html[data-theme^="glass-"] .ui-swatch:hover {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-brand) 45%, transparent) !important;
+html[data-theme^="glass-"]:root .ui-swatch:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ui-brand) 45%, transparent);
 }
-html[data-theme^="glass-"] .ui-swatch.ui-swatch--active {
-  background: var(--ui-brand-soft) !important;
-  box-shadow: 0 0 0 2px var(--ui-brand) !important;
+html[data-theme^="glass-"]:root .ui-swatch.ui-swatch--active {
+  background: var(--ui-brand-soft);
+  box-shadow: 0 0 0 2px var(--ui-brand);
 }
 
 /* ── 9. Tabs (.ui-tabs, .ui-tabs__item, --active) ────────────────
    渠道 / 内容切换 Tab 分段（在线采样渠道切换）：fill-2 轨道 10px 圆角，
    28px 高、7px 圆角项；active 为白色滑块 + seg-active 阴影。 */
-html[data-theme^="glass-"] .ui-tabs {
-  background: var(--ui-fill-2) !important;
-  border: none !important;
-  border-radius: 10px !important;
-  padding: 3px !important;
-  gap: 2px !important;
-  display: inline-flex !important;
-  width: fit-content !important;
-  align-self: flex-start !important;
+html[data-theme^="glass-"]:root .ui-tabs {
+  background: var(--ui-fill-2);
+  border: none;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  display: inline-flex;
+  width: fit-content;
+  align-self: flex-start;
 }
-html[data-theme^="glass-"] .ui-tabs__item {
-  height: var(--ui-control-md) !important;
-  border-radius: var(--ui-radius-md) !important;
-  border: none !important;
-  background: transparent !important;
-  color: var(--ui-text-secondary) !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  box-shadow: none !important;
-  padding: 0 14px !important;
+html[data-theme^="glass-"]:root .ui-tabs__item {
+  height: var(--ui-control-md);
+  border-radius: var(--ui-radius-md);
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+  padding: 0 14px;
 }
-html[data-theme^="glass-"] .ui-tabs__item:hover {
-  background: var(--ui-fill-hover) !important;
-  color: var(--ui-text-primary) !important;
+html[data-theme^="glass-"]:root .ui-tabs__item:hover {
+  background: var(--ui-fill-hover);
+  color: var(--ui-text-primary);
 }
-html[data-theme^="glass-"] .ui-tabs__item.ui-tabs__item--active,
-html[data-theme^="glass-"] .ui-tabs__item.ui-tabs__item--active:hover {
-  background: var(--ui-segment-active-bg) !important;
-  color: var(--ui-text-primary) !important;
-  box-shadow: var(--ui-segment-active-shadow) !important;
+html[data-theme^="glass-"]:root .ui-tabs__item.ui-tabs__item--active,
+html[data-theme^="glass-"]:root .ui-tabs__item.ui-tabs__item--active:hover {
+  background: var(--ui-segment-active-bg);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-segment-active-shadow);
 }

@@ -1,197 +1,197 @@
 /* Glass adapter layer — library (cascade order preserved; loaded by glass-theme.css) */
 /* ── Library Page (.ui-library) ──────────────────────────────── */
-html[data-theme^="glass-"] .ui-library { background: var(--bg-base) !important; }
-html[data-theme^="glass-"] .ui-library h1[class*="_title_"] {
-  font-size: 26px !important;
-  font-weight: 700 !important;
-  letter-spacing: -0.022em !important;
-  line-height: 1.2 !important;
-  color: var(--text-primary) !important;
+html[data-theme^="glass-"]:root .ui-library { background: var(--bg-base); }
+html[data-theme^="glass-"]:root .ui-library h1[data-ui~="title"] {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+  color: var(--text-primary);
 }
-html[data-theme^="glass-"] .ui-library p[class*="_subtitle_"] {
-  font-size: 12px !important;
-  color: var(--text-secondary) !important;
-  margin-top: 4px !important;
+html[data-theme^="glass-"]:root .ui-library p[data-ui~="subtitle"] {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
 }
-html[data-theme^="glass-"] .ui-library > div[class*="_mainColumn_"] > div[class*="_header_"]:first-child {
-  padding: 22px 22px 10px !important;
-  background: var(--bg-base) !important;
+html[data-theme^="glass-"]:root .ui-library > div[data-ui~="mainColumn"] > div[data-ui~="header"]:first-child {
+  padding: 22px 22px 10px;
+  background: var(--bg-base);
 }
-html[data-theme^="glass-"] .ui-library div[class*="_headerRow_"] { margin-bottom: 14px !important; }
+html[data-theme^="glass-"]:root .ui-library div[data-ui~="headerRow"] { margin-bottom: 14px; }
 
-html[data-theme^="glass-"] .ui-library [class*="_searchBar_"] { gap: 8px !important; }
-html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"] {
-  height: 30px !important;
-  padding: 0 12px !important;
-  border-radius: 8px !important;
-  border: none !important;
-  background: var(--glass-bezel-bg) !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
-  color: var(--text-primary) !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  transition: transform 120ms ease, background-color 140ms ease !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="searchBar"] { gap: 8px; }
+html[data-theme^="glass-"]:root .ui-library button[data-ui~="toolToggleBtn"] {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--glass-bezel-bg);
+  box-shadow: var(--glass-bezel-shadow);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: transform 120ms ease, background-color 140ms ease;
 }
-html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"]:hover {
-  background: var(--glass-card-bg) !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
-  color: var(--text-primary) !important;
+html[data-theme^="glass-"]:root .ui-library button[data-ui~="toolToggleBtn"]:hover {
+  background: var(--glass-card-bg);
+  box-shadow: var(--glass-bezel-shadow);
+  color: var(--text-primary);
 }
-html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"]:active { transform: scale(0.97); }
-html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"][class*="_filterToggleActive_"] {
-  background: var(--brand-soft) !important;
-  color: var(--brand-primary) !important;
-  box-shadow: inset 0 0 0 0.5px var(--brand-border) !important;
+html[data-theme^="glass-"]:root .ui-library button[data-ui~="toolToggleBtn"]:active { transform: scale(0.97); }
+html[data-theme^="glass-"]:root .ui-library button[data-ui~="toolToggleBtn"][data-ui~="filterToggleActive"] {
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+  box-shadow: inset 0 0 0 0.5px var(--brand-border);
 }
-html[data-theme^="glass-"] .ui-library [class*="_breadcrumb_"] { padding-bottom: 8px !important; font-size: 12px !important; }
-html[data-theme^="glass-"] .ui-library [class*="_searchHistory_"] {
-  background: var(--glass-popup) !important;
-  backdrop-filter: var(--glass-material-filter) !important;
-  -webkit-backdrop-filter: var(--glass-material-filter) !important;
-  border: none !important;
-  border-radius: 12px !important;
-  box-shadow: var(--glass-shadow-menu) !important;
-  padding: 5px !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="breadcrumb"] { padding-bottom: 8px; font-size: 12px; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="searchHistory"] {
+  background: var(--glass-popup);
+  backdrop-filter: var(--glass-material-filter);
+  -webkit-backdrop-filter: var(--glass-material-filter);
+  border: none;
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow-menu);
+  padding: 5px;
 }
-html[data-theme^="glass-"] .ui-library [class*="_searchHistoryItem_"] { border-radius: 6px !important; font-size: 13px !important; }
-html[data-theme^="glass-"] .ui-library [class*="_searchHistoryItem_"]:hover { background: var(--glass-hover-bg) !important; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="searchHistoryItem"] { border-radius: 6px; font-size: 13px; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="searchHistoryItem"]:hover { background: var(--glass-hover-bg); }
 
 /* Column header (keep exact horizontal geometry for column alignment) */
-html[data-theme^="glass-"] .ui-library div[class*="_listHeader_"] {
-  background: transparent !important;
-  border-bottom: 0.5px solid var(--glass-separator) !important;
-  margin-bottom: 4px !important;
-  padding-top: 4px !important;
-  padding-bottom: 8px !important;
+html[data-theme^="glass-"]:root .ui-library div[data-ui~="listHeader"] {
+  background: transparent;
+  border-bottom: 0.5px solid var(--glass-separator);
+  margin-bottom: 4px;
+  padding-top: 4px;
+  padding-bottom: 8px;
 }
-html[data-theme^="glass-"] .ui-library [class*="_sortHeader_"] {
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.02em !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="sortHeader"] {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
 }
-html[data-theme^="glass-"] .ui-library [class*="_sortHeaderActive_"] { color: var(--brand-primary) !important; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="sortHeaderActive"] { color: var(--brand-primary); }
 
 /* SampleCard list rows — scoped strictly to role="list" rows */
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] {
-  background: transparent !important;
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] {
+  background: transparent;
   border-radius: 8px;
 }
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"] {
-  border: 1px solid transparent !important;
-  border-radius: 8px !important;
-  background: transparent !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="card"] {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"]::before { display: none !important; }
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"]:hover {
-  background: var(--glass-hover-bg) !important;
-  border-color: transparent !important;
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="card"]::before { display: none; }
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="card"]:hover {
+  background: var(--glass-hover-bg);
+  border-color: transparent;
 }
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardPlaying_"],
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardPlaying_"]:hover,
-html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardSelected_"] {
-  background: var(--brand-soft) !important;
-  border-color: transparent !important;
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="cardPlaying"],
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="cardPlaying"]:hover,
+html[data-theme^="glass-"]:root .ui-library [role="list"] [role="listitem"] div[data-ui~="cardSelected"] {
+  background: var(--brand-soft);
+  border-color: transparent;
 }
-html[data-theme^="glass-"] .ui-library [class*="_waveWrap_"] { background: transparent !important; }
-html[data-theme^="glass-"] .ui-library [class*="_name_"] { font-weight: 500 !important; letter-spacing: -0.01em !important; }
-html[data-theme^="glass-"] .ui-library [class*="_namePlaying_"] { color: var(--brand-primary) !important; }
-html[data-theme^="glass-"] .ui-library [class*="_keyCell_"] { color: var(--text-secondary) !important; font-weight: 500 !important; }
-html[data-theme^="glass-"] .ui-library [class*="_bpmCell_"],
-html[data-theme^="glass-"] .ui-library [class*="_metaNum_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 12px !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="waveWrap"] { background: transparent; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="name"] { font-weight: 500; letter-spacing: -0.01em; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="namePlaying"] { color: var(--brand-primary); }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="keyCell"] { color: var(--text-secondary); font-weight: 500; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="bpmCell"],
+html[data-theme^="glass-"]:root .ui-library [data-ui~="metaNum"] {
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary) !important;
+  color: var(--text-secondary);
 }
-html[data-theme^="glass-"] .ui-library [class*="_durCell_"] {
-  font-family: var(--font-sans) !important;
-  font-size: 11.5px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="durCell"] {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
-html[data-theme^="glass-"] .ui-library [class*="_catLabel_"] { color: var(--text-tertiary) !important; font-size: 11.5px !important; }
-html[data-theme^="glass-"] .ui-library [class*="_fmtTag_"] {
-  background: var(--glass-fill-2) !important;
-  border: none !important;
-  border-radius: 4px !important;
-  color: var(--text-tertiary) !important;
-  font-size: 9.5px !important;
-  padding: 1px 4px !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="catLabel"] { color: var(--text-tertiary); font-size: 11.5px; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="fmtTag"] {
+  background: var(--glass-fill-2);
+  border: none;
+  border-radius: 4px;
+  color: var(--text-tertiary);
+  font-size: 9.5px;
+  padding: 1px 4px;
 }
-html[data-theme^="glass-"] .ui-library [class*="_catBadgeBox_"] { background: transparent !important; }
+html[data-theme^="glass-"]:root .ui-library [data-ui~="catBadgeBox"] { background: transparent; }
 
 /* SampleCard / WaveformRow play buttons (inline cards only) */
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtn_"] {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 50% !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="playBtn"] {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--text-secondary);
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtn_"]:hover {
-  background: var(--brand-primary) !important;
-  color: #fff !important;
-  transform: none !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="playBtn"]:hover {
+  background: var(--brand-primary);
+  color: #fff;
+  transform: none;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtnPlaying_"],
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtnPlaying_"]:hover {
-  background: var(--brand-primary) !important;
-  color: #fff !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="playBtnPlaying"],
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="playBtnPlaying"]:hover {
+  background: var(--brand-primary);
+  color: #fff;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_actionBtn_"] {
-  border-radius: 6px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="actionBtn"] {
+  border-radius: 6px;
+  color: var(--text-tertiary);
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_actionBtn_"]:hover {
-  background: var(--glass-hover-bg) !important;
-  color: var(--text-primary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] button[data-ui~="actionBtn"]:hover {
+  background: var(--glass-hover-bg);
+  color: var(--text-primary);
 }
 
 /* Waveform view rows */
-html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_row_"] {
-  background: transparent !important;
-  border: none !important;
-  border-radius: 8px !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] div[data-ui~="row"] {
+  background: transparent;
+  border: none;
+  border-radius: 8px;
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_row_"]:hover {
-  background: var(--glass-hover-bg) !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] div[data-ui~="row"]:hover {
+  background: var(--glass-hover-bg);
 }
-html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_rowPlaying_"],
-html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_rowSelected_"] {
-  background: var(--brand-soft) !important;
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] div[data-ui~="rowPlaying"],
+html[data-theme^="glass-"]:root .ui-library [data-motion-row] div[data-ui~="rowSelected"] {
+  background: var(--brand-soft);
 }
 
 /* GridSampleCard — identified by inline --card-accent custom property */
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] {
-  background: var(--glass-card-bg) !important;
-  border: none !important;
-  border-radius: 12px !important;
-  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
-  transition: box-shadow 220ms var(--ease-fluid), transform 220ms var(--ease-fluid) !important;
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] {
+  background: var(--glass-card-bg);
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow);
+  transition: box-shadow 220ms var(--ease-fluid), transform 220ms var(--ease-fluid);
 }
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_accentBar_"] { display: none !important; }
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_waveBox_"] {
-  background: var(--glass-grouped-bg) !important;
-  border-radius: 9px !important;
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] [data-ui~="accentBar"] { display: none; }
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] [data-ui~="waveBox"] {
+  background: var(--glass-grouped-bg);
+  border-radius: 9px;
 }
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_catChip_"] {
-  background: var(--glass-fill-2) !important;
-  border: none !important;
-  border-radius: 999px !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] [data-ui~="catChip"] {
+  background: var(--glass-fill-2);
+  border: none;
+  border-radius: 999px;
+  color: var(--text-secondary);
 }
-html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_keyVal_"] { color: var(--text-secondary) !important; }
+html[data-theme^="glass-"]:root .ui-library div[style*="--card-accent"] [data-ui~="keyVal"] { color: var(--text-secondary); }
 
 /* Filter tags */
-html[data-theme^="glass-"] .ui-library [class*="_filterTag_"] {
-  border-radius: 999px !important;
-  background: var(--glass-fill-2) !important;
-  border: none !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-library [data-ui~="filterTag"] {
+  border-radius: 999px;
+  background: var(--glass-fill-2);
+  border: none;
+  color: var(--text-secondary);
 }

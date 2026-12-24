@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { WindowTitleStrip } from './WindowTitleStrip';
@@ -25,11 +26,11 @@ export const ToolWindowLoader: React.FC<{ kind: 'pad' | 'sequencer' }> = ({ kind
   const sub = kind === 'pad' ? t('pad.subtitle') : t('sequencer.subtitle');
 
   return (
-    <div className={s.shell} data-tool-loader={kind}>
+    <div className={s.shell} data-tool-loader={kind} data-ui={uiClassTokens([s], (s.shell))}>
       <WindowTitleStrip title={title} />
-      <div className={s.stage}>
+      <div className={s.stage} data-ui={uiClassTokens([s], (s.stage))}>
         {kind === 'pad' ? (
-          <div className={s.padGrid} aria-hidden="true">
+          <div className={s.padGrid} aria-hidden="true" data-ui={uiClassTokens([s], (s.padGrid))}>
             {PAD_COLORS.map((color, i) => {
               const row = Math.floor(i / 3);
               const col = i % 3;
@@ -42,19 +43,19 @@ export const ToolWindowLoader: React.FC<{ kind: 'pad' | 'sequencer' }> = ({ kind
                     boxShadow: `inset 0 0 0 0.5px ${color}38`,
                     animationDelay: `${(row + col) * 120}ms`,
                   }}
-                >
-                  <span className={s.padDot} style={{ background: color, animationDelay: `${(row + col) * 120}ms` }} />
+                 data-ui={uiClassTokens([s], (s.padCell))}>
+                  <span className={s.padDot} style={{ background: color, animationDelay: `${(row + col) * 120}ms` }}  data-ui={uiClassTokens([s], (s.padDot))}/>
                 </div>
               );
             })}
           </div>
         ) : (
-          <div className={s.seqPreview} aria-hidden="true">
-            <div className={s.sweepBeam} />
+          <div className={s.seqPreview} aria-hidden="true" data-ui={uiClassTokens([s], (s.seqPreview))}>
+            <div className={s.sweepBeam}  data-ui={uiClassTokens([s], (s.sweepBeam))}/>
             {SEQ_ROWS.map((activeSteps, r) => (
-              <div key={r} className={s.seqRow}>
-                <span className={s.seqTrackDot} style={{ background: ROW_COLORS[r] }} />
-                <div className={s.seqCells}>
+              <div key={r} className={s.seqRow} data-ui={uiClassTokens([s], (s.seqRow))}>
+                <span className={s.seqTrackDot} style={{ background: ROW_COLORS[r] }}  data-ui={uiClassTokens([s], (s.seqTrackDot))}/>
+                <div className={s.seqCells} data-ui={uiClassTokens([s], (s.seqCells))}>
                   {Array.from({ length: 16 }, (_, step) => {
                     const on = activeSteps.includes(step);
                     return (
@@ -62,7 +63,7 @@ export const ToolWindowLoader: React.FC<{ kind: 'pad' | 'sequencer' }> = ({ kind
                         key={step}
                         className={`${s.seqCell} ${on ? s.seqCellOn : ''} ${step % 4 === 0 ? s.seqCellBeat : ''}`}
                         style={on ? { background: ROW_COLORS[r] } : undefined}
-                      />
+                       data-ui={uiClassTokens([s], (`${s.seqCell} ${on ? s.seqCellOn : ''} ${step % 4 === 0 ? s.seqCellBeat : ''}`))}/>
                     );
                   })}
                 </div>
@@ -71,12 +72,12 @@ export const ToolWindowLoader: React.FC<{ kind: 'pad' | 'sequencer' }> = ({ kind
           </div>
         )}
 
-        <div className={s.labelWrap}>
-          <div className={s.titleRow}>
+        <div className={s.labelWrap} data-ui={uiClassTokens([s], (s.labelWrap))}>
+          <div className={s.titleRow} data-ui={uiClassTokens([s], (s.titleRow))}>
             <LineIcon name={kind === 'pad' ? 'grid' : 'waveform'} size={15} className={s.titleIcon} />
-            <span className={s.title}>{title}</span>
+            <span className={s.title} data-ui={uiClassTokens([s], (s.title))}>{title}</span>
           </div>
-          <p className={s.subtitle}>{sub || '正在准备音频引擎…'}</p>
+          <p className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>{sub || '正在准备音频引擎…'}</p>
         </div>
       </div>
     </div>

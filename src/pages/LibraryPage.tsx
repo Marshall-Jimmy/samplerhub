@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Input, Button, Dropdown, Menu, Modal } from 'antd';
@@ -891,11 +892,11 @@ const LibraryPage: React.FC = () => {
             }}
             onDragEnd={handlePlaylistDragEnd}
             className={sInline.c2}
-          >
+           data-ui={uiClassTokens([s, sInline], (sInline.c2))}>
             ⋮⋮
           </div>
         )}
-        <div className={sInline.c3}>
+        <div className={sInline.c3} data-ui={uiClassTokens([s, sInline], (sInline.c3))}>
           <SampleCard
             id={sample.id}
             name={sample.fileName}
@@ -1015,9 +1016,9 @@ const LibraryPage: React.FC = () => {
         onClick={() => setSortField(field as any)}
         className={`${s.sortHeader} ${isActive ? s.sortHeaderActive : ''}`}
         style={width ? { width } : undefined}
-      >
+       data-ui={uiClassTokens([s, sInline], (`${s.sortHeader} ${isActive ? s.sortHeaderActive : ''}`))}>
         {label}
-        <span className={`${s.sortArrow} ${isActive ? s.sortArrowVisible : ''} ${isActive && sortDirection === 'desc' ? s.sortArrowDesc : ''}`}>
+        <span className={`${s.sortArrow} ${isActive ? s.sortArrowVisible : ''} ${isActive && sortDirection === 'desc' ? s.sortArrowDesc : ''}`} data-ui={uiClassTokens([s, sInline], (`${s.sortArrow} ${isActive ? s.sortArrowVisible : ''} ${isActive && sortDirection === 'desc' ? s.sortArrowDesc : ''}`))}>
           ↑
         </span>
       </span>
@@ -1031,7 +1032,7 @@ const LibraryPage: React.FC = () => {
   ];
 
   return (
-    <div className={`${s.container} ui-library`}>
+    <div className={`${s.container} ui-library`} data-ui={uiClassTokens([s, sInline], (`${s.container} ui-library`))}>
       {/* 拖放覆盖层 */}
       <AnimatePresence>
         {isDragOver && (
@@ -1041,29 +1042,29 @@ const LibraryPage: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <div className={s.dropOverlayContent}>
-              <span className={sInline.c4}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+            <div className={s.dropOverlayContent} data-ui={uiClassTokens([s, sInline], (s.dropOverlayContent))}>
+              <span className={sInline.c4} data-ui={uiClassTokens([s, sInline], (sInline.c4))}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
               <span>{t('library.dropToImport')}</span>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-      <div className={s.mainColumn}>
+      <div className={s.mainColumn} data-ui={uiClassTokens([s, sInline], (s.mainColumn))}>
       {/* Header section */}
-      <div className={s.header}>
-        <div className={s.headerRow}>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <div className={s.headerRow} data-ui={uiClassTokens([s, sInline], (s.headerRow))}>
           <div>
-            <h1 className={s.title} data-motion-head>
+            <h1 className={s.title} data-motion-head data-ui={uiClassTokens([s, sInline], (s.title))}>
               {isPlaylistView ? playlists.find(p => p.id === activePlaylistId)?.name || t('sidebar.playlists') : activeSection === 'favorites' ? t('sidebar.favorites') : activeSection === 'recent' ? t('sidebar.recent') : activeSection === 'midi' ? t('sidebar.midi') : activeSection === 'smartFolder' ? t('sidebar.smartFolders') : activeSection === 'folder' ? (activeFolderPath?.split(/[/\\]/).pop() || t('sidebar.files')) : t('sidebar.library')}
             </h1>
             {displaySamples && displaySamples.length > 0 && (
-              <p className={s.subtitle} data-motion-head>{t('library.sampleCount', { count: (isPlaylistView ? displaySamples.length : totalSamples).toLocaleString() })}</p>
+              <p className={s.subtitle} data-motion-head data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('library.sampleCount', { count: (isPlaylistView ? displaySamples.length : totalSamples).toLocaleString() })}</p>
             )}
           </div>
 
-          <div className={s.headerActions}>
+          <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
             {/* View switcher */}
-            <div className={`${s.viewSwitcher} ui-segment ui-segment--flush`} role="group" aria-label={t('library.viewMode', '视图模式')}>
+            <div className={`${s.viewSwitcher} ui-segment ui-segment--flush`} role="group" aria-label={t('library.viewMode', '视图模式')} data-ui={uiClassTokens([s, sInline], (`${s.viewSwitcher} ui-segment ui-segment--flush`))}>
               {viewButtons.map(btn => (
                 <button
                   key={btn.mode}
@@ -1073,7 +1074,7 @@ const LibraryPage: React.FC = () => {
                   aria-label={btn.label}
                   aria-pressed={viewMode === btn.mode}
                   role="button"
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.viewBtn} ui-segment__item ui-segment__item--icon ${viewMode === btn.mode ? `${s.viewBtnActive} ui-segment__item--active` : ''}`))}>
                   {btn.icon}
                 </button>
               ))}
@@ -1085,7 +1086,7 @@ const LibraryPage: React.FC = () => {
               onClick={handleAddFolder}
               loading={isScanning}
               size="middle"
-              style={{ borderRadius: 'var(--radius-md)', paddingLeft: 16, paddingRight: 16 }}
+              style={{ paddingLeft: 16, paddingRight: 16 }}
             >
               {isScanning ? t('library.scanning') : t('library.addFolder')}
             </Button>
@@ -1097,13 +1098,13 @@ const LibraryPage: React.FC = () => {
 
         {/* Breadcrumb */}
         {breadcrumbItems.length > 0 && (
-          <nav className={s.breadcrumb} aria-label={t('breadcrumb.ariaLabel')}>
+          <nav className={s.breadcrumb} aria-label={t('breadcrumb.ariaLabel')} data-ui={uiClassTokens([s, sInline], (s.breadcrumb))}>
             {breadcrumbItems.map((item, index) => {
               const isLast = index === breadcrumbItems.length - 1;
               return (
                 <React.Fragment key={index}>
                   {index > 0 && (
-                    <span className={s.breadcrumbSeparator}>/</span>
+                    <span className={s.breadcrumbSeparator} data-ui={uiClassTokens([s, sInline], (s.breadcrumbSeparator))}>/</span>
                   )}
                   <span
                     className={`${s.breadcrumbItem} ${isLast ? s.breadcrumbActive : ''}`}
@@ -1116,7 +1117,7 @@ const LibraryPage: React.FC = () => {
                         item.onClick();
                       }
                     }}
-                  >
+                   data-ui={uiClassTokens([s, sInline], (`${s.breadcrumbItem} ${isLast ? s.breadcrumbActive : ''}`))}>
                     {item.label}
                   </span>
                 </React.Fragment>
@@ -1126,8 +1127,8 @@ const LibraryPage: React.FC = () => {
         )}
 
         {/* Search Bar */}
-        <div className={s.searchBar}>
-          <div className={s.searchField}>
+        <div className={s.searchBar} data-ui={uiClassTokens([s, sInline], (s.searchBar))}>
+          <div className={s.searchField} data-ui={uiClassTokens([s, sInline], (s.searchField))}>
             <Input
               ref={searchInputRef}
               prefix={<LineIcon name="search" size={14} className={sInline.c5} />}
@@ -1151,7 +1152,7 @@ const LibraryPage: React.FC = () => {
             title={t('library.semanticSearch') || '语义搜索'}
             aria-label={t('library.semanticSearch') || '语义搜索'}
             aria-pressed={isSemanticSearch}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.toolToggleBtn} ${isSemanticSearch ? s.filterToggleActive : ''}`))}>
             <LineIcon name="sparkles" size={15} />
           </button>
           <button
@@ -1160,28 +1161,28 @@ const LibraryPage: React.FC = () => {
             className={`${s.toolToggleBtn} ${showSearchPanel ? s.filterToggleActive : ''}`}
             aria-label={t('library.filter')}
             aria-pressed={showSearchPanel}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.toolToggleBtn} ${showSearchPanel ? s.filterToggleActive : ''}`))}>
             <LineIcon name="sliders" size={14} /> <span>{t('library.filter')}</span>
           </button>
 
           {/* Search suggestions */}
           {searchSuggestions.length > 0 && searchQuery && !showSearchHistory && (
-            <div className={s.searchHistory}>
-              <div className={s.searchHistoryHeader}>
-                <span className={s.searchHistoryTitle}>{t('library.suggestions', 'Suggestions')}</span>
+            <div className={s.searchHistory} data-ui={uiClassTokens([s, sInline], (s.searchHistory))}>
+              <div className={s.searchHistoryHeader} data-ui={uiClassTokens([s, sInline], (s.searchHistoryHeader))}>
+                <span className={s.searchHistoryTitle} data-ui={uiClassTokens([s, sInline], (s.searchHistoryTitle))}>{t('library.suggestions', 'Suggestions')}</span>
               </div>
               {searchSuggestions.map((sug) => (
                 <div
                   key={`${sug.type}:${sug.value}`}
                   onClick={() => { setSearchQuery(sug.value); addSearchQuery(sug.value); }}
                   className={s.searchHistoryItem}
-                >
+                 data-ui={uiClassTokens([s, sInline], (s.searchHistoryItem))}>
                   {sug.type === 'category' && <FolderOutlined className={sInline.c6} />}
                   {sug.type === 'tag' && <TagOutlined className={sInline.c6} />}
                   {sug.type === 'bpm' && <SoundOutlined className={sInline.c6} />}
                   {sug.type === 'key' && <PlayCircleOutlined className={sInline.c6} />}
-                  <span className={sInline.c7}>{sug.label}</span>
-                  <span className={sInline.c8}>{sug.type}</span>
+                  <span className={sInline.c7} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>{sug.label}</span>
+                  <span className={sInline.c8} data-ui={uiClassTokens([s, sInline], (sInline.c8))}>{sug.type}</span>
                 </div>
               ))}
             </div>
@@ -1189,20 +1190,20 @@ const LibraryPage: React.FC = () => {
 
           {/* Search history dropdown */}
           {showSearchHistory && searchHistory.length > 0 && !searchQuery && (
-            <div className={s.searchHistory}>
-              <div className={s.searchHistoryHeader}>
-                <span className={s.searchHistoryTitle}>{t('library.searchHistory')}</span>
-                <button onClick={() => { clearHistory(); setShowSearchHistory(false); }} className={s.searchHistoryClear}>{t('library.clearHistory')}</button>
+            <div className={s.searchHistory} data-ui={uiClassTokens([s, sInline], (s.searchHistory))}>
+              <div className={s.searchHistoryHeader} data-ui={uiClassTokens([s, sInline], (s.searchHistoryHeader))}>
+                <span className={s.searchHistoryTitle} data-ui={uiClassTokens([s, sInline], (s.searchHistoryTitle))}>{t('library.searchHistory')}</span>
+                <button onClick={() => { clearHistory(); setShowSearchHistory(false); }} className={s.searchHistoryClear} data-ui={uiClassTokens([s, sInline], (s.searchHistoryClear))}>{t('library.clearHistory')}</button>
               </div>
               {searchHistory.map((q) => (
                 <div
                   key={q}
                   onClick={() => { setSearchQuery(q); setShowSearchHistory(false); addSearchQuery(q); }}
                   className={s.searchHistoryItem}
-                >
+                 data-ui={uiClassTokens([s, sInline], (s.searchHistoryItem))}>
                   <ClockCircleOutlined className={sInline.c6} />
-                  <span className={sInline.c7}>{q}</span>
-                  <button onClick={(e) => { e.stopPropagation(); removeSearchQuery(q); }} className={sInline.c9}>
+                  <span className={sInline.c7} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>{q}</span>
+                  <button onClick={(e) => { e.stopPropagation(); removeSearchQuery(q); }} className={sInline.c9} data-ui={uiClassTokens([s, sInline], (sInline.c9))}>
                     <CloseCircleOutlined className={sInline.c10} />
                   </button>
                 </div>
@@ -1212,7 +1213,7 @@ const LibraryPage: React.FC = () => {
 
           <AnimatePresence>
             {showSearchPanel && (
-              <div className={sInline.c11}>
+              <div className={sInline.c11} data-ui={uiClassTokens([s, sInline], (sInline.c11))}>
                 <React.Suspense fallback={null}>
                 <SearchPanel
                   isOpen={showSearchPanel}
@@ -1229,44 +1230,44 @@ const LibraryPage: React.FC = () => {
 
         {/* Active filter tags */}
         {hasActiveFilters && (
-          <div className={s.filterTags}>
+          <div className={s.filterTags} data-ui={uiClassTokens([s, sInline], (s.filterTags))}>
             {advancedFilters.categoryId && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 {t('library.category')}: {categories?.find((c: Category) => c.id === advancedFilters.categoryId)?.name || advancedFilters.categoryId}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { categoryId, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { categoryId, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
             {advancedFilters.bpmMin !== undefined && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 BPM: {advancedFilters.bpmMin}{advancedFilters.bpmMax ? `-${advancedFilters.bpmMax}` : '+'}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { bpmMin, bpmMax, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { bpmMin, bpmMax, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
             {advancedFilters.durationMin !== undefined && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 {t('library.duration')}: {advancedFilters.durationMin}s{advancedFilters.durationMax ? `-${advancedFilters.durationMax}s` : '+'}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { durationMin, durationMax, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { durationMin, durationMax, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
             {advancedFilters.key && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 {t('library.keyLabel')}: {advancedFilters.key}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { key, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { key, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
             {advancedFilters.isFavorite && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 {t('library.favoritesOnly')}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { isFavorite, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { isFavorite, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
             {advancedFilters.tagIds && advancedFilters.tagIds.length > 0 && (
-              <span className={s.filterTag}>
+              <span className={s.filterTag} data-ui={uiClassTokens([s, sInline], (s.filterTag))}>
                 {t('library.tags')}: {t('library.tagsCount', { count: advancedFilters.tagIds.length })}
-                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { tagIds, ...rest } = prev; return rest; })}>×</button>
+                <button className={s.filterTagClose} onClick={() => setAdvancedFilters(prev => { const { tagIds, ...rest } = prev; return rest; })} data-ui={uiClassTokens([s, sInline], (s.filterTagClose))}>×</button>
               </span>
             )}
-            <button className={s.filterTagClear} onClick={() => setAdvancedFilters({})}>
+            <button className={s.filterTagClear} onClick={() => setAdvancedFilters({})} data-ui={uiClassTokens([s, sInline], (s.filterTagClear))}>
               {t('library.clearAll')}
             </button>
           </div>
@@ -1274,29 +1275,29 @@ const LibraryPage: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div ref={contentRef}  tabIndex={0} onKeyDown={handleListKeyDown} className={`${s.contentArea} ${sInline.c12}`}>
+      <div ref={contentRef}  tabIndex={0} onKeyDown={handleListKeyDown} className={`${s.contentArea} ${sInline.c12}`} data-ui={uiClassTokens([s, sInline], (`${s.contentArea} ${sInline.c12}`))}>
         {isLoading ? (
           <SampleListSkeleton count={12} viewMode={viewMode} />
         ) : displaySamples && displaySamples.length > 0 ? (
           <>
             {/* List view */}
             {viewMode === 'list' && (
-              <div className={sInline.c13}>
-                <div className={s.listHeader}>
-                  <div className={s.colPlay} />
-                  <div className={s.colName}><SortHeader field="fileName" label={t('library.sort.name')} /></div>
-                  <div className={s.colWave}>{t('library.waveformLabel', '波形')}</div>
-                  <div className={s.colCat} />
-                  <div className={s.colBpm}><SortHeader field="bpm" label="BPM" /></div>
-                  <div className={s.colKey}><SortHeader field="key" label="KEY" /></div>
-                  <div className={s.colDur}><SortHeader field="duration" label={t('library.sort.time')} /></div>
-                  <div className={s.colActions} />
+              <div className={sInline.c13} data-ui={uiClassTokens([s, sInline], (sInline.c13))}>
+                <div className={s.listHeader} data-ui={uiClassTokens([s, sInline], (s.listHeader))}>
+                  <div className={s.colPlay}  data-ui={uiClassTokens([s, sInline], (s.colPlay))}/>
+                  <div className={s.colName} data-ui={uiClassTokens([s, sInline], (s.colName))}><SortHeader field="fileName" label={t('library.sort.name')} /></div>
+                  <div className={s.colWave} data-ui={uiClassTokens([s, sInline], (s.colWave))}>{t('library.waveformLabel', '波形')}</div>
+                  <div className={s.colCat}  data-ui={uiClassTokens([s, sInline], (s.colCat))}/>
+                  <div className={s.colBpm} data-ui={uiClassTokens([s, sInline], (s.colBpm))}><SortHeader field="bpm" label="BPM" /></div>
+                  <div className={s.colKey} data-ui={uiClassTokens([s, sInline], (s.colKey))}><SortHeader field="key" label="KEY" /></div>
+                  <div className={s.colDur} data-ui={uiClassTokens([s, sInline], (s.colDur))}><SortHeader field="duration" label={t('library.sort.time')} /></div>
+                  <div className={s.colActions}  data-ui={uiClassTokens([s, sInline], (s.colActions))}/>
                 </div>
 
-                <div className={sInline.c7} role="list" aria-label={t('a11y.sampleList')}>
+                <div className={sInline.c7} role="list" aria-label={t('a11y.sampleList')} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>
                   <AutoSizer disableWidth>
                     {({ height }) => (
-                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} onItemsRendered={onItemsRendered} className={sInline.c14}>
+                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} onItemsRendered={onItemsRendered} className={sInline.c14} data-ui="c14">
                         {Row}
                       </List>
                     )}
@@ -1334,7 +1335,7 @@ const LibraryPage: React.FC = () => {
                       rowHeight={ROW_HEIGHT_GRID}
                       width={width}
                       overscanRowCount={5}
-                      className={sInline.c14}
+                      className={sInline.c14} data-ui="c14"
                       onItemsRendered={({ visibleRowStopIndex }) => {
                         if (hasNextPage && !isFetchingNextPage && (visibleRowStopIndex + 1) * columnCount >= displaySamples.length - 20) {
                           void fetchNextPage();
@@ -1352,7 +1353,7 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'waveform' && (
               <AutoSizer disableWidth>
                 {({ height }) => (
-                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} onItemsRendered={onItemsRendered} className={sInline.c14}>
+                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} onItemsRendered={onItemsRendered} className={sInline.c14} data-ui="c14">
                     {({ index, style }) => {
                       const sample = displaySamples[index];
                       if (!sample) return null;
@@ -1368,7 +1369,7 @@ const LibraryPage: React.FC = () => {
             )}
           </>
         ) : (
-          <div className={s.emptyState}>
+          <div className={s.emptyState} data-ui={uiClassTokens([s, sInline], (s.emptyState))}>
             <EmptyState
               type="no-samples"
               action={
@@ -1391,11 +1392,11 @@ const LibraryPage: React.FC = () => {
             transition={{ type: 'spring', stiffness: 400, damping: 30 }}
             className={s.batchBar}
           >
-            <span className={s.batchInfo}>
-              {t('library.batch.selected')} <span className={s.batchCount}>{selectedIds.size}</span> {t('library.batch.items')}
+            <span className={s.batchInfo} data-ui={uiClassTokens([s, sInline], (s.batchInfo))}>
+              {t('library.batch.selected')} <span className={s.batchCount} data-ui={uiClassTokens([s, sInline], (s.batchCount))}>{selectedIds.size}</span> {t('library.batch.items')}
             </span>
-            <div className={sInline.c15} />
-            <div className={s.batchActions}>
+            <div className={sInline.c15}  data-ui={uiClassTokens([s, sInline], (sInline.c15))}/>
+            <div className={s.batchActions} data-ui={uiClassTokens([s, sInline], (s.batchActions))}>
               {/* 全选 */}
               <Button size="small" icon={<CheckOutlined />} onClick={() => selectAll(displaySamples?.map(s => s.id) || [])}>{t('library.batch.selectAll', '全选')}</Button>
 
@@ -1404,8 +1405,8 @@ const LibraryPage: React.FC = () => {
                 items: (tags || []).map(tag => ({
                   key: String(tag.id),
                   label: (
-                    <span className={sInline.c16}>
-                      <span className={sInline.p1} style={{ background: tag.color || '#6366F1' }} />
+                    <span className={sInline.c16} data-ui={uiClassTokens([s, sInline], (sInline.c16))}>
+                      <span className={sInline.p1} style={{ background: tag.color || '#6366F1' }}  data-ui={uiClassTokens([s, sInline], (sInline.p1))}/>
                       {tag.name}
                     </span>
                   ),
@@ -1473,7 +1474,7 @@ const LibraryPage: React.FC = () => {
               {/* 删除 */}
               <Button size="small" danger icon={<DeleteOutlined />} onClick={() => { handleBatchDelete(); }}>{t('library.delete')}</Button>
 
-              <div className={sInline.c15} />
+              <div className={sInline.c15}  data-ui={uiClassTokens([s, sInline], (sInline.c15))}/>
               <Button size="small" type="text" onClick={clearSelection}>{t('library.batch.deselect')}</Button>
             </div>
           </motion.div>
@@ -1522,23 +1523,23 @@ const LibraryScanProgress: React.FC = React.memo(() => {
   if (!isScanning && scanProgresses.size === 0) return null;
   if (scanProgresses.size === 0) return null;
   return (
-    <div className={s.scanProgressList}>
+    <div className={s.scanProgressList} data-ui={uiClassTokens([s, sInline], (s.scanProgressList))}>
       {Array.from(scanProgresses.values()).map((progress) => (
-        <div key={progress.folderPath} className={s.scanProgressItem}>
-          <span className={s.scanProgressFolder} title={progress.folderPath}>
+        <div key={progress.folderPath} className={s.scanProgressItem} data-ui={uiClassTokens([s, sInline], (s.scanProgressItem))}>
+          <span className={s.scanProgressFolder} title={progress.folderPath} data-ui={uiClassTokens([s, sInline], (s.scanProgressFolder))}>
             {progress.folderPath === METADATA_PROGRESS_KEY
               ? t('library.analyzingLibrary')
               : progress.folderPath === 'default'
                 ? t('library.scanning')
                 : progress.folderPath.split(/[/\\]/).pop() || progress.folderPath}
           </span>
-          <div className={s.scanProgressBar}>
+          <div className={s.scanProgressBar} data-ui={uiClassTokens([s, sInline], (s.scanProgressBar))}>
             <div
               className={s.scanProgressFill}
               style={{ width: `${progress.total > 0 ? Math.min(100, Math.max(0, (progress.current / progress.total) * 100)) : 0}%` }}
-            />
+             data-ui={uiClassTokens([s, sInline], (s.scanProgressFill))}/>
           </div>
-          <span className={s.scanProgressText}>
+          <span className={s.scanProgressText} data-ui={uiClassTokens([s, sInline], (s.scanProgressText))}>
             {progress.phase === 'scanning' && t('library.scanningFiles')}
             {(progress.phase === 'parsing' || progress.phase === 'classifying') && t('library.classifyingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
             {progress.phase === 'embedding' && t('library.generatingEmbeddings', { current: progress.current, total: progress.total })}
@@ -1546,7 +1547,7 @@ const LibraryScanProgress: React.FC = React.memo(() => {
         </div>
       ))}
       {Array.from(scanProgresses.values()).some((p) => p.ffmpegMissing) && (
-        <div className={s.ffmpegWarning}>
+        <div className={s.ffmpegWarning} data-ui={uiClassTokens([s, sInline], (s.ffmpegWarning))}>
           <span>{t('library.ffmpegMissing')}</span>
           <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">{t('library.ffmpegDownload')}</a>
         </div>

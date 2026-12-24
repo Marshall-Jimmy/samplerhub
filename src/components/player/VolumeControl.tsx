@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -213,7 +214,7 @@ const VolumeControl: React.FC = () => {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       data-testid="player-volume-control"
-    >
+     data-ui={uiClassTokens([s], (`${s.volumeControl} ${dragging ? s.isDragging : ''} ${hovered ? s.isHovered : ''}`))}>
       <button
         type="button"
         className={`${s.muteBtn} ${muted ? s.muteBtnMuted : ''}`}
@@ -224,16 +225,16 @@ const VolumeControl: React.FC = () => {
           : t('player.mute', '静音') + ' (M)'}
         aria-label={muted ? t('player.unmute', '取消静音') : t('player.mute', '静音')}
         aria-pressed={muted}
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={s.speakerSvg} aria-hidden="true">
-          <path d="M3.2 9.2h3.6l4.9-4.1c.35-.3.85-.05.85.4v13c0 .45-.5.7-.85.4l-4.9-4.1H3.2a.5.5 0 0 1-.5-.5V9.7a.5.5 0 0 1 .5-.5Z" className={s.speakerBody} />
-          <g className={`${s.waveNear} ${ratio > 0.005 ? s.waveShown : s.waveHidden}`}>
+       data-ui={uiClassTokens([s], (`${s.muteBtn} ${muted ? s.muteBtnMuted : ''}`))}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={s.speakerSvg} aria-hidden="true" data-ui={uiClassTokens([s], (s.speakerSvg))}>
+          <path d="M3.2 9.2h3.6l4.9-4.1c.35-.3.85-.05.85.4v13c0 .45-.5.7-.85.4l-4.9-4.1H3.2a.5.5 0 0 1-.5-.5V9.7a.5.5 0 0 1 .5-.5Z" className={s.speakerBody}  data-ui={uiClassTokens([s], (s.speakerBody))}/>
+          <g className={`${s.waveNear} ${ratio > 0.005 ? s.waveShown : s.waveHidden}`} data-ui={uiClassTokens([s], (`${s.waveNear} ${ratio > 0.005 ? s.waveShown : s.waveHidden}`))}>
             <path d="M15.2 9.2a4.1 4.1 0 0 1 0 5.6" />
           </g>
-          <g className={`${s.waveFar} ${ratio >= 0.45 ? s.waveShown : s.waveHidden}`}>
+          <g className={`${s.waveFar} ${ratio >= 0.45 ? s.waveShown : s.waveHidden}`} data-ui={uiClassTokens([s], (`${s.waveFar} ${ratio >= 0.45 ? s.waveShown : s.waveHidden}`))}>
             <path d="M18.1 6.5a7.8 7.8 0 0 1 0 11" />
           </g>
-          <g className={`${s.muteCross} ${muted ? s.waveShown : s.waveHidden}`}>
+          <g className={`${s.muteCross} ${muted ? s.waveShown : s.waveHidden}`} data-ui={uiClassTokens([s], (`${s.muteCross} ${muted ? s.waveShown : s.waveHidden}`))}>
             <path d="M16.2 10.2l4.6 4.6M20.8 10.2l-4.6 4.6" />
           </g>
         </svg>
@@ -260,17 +261,17 @@ const VolumeControl: React.FC = () => {
         onKeyDown={handleKeyDown}
         onBlur={() => { kbModeRef.current = false; setKbFocus(false); }}
         onContextMenu={(e) => e.preventDefault()}
-      >
-        <div className={s.rail}>
-          <div className={s.fill} style={{ transform: `scaleX(${ratio})` }} />
-          <div className={s.thumbPos} style={{ left: `${ratio * 100}%` }}>
-            <div className={s.thumb} />
+       data-ui={uiClassTokens([s], (`${s.trackHit} ${kbFocus ? s.trackHitKb : ''}`))}>
+        <div className={s.rail} data-ui={uiClassTokens([s], (s.rail))}>
+          <div className={s.fill} style={{ transform: `scaleX(${ratio})` }}  data-ui={uiClassTokens([s], (s.fill))}/>
+          <div className={s.thumbPos} style={{ left: `${ratio * 100}%` }} data-ui={uiClassTokens([s], (s.thumbPos))}>
+            <div className={s.thumb}  data-ui={uiClassTokens([s], (s.thumb))}/>
           </div>
         </div>
       </div>
 
-      <span className={s.readout} aria-hidden="true">
-        {percent}<span className={s.readoutUnit}>%</span>
+      <span className={s.readout} aria-hidden="true" data-ui={uiClassTokens([s], (s.readout))}>
+        {percent}<span className={s.readoutUnit} data-ui={uiClassTokens([s], (s.readoutUnit))}>%</span>
       </span>
 
       {bubble.visible && typeof document !== 'undefined' && createPortal(
@@ -278,8 +279,8 @@ const VolumeControl: React.FC = () => {
           className={`${s.bubble} ${dragging ? s.bubbleDragging : ''}`}
           style={{ left: `${bubble.left}px`, top: `${bubble.top}px` }}
           aria-hidden="true"
-        >
-          {percent}<span className={s.bubbleUnit}>%</span>
+         data-ui={uiClassTokens([s], (`${s.bubble} ${dragging ? s.bubbleDragging : ''}`))}>
+          {percent}<span className={s.bubbleUnit} data-ui={uiClassTokens([s], (s.bubbleUnit))}>%</span>
         </div>,
         document.body,
       )}

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import s from '../../styles/components/context-menu.module.css';
 import sInline from './ContextMenu.module.css';
@@ -89,14 +90,14 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
       ref={menuRef} data-context-menu
       className={`${s.menu} ui-menu`}
       style={{ left: adjustedPos.x, top: adjustedPos.y }}
-    >
+     data-ui={uiClassTokens([s, sInline], (`${s.menu} ui-menu`))}>
       {items.map((item) => {
         const isDivider = item.divider;
         const currentIdx = isDivider ? -1 : itemIdx++;
         const isFocused = currentIdx === focusedIdx;
         return (
           <React.Fragment key={item.key}>
-            {isDivider && <div className={`${s.divider} ui-menu__divider`} />}
+            {isDivider && <div className={`${s.divider} ui-menu__divider`}  data-ui={uiClassTokens([s, sInline], (`${s.divider} ui-menu__divider`))}/>}
             {!isDivider && (
               <div
                 onClick={() => {
@@ -107,10 +108,10 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
                 }}
                 onMouseEnter={() => setFocusedIdx(currentIdx)}
                 className={`${s.item} ui-menu__item ${item.danger ? `${s.itemDanger} ui-menu__item--danger` : ''} ${item.disabled ? `${s.itemDisabled} ui-menu__item--disabled` : ''} ${isFocused ? `${s.itemFocused} ui-menu__item--focused` : ''}`}
-              >
-                {item.icon && <span className={s.itemIcon}>{item.icon}</span>}
-                <span className={sInline.c1}>{item.label}</span>
-                {item.shortcut && <kbd className={`${`${s.itemShortcut} ui-menu__shortcut`} ${sInline.c2}`} >{item.shortcut}</kbd>}
+               data-ui={uiClassTokens([s, sInline], (`${s.item} ui-menu__item ${item.danger ? `${s.itemDanger} ui-menu__item--danger` : ''} ${item.disabled ? `${s.itemDisabled} ui-menu__item--disabled` : ''} ${isFocused ? `${s.itemFocused} ui-menu__item--focused` : ''}`))}>
+                {item.icon && <span className={s.itemIcon} data-ui={uiClassTokens([s, sInline], (s.itemIcon))}>{item.icon}</span>}
+                <span className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{item.label}</span>
+                {item.shortcut && <kbd className={`${`${s.itemShortcut} ui-menu__shortcut`} ${sInline.c2}`}  data-ui={uiClassTokens([s, sInline], (`${`${s.itemShortcut} ui-menu__shortcut`} ${sInline.c2}`))}>{item.shortcut}</kbd>}
               </div>
             )}
           </React.Fragment>

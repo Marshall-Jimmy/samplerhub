@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useState } from 'react';
 import s from '../../styles/components/traffic-lights.module.css';
 
@@ -23,15 +24,15 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
       className={`${s.lights} ${focused ? '' : s.inactive} ${className || ''}`}
       onDoubleClick={(e) => e.stopPropagation()}
       aria-hidden="false"
-    >
+     data-ui={uiClassTokens([s], (`${s.lights} ${focused ? '' : s.inactive} ${className || ''}`))}>
       <button
         type="button"
         className={`${s.light} ${s.close}`}
         aria-label="关闭窗口"
         title="关闭"
         onClick={() => window.electronAPI?.close?.()}
-      >
-        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true">
+       data-ui={uiClassTokens([s], (`${s.light} ${s.close}`))}>
+        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>
           <path d="M3.4 3.4l5.2 5.2M8.6 3.4l-5.2 5.2" strokeWidth="1.15" strokeLinecap="round" />
         </svg>
       </button>
@@ -41,8 +42,8 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
         aria-label="最小化窗口"
         title="最小化"
         onClick={() => window.electronAPI?.minimize?.()}
-      >
-        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true">
+       data-ui={uiClassTokens([s], (`${s.light} ${s.minimize}`))}>
+        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>
           <path d="M3 6h6" strokeWidth="1.2" strokeLinecap="round" />
         </svg>
       </button>
@@ -52,8 +53,8 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
         aria-label="缩放窗口"
         title="缩放"
         onClick={() => window.electronAPI?.maximize?.()}
-      >
-        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true">
+       data-ui={uiClassTokens([s], (`${s.light} ${s.zoom}`))}>
+        <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>
           <path d="M4.2 3.6h4.2v4.2M7.8 3.6L3.6 7.8" strokeWidth="1.05" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>

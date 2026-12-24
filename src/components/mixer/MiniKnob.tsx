@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useId, useCallback } from 'react';
 import s from './MiniKnob.module.css';
 
@@ -77,8 +78,8 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
     <div
       className={`mixer-knob-cell ${s.c1}`}
       title={`${label}: ${displayValue}（上下拖动调节，Shift 精调，双击复位）`}
-    >
-      <span className={s.c2}>
+     data-ui={uiClassTokens([s], (`mixer-knob-cell ${s.c1}`))}>
+      <span className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
         {label}
       </span>
       <div
@@ -100,7 +101,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
           if (e.key === 'Home') { e.preventDefault(); onChange(defaultValue); }
         }}
         className={s.p1} style={{ width: size, height: size }}
-      >
+       data-ui={uiClassTokens([s], (s.p1))}>
         <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
           <defs>
             <linearGradient id={`kg-${uid}`} x1="0" y1="0" x2="0" y2="1">
@@ -117,7 +118,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
           <line x1="18" y1="18" x2={px.toFixed(2)} y2={py.toFixed(2)} stroke="var(--text-primary)" strokeWidth="1.9" strokeLinecap="round" />
         </svg>
       </div>
-      <span className={s.c3}>
+      <span className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
         {displayValue}
       </span>
     </div>

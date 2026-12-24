@@ -5,6 +5,7 @@
  * 提供 4 种预设方案（快速 / 均衡 / 全面 / 自定义），
  * 选择自定义时可逐项开关 CLAP、PANNs、Essentia 并调整并发数。
  */
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Modal, Radio, Card, Typography, Slider, Switch } from 'antd';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -173,14 +174,14 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
   const renderEstimatedTime = (key: PresetKey) => {
     if (loadingTimes[key]) {
       return (
-        <span className={`${s.estimatedTime} ${s.estimatedTimeLoading}`}>
+        <span className={`${s.estimatedTime} ${s.estimatedTimeLoading}`} data-ui={uiClassTokens([s, sInline], (`${s.estimatedTime} ${s.estimatedTimeLoading}`))}>
           <ClockCircleOutlined /> ...
         </span>
       );
     }
     if (estimatedTimes[key]) {
       return (
-        <span className={s.estimatedTime}>
+        <span className={s.estimatedTime} data-ui={uiClassTokens([s, sInline], (s.estimatedTime))}>
           <ClockCircleOutlined /> {estimatedTimes[key]}
         </span>
       );
@@ -206,9 +207,9 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
       }}
     >
       {/* 描述文字 */}
-      <div className={s.description}>
+      <div className={s.description} data-ui={uiClassTokens([s, sInline], (s.description))}>
         <Trans i18nKey="planDescription" ns="analysis" values={{ count: fileCount }}>
-          已导入 <span className={s.fileCount}>{fileCount}</span> 个文件，选择分析方案以获得更好的搜索和分类体验
+          已导入 <span className={s.fileCount} data-ui={uiClassTokens([s, sInline], (s.fileCount))}>{fileCount}</span> 个文件，选择分析方案以获得更好的搜索和分类体验
         </Trans>
       </div>
 
@@ -218,7 +219,7 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
         onChange={(e) => handlePresetChange(e.target.value)}
         className={sInline.c1}
       >
-        <div className={s.presetGrid}>
+        <div className={s.presetGrid} data-ui={uiClassTokens([s, sInline], (s.presetGrid))}>
           {presetKeys.map((key, index) => (
             <motion.div
               key={key}
@@ -231,17 +232,17 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
               <div
                 className={`${s.presetCard} ${selectedPreset === key ? s.presetCardSelected : ''}`}
                 onClick={() => handlePresetChange(key)}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.presetCard} ${selectedPreset === key ? s.presetCardSelected : ''}`))}>
                 {/* 标题行 */}
-                <div className={s.presetHeader}>
-                  <span className={sInline.p1} style={{ color: selectedPreset === key ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}>
+                <div className={s.presetHeader} data-ui={uiClassTokens([s, sInline], (s.presetHeader))}>
+                  <span className={sInline.p1} style={{ color: selectedPreset === key ? 'var(--brand-primary)' : 'var(--text-tertiary)' }} data-ui={uiClassTokens([s, sInline], (sInline.p1))}>
                     {PRESET_ICONS[key]}
                   </span>
-                  <span className={s.presetTitle}>{t(`preset${key.charAt(0).toUpperCase() + key.slice(1)}`)}</span>
+                  <span className={s.presetTitle} data-ui={uiClassTokens([s, sInline], (s.presetTitle))}>{t(`preset${key.charAt(0).toUpperCase() + key.slice(1)}`)}</span>
                 </div>
 
                 {/* 描述 */}
-                <div className={s.presetDesc}>
+                <div className={s.presetDesc} data-ui={uiClassTokens([s, sInline], (s.presetDesc))}>
                   {t(`preset${key.charAt(0).toUpperCase() + key.slice(1)}Desc`)}
                 </div>
 
@@ -264,60 +265,60 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
             exit="exit"
             className={sInline.c2}
           >
-            <div className={s.customPanel}>
-              <div className={s.customPanelTitle}>{t('presetCustom')}</div>
+            <div className={s.customPanel} data-ui={uiClassTokens([s, sInline], (s.customPanel))}>
+              <div className={s.customPanelTitle} data-ui={uiClassTokens([s, sInline], (s.customPanelTitle))}>{t('presetCustom')}</div>
 
               {/* CLAP 开关 */}
-              <div className={s.customSection}>
-                <div className={s.analysisItem}>
+              <div className={s.customSection} data-ui={uiClassTokens([s, sInline], (s.customSection))}>
+                <div className={s.analysisItem} data-ui={uiClassTokens([s, sInline], (s.analysisItem))}>
                   <Switch
                     checked={customConfig.enableCLAP}
                     onChange={() => handleToggleCustom('enableCLAP')}
                     size="small"
                   />
-                  <div className={s.analysisItemInfo}>
-                    <div className={s.analysisItemName}>{t('clap')}</div>
-                    <div className={s.analysisItemDesc}>{t('clapDesc')}</div>
+                  <div className={s.analysisItemInfo} data-ui={uiClassTokens([s, sInline], (s.analysisItemInfo))}>
+                    <div className={s.analysisItemName} data-ui={uiClassTokens([s, sInline], (s.analysisItemName))}>{t('clap')}</div>
+                    <div className={s.analysisItemDesc} data-ui={uiClassTokens([s, sInline], (s.analysisItemDesc))}>{t('clapDesc')}</div>
                   </div>
                 </div>
               </div>
 
               {/* PANNs 开关 */}
-              <div className={s.customSection}>
-                <div className={s.analysisItem}>
+              <div className={s.customSection} data-ui={uiClassTokens([s, sInline], (s.customSection))}>
+                <div className={s.analysisItem} data-ui={uiClassTokens([s, sInline], (s.analysisItem))}>
                   <Switch
                     checked={customConfig.enablePANNs}
                     onChange={() => handleToggleCustom('enablePANNs')}
                     size="small"
                   />
-                  <div className={s.analysisItemInfo}>
-                    <div className={s.analysisItemName}>{t('panns')}</div>
-                    <div className={s.analysisItemDesc}>{t('pannsDesc')}</div>
+                  <div className={s.analysisItemInfo} data-ui={uiClassTokens([s, sInline], (s.analysisItemInfo))}>
+                    <div className={s.analysisItemName} data-ui={uiClassTokens([s, sInline], (s.analysisItemName))}>{t('panns')}</div>
+                    <div className={s.analysisItemDesc} data-ui={uiClassTokens([s, sInline], (s.analysisItemDesc))}>{t('pannsDesc')}</div>
                   </div>
                 </div>
               </div>
 
               {/* Essentia 开关 */}
-              <div className={s.customSection}>
-                <div className={s.analysisItem}>
+              <div className={s.customSection} data-ui={uiClassTokens([s, sInline], (s.customSection))}>
+                <div className={s.analysisItem} data-ui={uiClassTokens([s, sInline], (s.analysisItem))}>
                   <Switch
                     checked={customConfig.enableEssentia}
                     onChange={() => handleToggleCustom('enableEssentia')}
                     size="small"
                   />
-                  <div className={s.analysisItemInfo}>
-                    <div className={s.analysisItemName}>{t('essentia')}</div>
-                    <div className={s.analysisItemDesc}>{t('essentiaDesc')}</div>
+                  <div className={s.analysisItemInfo} data-ui={uiClassTokens([s, sInline], (s.analysisItemInfo))}>
+                    <div className={s.analysisItemName} data-ui={uiClassTokens([s, sInline], (s.analysisItemName))}>{t('essentia')}</div>
+                    <div className={s.analysisItemDesc} data-ui={uiClassTokens([s, sInline], (s.analysisItemDesc))}>{t('essentiaDesc')}</div>
                   </div>
                 </div>
               </div>
 
               {/* 并发数 Slider */}
-              <div className={s.customSection}>
-                <div className={s.concurrencySection}>
-                  <div className={s.concurrencyHeader}>
-                    <span className={s.concurrencyLabel}>{t('concurrency')}</span>
-                    <span className={s.concurrencyValue}>{customConfig.concurrency}</span>
+              <div className={s.customSection} data-ui={uiClassTokens([s, sInline], (s.customSection))}>
+                <div className={s.concurrencySection} data-ui={uiClassTokens([s, sInline], (s.concurrencySection))}>
+                  <div className={s.concurrencyHeader} data-ui={uiClassTokens([s, sInline], (s.concurrencyHeader))}>
+                    <span className={s.concurrencyLabel} data-ui={uiClassTokens([s, sInline], (s.concurrencyLabel))}>{t('concurrency')}</span>
+                    <span className={s.concurrencyValue} data-ui={uiClassTokens([s, sInline], (s.concurrencyValue))}>{customConfig.concurrency}</span>
                   </div>
                   <Slider
                     min={1}
@@ -335,11 +336,11 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
       </AnimatePresence>
 
       {/* 底部操作按钮 */}
-      <div className={s.footerActions}>
+      <div className={s.footerActions} data-ui={uiClassTokens([s, sInline], (s.footerActions))}>
         <button
           className={`ant-btn ${sInline.c3}`}
           onClick={onSkip}
-        >
+         data-ui={uiClassTokens([s, sInline], (`ant-btn ${sInline.c3}`))}>
           {t('skip')}
         </button>
         <button className="ant-btn" onClick={onCancel}>

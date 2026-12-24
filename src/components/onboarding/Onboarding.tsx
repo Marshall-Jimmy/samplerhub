@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -147,12 +148,12 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
       className={sInline.c1}
     >
       {/* Animated background gradient */}
-      <div className={sInline.c2} />
+      <div className={sInline.c2}  data-ui={uiClassTokens([sInline], (sInline.c2))}/>
 
       {/* Content container */}
-      <div className={sInline.c3}>
+      <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
         {/* Progress bar */}
-        <div className={sInline.c4}>
+        <div className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>
           <motion.div
             initial={{ width: '25%' }}
             animate={{ width: `${progress}%` }}
@@ -162,7 +163,7 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
         </div>
 
         {/* Step indicator dots */}
-        <div className={sInline.c6}>
+        <div className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
             <motion.div
               key={i}
@@ -227,7 +228,7 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
 const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
   const { t } = useTranslation();
   return (
-    <div className={sInline.c8}>
+    <div className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>
       {/* Logo / Icon */}
       <motion.div
         initial={{ scale: 0.5, opacity: 0 }}
@@ -281,7 +282,7 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
             (e.currentTarget as HTMLElement).style.transform = 'translateY(0)';
             (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 20px color-mix(in srgb, var(--brand-primary) 26%, transparent)';
           }}
-        >
+         data-ui={uiClassTokens([sInline], (sInline.c13))}>
           {t('onboarding.common.getStarted', 'Get Started')}
         </button>
       </motion.div>
@@ -298,14 +299,14 @@ const LanguageStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 className={sInline.c14}>
+      <h2 className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>
         {t('onboarding.language.title', 'Choose Your Language')}
       </h2>
-      <p className={sInline.c15}>
+      <p className={sInline.c15} data-ui={uiClassTokens([sInline], (sInline.c15))}>
         {t('onboarding.language.subtitle', 'Select your preferred language. You can change it later in settings.')}
       </p>
 
-      <div className={sInline.c16}>
+      <div className={sInline.c16} data-ui={uiClassTokens([sInline], (sInline.c16))}>
         {LANGUAGES.map((lang) => {
           const isSelected = selectedLang === lang.code;
           return (
@@ -316,7 +317,7 @@ const LanguageStep: React.FC<{
               onClick={() => onSelect(lang.code)}
               className={sInline.p1} style={{ color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)', background: isSelected ? 'var(--brand-soft)' : 'var(--bg-surface)', border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}` }}
             >
-              <span className={sInline.c17}>{lang.short}</span>
+              <span className={sInline.c17} data-ui={uiClassTokens([sInline], (sInline.c17))}>{lang.short}</span>
               <span style={{ fontWeight: isSelected ? 600 : 400 }}>{lang.label}</span>
             </motion.button>
           );
@@ -337,14 +338,14 @@ const ModeStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 className={sInline.c14}>
+      <h2 className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>
         {t('onboarding.mode.title', 'Select Your Mode')}
       </h2>
-      <p className={sInline.c15}>
+      <p className={sInline.c15} data-ui={uiClassTokens([sInline], (sInline.c15))}>
         {t('onboarding.mode.subtitle', 'Choose the workflow that fits your needs. You can switch later.')}
       </p>
 
-      <div className={sInline.c18}>
+      <div className={sInline.c18} data-ui={uiClassTokens([sInline], (sInline.c18))}>
         {MODES.map((mode) => {
           const isSelected = selectedMode === mode.id;
           return (
@@ -355,14 +356,14 @@ const ModeStep: React.FC<{
               onClick={() => onSelect(mode.id)}
               className={sInline.p2} style={{ background: isSelected ? 'var(--bg-elevated)' : 'var(--bg-surface)', border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}`, boxShadow: isSelected ? '0 4px 20px color-mix(in srgb, var(--brand-primary) 12%, transparent)' : 'none' }}
             >
-              <div className={sInline.p3} style={{ background: `linear-gradient(135deg, ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}, ${isSelected ? 'var(--brand-accent)' : 'var(--border-subtle)'})` }}>
-                <span className={sInline.c19}>{mode.icon}</span>
+              <div className={sInline.p3} style={{ background: `linear-gradient(135deg, ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}, ${isSelected ? 'var(--brand-accent)' : 'var(--border-subtle)'})` }} data-ui={uiClassTokens([sInline], (sInline.p3))}>
+                <span className={sInline.c19} data-ui={uiClassTokens([sInline], (sInline.c19))}>{mode.icon}</span>
               </div>
-              <div className={sInline.c20}>
-                <div className={sInline.c21}>
+              <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
+                <div className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
                   {t(`onboarding.mode.${mode.id}.label`, mode.id === 'music' ? 'Music Production' : mode.id === 'game' ? 'Game Audio' : 'Post Production')}
                 </div>
-                <div className={sInline.c22}>
+                <div className={sInline.c22} data-ui={uiClassTokens([sInline], (sInline.c22))}>
                   {t(`onboarding.mode.${mode.id}.desc`, mode.id === 'music' ? 'Manage samples for music production' : mode.id === 'game' ? 'Organize game sound effects & SFX' : 'Handle post-production audio')}
                 </div>
               </div>
@@ -395,10 +396,10 @@ const FolderStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 className={sInline.c14}>
+      <h2 className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>
         {t('onboarding.folder.title', 'Add Your Sample Library')}
       </h2>
-      <p className={sInline.c15}>
+      <p className={sInline.c15} data-ui={uiClassTokens([sInline], (sInline.c15))}>
         {t('onboarding.folder.subtitle', 'Select folders containing your audio samples. You can add more later.')}
       </p>
 
@@ -410,7 +411,7 @@ const FolderStep: React.FC<{
         disabled={isAdding}
         className={sInline.p4} style={{ cursor: isAdding ? 'wait' : 'pointer' }}
       >
-        <span className={sInline.c24}><FolderOpenOutlined /></span>
+        <span className={sInline.c24} data-ui={uiClassTokens([sInline], (sInline.c24))}><FolderOpenOutlined /></span>
         <span>
           {isAdding
             ? t('onboarding.folder.adding', 'Adding...')
@@ -421,14 +422,14 @@ const FolderStep: React.FC<{
 
       {/* Added folders list */}
       {addedFolders.length > 0 && (
-        <div className={sInline.c25}>
+        <div className={sInline.c25} data-ui={uiClassTokens([sInline], (sInline.c25))}>
           {addedFolders.map((folder) => (
             <div
               key={folder}
               className={sInline.c26}
-            >
-              <span className={sInline.c27}><FolderOutlined /></span>
-              <span className={sInline.c28}>
+             data-ui={uiClassTokens([sInline], (sInline.c26))}>
+              <span className={sInline.c27} data-ui={uiClassTokens([sInline], (sInline.c27))}><FolderOutlined /></span>
+              <span className={sInline.c28} data-ui={uiClassTokens([sInline], (sInline.c28))}>
                 {folder}
               </span>
               <motion.span
@@ -458,12 +459,12 @@ const StepButtons: React.FC<{
 }> = ({ onNext, onBack, nextLabel, showSkip = true }) => {
   const { t } = useTranslation();
   return (
-  <div className={sInline.c30}>
+  <div className={sInline.c30} data-ui={uiClassTokens([sInline], (sInline.c30))}>
     <button
       type="button"
       onClick={onBack}
       className={sInline.c31}
-    >
+     data-ui={uiClassTokens([sInline], (sInline.c31))}>
       <LeftOutlined className={sInline.c32} /> {t('onboarding.common.back', '上一步')}
     </button>
     <button
@@ -475,7 +476,7 @@ const StepButtons: React.FC<{
       onMouseLeave={(e) => {
         (e.currentTarget as HTMLElement).style.transform = 'translateY(0)';
       }}
-    >
+     data-ui={uiClassTokens([sInline], (sInline.c33))}>
       {nextLabel}
     </button>
   </div>

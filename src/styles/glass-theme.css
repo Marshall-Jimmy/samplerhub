@@ -1,9 +1,21 @@
 /* ==========================================================================
    Glass Theme Entry — 分层入口（顺序即级联顺序，勿随意调整）
-   1. tokens.css        语义设计令牌（--ui-* → --glass-* / 旧主题 fallback）
-   2. themes/glass.css  原生玻璃材质变量与弹簧曲线（浅色 / 深色）
-   3. glass/*.css       按域拆分的适配层（基础 → 各界面域 → 精修层）
-   4. ui/primitives.css 语义基元（输入框 / 按钮 / 分段 / 菜单 / 导航等）
+   1. tokens.css              语义设计令牌（--ui-* → --glass-* / 旧主题 fallback）
+   2. themes/glass.css        原生玻璃材质变量与弹簧曲线（浅色 / 深色）
+   3. glass/00-base → 12-polish  按域拆分的适配层（基础 → 各界面域 → 精修层）
+   4. ui/primitives.css       语义基元（输入框 / 按钮 / 分段 / 菜单 / 导航等）
+   5. glass/13-apple-hig.css  Apple HIG 最终精修层（稳定契约钩子 + 令牌收口观感）
+
+   架构约定（由 test/styles/styleArchitecture.test.ts 守护）：
+   - 跨层选择器只允许命中稳定 UI 契约：.ui-* / .ant-* / [data-ui~="…"] / [data-*]；
+     禁止通过 class 属性子串去匹配 CSS Modules 哈希类名（布局与尺寸归各 .module.css）。
+   - 组件元素通过 src/utils/uiClassTokens.ts 生成 [data-ui] 语义属性（构建期由
+     JSX 注入，按实际 className 计算，条件类不会误标）。
+   - 不在各层新增 important 提升；仅保留三类显式例外：模态动效覆盖（modal-motion.css）、
+     无障碍减弱动效与模组 SVG 尺寸钳制（index.css）、以及 13 层中
+     CollapsibleSection 行内 marginBottom 的单一历史兼容例外。
+   - 修改外观前先跑 scripts/bench/ui-style-snapshot.mjs 留存前后快照；结构变更跑
+     .cache 外的全 DOM 样式审计对比。
    ========================================================================== */
 @import './tokens.css';
 @import './themes/glass.css';

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { useSettingsStore, type AiConfig } from '../../stores/settingsStore';
@@ -71,25 +72,25 @@ export const AiSettingsTab: React.FC = () => {
   };
 
   return (
-    <div className={sInline.c1} data-ai-settings>
+    <div className={sInline.c1} data-ai-settings data-ui={uiClassTokens([sInline], (sInline.c1))}>
       {/* Intro card */}
-      <div className={sInline.c2}>
-        <div className={sInline.c3}>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <div className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}>
           <LineIcon name="sparkles" size={16} className={sInline.c4} />
           AI 风格分析与智能选样
         </div>
-        <div className={sInline.c5}>
+        <div className={sInline.c5} data-ui={uiClassTokens([sInline], (sInline.c5))}>
           接入大模型后，告诉它你想做的音乐（例如「我想做个 afrobeat」「雨夜开车感觉的暗黑 synth」），它会分析曲风、BPM、调性搭配与配器结构，再从你的<strong>本地真实曲库</strong>里自动挑出能直接搭在一起的采样，支持一键试听和直接拖进 DAW。
-          <div className={sInline.c6}>
+          <div className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
             未配置 API Key 时也能正常使用内置的 22 种主流曲风知识库进行推荐。
           </div>
         </div>
       </div>
 
       {/* Preset selector */}
-      <div className={sInline.c7}>
-        <label className={sInline.c8}>服务商预设</label>
-        <div className={sInline.c9}>
+      <div className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>
+        <label className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>服务商预设</label>
+        <div className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>
           {PRESETS.map(p => {
             const active = (aiConfig.provider === p.id) || (!PRESETS.some(x => x.id === aiConfig.provider) && p.id === 'custom');
             return (
@@ -98,18 +99,18 @@ export const AiSettingsTab: React.FC = () => {
                 type="button"
                 onClick={() => handlePresetChange(p.id)}
                 className={`${sInline.p1} ai-preset-chip`} style={{ fontWeight: active ? 600 : 500, fontFamily: 'var(--font-sans)', background: active ? 'var(--brand-soft)' : 'rgba(120,120,128,0.09)', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', boxShadow: 'none' }}
-              >
+               data-ui={uiClassTokens([sInline], (`${sInline.p1} ai-preset-chip`))}>
                 {p.label}
               </button>
             );
           })}
         </div>
-        <div className={sInline.c10}>{activePreset.hint}</div>
+        <div className={sInline.c10} data-ui={uiClassTokens([sInline], (sInline.c10))}>{activePreset.hint}</div>
       </div>
 
       {/* Base URL */}
-      <div className={sInline.c7}>
-        <label className={sInline.c8}>接口地址（Base URL）</label>
+      <div className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>
+        <label className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>接口地址（Base URL）</label>
         <input
           type="text"
           value={aiConfig.baseUrl}
@@ -117,14 +118,14 @@ export const AiSettingsTab: React.FC = () => {
           placeholder="https://api.openai.com/v1 或 http://localhost:11434/v1"
           aria-label="AI Base URL"
           className={`ant-input ${sInline.c11}`}
-        />
+         data-ui={uiClassTokens([sInline], (`ant-input ${sInline.c11}`))}/>
       </div>
 
       {/* API Key & Model */}
-      <div className={sInline.c12}>
-        <div className={sInline.c7}>
-          <label className={sInline.c8}>API Key（本地 Ollama 可留空）</label>
-          <div className={sInline.c13}>
+      <div className={sInline.c12} data-ui={uiClassTokens([sInline], (sInline.c12))}>
+        <div className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>
+          <label className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>API Key（本地 Ollama 可留空）</label>
+          <div className={sInline.c13} data-ui={uiClassTokens([sInline], (sInline.c13))}>
             <input
               type={showKey ? 'text' : 'password'}
               value={aiConfig.apiKey}
@@ -132,19 +133,19 @@ export const AiSettingsTab: React.FC = () => {
               placeholder="sk-..."
               aria-label="AI API Key"
               className={`ant-input ${sInline.c14}`}
-            />
+             data-ui={uiClassTokens([sInline], (`ant-input ${sInline.c14}`))}/>
             <button
               type="button"
               onClick={() => setShowKey(v => !v)}
               className={sInline.c15}
-            >
+             data-ui={uiClassTokens([sInline], (sInline.c15))}>
               {showKey ? '隐藏' : '显示'}
             </button>
           </div>
         </div>
 
-        <div className={sInline.c7}>
-          <label className={sInline.c8}>模型名称（Model）</label>
+        <div className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>
+          <label className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>模型名称（Model）</label>
           <input
             type="text"
             value={aiConfig.model}
@@ -152,37 +153,37 @@ export const AiSettingsTab: React.FC = () => {
             placeholder="gpt-4o-mini / deepseek-chat"
             aria-label="AI Model"
             className={`ant-input ${sInline.c16}`}
-          />
+           data-ui={uiClassTokens([sInline], (`ant-input ${sInline.c16}`))}/>
         </div>
       </div>
 
       {/* Test connection row */}
-      <div className={sInline.c17}>
-        <div className={sInline.c18}>
+      <div className={sInline.c17} data-ui={uiClassTokens([sInline], (sInline.c17))}>
+        <div className={sInline.c18} data-ui={uiClassTokens([sInline], (sInline.c18))}>
           <button
             type="button"
             onClick={handleTestConnection}
             disabled={testing}
             data-ai-test-connection
             className={sInline.p2} style={{ cursor: testing ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: testing ? 0.65 : 1 }}
-          >
+           data-ui={uiClassTokens([sInline], (sInline.p2))}>
             {testing ? '正在连接测试…' : '测试连接'}
           </button>
-          <span className={sInline.c19}>所有更改即时自动保存</span>
+          <span className={sInline.c19} data-ui={uiClassTokens([sInline], (sInline.c19))}>所有更改即时自动保存</span>
         </div>
 
         {testResult && (
           <div
             data-ai-test-result
             className={sInline.p3} style={{ background: testResult.ok ? 'rgba(48,209,88,0.11)' : 'rgba(255,69,58,0.1)', color: testResult.ok ? '#248a3d' : '#d70015' }}
-          >
+           data-ui={uiClassTokens([sInline], (sInline.p3))}>
             {testResult.text}
           </div>
         )}
       </div>
 
       {/* Privacy note */}
-      <div className={sInline.c20}>
+      <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
         隐私与安全说明：API Key 仅保存在本机软件配置中，不会上传到任何第三方服务器。分析请求由软件后端直接发送到你配置的接口地址（只发送你的风格描述与曲风需求，不上传你的音频文件或完整曲库）。点击「测试连接」会向该接口发送一条极短的测试消息。
       </div>
     </div>

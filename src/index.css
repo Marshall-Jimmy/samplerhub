@@ -183,153 +183,153 @@ body {
 }
 
 /* ── Ant Design Dark Overrides ────────────────── */
-.ant-layout,
-.ant-layout-sider,
-.ant-layout-content {
-  background: transparent !important;
+html[data-theme] .ant-layout,
+html[data-theme] .ant-layout-sider,
+html[data-theme] .ant-layout-content {
+  background: transparent;
 }
-.ant-menu-dark,
-.ant-menu-dark .ant-menu-sub {
-  background: transparent !important;
+html[data-theme] .ant-menu-dark,
+html[data-theme] .ant-menu-dark .ant-menu-sub {
+  background: transparent;
 }
 
 /* ── Polished Ant Design overrides (theme-variable driven) ── */
-.ant-input,
-.ant-input-affix-wrapper {
-  background: var(--bg-elevated) !important;
-  border-color: var(--border-default) !important;
-  color: var(--text-primary) !important;
-  border-radius: 10px !important;
-  font-size: 13.5px !important;
-  box-shadow: none !important;
+html[data-theme] .ant-input,
+html[data-theme] .ant-input-affix-wrapper {
+  background: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  border-radius: 10px;
+  font-size: 13.5px;
+  box-shadow: none;
 }
-.ant-input-affix-wrapper { padding: 7px 12px !important; }
-.ant-input { padding: 7px 12px !important; height: auto !important; }
-.ant-input-affix-wrapper .ant-input {
-  background: transparent !important; border: none !important; padding: 0 !important; height: auto !important;
+html[data-theme] .ant-input-affix-wrapper { padding: 7px 12px; }
+html[data-theme] .ant-input { padding: 7px 12px; height: auto; }
+html[data-theme] .ant-input-affix-wrapper .ant-input {
+  background: transparent; border: none; padding: 0; height: auto;
 }
-.ant-input::placeholder, .ant-input-affix-wrapper input::placeholder { color: var(--text-tertiary) !important; }
-.ant-input-affix-wrapper .anticon { color: var(--text-tertiary) !important; }
-.ant-input-affix-wrapper:hover, .ant-input:hover { border-color: var(--border-strong) !important; }
-.ant-input-affix-wrapper:focus, .ant-input-affix-wrapper-focused, .ant-input:focus {
-  border-color: var(--brand-primary) !important;
-  box-shadow: var(--brand-ring) !important;
+html[data-theme] .ant-input::placeholder, html[data-theme] .ant-input-affix-wrapper input::placeholder { color: var(--text-tertiary); }
+html[data-theme] .ant-input-affix-wrapper .anticon { color: var(--text-tertiary); }
+html[data-theme] .ant-input-affix-wrapper:hover, html[data-theme] .ant-input:hover { border-color: var(--border-strong); }
+html[data-theme] .ant-input-affix-wrapper:focus, html[data-theme] .ant-input-affix-wrapper-focused, html[data-theme] .ant-input:focus {
+  border-color: var(--brand-primary);
+  box-shadow: var(--brand-ring);
 }
 
-.ant-card {
-  background: var(--bg-elevated) !important;
-  border-color: var(--border-subtle) !important;
-  border-radius: 12px !important;
+html[data-theme] .ant-card {
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+  border-radius: 12px;
 }
-.ant-typography { color: var(--text-primary) !important; }
+html[data-theme] .ant-typography { color: var(--text-primary); }
 
-.ant-btn {
-  border-radius: 9px !important;
-  font-weight: 500 !important;
-  box-shadow: none !important;
-  transition: all 0.16s ease !important;
+html[data-theme] .ant-btn {
+  border-radius: 9px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: all 0.16s ease;
 }
-.ant-btn-default {
-  background: var(--bg-elevated) !important;
-  border-color: var(--border-default) !important;
-  color: var(--text-primary) !important;
+html[data-theme] .ant-btn-default {
+  background: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
 }
-.ant-btn-default:hover:not(:disabled) {
-  background: var(--bg-hover) !important;
-  border-color: var(--border-strong) !important;
-  color: var(--text-primary) !important;
+html[data-theme] .ant-btn-default:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
-.ant-btn-primary {
-  background: var(--brand-primary) !important;
-  border-color: transparent !important;
-  color: #fff !important;
+html[data-theme] .ant-btn-primary {
+  background: var(--brand-primary);
+  border-color: transparent;
+  color: #fff;
 }
-.ant-btn-primary:hover:not(:disabled) {
-  background: var(--brand-primary-hover) !important;
-  border-color: transparent !important;
+html[data-theme] .ant-btn-primary:hover:not(:disabled) {
+  background: var(--brand-primary-hover);
+  border-color: transparent;
   filter: brightness(1.03);
 }
-.ant-btn-text { color: var(--text-secondary) !important; }
-.ant-btn-text:hover:not(:disabled) { background: var(--bg-hover) !important; color: var(--text-primary) !important; }
-.ant-btn-dangerous, .ant-btn-dangerous.ant-btn-default { color: #F87171 !important; }
+html[data-theme] .ant-btn-text { color: var(--text-secondary); }
+html[data-theme] .ant-btn-text:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+html[data-theme] .ant-btn-dangerous, html[data-theme] .ant-btn-dangerous.ant-btn-default { color: #F87171; }
 
 /* Modal */
-.ant-modal-mask {
-  background: rgba(5, 6, 10, 0.62) !important;
+html[data-theme] .ant-modal-mask {
+  background: rgba(5, 6, 10, 0.62);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-.ant-modal-content {
-  background: var(--bg-surface) !important;
-  border: 1px solid var(--border-default) !important;
-  border-radius: 16px !important;
-  box-shadow: var(--shadow-lg) !important;
-  padding: 0 !important;
+html[data-theme] .ant-modal-content {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  padding: 0;
   overflow: hidden;
 }
-.ant-modal-header {
-  background: var(--bg-surface) !important;
-  border-bottom: 1px solid var(--border-subtle) !important;
-  padding: 18px 24px !important;
-  margin-bottom: 0 !important;
-  border-radius: 16px 16px 0 0 !important;
+html[data-theme] .ant-modal-header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 18px 24px;
+  margin-bottom: 0;
+  border-radius: 16px 16px 0 0;
 }
-.ant-modal-title { font-size: 15px !important; font-weight: 650 !important; color: var(--text-primary) !important; letter-spacing: -0.01em; }
-.ant-modal-body { padding: 20px 24px !important; color: var(--text-secondary) !important; }
-.ant-modal-close {
-  top: 13px !important; right: 16px !important;
-  width: 30px !important; height: 30px !important;
-  color: var(--text-tertiary) !important;
-  border-radius: 8px !important;
+html[data-theme] .ant-modal-title { font-size: 15px; font-weight: 650; color: var(--text-primary); letter-spacing: -0.01em; }
+html[data-theme] .ant-modal-body { padding: 20px 24px; color: var(--text-secondary); }
+html[data-theme] .ant-modal-close {
+  top: 13px; right: 16px;
+  width: 30px; height: 30px;
+  color: var(--text-tertiary);
+  border-radius: 8px;
 }
-.ant-modal-close:hover { background: var(--bg-hover) !important; color: var(--text-primary) !important; }
+html[data-theme] .ant-modal-close:hover { background: var(--bg-hover); color: var(--text-primary); }
 
 /* Dropdown / Select / Menu */
-.ant-select-selector {
-  background: var(--bg-elevated) !important;
-  border-color: var(--border-default) !important;
-  color: var(--text-primary) !important;
-  border-radius: 9px !important;
-  box-shadow: none !important;
+html[data-theme] .ant-select-selector {
+  background: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  border-radius: 9px;
+  box-shadow: none;
 }
-.ant-select-focused .ant-select-selector {
-  border-color: var(--brand-primary) !important;
-  box-shadow: var(--brand-ring) !important;
+html[data-theme] .ant-select-focused .ant-select-selector {
+  border-color: var(--brand-primary);
+  box-shadow: var(--brand-ring);
 }
-.ant-select-dropdown, .ant-picker-dropdown .ant-picker-panel-container {
-  background: var(--bg-elevated) !important;
+html[data-theme] .ant-select-dropdown, html[data-theme] .ant-picker-dropdown .ant-picker-panel-container {
+  background: var(--bg-elevated);
   border: 1px solid var(--border-default);
-  border-radius: 12px !important;
-  box-shadow: var(--shadow-lg) !important;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
 }
-.ant-select-item { color: var(--text-secondary) !important; border-radius: 6px !important; margin: 0 4px; width: calc(100% - 8px); }
-.ant-select-item-option-active:not(.ant-select-item-option-disabled) { background: var(--bg-hover) !important; }
-.ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: var(--brand-soft) !important; color: var(--brand-primary) !important; font-weight: 600 !important; }
+html[data-theme] .ant-select-item { color: var(--text-secondary); border-radius: 6px; margin: 0 4px; width: calc(100% - 8px); }
+html[data-theme] .ant-select-item-option-active:not(.ant-select-item-option-disabled) { background: var(--bg-hover); }
+html[data-theme] .ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: var(--brand-soft); color: var(--brand-primary); font-weight: 600; }
 
-.ant-dropdown-menu {
-  background: var(--bg-elevated) !important;
-  border: 1px solid var(--border-default) !important;
-  border-radius: 12px !important;
-  padding: 5px !important;
-  box-shadow: var(--shadow-lg) !important;
+html[data-theme] .ant-dropdown-menu {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: var(--shadow-lg);
 }
-.ant-dropdown-menu-item { border-radius: 7px !important; color: var(--text-secondary) !important; padding: 7px 12px !important; }
-.ant-dropdown-menu-item:hover { background: var(--bg-hover) !important; color: var(--text-primary) !important; }
-.ant-dropdown-menu-item-danger { color: #F87171 !important; }
-.ant-dropdown-menu-item-divider { background: var(--border-subtle) !important; margin: 4px 6px !important; }
+html[data-theme] .ant-dropdown-menu-item { border-radius: 7px; color: var(--text-secondary); padding: 7px 12px; }
+html[data-theme] .ant-dropdown-menu-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+html[data-theme] .ant-dropdown-menu-item-danger { color: #F87171; }
+html[data-theme] .ant-dropdown-menu-item-divider { background: var(--border-subtle); margin: 4px 6px; }
 
 /* Switch / Slider / Tabs / Tag */
-.ant-switch { background: var(--bg-active) !important; }
-.ant-switch.ant-switch-checked { background: var(--brand-primary) !important; }
-.ant-slider-rail { background: var(--bg-active) !important; }
-.ant-slider-track { background: var(--brand-primary) !important; }
-.ant-slider-handle::after { box-shadow: 0 0 0 2px var(--brand-primary) !important; background: var(--bg-surface) !important; }
-.ant-tabs-nav::before { border-bottom-color: var(--border-subtle) !important; }
-.ant-tabs-tab { color: var(--text-secondary) !important; }
-.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--brand-primary) !important; }
-.ant-tabs-ink-bar { background: var(--brand-primary) !important; }
-.ant-tag { background: var(--bg-active) !important; border-color: var(--border-subtle) !important; color: var(--text-secondary) !important; border-radius: 6px !important; }
-.ant-empty-description { color: var(--text-tertiary) !important; }
+html[data-theme] .ant-switch { background: var(--bg-active); }
+html[data-theme] .ant-switch.ant-switch-checked { background: var(--brand-primary); }
+html[data-theme] .ant-slider-rail { background: var(--bg-active); }
+html[data-theme] .ant-slider-track { background: var(--brand-primary); }
+html[data-theme] .ant-slider-handle::after { box-shadow: 0 0 0 2px var(--brand-primary); background: var(--bg-surface); }
+html[data-theme] .ant-tabs-nav::before { border-bottom-color: var(--border-subtle); }
+html[data-theme] .ant-tabs-tab { color: var(--text-secondary); }
+html[data-theme] .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--brand-primary); }
+html[data-theme] .ant-tabs-ink-bar { background: var(--brand-primary); }
+html[data-theme] .ant-tag { background: var(--bg-active); border-color: var(--border-subtle); color: var(--text-secondary); border-radius: 6px; }
+html[data-theme] .ant-empty-description { color: var(--text-tertiary); }
 
 /* Global native range input styling (consistent pro faders) */
 input[type="range"] {

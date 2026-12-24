@@ -162,4 +162,4 @@
 .segmentProb { font-family: var(--font-mono); font-size: 10.5px; color: var(--brand-primary); font-weight: 600; }
 .segmentTimeline { position: relative; height: 10px; background: var(--bg-elevated); border-radius: 99px; overflow: hidden; }
 .segmentBar { position: absolute; top: 2px; bottom: 2px; background: var(--brand-primary); border-radius: 4px; min-width: 2px; }
-.segmentBar:hover { opacity: 1 !important; }
+.segmentBar:hover { opacity: 1; }

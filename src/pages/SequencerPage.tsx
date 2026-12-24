@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from 'antd';
@@ -78,7 +79,7 @@ function LoopWaveform({ trackId, filePath, engineRef, isPlaying, accentColor }: 
     }
   }, [waveformData, isPlaying, accentColor]);
 
-  return <canvas ref={canvasRef} className={`${s.loopWaveformCanvas} ${sInline.c1}`} />;
+  return <canvas ref={canvasRef} className={`${s.loopWaveformCanvas} ${sInline.c1}`}  data-ui={uiClassTokens([s, sInline], (`${s.loopWaveformCanvas} ${sInline.c1}`))}/>;
 }
 
 // Memoized step cell: only cells whose active/current state actually changed re-render
@@ -101,10 +102,7 @@ const StepCell = React.memo(function StepCell(props: {
     <button
       type="button"
       className={`${s.stepButton} ${isActive ? s.stepButtonActive : ''} ${isCurrent ? s.stepButtonCurrent : ''} ${isBeatStart ? s.stepButtonBeat : ''}`}
-      style={{
-        gridColumn: `span ${span}`,
-        ...(isActive ? {} : { background: beatParity ? 'var(--bg-elevated)' : 'var(--bg-base)' }),
-      }}
+      style={{ gridColumn: `span ${span}` }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -119,7 +117,7 @@ const StepCell = React.memo(function StepCell(props: {
       }}
       aria-label={`${trackName} step ${stepIndex + 1}`}
       aria-pressed={isActive}
-    />
+     data-ui={uiClassTokens([s, sInline], (`${s.stepButton} ${isActive ? s.stepButtonActive : ''} ${isCurrent ? s.stepButtonCurrent : ''} ${isBeatStart ? s.stepButtonBeat : ''}`))}/>
   );
 });
 
@@ -472,33 +470,33 @@ const SequencerPage: React.FC = () => {
   const getMixerLevels = useCallback(() => engineRef.current?.getLevels() || {}, []);
 
   return (
-    <div className={`${s.pageShell} ui-sequencer`}>
+    <div className={`${s.pageShell} ui-sequencer`} data-ui={uiClassTokens([s, sInline], (`${s.pageShell} ui-sequencer`))}>
       <WindowTitleStrip title={t('sequencer.title')} />
-      <div className={s.container}>
+      <div className={s.container} data-ui={uiClassTokens([s, sInline], (s.container))}>
       {/* Header */}
-      <div className={s.header}>
-        <div className={s.headerLeft}>
-          <h1 className={s.title}>{t('sequencer.title')}</h1>
-          <p className={s.subtitle}>{t('sequencer.subtitle')}</p>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <div className={s.headerLeft} data-ui={uiClassTokens([s, sInline], (s.headerLeft))}>
+          <h1 className={s.title} data-ui={uiClassTokens([s, sInline], (s.title))}>{t('sequencer.title')}</h1>
+          <p className={s.subtitle} data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('sequencer.subtitle')}</p>
         </div>
-        <div className={s.headerActions}>
-          <button onClick={handleSavePattern} className={s.headerBtn} title={t('sequencer.savePattern')}>
+        <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
+          <button onClick={handleSavePattern} className={s.headerBtn} title={t('sequencer.savePattern')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <SaveOutlined />
             <span>{t('sequencer.savePattern')}</span>
           </button>
-          <button onClick={handleLoadPattern} className={s.headerBtn} title={t('sequencer.loadPattern')}>
+          <button onClick={handleLoadPattern} className={s.headerBtn} title={t('sequencer.loadPattern')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <UploadOutlined />
             <span>{t('sequencer.loadPattern')}</span>
           </button>
-          <button onClick={handleExportMidi} className={s.headerBtn} title={t('sequencer.exportMidi')}>
+          <button onClick={handleExportMidi} className={s.headerBtn} title={t('sequencer.exportMidi')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <DownloadOutlined />
             <span>{t('sequencer.exportMidi')}</span>
           </button>
-          <button onClick={randomizePattern} className={s.headerBtn} title={t('sequencer.randomize')}>
+          <button onClick={randomizePattern} className={s.headerBtn} title={t('sequencer.randomize')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <ShakeOutlined />
             <span>{t('sequencer.randomize')}</span>
           </button>
-          <button onClick={resetPattern} className={s.headerBtn} title={t('sequencer.reset')}>
+          <button onClick={resetPattern} className={s.headerBtn} title={t('sequencer.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <RedoOutlined />
             <span>{t('sequencer.reset')}</span>
           </button>
@@ -510,24 +508,24 @@ const SequencerPage: React.FC = () => {
             }}
             className={`${s.headerBtn} ${isPinned ? s.headerBtnActive : ''}`}
             title={isPinned ? t('sequencer.unpin') : t('sequencer.pin')}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.headerBtn} ${isPinned ? s.headerBtnActive : ''}`))}>
             {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
           </button>
         </div>
       </div>
 
       {/* Controls */}
-      <div className={s.controls}>
+      <div className={s.controls} data-ui={uiClassTokens([s, sInline], (s.controls))}>
         <button
           onClick={handlePlay}
           className={`${s.playBtn} ${isPlaying ? s.playBtnActive : ''}`}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.playBtn} ${isPlaying ? s.playBtnActive : ''}`))}>
           {isPlaying ? <BorderOutlined /> : <CaretRightOutlined className={sInline.c2} />}
           <span>{isPlaying ? t('sequencer.stop') : t('sequencer.play')}</span>
         </button>
 
-        <div className={s.controlGroup}>
-          <span className={s.controlLabel}>BPM</span>
+        <div className={s.controlGroup} data-ui={uiClassTokens([s, sInline], (s.controlGroup))}>
+          <span className={s.controlLabel} data-ui={uiClassTokens([s, sInline], (s.controlLabel))}>BPM</span>
           <input
             type="number"
             min={40}
@@ -550,11 +548,11 @@ const SequencerPage: React.FC = () => {
               else setBpmDraft(String(bpm));
             }}
             className={s.bpmInput}
-          />
+           data-ui={uiClassTokens([s, sInline], (s.bpmInput))}/>
         </div>
 
-        <div className={s.controlGroup}>
-          <span className={s.controlLabel}>{t('sequencer.timeSignature')}</span>
+        <div className={s.controlGroup} data-ui={uiClassTokens([s, sInline], (s.controlGroup))}>
+          <span className={s.controlLabel} data-ui={uiClassTokens([s, sInline], (s.controlLabel))}>{t('sequencer.timeSignature')}</span>
           <Select
             value={timeSignature}
             onChange={(v) => setTimeSignature(v as TimeSignature)}
@@ -568,8 +566,8 @@ const SequencerPage: React.FC = () => {
           />
         </div>
 
-        <div className={s.controlGroup}>
-          <span className={s.controlLabel}>{t('sequencer.swing')}</span>
+        <div className={s.controlGroup} data-ui={uiClassTokens([s, sInline], (s.controlGroup))}>
+          <span className={s.controlLabel} data-ui={uiClassTokens([s, sInline], (s.controlLabel))}>{t('sequencer.swing')}</span>
           <input
             type="range"
             min="0"
@@ -578,11 +576,11 @@ const SequencerPage: React.FC = () => {
             value={swing}
             onChange={(e) => setSwing(Number(e.target.value))}
             className={s.slider}
-          />
-          <span className={s.controlValue}>{Math.round(swing)}%</span>
+           data-ui={uiClassTokens([s, sInline], (s.slider))}/>
+          <span className={s.controlValue} data-ui={uiClassTokens([s, sInline], (s.controlValue))}>{Math.round(swing)}%</span>
         </div>
 
-        <div className={s.controlGroup}>
+        <div className={s.controlGroup} data-ui={uiClassTokens([s, sInline], (s.controlGroup))}>
           <SoundOutlined className={s.controlIcon} />
           <input
             type="range"
@@ -592,30 +590,30 @@ const SequencerPage: React.FC = () => {
             value={masterVolume}
             onChange={(e) => setMasterVolume(parseFloat(e.target.value))}
             className={s.slider}
-          />
-          <span className={s.controlValue}>{Math.round(masterVolume * 100)}%</span>
+           data-ui={uiClassTokens([s, sInline], (s.slider))}/>
+          <span className={s.controlValue} data-ui={uiClassTokens([s, sInline], (s.controlValue))}>{Math.round(masterVolume * 100)}%</span>
         </div>
       </div>
 
-      <div className={s.paintHintBar}>
-        <span className={s.paintHintDot} />
+      <div className={s.paintHintBar} data-ui={uiClassTokens([s, sInline], (s.paintHintBar))}>
+        <span className={s.paintHintDot}  data-ui={uiClassTokens([s, sInline], (s.paintHintDot))}/>
         拖动格子可连续刷入 / 擦除步进（按亮格拖动为擦除，按空格拖动为刷入，点亮时自动试听）
       </div>
 
       {/* Step Grid */}
-      <div className={s.gridContainer}>
-        <div className={`${s.scanLine} ${isPlaying && currentStep >= 0 ? s.scanLineVisible : ''}`} />
+      <div className={s.gridContainer} data-ui={uiClassTokens([s, sInline], (s.gridContainer))}>
+        <div className={`${s.scanLine} ${isPlaying && currentStep >= 0 ? s.scanLineVisible : ''}`}  data-ui={uiClassTokens([s, sInline], (`${s.scanLine} ${isPlaying && currentStep >= 0 ? s.scanLineVisible : ''}`))}/>
 
-        <div className={s.gridHeader}>
-          <div className={s.trackLabelCell} />
-          <div className={s.stepNumbersGrid}>
+        <div className={s.gridHeader} data-ui={uiClassTokens([s, sInline], (s.gridHeader))}>
+          <div className={s.trackLabelCell}  data-ui={uiClassTokens([s, sInline], (s.trackLabelCell))}/>
+          <div className={s.stepNumbersGrid} data-ui={uiClassTokens([s, sInline], (s.stepNumbersGrid))}>
             {Array.from({ length: 16 }, (_, i) => {
               const gridCol = Math.round(i * BASE_GRID_COLS / 16);
               return (
                 <div
                   key={i}
                   className={`${s.stepNumber} ${gridCol % groupSize === 0 ? s.stepNumberBeat : ''} ${currentStep === gridCol ? s.stepNumberActive : ''}`}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.stepNumber} ${gridCol % groupSize === 0 ? s.stepNumberBeat : ''} ${currentStep === gridCol ? s.stepNumberActive : ''}`))}>
                   {i + 1}
                 </div>
               );
@@ -630,19 +628,19 @@ const SequencerPage: React.FC = () => {
             className={s.trackRow}
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, track.id)}
-          >
-            <div className={s.trackInfo}>
+           data-ui={uiClassTokens([s, sInline], (s.trackRow))}>
+            <div className={s.trackInfo} data-ui={uiClassTokens([s, sInline], (s.trackInfo))}>
               <button
                 type="button"
                 className={`${s.trackNameBtn} track-sel-btn`}
                 onClick={() => setSelectingTrackId(track.id)}
                 title={`${track.sampleName || '点击选择音色'} · 点击更换音色`}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.trackNameBtn} track-sel-btn`))}>
                 <span className="track-sel-title">
                   <CustomerServiceOutlined className="track-sel-icon" />
                   <span className="track-sel-name">{track.name}</span>
                 </span>
-                <span className={`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`}>
+                <span className={`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`} data-ui={uiClassTokens([s, sInline], (`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`))}>
                   {track.sampleName || '点击选音色'}
                 </span>
               </button>
@@ -657,22 +655,23 @@ const SequencerPage: React.FC = () => {
                   ]}
                   size="small"
                   className={s.trackStepSelect}
+                  data-ui="trackStepSelect"
                   title={t('sequencer.stepCount')}
                 />
               ) : (
-                <span className={s.trackLoopTag}>LOOP</span>
+                <span className={s.trackLoopTag} data-ui={uiClassTokens([s, sInline], (s.trackLoopTag))}>LOOP</span>
               )}
               <button
                 type="button"
                 className={s.removeTrackBtn}
                 onClick={() => removeTrack(track.id)}
                 title={t('sequencer.removeTrack')}
-              >
+               data-ui={uiClassTokens([s, sInline], (s.removeTrackBtn))}>
                 <CloseOutlined />
               </button>
             </div>
             {track.type === 'loop' ? (
-              <div className={s.loopWaveformContainer} onClick={() => setSelectingTrackId(track.id)} style={{ cursor: 'pointer' }} title="点击更换 Loop 采样">
+              <div className={s.loopWaveformContainer} onClick={() => setSelectingTrackId(track.id)} style={{ cursor: 'pointer' }} title="点击更换 Loop 采样" data-ui={uiClassTokens([s, sInline], (s.loopWaveformContainer))}>
                 {track.filePath ? (
                   <LoopWaveform
                     trackId={track.id}
@@ -682,14 +681,14 @@ const SequencerPage: React.FC = () => {
                     accentColor="var(--primary)"
                   />
                 ) : (
-                  <div className={s.loopEmpty}>
+                  <div className={s.loopEmpty} data-ui={uiClassTokens([s, sInline], (s.loopEmpty))}>
                     <CustomerServiceOutlined className={sInline.c4} />
                     <span>{t('sequencer.clickToSelect')}</span>
                   </div>
                 )}
               </div>
             ) : (
-              <div className={s.trackStepsGrid}>
+              <div className={s.trackStepsGrid} data-ui={uiClassTokens([s, sInline], (s.trackStepsGrid))}>
                 {track.steps.map((isActive, stepIndex) => {
                   const span = BASE_GRID_COLS / track.stepCount;
                   const globalIndex = Math.round(stepIndex * span);
@@ -718,19 +717,19 @@ const SequencerPage: React.FC = () => {
         ))}
 
         {/* Add Track */}
-        <div className={s.addTrackRow}>
+        <div className={s.addTrackRow} data-ui={uiClassTokens([s, sInline], (s.addTrackRow))}>
           {!showAddTrack ? (
             <button
               className={s.addTrackBtn}
               onClick={() => setShowAddTrack(true)}
               disabled={tracks.length >= 10}
               title={tracks.length >= 10 ? '最多10个轨道' : t('sequencer.addTrack')}
-            >
+             data-ui={uiClassTokens([s, sInline], (s.addTrackBtn))}>
               <PlusOutlined />
               <span>{t('sequencer.addTrack')} ({tracks.length}/10)</span>
             </button>
           ) : (
-            <div className={s.addTrackForm}>
+            <div className={s.addTrackForm} data-ui={uiClassTokens([s, sInline], (s.addTrackForm))}>
               <input
                 type="text"
                 value={newTrackName}
@@ -738,7 +737,7 @@ const SequencerPage: React.FC = () => {
                 placeholder={t('sequencer.trackName')}
                 className={s.addTrackInput}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleAddTrack(); }}
-              />
+               data-ui={uiClassTokens([s, sInline], (s.addTrackInput))}/>
               <Select
                 value={newTrackType}
                 onChange={(v) => setNewTrackType(v as TrackType)}
@@ -749,10 +748,10 @@ const SequencerPage: React.FC = () => {
                 size="small"
                 style={{ minWidth: 90 }}
               />
-              <button className={s.addTrackConfirm} onClick={handleAddTrack}>
+              <button className={s.addTrackConfirm} onClick={handleAddTrack} data-ui={uiClassTokens([s, sInline], (s.addTrackConfirm))}>
                 {t('common.confirm')}
               </button>
-              <button className={s.addTrackCancel} onClick={() => { setShowAddTrack(false); setNewTrackName(''); }}>
+              <button className={s.addTrackCancel} onClick={() => { setShowAddTrack(false); setNewTrackName(''); }} data-ui={uiClassTokens([s, sInline], (s.addTrackCancel))}>
                 {t('common.cancel')}
               </button>
             </div>

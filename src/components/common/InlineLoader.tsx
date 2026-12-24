@@ -3,6 +3,7 @@
  * 三点跳动动画，替代 antd Spin 的默认方框旋转图标
  */
 
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import s from './InlineLoader.module.css';
 
@@ -35,12 +36,12 @@ const InlineLoader: React.FC<InlineLoaderProps> = ({
     <div
       className={className ? `${className} ${s.p1}` : s.p1}
       style={{ gap, ...style }}
-    >
+     data-ui={uiClassTokens([s], (className ? `${className} ${s.p1}` : s.p1))}>
       {[0, 1, 2].map(i => (
         <span
           key={i}
           className={s.p2} style={{ width: dot, height: dot, background: color || 'var(--accent-primary, #6366F1)', animation: `inlineloader-bounce 1.4s ease-in-out ${i * 0.16}s infinite` }}
-        />
+         data-ui={uiClassTokens([s], (s.p2))}/>
       ))}
       <style>{`
         @keyframes inlineloader-bounce {

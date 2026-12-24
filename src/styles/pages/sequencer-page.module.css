@@ -692,7 +692,7 @@
   background: transparent; border: none;
 }
 .stepNumberBeat { color: var(--text-secondary); background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
-.stepNumberActive { background: var(--brand-primary) !important; color: #fff !important; }
+.stepNumberActive { background: var(--brand-primary); color: #fff; }
 
 .trackRow {
   display: flex; align-items: center; gap: 10px;
@@ -706,12 +706,12 @@
   color: var(--text-primary); font-weight: 550; font-size: 12px; padding: 6px 9px; border-radius: 7px;
 }
 .trackNameBtn:hover { border-color: color-mix(in srgb, var(--track-color, var(--brand-primary)) 40%, transparent); background: var(--bg-elevated); }
-.trackNameBtn .anticon { color: var(--track-color, var(--brand-primary)) !important; font-size: 13px; }
+.trackNameBtn .anticon { color: var(--track-color, var(--brand-primary)); font-size: 13px; }
 .removeTrackBtn { width: 26px; height: 30px; border-radius: 7px; background: var(--bg-base); border-color: var(--border-subtle); }
 .trackTypeBadge { font-family: var(--font-mono); font-size: 9.5px; }
 .trackTypeDrum { background: color-mix(in srgb, var(--track-color, var(--brand-primary)) 14%, transparent); color: var(--track-color, var(--brand-primary)); }
 .trackTypeLoop { background: var(--brand-accent-dim); color: var(--brand-accent); }
-.velocitySlider { height: 3px !important; }
+.velocitySlider { height: 3px; }
 
 .trackStepsGrid {
   flex: 1; width: 100%; display: grid;
@@ -737,19 +737,19 @@
 .stepButtonBeat { background: color-mix(in srgb, var(--text-primary) 5%, var(--bg-base)); }
 
 .stepButtonActive {
-  background: var(--track-color, var(--brand-primary)) !important;
-  border-color: transparent !important;
+  background: var(--track-color, var(--brand-primary));
+  border-color: transparent;
   box-shadow: 0 0 14px color-mix(in srgb, var(--track-color, var(--brand-primary)) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 .stepButtonActive::after { background: rgba(255, 255, 255, 0.75); width: 5px; height: 5px; }
 .stepButtonActive:hover { filter: brightness(1.1); }
 
 .stepButtonCurrent {
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 16px var(--brand-primary) !important;
-  animation: none !important;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 16px var(--brand-primary);
+  animation: none;
 }
 .stepButtonCurrent::after { background: #FFFFFF; }
-.stepButtonCurrent.stepButtonActive { box-shadow: 0 0 0 2px #FFFFFF, 0 0 20px var(--track-color, var(--brand-primary)) !important; }
+.stepButtonCurrent.stepButtonActive { box-shadow: 0 0 0 2px #FFFFFF, 0 0 20px var(--track-color, var(--brand-primary)); }
 
 .loopWaveformContainer { flex: 1; min-width: 0; min-height: 52px; border-radius: 9px; border: 1px solid var(--border-subtle); background: var(--bg-base); }
 
@@ -763,57 +763,57 @@
 
 /* ── GarageBand-style Compact Stacked Step Matrix ── */
 .gridContainer {
-  gap: 2px !important;
-  padding: 12px 14px !important;
+  gap: 2px;
+  padding: 12px 14px;
   border-radius: 12px;
 }
-.gridHeader { padding-bottom: 5px !important; margin-bottom: 2px; gap: 10px !important; }
-.trackLabelCell { width: 240px !important; }
+.gridHeader { padding-bottom: 5px; margin-bottom: 2px; gap: 10px; }
+.trackLabelCell { width: 240px; }
 
 .trackRow {
-  padding: 0 !important;
-  margin: 0 !important;
-  gap: 10px !important;
-  align-items: center !important;
-  min-height: 32px !important;
-  background: transparent !important;
+  padding: 0;
+  margin: 0;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  background: transparent;
 }
 
 /* Single-line compact track header (32px tall so cells stack snugly) */
 .trackInfo {
-  width: 240px !important;
-  height: 32px !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 5px !important;
-  padding: 0 !important;
+  width: 240px;
+  height: 32px;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
 }
 
 
 .trackNameBtn {
-  flex: 1 !important;
-  min-width: 0 !important;
-  height: 30px !important;
-  padding: 0 9px !important;
-  border-radius: 7px !important;
-  font-size: 12px !important;
-  font-weight: 550 !important;
-  background: var(--bg-base) !important;
-  border: 1px solid var(--border-subtle) !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 550;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.trackNameBtn:hover { border-color: color-mix(in srgb, var(--track-color, var(--brand-primary)) 45%, transparent) !important; }
+.trackNameBtn:hover { border-color: color-mix(in srgb, var(--track-color, var(--brand-primary)) 45%, transparent); }
 
-.trackStepSelect { width: 54px !important; flex-shrink: 0 !important; }
+.trackStepSelect { width: 54px; flex-shrink: 0; }
 .trackStepSelect .ant-select-selector,
 .trackStepSelect.ant-select .ant-select-selector {
-  height: 28px !important;
-  background: var(--bg-base) !important;
-  font-family: var(--font-mono) !important;
-  font-size: 11px !important;
-  padding: 0 6px !important;
+  height: 28px;
+  background: var(--bg-base);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 0 6px;
 }
 .trackLoopTag {
   width: 54px; flex-shrink: 0; text-align: center;
@@ -821,56 +821,56 @@
   color: var(--brand-accent); letter-spacing: 0.04em;
 }
 .removeTrackBtn {
-  width: 26px !important; height: 28px !important;
-  border-radius: 7px !important; background: transparent !important;
-  border-color: transparent !important; flex-shrink: 0 !important;
+  width: 26px; height: 28px;
+  border-radius: 7px; background: transparent;
+  border-color: transparent; flex-shrink: 0;
 }
-.removeTrackBtn:hover { background: rgba(239, 68, 68, 0.12) !important; }
+.removeTrackBtn:hover { background: rgba(239, 68, 68, 0.12); }
 
 .trackStepsGrid {
-  gap: 2px !important;
-  align-items: center !important;
-  min-width: 0 !important;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
 }
 .stepNumbersGrid {
-  gap: 2px !important;
-  min-width: 0 !important;
+  gap: 2px;
+  min-width: 0;
 }
 
 .stepButton {
-  height: 30px !important;
-  border-radius: 5px !important;
-  border: 1px solid rgba(255, 255, 255, 0.04) !important;
-  transition: background 0.06s ease, transform 0.06s ease !important;
+  height: 30px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  transition: background 0.06s ease, transform 0.06s ease;
   user-select: none;
   touch-action: none;
 }
-.stepButton::after { display: none !important; }
+.stepButton::after { display: none; }
 
 /* Beat start subtle left tick (GarageBand beat grouping without wide gaps) */
 .stepButtonBeat {
-  border-left-color: color-mix(in srgb, var(--text-primary) 22%, transparent) !important;
+  border-left-color: color-mix(in srgb, var(--text-primary) 22%, transparent);
 }
 
 .stepButtonActive {
-  background: var(--track-color, var(--brand-primary)) !important;
-  border-color: transparent !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 8px color-mix(in srgb, var(--track-color, var(--brand-primary)) 28%, transparent) !important;
+  background: var(--track-color, var(--brand-primary));
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 8px color-mix(in srgb, var(--track-color, var(--brand-primary)) 28%, transparent);
 }
 
 .stepButtonCurrent {
-  box-shadow: inset 0 0 0 2px #FFFFFF !important;
+  box-shadow: inset 0 0 0 2px #FFFFFF;
 }
 .stepButtonCurrent.stepButtonActive {
-  box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 12px var(--track-color, var(--brand-primary)) !important;
+  box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 12px var(--track-color, var(--brand-primary));
 }
 .stepButton:hover { transform: scaleY(1.06); }
 
-.stepNumber { height: 18px !important; }
+.stepNumber { height: 18px; }
 
-.loopWaveformContainer { height: 30px !important; min-height: 30px !important; border-radius: 5px !important; }
+.loopWaveformContainer { height: 30px; min-height: 30px; border-radius: 5px; }
 
-.addTrackRow { padding-top: 10px !important; margin-top: 8px !important; }
+.addTrackRow { padding-top: 10px; margin-top: 8px; }
 
 .paintHintBar {
   display: flex; align-items: center; gap: 8px;

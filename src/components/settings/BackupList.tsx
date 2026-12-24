@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { Button, Popconfirm } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -37,25 +38,25 @@ const BackupList: React.FC = () => {
   };
 
   if (isLoading) {
-    return <span className={s.c1}>{t('settings.loading')}</span>;
+    return <span className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>{t('settings.loading')}</span>;
   }
 
   if (backups.length === 0) {
-    return <span className={s.c1}>{t('settings.noBackups')}</span>;
+    return <span className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>{t('settings.noBackups')}</span>;
   }
 
   return (
-    <div className={s.c2}>
+    <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
       {backups.map((backup: { name: string; size: number; createdAt: string }) => (
         <div
           key={backup.name}
           className={s.c3}
-        >
-          <div className={s.c4}>
-            <span className={s.c5}>
+         data-ui={uiClassTokens([s], (s.c3))}>
+          <div className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
+            <span className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>
               {formatDate(backup.createdAt)}
             </span>
-            <span className={s.c6}>
+            <span className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
               {formatSize(backup.size)}
             </span>
           </div>

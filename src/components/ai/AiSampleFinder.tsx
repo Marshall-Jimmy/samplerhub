@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -52,7 +53,7 @@ const MiniWave: React.FC<{ sample: Sample; active: boolean }> = ({ sample, activ
     return () => { cancelled = true; ro.disconnect(); };
   }, [sample, active, progress]);
 
-  return <canvas ref={ref} className={s.waveCanvas} aria-hidden="true" />;
+  return <canvas ref={ref} className={s.waveCanvas} aria-hidden="true"  data-ui={uiClassTokens([s], (s.waveCanvas))}/>;
 };
 
 const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched: boolean; onInspect?: () => void }> = ({ sample, planKeys, pitchMatched, onInspect }) => {
@@ -94,49 +95,49 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
       }}
       title="按住拖到 DAW 直接导入（若已设变调将导出变调后 WAV），或点播放试听"
       data-ai-sample-card={sample.id}
-    >
-      <div className={s.cardTopRow}>
+     data-ui={uiClassTokens([s], (`${s.sampleCard} ${playing ? s.sampleCardPlaying : ''}`))}>
+      <div className={s.cardTopRow} data-ui={uiClassTokens([s], (s.cardTopRow))}>
         <button
           type="button"
           className={`${s.cardPlayBtn} ${playing ? s.cardPlayBtnActive : ''}`}
           onClick={handlePlay}
           aria-label={playing ? '暂停试听' : `播放采样 ${sample.fileName}`}
-        >
+         data-ui={uiClassTokens([s], (`${s.cardPlayBtn} ${playing ? s.cardPlayBtnActive : ''}`))}>
           <LineIcon name={playing ? 'pause' : 'play'} size={14} />
         </button>
 
         {sample.key ? (
-          <span className={`${s.keyChip} ${pitchMatched && (affinity.kind === 'exact' || affinity.kind === 'relative') ? s.keyChipMatch : ''}`}>
+          <span className={`${s.keyChip} ${pitchMatched && (affinity.kind === 'exact' || affinity.kind === 'relative') ? s.keyChipMatch : ''}`} data-ui={uiClassTokens([s], (`${s.keyChip} ${pitchMatched && (affinity.kind === 'exact' || affinity.kind === 'relative') ? s.keyChipMatch : ''}`))}>
             {sample.key}
           </span>
         ) : (
-          <span className={s.keyChipEmpty}>无调</span>
+          <span className={s.keyChipEmpty} data-ui={uiClassTokens([s], (s.keyChipEmpty))}>无调</span>
         )}
-        {semis !== 0 && <span className={s.pitchBadge}>{semis > 0 ? `+${semis}` : semis}st</span>}
+        {semis !== 0 && <span className={s.pitchBadge} data-ui={uiClassTokens([s], (s.pitchBadge))}>{semis > 0 ? `+${semis}` : semis}st</span>}
       </div>
 
-      <div className={s.cardName} title={sample.fileName}>{sample.fileName}</div>
+      <div className={s.cardName} title={sample.fileName} data-ui={uiClassTokens([s], (s.cardName))}>{sample.fileName}</div>
 
-      <div className={s.waveWrap}>
+      <div className={s.waveWrap} data-ui={uiClassTokens([s], (s.waveWrap))}>
         <MiniWave sample={sample} active={isCurrent} />
       </div>
 
-      <div className={s.cardFooter}>
-        <div className={s.cardMeta}>
-          {sample.bpm != null ? <span>{Math.round(sample.bpm)} BPM</span> : <span className={s.muted}>— BPM</span>}
-          <span className={s.metaDot}>·</span>
+      <div className={s.cardFooter} data-ui={uiClassTokens([s], (s.cardFooter))}>
+        <div className={s.cardMeta} data-ui={uiClassTokens([s], (s.cardMeta))}>
+          {sample.bpm != null ? <span>{Math.round(sample.bpm)} BPM</span> : <span className={s.muted} data-ui={uiClassTokens([s], (s.muted))}>— BPM</span>}
+          <span className={s.metaDot} data-ui={uiClassTokens([s], (s.metaDot))}>·</span>
           <span>{(sample.duration || 0).toFixed(1)}s</span>
         </div>
-        <div className={s.cardFooterRight}>
-          {pitchMatched && affinity.kind === 'relative' && <span className={s.affBadge}>关系调</span>}
-          {pitchMatched && affinity.kind === 'exact' && <span className={s.affBadge}>同调</span>}
+        <div className={s.cardFooterRight} data-ui={uiClassTokens([s], (s.cardFooterRight))}>
+          {pitchMatched && affinity.kind === 'relative' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>关系调</span>}
+          {pitchMatched && affinity.kind === 'exact' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>同调</span>}
           <button
             type="button"
             className={s.inspectBtn}
             onClick={handleInspectInLibrary}
             title="在曲库中定位并打开详情（可调变调 / 标签 / 精修）"
             aria-label="在曲库中查看详情"
-          >
+           data-ui={uiClassTokens([s], (s.inspectBtn))}>
             <LineIcon name="chevronRight" size={13} />
           </button>
         </div>
@@ -241,31 +242,31 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
   const plan = resolved?.plan;
 
   return (
-    <div className={`${s.page} ui-ai-finder`} data-ai-finder>
+    <div className={`${s.page} ui-ai-finder`} data-ai-finder data-ui={uiClassTokens([s], (`${s.page} ui-ai-finder`))}>
       {/* Top Hero Input */}
-      <div className={s.hero}>
-        <div className={s.heroTop}>
-          <div className={s.heroTitleWrap}>
-            <span className={s.heroIcon}><LineIcon name="sparkles" size={20} /></span>
+      <div className={s.hero} data-ui={uiClassTokens([s], (s.hero))}>
+        <div className={s.heroTop} data-ui={uiClassTokens([s], (s.heroTop))}>
+          <div className={s.heroTitleWrap} data-ui={uiClassTokens([s], (s.heroTitleWrap))}>
+            <span className={s.heroIcon} data-ui={uiClassTokens([s], (s.heroIcon))}><LineIcon name="sparkles" size={20} /></span>
             <div>
-              <h1 className={s.heroTitle}>AI 选样</h1>
-              <p className={s.heroSub}>说出你想做的音乐，自动分析曲风、BPM、调性与配器，从你的曲库挑出能直接搭的一套采样</p>
+              <h1 className={s.heroTitle} data-ui={uiClassTokens([s], (s.heroTitle))}>AI 选样</h1>
+              <p className={s.heroSub} data-ui={uiClassTokens([s], (s.heroSub))}>说出你想做的音乐，自动分析曲风、BPM、调性与配器，从你的曲库挑出能直接搭的一套采样</p>
             </div>
           </div>
 
-          <div className={s.statusWrap}>
-            <span className={`${s.statusBadge} ${aiReady ? s.statusBadgeOn : ''}`}>
-              <span className={`${s.statusDot} ${aiReady ? s.statusDotOn : ''}`} />
+          <div className={s.statusWrap} data-ui={uiClassTokens([s], (s.statusWrap))}>
+            <span className={`${s.statusBadge} ${aiReady ? s.statusBadgeOn : ''}`} data-ui={uiClassTokens([s], (`${s.statusBadge} ${aiReady ? s.statusBadgeOn : ''}`))}>
+              <span className={`${s.statusDot} ${aiReady ? s.statusDotOn : ''}`}  data-ui={uiClassTokens([s], (`${s.statusDot} ${aiReady ? s.statusDotOn : ''}`))}/>
               {aiReady ? `已启用 AI · ${aiConfig.model}` : '内置曲风库（22 种曲风）'}
             </span>
-            <button type="button" className={s.settingsLinkBtn} onClick={onOpenAiSettings}>
+            <button type="button" className={s.settingsLinkBtn} onClick={onOpenAiSettings} data-ui={uiClassTokens([s], (s.settingsLinkBtn))}>
               {aiReady ? 'AI 设置' : '配置 AI API'}
             </button>
           </div>
         </div>
 
-        <div className={s.searchRow}>
-          <div className={s.inputShell}>
+        <div className={s.searchRow} data-ui={uiClassTokens([s], (s.searchRow))}>
+          <div className={s.inputShell} data-ui={uiClassTokens([s], (s.inputShell))}>
             <LineIcon name="search" size={16} className={s.inputIcon} />
             <input
               type="text"
@@ -276,9 +277,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
               className={s.promptInput}
               aria-label="描述你想要的音乐风格"
               data-ai-prompt-input
-            />
+             data-ui={uiClassTokens([s], (s.promptInput))}/>
             {prompt && (
-              <button type="button" className={s.clearInputBtn} onClick={() => setPrompt('')} aria-label="清空">
+              <button type="button" className={s.clearInputBtn} onClick={() => setPrompt('')} aria-label="清空" data-ui={uiClassTokens([s], (s.clearInputBtn))}>
                 <LineIcon name="xmark" size={13} />
               </button>
             )}
@@ -289,14 +290,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             onClick={() => void handleAnalyze()}
             disabled={busy}
             data-ai-analyze-btn
-          >
+           data-ui={uiClassTokens([s], (s.analyzeBtn))}>
             <LineIcon name="sparkles" size={15} />
             <span>{phase === 'thinking' ? 'AI 分析风格中…' : phase === 'searching' ? '曲库匹配中…' : '分析并推荐'}</span>
           </button>
         </div>
 
-        <div className={s.quickRow}>
-          <span className={s.quickLabel}>试试：</span>
+        <div className={s.quickRow} data-ui={uiClassTokens([s], (s.quickRow))}>
+          <span className={s.quickLabel} data-ui={uiClassTokens([s], (s.quickLabel))}>试试：</span>
           {QUICK_GENRES.map(g => (
             <button
               key={g}
@@ -304,7 +305,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
               className={s.quickChip}
               onClick={() => { void handleAnalyze(`我想做个 ${g}`); }}
               disabled={busy}
-            >
+             data-ui={uiClassTokens([s], (s.quickChip))}>
               {g}
             </button>
           ))}
@@ -313,41 +314,41 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
       {/* Plan Summary */}
       {plan && (
-        <div className={s.planCard} data-ai-plan-card>
-          <div className={s.planMain}>
-            <div className={s.planHeaderRow}>
-              <h2 className={s.planTitle}>
+        <div className={s.planCard} data-ai-plan-card data-ui={uiClassTokens([s], (s.planCard))}>
+          <div className={s.planMain} data-ui={uiClassTokens([s], (s.planMain))}>
+            <div className={s.planHeaderRow} data-ui={uiClassTokens([s], (s.planHeaderRow))}>
+              <h2 className={s.planTitle} data-ui={uiClassTokens([s], (s.planTitle))}>
                 {plan.genre}
-                {plan.genreZh && plan.genreZh !== plan.genre ? <span className={s.planTitleZh}> · {plan.genreZh}</span> : null}
+                {plan.genreZh && plan.genreZh !== plan.genre ? <span className={s.planTitleZh} data-ui={uiClassTokens([s], (s.planTitleZh))}> · {plan.genreZh}</span> : null}
               </h2>
-              <span className={`${s.sourceBadge} ${resolved?.source === 'ai' ? s.sourceBadgeAi : ''}`}>
+              <span className={`${s.sourceBadge} ${resolved?.source === 'ai' ? s.sourceBadgeAi : ''}`} data-ui={uiClassTokens([s], (`${s.sourceBadge} ${resolved?.source === 'ai' ? s.sourceBadgeAi : ''}`))}>
                 {resolved?.source === 'ai' ? `AI 定制方案${resolved.model ? ` · ${resolved.model}` : ''}` : resolved?.source === 'builtin' ? '曲风知识库方案' : '关键词探索方案'}
               </span>
             </div>
-            <p className={s.planSummary}>{plan.summary}</p>
+            <p className={s.planSummary} data-ui={uiClassTokens([s], (s.planSummary))}>{plan.summary}</p>
 
-            <div className={s.specRow}>
-              <div className={s.specItem}>
-                <span className={s.specLabel}>推荐速度</span>
-                <span className={s.specBpm}>{plan.bpm} <small>BPM</small></span>
-                <span className={s.specRange}>区间 {plan.bpmMin}–{plan.bpmMax}</span>
+            <div className={s.specRow} data-ui={uiClassTokens([s], (s.specRow))}>
+              <div className={s.specItem} data-ui={uiClassTokens([s], (s.specItem))}>
+                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>推荐速度</span>
+                <span className={s.specBpm} data-ui={uiClassTokens([s], (s.specBpm))}>{plan.bpm} <small>BPM</small></span>
+                <span className={s.specRange} data-ui={uiClassTokens([s], (s.specRange))}>区间 {plan.bpmMin}–{plan.bpmMax}</span>
               </div>
-              <div className={s.specDivider} />
-              <div className={s.specItem}>
-                <span className={s.specLabel}>推荐调性（旋律同调搭配）</span>
-                <div className={s.keyList}>
-                  {plan.keys.map(k => <span key={k} className={s.planKeyPill}>{k}</span>)}
+              <div className={s.specDivider}  data-ui={uiClassTokens([s], (s.specDivider))}/>
+              <div className={s.specItem} data-ui={uiClassTokens([s], (s.specItem))}>
+                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>推荐调性（旋律同调搭配）</span>
+                <div className={s.keyList} data-ui={uiClassTokens([s], (s.keyList))}>
+                  {plan.keys.map(k => <span key={k} className={s.planKeyPill} data-ui={uiClassTokens([s], (s.planKeyPill))}>{k}</span>)}
                 </div>
               </div>
             </div>
 
             {plan.grooveTips.length > 0 && (
-              <div className={s.tipsBlock}>
-                <div className={s.tipsTitle}>编曲与节奏建议</div>
-                <div className={s.tipsList}>
+              <div className={s.tipsBlock} data-ui={uiClassTokens([s], (s.tipsBlock))}>
+                <div className={s.tipsTitle} data-ui={uiClassTokens([s], (s.tipsTitle))}>编曲与节奏建议</div>
+                <div className={s.tipsList} data-ui={uiClassTokens([s], (s.tipsList))}>
                   {plan.grooveTips.map((tip, i) => (
-                    <div key={i} className={s.tipItem}>
-                      <span className={s.tipNum}>{i + 1}</span>
+                    <div key={i} className={s.tipItem} data-ui={uiClassTokens([s], (s.tipItem))}>
+                      <span className={s.tipNum} data-ui={uiClassTokens([s], (s.tipNum))}>{i + 1}</span>
                       <span>{tip}</span>
                     </div>
                   ))}
@@ -356,8 +357,8 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             )}
           </div>
 
-          <div className={s.planActions}>
-            <label className={s.strictToggle}>
+          <div className={s.planActions} data-ui={uiClassTokens([s], (s.planActions))}>
+            <label className={s.strictToggle} data-ui={uiClassTokens([s], (s.strictToggle))}>
               <input type="checkbox" checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)} />
               <span>优先同调 / 近关系调旋律</span>
             </label>
@@ -367,14 +368,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
               onClick={handlePackPlaylist}
               disabled={packing || busy || matches.every(m => m.pool.length === 0)}
               data-ai-pack-playlist
-            >
+             data-ui={uiClassTokens([s], (s.packBtn))}>
               <LineIcon name="plus" size={14} />
               <span>{packing ? '打包中…' : packedCount ? `已打包 ${packedCount} 个到列表` : '一键打包成播放列表'}</span>
             </button>
-            <button type="button" className={s.secondaryBtn} onClick={() => { void handleAnalyze(); }} disabled={busy}>
+            <button type="button" className={s.secondaryBtn} onClick={() => { void handleAnalyze(); }} disabled={busy} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
               重新生成方案
             </button>
-            <button type="button" className={s.textBtn} onClick={handleBrowseAllInLibrary}>
+            <button type="button" className={s.textBtn} onClick={handleBrowseAllInLibrary} data-ui={uiClassTokens([s], (s.textBtn))}>
               返回曲库列表 <LineIcon name="chevronRight" size={13} />
             </button>
           </div>
@@ -383,25 +384,25 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
       {/* Searching skeleton */}
       {phase === 'searching' && (
-        <div className={s.loadingBanner}>
-          <span className={s.spinner} />
+        <div className={s.loadingBanner} data-ui={uiClassTokens([s], (s.loadingBanner))}>
+          <span className={s.spinner}  data-ui={uiClassTokens([s], (s.spinner))}/>
           正在曲库中按分层关键词、BPM 与调性关系智能检索匹配采样…
         </div>
       )}
 
       {/* Grouped sample recommendations */}
       {matches.length > 0 && (
-        <div className={s.groupsContainer}>
+        <div className={s.groupsContainer} data-ui={uiClassTokens([s], (s.groupsContainer))}>
           {matches.map((m, gi) => {
             const page = pages[gi] || 0;
             const shown = getVisibleSlice(m, page);
             const canRotate = m.pool.length > PAGE_SIZE;
             return (
-              <section key={m.group.title + gi} className={s.groupSection} data-ai-group={gi}>
-                <div className={s.groupHeader}>
-                  <div className={s.groupTitleWrap}>
-                    <h3 className={s.groupTitle}>{m.group.title}</h3>
-                    <span className={s.groupMeta}>
+              <section key={m.group.title + gi} className={s.groupSection} data-ai-group={gi} data-ui={uiClassTokens([s], (s.groupSection))}>
+                <div className={s.groupHeader} data-ui={uiClassTokens([s], (s.groupHeader))}>
+                  <div className={s.groupTitleWrap} data-ui={uiClassTokens([s], (s.groupTitleWrap))}>
+                    <h3 className={s.groupTitle} data-ui={uiClassTokens([s], (s.groupTitle))}>{m.group.title}</h3>
+                    <span className={s.groupMeta} data-ui={uiClassTokens([s], (s.groupMeta))}>
                       {m.group.type === 'oneshot' ? 'One-shot' : m.group.type === 'loop' ? 'Loop' : '采样'}
                       {m.group.pitchMatched ? ' · 按调性搭配' : ''}
                       {` · 库内匹配 ${m.totalMatched} 个`}
@@ -413,16 +414,16 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                       type="button"
                       className={s.rotateBtn}
                       onClick={() => setPages(p => ({ ...p, [gi]: (p[gi] || 0) + 1 }))}
-                    >
+                     data-ui={uiClassTokens([s], (s.rotateBtn))}>
                       换一批
                     </button>
                   ) : m.pool.length > 0 ? (
-                    <span className={s.allShownLabel}>已展示全部匹配</span>
+                    <span className={s.allShownLabel} data-ui={uiClassTokens([s], (s.allShownLabel))}>已展示全部匹配</span>
                   ) : null}
                 </div>
 
                 {shown.length > 0 ? (
-                  <div className={s.cardGrid}>
+                  <div className={s.cardGrid} data-ui={uiClassTokens([s], (s.cardGrid))}>
                     {shown.map(sample => (
                       <AiSampleCard
                         key={sample.id}
@@ -440,7 +441,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                     ))}
                   </div>
                 ) : (
-                  <div className={s.emptyGroup}>
+                  <div className={s.emptyGroup} data-ui={uiClassTokens([s], (s.emptyGroup))}>
                     本地曲库暂未找到该分层匹配的采样，可换用更宽泛的关键词或在设置中导入更多采样包。
                   </div>
                 )}
@@ -452,15 +453,15 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
       {/* Empty initial state guide */}
       {!plan && !busy && (
-        <div className={s.guideGrid}>
+        <div className={s.guideGrid} data-ui={uiClassTokens([s], (s.guideGrid))}>
           {[
             { title: '1. 描述你的想法', desc: '直接说曲风（如 afrobeat、drill），也可以描述场景、情绪或想要的律动感觉（需配置 AI API）。' },
             { title: '2. 智能搭配推荐', desc: '自动计算配器分层、BPM 区间和调性组合，优先推荐同调 / 关系大小调的和弦、贝斯与旋律 Loop。' },
             { title: '3. 试听并拖入 DAW', desc: '每组推荐卡片直接点击试听，按住即可拖进你的 DAW 轨道，还能一键打包成播放列表慢慢挑。' },
           ].map(item => (
-            <div key={item.title} className={s.guideCard}>
-              <div className={s.guideTitle}>{item.title}</div>
-              <p className={s.guideDesc}>{item.desc}</p>
+            <div key={item.title} className={s.guideCard} data-ui={uiClassTokens([s], (s.guideCard))}>
+              <div className={s.guideTitle} data-ui={uiClassTokens([s], (s.guideTitle))}>{item.title}</div>
+              <p className={s.guideDesc} data-ui={uiClassTokens([s], (s.guideDesc))}>{item.desc}</p>
             </div>
           ))}
         </div>

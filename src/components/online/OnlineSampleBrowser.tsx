@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import { Input, Tag, Empty, Tooltip, Popover } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -157,7 +158,7 @@ const MiniWaveform = React.memo<{ values?: number[]; active?: boolean; progressP
       ref={canvasRef}
       className={`${s.waveformSvg} ${hasData ? '' : s.waveformPlaceholder}`}
       aria-hidden="true"
-    />
+     data-ui={uiClassTokens([s, sInline], (`${s.waveformSvg} ${hasData ? '' : s.waveformPlaceholder}`))}/>
   );
 });
 MiniWaveform.displayName = 'MiniWaveform';
@@ -696,7 +697,7 @@ const OnlineSampleBrowser: React.FC = () => {
       toast.success(
         <div>
           <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}</div>
-          <div className={sInline.c1}>保存到: {result.saveDir}</div>
+          <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>保存到: {result.saveDir}</div>
         </div>,
       );
     } catch (err: any) {
@@ -760,17 +761,17 @@ const OnlineSampleBrowser: React.FC = () => {
   const activeLabel = SOURCE_CONFIG.find(cfg => cfg.key === activeSource)?.label || '';
 
   return (
-    <div className={`${s.container} ui-online`} ref={rootRef}>
+    <div className={`${s.container} ui-online`} ref={rootRef} data-ui={uiClassTokens([s, sInline], (`${s.container} ui-online`))}>
       {/* Header */}
-      <div className={s.header} data-online-enter>
-        <div className={s.headerLeft}>
-          <span className={s.headerTitle}>{t('onlineSample.title', '在线采样')}</span>
+      <div className={s.header} data-online-enter data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <div className={s.headerLeft} data-ui={uiClassTokens([s, sInline], (s.headerLeft))}>
+          <span className={s.headerTitle} data-ui={uiClassTokens([s, sInline], (s.headerTitle))}>{t('onlineSample.title', '在线采样')}</span>
         </div>
-        <div className={s.headerRight}>
+        <div className={s.headerRight} data-ui={uiClassTokens([s, sInline], (s.headerRight))}>
           {(!isSplice || isSpliceReady) && (
-            <div className={s.downloadPathBar}>
-              <span className={s.downloadPathLabel}><FolderOpenOutlined /> 下载目录</span>
-              <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'}>
+            <div className={s.downloadPathBar} data-ui={uiClassTokens([s, sInline], (s.downloadPathBar))}>
+              <span className={s.downloadPathLabel} data-ui={uiClassTokens([s, sInline], (s.downloadPathLabel))}><FolderOpenOutlined /> 下载目录</span>
+              <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'} data-ui={uiClassTokens([s, sInline], (s.downloadPathValue))}>
                 {onlineDownloadFolder || '默认监视文件夹'}
               </span>
               <button
@@ -783,18 +784,18 @@ const OnlineSampleBrowser: React.FC = () => {
                     toast.success('下载目录已设置: ' + result.folder);
                   } catch { /* user cancelled */ }
                 }}
-              >
+               data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
                 更改
               </button>
               {onlineDownloadFolder && (
-                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }} title="恢复默认">
+                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }} title="恢复默认" data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
                   默认
                 </button>
               )}
             </div>
           )}
           {isSplice && (
-            <button type="button" className={s.agreementLink} onClick={() => setAgreementOpen(true)}>
+            <button type="button" className={s.agreementLink} onClick={() => setAgreementOpen(true)} data-ui={uiClassTokens([s, sInline], (s.agreementLink))}>
               <SafetyCertificateOutlined /> {t('onlineSample.viewAgreement', '查看协议')}
             </button>
           )}
@@ -802,7 +803,7 @@ const OnlineSampleBrowser: React.FC = () => {
       </div>
 
       {/* Source Tabs */}
-      <div className={`${s.sourceTabs} ui-tabs`} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter>
+      <div className={`${s.sourceTabs} ui-tabs`} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter data-ui={uiClassTokens([s, sInline], (`${s.sourceTabs} ui-tabs`))}>
         {SOURCE_CONFIG.map(src => {
           const isActive = activeSource === src.key;
           return (
@@ -813,15 +814,15 @@ const OnlineSampleBrowser: React.FC = () => {
               onClick={() => handleSelectSource(src.key)}
               className={`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`}
               data-source-tab={src.key}
-            >
-              <span className={s.channelTabIcon} style={{ color: src.color }}>{src.icon}</span>
+             data-ui={uiClassTokens([s, sInline], (`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`))}>
+              <span className={s.channelTabIcon} style={{ color: src.color }} data-ui={uiClassTokens([s, sInline], (s.channelTabIcon))}>{src.icon}</span>
               <span>{src.label}</span>
               {src.key === 'splice' && !isSpliceReady && spliceStatus !== null && (
-                <span className={s.lockBadge}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
+                <span className={s.lockBadge} data-ui={uiClassTokens([s, sInline], (s.lockBadge))}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
               )}
-              {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge}>PRO</span>}
-              {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && <span className={s.keyBadge}>KEY</span>}
-              {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && <span className={s.keyBadge}>KEY</span>}
+              {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge} data-ui={uiClassTokens([s, sInline], (s.spliceBadge))}>PRO</span>}
+              {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
+              {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
             </button>
           );
         })}
@@ -829,16 +830,16 @@ const OnlineSampleBrowser: React.FC = () => {
 
       {/* API Key hints */}
       {activeSource === 'freesound' && !freesoundApiKey && (
-        <div className={s.keyHint}><span>{t('onlineSample.freesoundKeyHint')}</span></div>
+        <div className={s.keyHint} data-ui={uiClassTokens([s, sInline], (s.keyHint))}><span>{t('onlineSample.freesoundKeyHint')}</span></div>
       )}
       {activeSource === 'pixabay' && !pixabayApiKey && (
-        <div className={s.keyHint}><span>{t('onlineSample.pixabayKeyHint')}</span></div>
+        <div className={s.keyHint} data-ui={uiClassTokens([s, sInline], (s.keyHint))}><span>{t('onlineSample.pixabayKeyHint')}</span></div>
       )}
 
       {/* Search Bar + Splicerr autocomplete */}
       {activeSource !== 'snddev' && (
-        <div className={s.searchBarWrap} ref={searchWrapRef} data-online-enter>
-          <div className={s.searchBar}>
+        <div className={s.searchBarWrap} ref={searchWrapRef} data-online-enter data-ui={uiClassTokens([s, sInline], (s.searchBarWrap))}>
+          <div className={s.searchBar} data-ui={uiClassTokens([s, sInline], (s.searchBar))}>
             <Input
               value={query}
               onChange={e => { setQuery(e.target.value); if (isSplice) setSuggestOpen(true); setSuggestIndex(-1); }}
@@ -852,12 +853,12 @@ const OnlineSampleBrowser: React.FC = () => {
               className={`${s.searchInput} ui-search-field`}
               data-online-search
             />
-            <button onClick={handleSearch} className={s.searchBtn} disabled={loading || (isSplice && !isSpliceReady)}>
+            <button onClick={handleSearch} className={s.searchBtn} disabled={loading || (isSplice && !isSpliceReady)} data-ui={uiClassTokens([s, sInline], (s.searchBtn))}>
               {(loading && samples.length === 0) ? <LoadingOutlined /> : t('onlineSample.search', '搜索')}
             </button>
           </div>
           {isSplice && suggestOpen && query.trim() && suggestions.length > 0 && (
-            <div className={s.suggestDropdown} role="listbox" aria-label="search suggestions">
+            <div className={s.suggestDropdown} role="listbox" aria-label="search suggestions" data-ui={uiClassTokens([s, sInline], (s.suggestDropdown))}>
               {suggestions.map((item, idx) => (
                 <button
                   key={`${item.term}-${idx}`}
@@ -867,7 +868,7 @@ const OnlineSampleBrowser: React.FC = () => {
                   className={`${s.suggestItem} ${idx === suggestIndex ? s.suggestItemActive : ''}`}
                   onMouseDown={(e) => { e.preventDefault(); applySuggestion(item.term); }}
                   onMouseEnter={() => setSuggestIndex(idx)}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.suggestItem} ${idx === suggestIndex ? s.suggestItemActive : ''}`))}>
                   <SearchOutlined className={sInline.c3} />
                   <span>{item.term}</span>
                 </button>
@@ -879,9 +880,9 @@ const OnlineSampleBrowser: React.FC = () => {
 
       {/* Splice filters (Splicerr native parameters) */}
       {isSplice && isSpliceReady && (
-        <div className={s.filtersColumn} data-online-enter>
-          <div className={s.filterBar}>
-            <div className={s.chipGroup} role="group">
+        <div className={s.filtersColumn} data-online-enter data-ui={uiClassTokens([s, sInline], (s.filtersColumn))}>
+          <div className={s.filterBar} data-ui={uiClassTokens([s, sInline], (s.filterBar))}>
+            <div className={s.chipGroup} role="group" data-ui={uiClassTokens([s, sInline], (s.chipGroup))}>
               {([
                 ['', t('onlineSample.filterAll', '全部')],
                 ['loop', t('onlineSample.filterLoop', 'Loop')],
@@ -892,7 +893,7 @@ const OnlineSampleBrowser: React.FC = () => {
                   type="button"
                   className={`${s.chip} ${spliceType === value ? s.chipActive : ''}`}
                   onClick={() => setSpliceType(value)}
-                >{label}</button>
+                 data-ui={uiClassTokens([s, sInline], (`${s.chip} ${spliceType === value ? s.chipActive : ''}`))}>{label}</button>
               ))}
             </div>
             <NiceSelect
@@ -922,7 +923,7 @@ const OnlineSampleBrowser: React.FC = () => {
                 title={spliceOrder === 'DESC' ? t('onlineSample.orderDesc', '降序（点击切换升序）') : t('onlineSample.orderAsc', '升序（点击切换降序）')}
                 onClick={() => setSpliceOrder(prev => (prev === 'DESC' ? 'ASC' : 'DESC'))}
                 data-sort-order-btn
-              >
+               data-ui={uiClassTokens([s, sInline], (s.iconChipBtn))}>
                 {spliceOrder === 'DESC' ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
               </button>
             )}
@@ -933,7 +934,7 @@ const OnlineSampleBrowser: React.FC = () => {
                 title={t('onlineSample.shuffleNow', '换一批随机采样')}
                 onClick={() => setRandomSeed(makeRandomSeed())}
                 data-shuffle-btn
-              >
+               data-ui={uiClassTokens([s, sInline], (s.iconChipBtn))}>
                 <ReloadOutlined />
               </button>
             )}
@@ -962,7 +963,7 @@ const OnlineSampleBrowser: React.FC = () => {
               placeholder={t('onlineSample.bpmMin', 'BPM 最小')}
               inputMode="numeric"
               aria-label="min bpm"
-            />
+             data-ui={uiClassTokens([s, sInline], (s.bpmInput))}/>
             <span>—</span>
             <input
               className={s.bpmInput}
@@ -971,13 +972,13 @@ const OnlineSampleBrowser: React.FC = () => {
               placeholder={t('onlineSample.bpmMax', 'BPM 最大')}
               inputMode="numeric"
               aria-label="max bpm"
-            />
-            <div className={s.resultInfo}>
+             data-ui={uiClassTokens([s, sInline], (s.bpmInput))}/>
+            <div className={s.resultInfo} data-ui={uiClassTokens([s, sInline], (s.resultInfo))}>
               <span>{t('onlineSample.resultCountText', { count: total.toLocaleString() })}</span>
             </div>
           </div>
           {tagSummary.length > 0 && (
-            <div className={s.tagFilterRow} data-tag-filter-row>
+            <div className={s.tagFilterRow} data-tag-filter-row data-ui={uiClassTokens([s, sInline], (s.tagFilterRow))}>
               {tagSummary.map(tag => {
                 const active = selectedTagIds.includes(tag.uuid);
                 return (
@@ -988,7 +989,7 @@ const OnlineSampleBrowser: React.FC = () => {
                     title={`${tag.label} · ${tag.count.toLocaleString()}`}
                     onClick={() => toggleTagFilter(tag.uuid)}
                     data-tag-chip={tag.label}
-                  >
+                   data-ui={uiClassTokens([s, sInline], (`${s.tagFilterChip} ${active ? s.tagFilterChipActive : ''}`))}>
                     {tag.label}
                   </button>
                 );
@@ -998,7 +999,7 @@ const OnlineSampleBrowser: React.FC = () => {
                   type="button"
                   className={s.tagClearBtn}
                   onClick={() => setSelectedTagIds([])}
-                >
+                 data-ui={uiClassTokens([s, sInline], (s.tagClearBtn))}>
                   {t('onlineSample.clearTags', '清除标签')} ({selectedTagIds.length})
                 </button>
               )}
@@ -1008,33 +1009,33 @@ const OnlineSampleBrowser: React.FC = () => {
       )}
 
       {activeSource === 'snddev' && (
-        <div className={s.snddevHint}>
+        <div className={s.snddevHint} data-ui={uiClassTokens([s, sInline], (s.snddevHint))}>
           <SoundOutlined className={sInline.c4} />
           {t('onlineSample.snddevHint')}
         </div>
       )}
 
       {/* Results */}
-      <div className={s.results} ref={resultsRef}>
+      <div className={s.results} ref={resultsRef} data-ui={uiClassTokens([s, sInline], (s.results))}>
         {isSplice && spliceStatus !== null && !isSpliceReady ? (
-          <div className={s.lockPanel} data-splice-lock>
-            <div className={s.lockGlow} aria-hidden="true" />
-            <div className={s.lockIcon} aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
-            <div className={s.lockTitle}>{t('onlineSample.spliceLockTitle', 'Splice 渠道已锁定')}</div>
-            <p className={s.lockDesc}>{t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')}</p>
-            <button type="button" className={s.lockCta} onClick={() => setAgreementOpen(true)}>
+          <div className={s.lockPanel} data-splice-lock data-ui={uiClassTokens([s, sInline], (s.lockPanel))}>
+            <div className={s.lockGlow} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.lockGlow))}/>
+            <div className={s.lockIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.lockIcon))}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
+            <div className={s.lockTitle} data-ui={uiClassTokens([s, sInline], (s.lockTitle))}>{t('onlineSample.spliceLockTitle', 'Splice 渠道已锁定')}</div>
+            <p className={s.lockDesc} data-ui={uiClassTokens([s, sInline], (s.lockDesc))}>{t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')}</p>
+            <button type="button" className={s.lockCta} onClick={() => setAgreementOpen(true)} data-ui={uiClassTokens([s, sInline], (s.lockCta))}>
               <LineIcon name="lock" size={15} /> {t('onlineSample.readAgree', '阅读并同意协议')}
             </button>
-            <div className={s.lockFoot}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
+            <div className={s.lockFoot} data-ui={uiClassTokens([s, sInline], (s.lockFoot))}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
           </div>
         ) : loading && samples.length === 0 ? (
-          <div className={s.skeletonList} aria-hidden="true">
+          <div className={s.skeletonList} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.skeletonList))}>
             {Array.from({ length: 6 }).map((_, i) => (
-              <div className={s.skeletonCard} key={i}>
-                <div className={s.skeletonThumb} />
-                <div className={s.skeletonLines}>
-                  <div className={s.skeletonLine} style={{ width: `${54 + (i % 3) * 12}%` }} />
-                  <div className={`${s.skeletonLine} ${sInline.p1}`} style={{ width: `${30 + (i % 4) * 9}%` }} />
+              <div className={s.skeletonCard} key={i} data-ui={uiClassTokens([s, sInline], (s.skeletonCard))}>
+                <div className={s.skeletonThumb}  data-ui={uiClassTokens([s, sInline], (s.skeletonThumb))}/>
+                <div className={s.skeletonLines} data-ui={uiClassTokens([s, sInline], (s.skeletonLines))}>
+                  <div className={s.skeletonLine} style={{ width: `${54 + (i % 3) * 12}%` }}  data-ui={uiClassTokens([s, sInline], (s.skeletonLine))}/>
+                  <div className={`${s.skeletonLine} ${sInline.p1}`} style={{ width: `${30 + (i % 4) * 9}%` }}  data-ui={uiClassTokens([s, sInline], (`${s.skeletonLine} ${sInline.p1}`))}/>
                 </div>
               </div>
             ))}
@@ -1050,7 +1051,7 @@ const OnlineSampleBrowser: React.FC = () => {
           <>
             
 
-            <div className={s.sampleList} ref={listRef}>
+            <div className={s.sampleList} ref={listRef} data-ui={uiClassTokens([s, sInline], (s.sampleList))}>
               {samples.map(sample => {
                 const isCurrentOnlineTrack = currentOnlineKey === sample.id;
                 const playing = isCurrentOnlineTrack && globalIsPlaying;
@@ -1077,9 +1078,9 @@ const OnlineSampleBrowser: React.FC = () => {
                     onMouseLeave={() => handleCardMouseLeave(sample.id)}
                     title={t('onlineSample.cardDragTitle', '点击播放按钮试听 · 按住卡片拖到 DAW 直接导入')}
                     className={`${`${s.sampleItem} ${playing || isCurrentOnlineTrack ? s.sampleItemPlaying : ''}`} ${sInline.c5}`}
-                  >
+                   data-ui={uiClassTokens([s, sInline], (`${`${s.sampleItem} ${playing || isCurrentOnlineTrack ? s.sampleItemPlaying : ''}`} ${sInline.c5}`))}>
                     {/* Thumbnail */}
-                    <div className={s.thumbnail}>
+                    <div className={s.thumbnail} data-ui={uiClassTokens([s, sInline], (s.thumbnail))}>
                       {cover ? (
                         <img
                           src={cover}
@@ -1091,7 +1092,7 @@ const OnlineSampleBrowser: React.FC = () => {
                           }}
                         />
                       ) : null}
-                      <div className={`${s.thumbnailFallback} ${cover ? s.thumbnailFallbackHidden : ''}`}>
+                      <div className={`${s.thumbnailFallback} ${cover ? s.thumbnailFallbackHidden : ''}`} data-ui={uiClassTokens([s, sInline], (`${s.thumbnailFallback} ${cover ? s.thumbnailFallbackHidden : ''}`))}>
                         <SoundOutlined />
                       </div>
                       <button
@@ -1100,66 +1101,66 @@ const OnlineSampleBrowser: React.FC = () => {
                         title={playing ? t('onlineSample.stop') : t('onlineSample.preview')}
                         aria-label={playing ? t('onlineSample.stop') : t('onlineSample.preview')}
                         data-preview-btn={sample.id}
-                      >
+                       data-ui={uiClassTokens([s, sInline], (s.playOverlay))}>
                         {loadingPreview ? <LoadingOutlined spin /> : playing ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
                       </button>
                     </div>
 
                     {/* Info */}
-                    <div className={s.sampleInfo}>
-                      <div className={s.sampleTitleRow}>
-                        <span className={s.sampleName} title={sample.name}>{sample.name}</span>
+                    <div className={s.sampleInfo} data-ui={uiClassTokens([s, sInline], (s.sampleInfo))}>
+                      <div className={s.sampleTitleRow} data-ui={uiClassTokens([s, sInline], (s.sampleTitleRow))}>
+                        <span className={s.sampleName} title={sample.name} data-ui={uiClassTokens([s, sInline], (s.sampleName))}>{sample.name}</span>
                         {isSpliceItem && category && (
-                          <span className={`${s.pill} ${category === 'loop' ? s.pillLoop : s.pillOneshot}`}>
+                          <span className={`${s.pill} ${category === 'loop' ? s.pillLoop : s.pillOneshot}`} data-ui={uiClassTokens([s, sInline], (`${s.pill} ${category === 'loop' ? s.pillLoop : s.pillOneshot}`))}>
                             {category === 'loop' ? 'LOOP' : 'ONE-SHOT'}
                           </span>
                         )}
-                        {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`}>{bpm} BPM</span>}
+                        {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`} data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillBpm}`))}>{bpm} BPM</span>}
                         {isSpliceItem && key && (
                           <OnlineKeyPitchTrigger sample={sample} hasKeyBadge label={key} isCurrentOnlineTrack={isCurrentOnlineTrack} />
                         )}
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
-                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} className={sInline.c6} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'}>
+                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} className={sInline.c6} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'} data-ui={uiClassTokens([s, sInline], (sInline.c6))}>
                           <MiniWaveform values={waveforms[sample.id]} active={playing || isCurrentOnlineTrack} progressPct={progressPct} />
                         </div>
                       ) : null}
 
-                      <div className={s.sampleMeta}>
-                        <span className={s.sourceBadge}>{getSourceBadge(sample.source)}</span>
-                        {isSpliceItem && pack && <span className={s.packName} title={pack}>{pack}</span>}
-                        <span className={s.sampleDuration} style={isCurrentOnlineTrack ? { color: 'var(--brand-primary)', fontWeight: 600 } : undefined}>
+                      <div className={s.sampleMeta} data-ui={uiClassTokens([s, sInline], (s.sampleMeta))}>
+                        <span className={s.sourceBadge} data-ui={uiClassTokens([s, sInline], (s.sourceBadge))}>{getSourceBadge(sample.source)}</span>
+                        {isSpliceItem && pack && <span className={s.packName} title={pack} data-ui={uiClassTokens([s, sInline], (s.packName))}>{pack}</span>}
+                        <span className={s.sampleDuration} style={isCurrentOnlineTrack ? { color: 'var(--brand-primary)', fontWeight: 600 } : undefined} data-ui={uiClassTokens([s, sInline], (s.sampleDuration))}>
                           {isCurrentOnlineTrack ? `${formatDuration(globalCurrentTime)} / ` : ''}{formatDuration(sample.duration)}
                         </span>
                         {sample.extras?.viewCount && (
-                          <span className={s.statBadge}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
+                          <span className={s.statBadge} data-ui={uiClassTokens([s, sInline], (s.statBadge))}><EyeOutlined /> {formatCount(sample.extras.viewCount)}</span>
                         )}
                         {sample.extras?.downloadCount && (
-                          <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
+                          <span className={s.statBadge} data-ui={uiClassTokens([s, sInline], (s.statBadge))}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
                         )}
                         {(!isSpliceItem || !key) && (
                           <OnlineKeyPitchTrigger sample={sample} hasKeyBadge={false} label={null} isCurrentOnlineTrack={isCurrentOnlineTrack} />
                         )}
                         {sample.license && (
                           <Tooltip title={sample.license}>
-                            <span className={s.licenseTag}>CC</span>
+                            <span className={s.licenseTag} data-ui={uiClassTokens([s, sInline], (s.licenseTag))}>CC</span>
                           </Tooltip>
                         )}
                       </div>
                     </div>
 
                     {/* Tags */}
-                    <div className={s.sampleTags}>
+                    <div className={s.sampleTags} data-ui={uiClassTokens([s, sInline], (s.sampleTags))}>
                       {sample.tags.slice(0, 3).map(tag => (
                         <Tag key={tag} className={s.tag}>{tag}</Tag>
                       ))}
-                      {sample.tags.length > 3 && <span className={s.moreTags}>+{sample.tags.length - 3}</span>}
+                      {sample.tags.length > 3 && <span className={s.moreTags} data-ui={uiClassTokens([s, sInline], (s.moreTags))}>+{sample.tags.length - 3}</span>}
                     </div>
 
                     {/* Drag-to-DAW grip handle (SVG, no emoji) */}
                     <Tooltip title={t('onlineSample.dragToDawTip', '按住拖到 DAW 直接导入音频文件')}>
-                      <span className={s.dragGrip} data-drag-grip aria-hidden="true">
+                      <span className={s.dragGrip} data-drag-grip aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.dragGrip))}>
                         <HolderOutlined />
                       </span>
                     </Tooltip>
@@ -1172,7 +1173,7 @@ const OnlineSampleBrowser: React.FC = () => {
                       disabled={!sample.downloadUrl || downloadingIds.has(sample.id)}
                       title={t('onlineSample.download')}
                       aria-label={t('onlineSample.download')}
-                    >
+                     data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}>
                       {downloadingIds.has(sample.id) ? <InlineLoader size="small" /> : <DownloadOutlined />}
                     </button>
                   </div>
@@ -1182,8 +1183,8 @@ const OnlineSampleBrowser: React.FC = () => {
 
             {hasMore && (
               <>
-                <div ref={sentinelRef} className={s.sentinel} aria-hidden="true" />
-                <button onClick={handleLoadMore} className={s.loadMoreBtn} disabled={loading || loadingMore}>
+                <div ref={sentinelRef} className={s.sentinel} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.sentinel))}/>
+                <button onClick={handleLoadMore} className={s.loadMoreBtn} disabled={loading || loadingMore} data-ui={uiClassTokens([s, sInline], (s.loadMoreBtn))}>
                   {loadingMore ? <InlineLoader size="small" /> : t('onlineSample.loadMore', '加载更多')}
                 </button>
               </>
@@ -1231,7 +1232,7 @@ const OnlineKeyPitchTrigger: React.FC<{
   const displayBadge = transposedKey ? toCompactKey(transposedKey) : (hasKeyBadge && label ? label : '变调');
 
   const content = (
-    <div className={sInline.c7}>
+    <div className={sInline.c7} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>
       <PitchTransposer
         pitchTargetKey={'online:' + sample.id}
         originalKey={sample.extras?.key || null}
@@ -1271,7 +1272,7 @@ const OnlineKeyPitchTrigger: React.FC<{
         style={{ fontWeight: pitchSemis !== 0 ? 600 : 500, ...(pitchSemis !== 0 ? { color: 'var(--brand-primary)', background: 'var(--brand-soft)', boxShadow: 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' } : {}) }}
         title="点击变调（支持拖到 DAW 并自动改文件名调性）"
         onClick={(e) => { e.stopPropagation(); }}
-      >
+       data-ui={uiClassTokens([s, sInline], (`${hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag} ${sInline.p2}`))}>
         {displayBadge}
       </span>
     </Popover>

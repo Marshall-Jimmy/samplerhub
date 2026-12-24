@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import s from './NiceSelect.module.css';
@@ -183,9 +184,9 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
         aria-expanded={open}
         data-testid={testId}
         data-value={value}
-      >
-        <span className={s.triggerText}>{displayLabel}</span>
-        <svg className={s.chevron} width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+       data-ui={uiClassTokens([s], (`${s.trigger} ${size === 'md' ? s.triggerMd : s.triggerSm} ${open ? s.triggerOpen : ''} ${className || ''}`))}>
+        <span className={s.triggerText} data-ui={uiClassTokens([s], (s.triggerText))}>{displayLabel}</span>
+        <svg className={s.chevron} width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true" data-ui={uiClassTokens([s], (s.chevron))}>
           <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
@@ -205,14 +206,14 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
             visibility: pos ? 'visible' : 'hidden',
             zIndex: 10000,
           }}
-        >
-          <div ref={listRef} className={s.list}>
+         data-ui={uiClassTokens([s], (s.menu))}>
+          <div ref={listRef} className={s.list} data-ui={uiClassTokens([s], (s.list))}>
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;
               const showGroup = opt.group && (idx === 0 || options[idx - 1].group !== opt.group);
               return (
                 <React.Fragment key={`${opt.value}-${idx}`}>
-                  {showGroup && <div className={s.groupLabel}>{opt.group}</div>}
+                  {showGroup && <div className={s.groupLabel} data-ui={uiClassTokens([s], (s.groupLabel))}>{opt.group}</div>}
                   <button
                     type="button"
                     role="option"
@@ -229,21 +230,21 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
                       setOpen(false);
                       triggerRef.current?.focus();
                     }}
-                  >
-                    <span className={s.checkSlot} aria-hidden="true">
+                   data-ui={uiClassTokens([s], (`${s.item} ${isSelected ? s.itemSelected : ''} ${activeIndex === idx ? s.itemActive : ''}`))}>
+                    <span className={s.checkSlot} aria-hidden="true" data-ui={uiClassTokens([s], (s.checkSlot))}>
                       {isSelected && (
                         <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
                           <path d="M3 8.3l3.2 3.2L13 4.7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       )}
                     </span>
-                    <span className={s.itemLabel}>{opt.label}</span>
-                    {opt.hint && <span className={s.itemHint}>{opt.hint}</span>}
+                    <span className={s.itemLabel} data-ui={uiClassTokens([s], (s.itemLabel))}>{opt.label}</span>
+                    {opt.hint && <span className={s.itemHint} data-ui={uiClassTokens([s], (s.itemHint))}>{opt.hint}</span>}
                   </button>
                 </React.Fragment>
               );
             })}
-            {options.length === 0 && <div className={s.empty}>暂无选项</div>}
+            {options.length === 0 && <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>暂无选项</div>}
           </div>
         </div>,
         document.body,

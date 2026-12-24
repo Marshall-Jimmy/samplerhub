@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -64,26 +65,25 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
       width={920}
       title={null}
       styles={{
-        content: { background: 'var(--glass-card-bg, var(--bg-surface))', border: '0.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 0, overflow: 'hidden' },
-        body: { padding: 0, background: 'var(--bg-surface)' },
+        body: { background: 'var(--bg-surface)' },
       }}
     >
-      <div className={`${`${s.customHeader} ui-sheet__header`} ${sInline.c1}`} >
-        <div className={sInline.c2}>
-          <div className={`${s.headerIconBox} ui-sheet__icon`}><LineIcon name="gearshape" size={16} /></div>
+      <div className={`${`${s.customHeader} ui-sheet__header`} ${sInline.c1}`}  data-ui={uiClassTokens([s, sInline], (`${`${s.customHeader} ui-sheet__header`} ${sInline.c1}`))}>
+        <div className={sInline.c2} data-ui={uiClassTokens([s, sInline], (sInline.c2))}>
+          <div className={`${s.headerIconBox} ui-sheet__icon`} data-ui={uiClassTokens([s, sInline], (`${s.headerIconBox} ui-sheet__icon`))}><LineIcon name="gearshape" size={16} /></div>
           <div>
-            <div className={`${s.title} ui-sheet__title`}>{t('settings.title')}</div>
-            <div className={s.subtitle}>{t('settings.subtitle', '外观、音频与播放器偏好 · 所有更改自动保存')}</div>
+            <div className={`${s.title} ui-sheet__title`} data-ui={uiClassTokens([s, sInline], (`${s.title} ui-sheet__title`))}>{t('settings.title')}</div>
+            <div className={s.subtitle} data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('settings.subtitle', '外观、音频与播放器偏好 · 所有更改自动保存')}</div>
           </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${`${s.railLayoutBtn} ui-btn`} ${sInline.c3}`} >
+        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${`${s.railLayoutBtn} ui-btn`} ${sInline.c3}`}  data-ui={uiClassTokens([s, sInline], (`${`${s.railLayoutBtn} ui-btn`} ${sInline.c3}`))}>
           <LineIcon name="xmark" size={13} />
         </button>
       </div>
 
-      <div className={s.shell}>
-        <aside className={`${s.rail} ui-rail`}>
-          <div className={`${s.railList} ${sInline.c4}`} role="tablist" aria-label={t('settings.title')} >
+      <div className={s.shell} data-ui={uiClassTokens([s, sInline], (s.shell))}>
+        <aside className={`${s.rail} ui-rail`} data-ui={uiClassTokens([s, sInline], (`${s.rail} ui-rail`))}>
+          <div className={`${s.railList} ${sInline.c4}`} role="tablist" aria-label={t('settings.title')}  data-ui={uiClassTokens([s, sInline], (`${s.railList} ${sInline.c4}`))}>
             {TABS.map(tab => {
               const active = activeTab === tab.id;
               return (
@@ -96,8 +96,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
                   aria-selected={active}
                   aria-controls={`tabpanel-${tab.id}`}
                   className={`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`}
-                >
-                  <span className={`${s.navIcon} ui-rail-icon`}>{tab.icon}</span>
+                 data-ui={uiClassTokens([s, sInline], (`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`))}>
+                  <span className={`${s.navIcon} ui-rail-icon`} data-ui={uiClassTokens([s, sInline], (`${s.navIcon} ui-rail-icon`))}>{tab.icon}</span>
                   <span>{t(tab.labelKey)}</span>
                 </button>
               );
@@ -119,8 +119,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
                   aria-selected={active}
                   aria-controls={`tabpanel-${mt.id}`}
                   className={`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`}
-                >
-                  <span className={`${s.navIcon} ui-rail-icon`}>
+                 data-ui={uiClassTokens([s, sInline], (`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`))}>
+                  <span className={`${s.navIcon} ui-rail-icon`} data-ui={uiClassTokens([s, sInline], (`${s.navIcon} ui-rail-icon`))}>
                     <span style={{ color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', display: 'inline-flex' }}>
                       <ModIcon icon={mt.icon} context={{ id: mt.id, label: mt.title }} size={15} strokeWidth={1.75} />
                     </span>
@@ -131,19 +131,19 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
             })}
           </div>
 
-          <div className={s.railFoot}>
+          <div className={s.railFoot} data-ui={uiClassTokens([s, sInline], (s.railFoot))}>
             <div>{t('settings.layoutTip', '想调整侧栏宽度、行高或缩放比例？')}</div>
             <button
               type="button"
               className={`${s.railLayoutBtn} ui-btn`}
               onClick={() => { onClose(); onOpenLayout?.(); }}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.railLayoutBtn} ui-btn`))}>
               {t('layoutCustomizer.entry', '页面比例与布局定制')}
             </button>
           </div>
         </aside>
 
-        <div className={`${s.pane} ui-sheet__pane`}>
+        <div className={`${s.pane} ui-sheet__pane`} data-ui={uiClassTokens([s, sInline], (`${s.pane} ui-sheet__pane`))}>
           {activeTab === 'general' && <GeneralTab />}
 
           {activeTab === 'ai' && (
@@ -167,7 +167,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
           )}
 
           {activeTab === 'rules' && (
-            <Suspense fallback={<div className={sInline.c5}>Loading...</div>}>
+            <Suspense fallback={<div className={sInline.c5} data-ui={uiClassTokens([s, sInline], (sInline.c5))}>Loading...</div>}>
               <ClassificationRuleEditor />
             </Suspense>
           )}

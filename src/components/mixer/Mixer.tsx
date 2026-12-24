@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modUIRegistry, type ModMixerKnob } from '../../mods/modUIRegistry';
@@ -95,14 +96,14 @@ export const Mixer: React.FC<MixerProps> = ({
         key={channel.id}
         className={`${s.channel} ${channel.solo ? s.channelSolo : ''}`}
         data-mixer-channel={channel.id}
-      >
-        <div className={s.accentBar} style={{ background: color }} />
+       data-ui={uiClassTokens([s], (`${s.channel} ${channel.solo ? s.channelSolo : ''}`))}>
+        <div className={s.accentBar} style={{ background: color }}  data-ui={uiClassTokens([s], (s.accentBar))}/>
 
-        <div className={s.channelHeader}>
+        <div className={s.channelHeader} data-ui={uiClassTokens([s], (s.channelHeader))}>
           {channel.key ? (
-            <span className={s.channelKey} style={{ background: `${color}22`, color }}>{channel.key}</span>
+            <span className={s.channelKey} style={{ background: `${color}22`, color }} data-ui={uiClassTokens([s], (s.channelKey))}>{channel.key}</span>
           ) : null}
-          <span className={s.channelName} title={channel.name}>{cleanChannelLabel(channel.name)}</span>
+          <span className={s.channelName} title={channel.name} data-ui={uiClassTokens([s], (s.channelName))}>{cleanChannelLabel(channel.name)}</span>
         </div>
 
         <Fader
@@ -112,9 +113,9 @@ export const Mixer: React.FC<MixerProps> = ({
           ariaLabel={`${channel.name} 音量`}
           meterRef={registerMeter(channel.id)}
         />
-        <div className={s.faderDb}>{formatDb(channel.volume)}<span className={s.dbUnit}>dB</span></div>
+        <div className={s.faderDb} data-ui={uiClassTokens([s], (s.faderDb))}>{formatDb(channel.volume)}<span className={s.dbUnit} data-ui={uiClassTokens([s], (s.dbUnit))}>dB</span></div>
 
-        <div className={s.msRow}>
+        <div className={s.msRow} data-ui={uiClassTokens([s], (s.msRow))}>
           <button
             type="button"
             className={`${s.msBtn} ${channel.muted ? s.muteActive : ''}`}
@@ -122,7 +123,7 @@ export const Mixer: React.FC<MixerProps> = ({
             aria-pressed={!!channel.muted}
             aria-label={`${channel.name} 静音`}
             title="静音（M）"
-          >
+           data-ui={uiClassTokens([s], (`${s.msBtn} ${channel.muted ? s.muteActive : ''}`))}>
             M
           </button>
           <button
@@ -132,12 +133,12 @@ export const Mixer: React.FC<MixerProps> = ({
             aria-pressed={!!channel.solo}
             aria-label={`${channel.name} 独奏`}
             title="独奏（S）"
-          >
+           data-ui={uiClassTokens([s], (`${s.msBtn} ${channel.solo ? s.soloActive : ''}`))}>
             S
           </button>
         </div>
 
-        <div className={s.knobGrid}>
+        <div className={s.knobGrid} data-ui={uiClassTokens([s], (s.knobGrid))}>
           <MiniKnob
             label="PAN"
             value={channel.pan}
@@ -171,8 +172,8 @@ export const Mixer: React.FC<MixerProps> = ({
         </div>
 
         {pitch !== undefined && callbacks.onPitchChange && (
-          <div className={s.pitchRow}>
-            <span className={s.pitchLabel}>PITCH</span>
+          <div className={s.pitchRow} data-ui={uiClassTokens([s], (s.pitchRow))}>
+            <span className={s.pitchLabel} data-ui={uiClassTokens([s], (s.pitchLabel))}>PITCH</span>
             <input
               type="range"
               min={-12}
@@ -183,8 +184,8 @@ export const Mixer: React.FC<MixerProps> = ({
               onDoubleClick={() => callbacks.onPitchChange!(channel.id, 0)}
               className={s.pitchSlider}
               aria-label={`${channel.name} 音高`}
-            />
-            <span className={s.pitchVal}>{pitch > 0 ? `+${pitch}` : pitch}</span>
+             data-ui={uiClassTokens([s], (s.pitchSlider))}/>
+            <span className={s.pitchVal} data-ui={uiClassTokens([s], (s.pitchVal))}>{pitch > 0 ? `+${pitch}` : pitch}</span>
           </div>
         )}
       </div>
@@ -197,7 +198,7 @@ export const Mixer: React.FC<MixerProps> = ({
       data-mixer-root
       data-visible={visible ? 'true' : 'false'}
       aria-label={t('mixer.master')}
-    >
+     data-ui={uiClassTokens([s], (`${s.mixer} ${visible ? s.visible : ''}`))}>
       <button
         type="button"
         className={s.bar}
@@ -205,23 +206,23 @@ export const Mixer: React.FC<MixerProps> = ({
         data-mixer-toggle
         aria-expanded={visible}
         title={visible ? t('mixer.hide') : t('mixer.show')}
-      >
-        <div className={s.barLeft}>
+       data-ui={uiClassTokens([s], (s.bar))}>
+        <div className={s.barLeft} data-ui={uiClassTokens([s], (s.barLeft))}>
           <LineIcon name="equalizer" size={15} className={s.barIcon} />
-          <span className={s.barTitle}>混音台</span>
-          <span className={s.barCount}>{channels.length} 通道</span>
+          <span className={s.barTitle} data-ui={uiClassTokens([s], (s.barTitle))}>混音台</span>
+          <span className={s.barCount} data-ui={uiClassTokens([s], (s.barCount))}>{channels.length} 通道</span>
         </div>
 
         {!visible && (
-          <div className={s.barSummary}>
+          <div className={s.barSummary} data-ui={uiClassTokens([s], (s.barSummary))}>
             <span>Delay {fmtPct(effects.delayMix)}</span>
-            <span className={s.barDot}>·</span>
+            <span className={s.barDot} data-ui={uiClassTokens([s], (s.barDot))}>·</span>
             <span>Reverb {fmtPct(effects.reverbMix)}</span>
           </div>
         )}
 
-        <div className={s.barRight}>
-          <span className={s.barMaster}>主输出 {fmtPct(masterVolume)}</span>
+        <div className={s.barRight} data-ui={uiClassTokens([s], (s.barRight))}>
+          <span className={s.barMaster} data-ui={uiClassTokens([s], (s.barMaster))}>主输出 {fmtPct(masterVolume)}</span>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ transform: visible ? 'rotate(0deg)' : 'rotate(180deg)', transition: 'transform 0.2s ease' }}>
             <path d="M3 8.5L7 4.5L11 8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -229,22 +230,22 @@ export const Mixer: React.FC<MixerProps> = ({
       </button>
 
       {visible && (
-        <div className={s.panel}>
-          <div className={s.toolbar}>
-            <span className={s.toolbarHint}>推子调音量 · 旋钮上下拖 / 滚轮 · Shift 精调 · 双击复位</span>
-            <button type="button" className={s.resetAllBtn} onClick={handleResetAll}>复位混音</button>
+        <div className={s.panel} data-ui={uiClassTokens([s], (s.panel))}>
+          <div className={s.toolbar} data-ui={uiClassTokens([s], (s.toolbar))}>
+            <span className={s.toolbarHint} data-ui={uiClassTokens([s], (s.toolbarHint))}>推子调音量 · 旋钮上下拖 / 滚轮 · Shift 精调 · 双击复位</span>
+            <button type="button" className={s.resetAllBtn} onClick={handleResetAll} data-ui={uiClassTokens([s], (s.resetAllBtn))}>复位混音</button>
           </div>
 
-          <div className={s.body}>
-            <div className={s.channelsScroll}>
-              <div className={s.channels}>
+          <div className={s.body} data-ui={uiClassTokens([s], (s.body))}>
+            <div className={s.channelsScroll} data-ui={uiClassTokens([s], (s.channelsScroll))}>
+              <div className={s.channels} data-ui={uiClassTokens([s], (s.channels))}>
                 {channels.map((ch, i) => renderChannel(ch, i))}
               </div>
             </div>
 
-            <div className={s.masterRack}>
-              <div className={s.masterStrip}>
-                <span className={s.masterTitle}>{t('mixer.master')}</span>
+            <div className={s.masterRack} data-ui={uiClassTokens([s], (s.masterRack))}>
+              <div className={s.masterStrip} data-ui={uiClassTokens([s], (s.masterStrip))}>
+                <span className={s.masterTitle} data-ui={uiClassTokens([s], (s.masterTitle))}>{t('mixer.master')}</span>
                 <Fader
                   value={masterVolume}
                   defaultValue={0.8}
@@ -252,16 +253,16 @@ export const Mixer: React.FC<MixerProps> = ({
                   ariaLabel="主输出音量"
                   meterRef={registerMeter('master')}
                 />
-                <div className={s.faderDb}>{formatDb(masterVolume)}<span className={s.dbUnit}>dB</span></div>
+                <div className={s.faderDb} data-ui={uiClassTokens([s], (s.faderDb))}>{formatDb(masterVolume)}<span className={s.dbUnit} data-ui={uiClassTokens([s], (s.dbUnit))}>dB</span></div>
               </div>
 
-              <div className={s.fxRack}>
-                <div className={s.fxCard}>
-                  <div className={s.fxHeader}>
-                    <span className={s.fxTitle}>延迟 Delay</span>
-                    <span className={s.fxBadge}>{fmtPct(effects.delayMix)}</span>
+              <div className={s.fxRack} data-ui={uiClassTokens([s], (s.fxRack))}>
+                <div className={s.fxCard} data-ui={uiClassTokens([s], (s.fxCard))}>
+                  <div className={s.fxHeader} data-ui={uiClassTokens([s], (s.fxHeader))}>
+                    <span className={s.fxTitle} data-ui={uiClassTokens([s], (s.fxTitle))}>延迟 Delay</span>
+                    <span className={s.fxBadge} data-ui={uiClassTokens([s], (s.fxBadge))}>{fmtPct(effects.delayMix)}</span>
                   </div>
-                  <div className={s.fxKnobs}>
+                  <div className={s.fxKnobs} data-ui={uiClassTokens([s], (s.fxKnobs))}>
                     <MiniKnob
                       label="TIME"
                       size={30}
@@ -298,12 +299,12 @@ export const Mixer: React.FC<MixerProps> = ({
                   </div>
                 </div>
 
-                <div className={s.fxCard}>
-                  <div className={s.fxHeader}>
-                    <span className={s.fxTitle}>混响 Reverb</span>
-                    <span className={s.fxBadge}>{fmtPct(effects.reverbMix)}</span>
+                <div className={s.fxCard} data-ui={uiClassTokens([s], (s.fxCard))}>
+                  <div className={s.fxHeader} data-ui={uiClassTokens([s], (s.fxHeader))}>
+                    <span className={s.fxTitle} data-ui={uiClassTokens([s], (s.fxTitle))}>混响 Reverb</span>
+                    <span className={s.fxBadge} data-ui={uiClassTokens([s], (s.fxBadge))}>{fmtPct(effects.reverbMix)}</span>
                   </div>
-                  <div className={s.reverbBody}>
+                  <div className={s.reverbBody} data-ui={uiClassTokens([s], (s.reverbBody))}>
                     <MiniKnob
                       label="MIX"
                       size={30}
@@ -315,18 +316,18 @@ export const Mixer: React.FC<MixerProps> = ({
                       onChange={(v) => onEffectChange('reverbMix', v)}
                       ariaLabel="混响混合"
                     />
-                    <div className={s.reverbInfo}>
-                      <span className={s.reverbInfoTitle}>大厅脉冲混响</span>
-                      <span className={s.reverbInfoSub}>1.8s 脉冲响应</span>
+                    <div className={s.reverbInfo} data-ui={uiClassTokens([s], (s.reverbInfo))}>
+                      <span className={s.reverbInfoTitle} data-ui={uiClassTokens([s], (s.reverbInfoTitle))}>大厅脉冲混响</span>
+                      <span className={s.reverbInfoSub} data-ui={uiClassTokens([s], (s.reverbInfoSub))}>1.8s 脉冲响应</span>
                     </div>
                   </div>
                 </div>
 
                 {modKnobs.length > 0 && (
-                  <div className={s.fxCard} data-testid="mixer-mod-knobs">
-                    <div className={s.fxHeader}>
-                      <span className={s.fxTitle}>模组控制</span>
-                      <span className={s.fxBadge}>{modKnobs.length}</span>
+                  <div className={s.fxCard} data-testid="mixer-mod-knobs" data-ui={uiClassTokens([s], (s.fxCard))}>
+                    <div className={s.fxHeader} data-ui={uiClassTokens([s], (s.fxHeader))}>
+                      <span className={s.fxTitle} data-ui={uiClassTokens([s], (s.fxTitle))}>模组控制</span>
+                      <span className={s.fxBadge} data-ui={uiClassTokens([s], (s.fxBadge))}>{modKnobs.length}</span>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '6px 4px 4px' }}>
                       {modKnobs.map(k => (

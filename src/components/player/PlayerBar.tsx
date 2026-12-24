@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import { useSettingsStore } from '../../stores/settingsStore';
 import { usePitchStore } from '../../stores/pitchStore';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -326,16 +327,16 @@ const PlayerBar: React.FC = () => {
   }, [currentOnlineKey, currentSampleId, currentSamplePath, currentSampleName, t]);
 
   return (
-    <div className={`${s.playerBar} ui-playerbar`} role="region" aria-label={t('player.play')} ref={playerBarRef}>
+    <div className={`${s.playerBar} ui-playerbar`} role="region" aria-label={t('player.play')} ref={playerBarRef} data-ui={uiClassTokens([s], (`${s.playerBar} ui-playerbar`))}>
       {/* Left: Transport Controls */}
-      <div className={s.transport}>
+      <div className={s.transport} data-ui={uiClassTokens([s], (s.transport))}>
         <button
           onClick={playPrev}
           disabled={!!currentOnlineKey}
           title={currentOnlineKey ? t('player.onlineNoQueue', '在线采样播放中，队列切换仅适用于本地库') : undefined}
           className={`${s.controlBtn} ${s.controlSmall}`}
           aria-label={t('player.prev')}
-        >
+         data-ui={uiClassTokens([s], (`${s.controlBtn} ${s.controlSmall}`))}>
           <LineIcon name="backward" size={18} />
         </button>
 
@@ -350,7 +351,7 @@ const PlayerBar: React.FC = () => {
           className={s.playBtn}
           aria-label={isPlaying ? t('player.pause') : t('player.play')}
           aria-pressed={isPlaying}
-        >
+         data-ui={uiClassTokens([s], (s.playBtn))}>
           <LineIcon name={isPlaying ? 'pause' : 'play'} size={24} />
         </button>
 
@@ -360,23 +361,23 @@ const PlayerBar: React.FC = () => {
           title={currentOnlineKey ? t('player.onlineNoQueue', '在线采样播放中，队列切换仅适用于本地库') : undefined}
           className={`${s.controlBtn} ${s.controlSmall}`}
           aria-label={t('player.next')}
-        >
+         data-ui={uiClassTokens([s], (`${s.controlBtn} ${s.controlSmall}`))}>
           <LineIcon name="forward" size={18} />
         </button>
       </div>
 
       {/* Center: Waveform / MIDI Roll + Time */}
-      <div className={s.waveformArea}>
-        <div className={s.sampleNameRow} data-player-track-name={currentOnlineKey ? 'online' : 'local'}>
+      <div className={s.waveformArea} data-ui={uiClassTokens([s], (s.waveformArea))}>
+        <div className={s.sampleNameRow} data-player-track-name={currentOnlineKey ? 'online' : 'local'} data-ui={uiClassTokens([s], (s.sampleNameRow))}>
           {currentSampleName ? (
             <>
-              <div className={s.equalizer} ref={eqRef} aria-hidden="true">
+              <div className={s.equalizer} ref={eqRef} aria-hidden="true" data-ui={uiClassTokens([s], (s.equalizer))}>
                 {[0, 1, 2, 3, 4].map(i => (
-                  <span key={i} data-player-eq-bar className={s.eqBar} />
+                  <span key={i} data-player-eq-bar className={s.eqBar}  data-ui={uiClassTokens([s], (s.eqBar))}/>
                 ))}
               </div>
-              {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
-              {isCurrentMidi && <span className={s.onlineTag}>MIDI</span>}
+              {currentOnlineKey && <span className={s.onlineTag} data-ui={uiClassTokens([s], (s.onlineTag))}>{t('player.onlineTrack', '在线')}</span>}
+              {isCurrentMidi && <span className={s.onlineTag} data-ui={uiClassTokens([s], (s.onlineTag))}>MIDI</span>}
               {isCurrentMidi && (
                 <NiceSelect
                   value={midiInstrument}
@@ -393,7 +394,7 @@ const PlayerBar: React.FC = () => {
                 draggable={!!(currentSampleId || currentOnlineKey) && !isCurrentMidi}
                 onDragStart={isCurrentMidi ? undefined : handleTrackDragStart}
                 title={isCurrentMidi ? currentSampleName : t('player.dragNameToDaw', '按住拖到 DAW 直接使用')}
-              >
+               data-ui={uiClassTokens([s], (s.sampleName))}>
                 {currentSampleName}
               </div>
               {(currentSampleId || currentOnlineKey) && !isCurrentMidi && (
@@ -403,22 +404,22 @@ const PlayerBar: React.FC = () => {
                   onDragStart={handleTrackDragStart}
                   title={t('player.dragToDaw', '按住拖动到 DAW')}
                   data-player-drag-handle
-                >
+                 data-ui={uiClassTokens([s], (s.dragToDawBtn))}>
                   <LineIcon name="grip" size={14} />
                 </span>
               )}
             </>
           ) : (
-            <span className={s.idleTitle}>{t('toolbar.readyToPlay', '准备播放')}</span>
+            <span className={s.idleTitle} data-ui={uiClassTokens([s], (s.idleTitle))}>{t('toolbar.readyToPlay', '准备播放')}</span>
           )}
         </div>
         <div
           className={s.waveformContainer}
           onMouseMove={isCurrentMidi ? handleCanvasMouseMove : undefined}
           onMouseLeave={isCurrentMidi ? handleCanvasMouseLeave : undefined}
-        >
+         data-ui={uiClassTokens([s], (s.waveformContainer))}>
           {isCurrentMidi && currentSamplePath ? (
-            <div className={s.midiLayer}>
+            <div className={s.midiLayer} data-ui={uiClassTokens([s], (s.midiLayer))}>
               <MidiShapeCanvas
                 filePath={currentSamplePath}
                 sampleId={currentSampleId ?? undefined}
@@ -440,25 +441,25 @@ const PlayerBar: React.FC = () => {
               aria-valuemax={duration}
               aria-valuenow={currentTime}
               tabIndex={0}
-            />
+             data-ui={uiClassTokens([s], (s.waveformCanvas))}/>
           )}
           {hoverTime !== null && duration > 0 && (
             <div
               className={s.hoverTooltip}
               style={{ left: Math.max(hoverX - 22, 0) }}
-            >
+             data-ui={uiClassTokens([s], (s.hoverTooltip))}>
               {formatTime(hoverTime)}
             </div>
           )}
         </div>
-        <div className={s.timeDisplay}>
-          <span className={s.timeLabel}>{formatTime(currentTime)}</span>
-          <span className={s.timeLabel}>{formatTime(duration)}</span>
+        <div className={s.timeDisplay} data-ui={uiClassTokens([s], (s.timeDisplay))}>
+          <span className={s.timeLabel} data-ui={uiClassTokens([s], (s.timeLabel))}>{formatTime(currentTime)}</span>
+          <span className={s.timeLabel} data-ui={uiClassTokens([s], (s.timeLabel))}>{formatTime(duration)}</span>
         </div>
       </div>
 
       {/* Right: Volume + Controls */}
-      <div className={s.rightControls}>
+      <div className={s.rightControls} data-ui={uiClassTokens([s], (s.rightControls))}>
         {/* 循环播放（一键切换，已移除 A-B 循环按钮与下拉弹层） */}
         <button
           type="button"
@@ -468,7 +469,7 @@ const PlayerBar: React.FC = () => {
           aria-label={t('player.loop')}
           aria-pressed={isLooping}
           data-testid="player-loop-toggle"
-        >
+         data-ui={uiClassTokens([s], (`${s.controlBtn} ${s.controlSmall} ${s.loopBtn} ${isLooping ? s.loopBtnActive : ''}`))}>
           <LineIcon name="repeat" size={16} />
         </button>
 

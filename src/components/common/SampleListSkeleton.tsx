@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useMemo } from 'react';
 import s from '../../styles/components/skeleton.module.css';
 
@@ -25,14 +26,14 @@ const SampleListSkeleton: React.FC<SampleListSkeletonProps> = ({ count, viewMode
   }, [count, containerHeight, viewMode]);
   if (viewMode === 'grid') {
     return (
-      <div className={s.gridContainer}>
+      <div className={s.gridContainer} data-ui={uiClassTokens([s], (s.gridContainer))}>
         {Array.from({ length: dynamicCount }).map((_, i) => (
-          <div key={i} className={s.gridCard} style={{ animationDelay: `${i * 50}ms` }}>
-            <div className={`${s.shimmer} ${s.gridWaveform}`} />
-            <div className={`${s.shimmer} ${s.gridName}`} />
-            <div className={s.gridMeta}>
-              <div className={`${s.shimmer} ${s.gridMetaItem}`} />
-              <div className={`${s.shimmer} ${s.gridMetaItem}`} />
+          <div key={i} className={s.gridCard} style={{ animationDelay: `${i * 50}ms` }} data-ui={uiClassTokens([s], (s.gridCard))}>
+            <div className={`${s.shimmer} ${s.gridWaveform}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.gridWaveform}`))}/>
+            <div className={`${s.shimmer} ${s.gridName}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.gridName}`))}/>
+            <div className={s.gridMeta} data-ui={uiClassTokens([s], (s.gridMeta))}>
+              <div className={`${s.shimmer} ${s.gridMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.gridMetaItem}`))}/>
+              <div className={`${s.shimmer} ${s.gridMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.gridMetaItem}`))}/>
             </div>
           </div>
         ))}
@@ -42,16 +43,16 @@ const SampleListSkeleton: React.FC<SampleListSkeletonProps> = ({ count, viewMode
 
   if (viewMode === 'waveform') {
     return (
-      <div className={s.listContainer}>
+      <div className={s.listContainer} data-ui={uiClassTokens([s], (s.listContainer))}>
         {Array.from({ length: dynamicCount }).map((_, i) => (
-          <div key={i} className={s.waveformRow} style={{ animationDelay: `${i * 40}ms` }}>
-            <div className={`${s.shimmer} ${s.playBtn}`} />
-            <div className={`${s.shimmer} ${s.waveformBar}`} />
-            <div className={s.rowInfo}>
-              <div className={`${s.shimmer} ${s.rowName}`} />
-              <div className={s.rowMeta}>
-                <div className={`${s.shimmer} ${s.rowMetaItem}`} />
-                <div className={`${s.shimmer} ${s.rowMetaItem}`} />
+          <div key={i} className={s.waveformRow} style={{ animationDelay: `${i * 40}ms` }} data-ui={uiClassTokens([s], (s.waveformRow))}>
+            <div className={`${s.shimmer} ${s.playBtn}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.playBtn}`))}/>
+            <div className={`${s.shimmer} ${s.waveformBar}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.waveformBar}`))}/>
+            <div className={s.rowInfo} data-ui={uiClassTokens([s], (s.rowInfo))}>
+              <div className={`${s.shimmer} ${s.rowName}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowName}`))}/>
+              <div className={s.rowMeta} data-ui={uiClassTokens([s], (s.rowMeta))}>
+                <div className={`${s.shimmer} ${s.rowMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowMetaItem}`))}/>
+                <div className={`${s.shimmer} ${s.rowMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowMetaItem}`))}/>
               </div>
             </div>
           </div>
@@ -62,17 +63,17 @@ const SampleListSkeleton: React.FC<SampleListSkeletonProps> = ({ count, viewMode
 
   // List view
   return (
-    <div className={s.listContainer}>
+    <div className={s.listContainer} data-ui={uiClassTokens([s], (s.listContainer))}>
       {Array.from({ length: dynamicCount }).map((_, i) => (
-        <div key={i} className={s.listRow} style={{ animationDelay: `${i * 40}ms` }}>
-          <div className={`${s.shimmer} ${s.playBtn}`} />
-          <div className={`${s.shimmer} ${s.miniWaveform}`} />
-          <div className={s.rowInfo}>
-            <div className={`${s.shimmer} ${s.rowName}`} />
-            <div className={s.rowMeta}>
-              <div className={`${s.shimmer} ${s.rowMetaItem}`} />
-              <div className={`${s.shimmer} ${s.rowMetaItem}`} />
-              <div className={`${s.shimmer} ${s.rowMetaItemShort}`} />
+        <div key={i} className={s.listRow} style={{ animationDelay: `${i * 40}ms` }} data-ui={uiClassTokens([s], (s.listRow))}>
+          <div className={`${s.shimmer} ${s.playBtn}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.playBtn}`))}/>
+          <div className={`${s.shimmer} ${s.miniWaveform}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.miniWaveform}`))}/>
+          <div className={s.rowInfo} data-ui={uiClassTokens([s], (s.rowInfo))}>
+            <div className={`${s.shimmer} ${s.rowName}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowName}`))}/>
+            <div className={s.rowMeta} data-ui={uiClassTokens([s], (s.rowMeta))}>
+              <div className={`${s.shimmer} ${s.rowMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowMetaItem}`))}/>
+              <div className={`${s.shimmer} ${s.rowMetaItem}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowMetaItem}`))}/>
+              <div className={`${s.shimmer} ${s.rowMetaItemShort}`}  data-ui={uiClassTokens([s], (`${s.shimmer} ${s.rowMetaItemShort}`))}/>
             </div>
           </div>
         </div>

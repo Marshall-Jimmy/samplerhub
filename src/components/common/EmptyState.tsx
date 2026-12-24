@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -50,13 +51,13 @@ const EmptyState: React.FC<EmptyStateProps> = ({ type = 'no-samples', title, des
   const { t } = useTranslation();
 
   return (
-    <div className={s.container}>
-      <div className={s.iconWrap}>
+    <div className={s.container} data-ui={uiClassTokens([s], (s.container))}>
+      <div className={s.iconWrap} data-ui={uiClassTokens([s], (s.iconWrap))}>
         {iconMap[type]}
       </div>
-      <h3 className={s.title}>{title || t(titleKeyMap[type])}</h3>
-      <p className={s.description}>{description || t(descKeyMap[type])}</p>
-      {action && <div className={s.actionArea}>{action}</div>}
+      <h3 className={s.title} data-ui={uiClassTokens([s], (s.title))}>{title || t(titleKeyMap[type])}</h3>
+      <p className={s.description} data-ui={uiClassTokens([s], (s.description))}>{description || t(descKeyMap[type])}</p>
+      {action && <div className={s.actionArea} data-ui={uiClassTokens([s], (s.actionArea))}>{action}</div>}
     </div>
   );
 };

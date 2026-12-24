@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import s from './ErrorBoundary.module.css';
 
@@ -43,18 +44,18 @@ class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className={s.c1}>
-          <div className={s.c2}>
+        <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
+          <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
             :(
           </div>
-          <h2 className={s.c3}>
+          <h2 className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
             出了点问题
           </h2>
-          <p className={s.c4}>
+          <p className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
             应用遇到了一个意外错误。请尝试重新加载，如果问题持续存在，请联系开发者。
           </p>
-          <div className={s.c5}>
-            <code className={s.c6}>
+          <div className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>
+            <code className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
               {this.state.error?.message || 'Unknown error'}
             </code>
           </div>
@@ -63,7 +64,7 @@ class ErrorBoundary extends Component<Props, State> {
             className={s.c7}
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.opacity = '0.85'; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.opacity = '1'; }}
-          >
+           data-ui={uiClassTokens([s], (s.c7))}>
             重新加载
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { Tooltip, Modal, Input, InputNumber, Select } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
@@ -218,14 +219,14 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
   // Collapsed mode: icon-only sidebar
   if (collapsed) {
     return (
-      <div className={s.sidebarCollapsed}>
+      <div className={s.sidebarCollapsed} data-ui={uiClassTokens([s, sInline], (s.sidebarCollapsed))}>
         <Tooltip title={t('sidebar.addFolder')} placement="right">
-          <button onClick={handleAddFolder} className={s.collapsedIconBtn}>
+          <button onClick={handleAddFolder} className={s.collapsedIconBtn} data-ui={uiClassTokens([s, sInline], (s.collapsedIconBtn))}>
             <LineIcon name="folderPlus" size={16} />
           </button>
         </Tooltip>
 
-        <div className={s.collapsedDivider} />
+        <div className={s.collapsedDivider}  data-ui={uiClassTokens([s, sInline], (s.collapsedDivider))}/>
 
         {sections.map((section) => {
           const isActive = activeSection === section.key;
@@ -237,14 +238,14 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                 style={{ '--icon-color': section.color } as React.CSSProperties}
                 aria-label={section.label}
                 aria-pressed={isActive}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.collapsedIconBtn} ${isActive ? s.collapsedIconBtnActive : ''}`))}>
                 {section.icon}
               </button>
             </Tooltip>
           );
         })}
 
-        <div className={s.collapsedDivider} />
+        <div className={s.collapsedDivider}  data-ui={uiClassTokens([s, sInline], (s.collapsedDivider))}/>
 
         {playlists.slice(0, 5).map(playlist => {
           const isActive = activePlaylistId === playlist.id && activeSection === 'playlist';
@@ -253,11 +254,11 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
               <button
                 onClick={() => handleSelectPlaylist(playlist.id)}
                 className={`${s.collapsedIconBtn} ${isActive ? s.collapsedIconBtnActive : ''}`}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.collapsedIconBtn} ${isActive ? s.collapsedIconBtnActive : ''}`))}>
                 <span
                   className={s.collapsedPlaylistDot}
                   style={{ background: playlist.coverColor || '#6366F1' }}
-                />
+                 data-ui={uiClassTokens([s, sInline], (s.collapsedPlaylistDot))}/>
               </button>
             </Tooltip>
           );
@@ -265,7 +266,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
 
         {playlists.length > 5 && (
           <Tooltip title={t('sidebar.morePlaylists', { count: playlists.length - 5 })} placement="right">
-            <span className={s.collapsedMore}>+{playlists.length - 5}</span>
+            <span className={s.collapsedMore} data-ui={uiClassTokens([s, sInline], (s.collapsedMore))}>+{playlists.length - 5}</span>
           </Tooltip>
         )}
       </div>
@@ -274,17 +275,17 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
 
   // Expanded mode: full sidebar
   return (
-    <div className={`${s.sidebar} ui-sidebar`}>
+    <div className={`${s.sidebar} ui-sidebar`} data-ui={uiClassTokens([s, sInline], (`${s.sidebar} ui-sidebar`))}>
       {/* Header: primary import action */}
-      <div className={s.header}>
-        <button onClick={handleAddFolder} className={s.importCta} disabled={isScanning} title={t('sidebar.addFolder')}>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <button onClick={handleAddFolder} className={s.importCta} disabled={isScanning} title={t('sidebar.addFolder')} data-ui={uiClassTokens([s, sInline], (s.importCta))}>
           {isScanning ? <LoadingOutlined /> : <LineIcon name="folderPlus" size={16} />}
           <span>{isScanning ? t('library.scanning') : t('sidebar.addFolder')}</span>
         </button>
       </div>
 
       {/* Primary quick navigation */}
-      <div className={s.navGroup} role="navigation" aria-label={t('sidebar.library')}>
+      <div className={s.navGroup} role="navigation" aria-label={t('sidebar.library')} data-ui={uiClassTokens([s, sInline], (s.navGroup))}>
         {sections.map((section) => {
           const isActive = activeSection === section.key || (section.key === 'all' && activeSection === 'library');
           return (
@@ -295,16 +296,16 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
               type="button"
               aria-label={section.label}
               aria-pressed={isActive}
-            >
-              <span className={`${s.quickSectionIcon} ui-nav-item__icon`} style={{ color: section.color }}>{section.icon}</span>
-              <span className={`${s.quickSectionLabel} ui-nav-item__label`}>{section.label}</span>
+             data-ui={uiClassTokens([s, sInline], (`${s.quickSectionItem} ui-nav-item ${isActive ? `${s.quickSectionItemActive} ui-nav-item--active` : ''}`))}>
+              <span className={`${s.quickSectionIcon} ui-nav-item__icon`} style={{ color: section.color }} data-ui={uiClassTokens([s, sInline], (`${s.quickSectionIcon} ui-nav-item__icon`))}>{section.icon}</span>
+              <span className={`${s.quickSectionLabel} ui-nav-item__label`} data-ui={uiClassTokens([s, sInline], (`${s.quickSectionLabel} ui-nav-item__label`))}>{section.label}</span>
             </button>
           );
         })}
       </div>
 
       {/* Category Tree / Mode-specific Tree */}
-      <div className={s.treeArea}>
+      <div className={s.treeArea} data-ui={uiClassTokens([s, sInline], (s.treeArea))}>
         {appMode === 'music' && (
           <CategoryTree
             activeSection={activeSection}
@@ -325,19 +326,19 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
 
       {/* Smart Folders Section - hidden in compact mode */}
       {!isCompact && (
-        <div className={s.playlistsSection}>
-          <div className={s.playlistsHeader}>
-            <span className={s.sectionLabel}>{t('sidebar.smartFolders')}</span>
+        <div className={s.playlistsSection} data-ui={uiClassTokens([s, sInline], (s.playlistsSection))}>
+          <div className={s.playlistsHeader} data-ui={uiClassTokens([s, sInline], (s.playlistsHeader))}>
+            <span className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>{t('sidebar.smartFolders')}</span>
             <button
               onClick={() => setShowSmartFolderModal(true)}
               className={`${s.iconBtn} ${s.iconBtnSmall}`}
               title={t('sidebar.newSmartFolder')}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.iconBtn} ${s.iconBtnSmall}`))}>
               <PlusOutlined />
             </button>
           </div>
 
-          <div className={s.playlistList}>
+          <div className={s.playlistList} data-ui={uiClassTokens([s, sInline], (s.playlistList))}>
             {smartFolders.map(folder => {
               const isActive = activeSection === 'smartFolder' && useLibraryStore.getState().activeSmartFolderId === folder.id;
               return (
@@ -345,15 +346,15 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                   key={folder.id}
                   onClick={() => handleSelectSmartFolder(folder.id)}
                   className={`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`))}>
                   <SearchOutlined className={sInline.p1} style={{ color: folder.color || '#10B981' }} />
-                  <span className={s.playlistName}>{folder.name}</span>
-                  <div className={s.playlistActions}>
+                  <span className={s.playlistName} data-ui={uiClassTokens([s, sInline], (s.playlistName))}>{folder.name}</span>
+                  <div className={s.playlistActions} data-ui={uiClassTokens([s, sInline], (s.playlistActions))}>
                     <button
                       onClick={(e) => handleDeleteSmartFolder(e, folder.id)}
                       className={s.actionBtn}
                       title={t('sidebar.deleteSmartFolder')}
-                    >
+                     data-ui={uiClassTokens([s, sInline], (s.actionBtn))}>
                       <DeleteOutlined />
                     </button>
                   </div>
@@ -361,7 +362,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
               );
             })}
             {smartFolders.length === 0 && (
-              <div className={s.emptyHint} onClick={() => setShowSmartFolderModal(true)}>
+              <div className={s.emptyHint} onClick={() => setShowSmartFolderModal(true)} data-ui={uiClassTokens([s, sInline], (s.emptyHint))}>
                 {t('sidebar.noSmartFolders')}
               </div>
             )}
@@ -371,19 +372,19 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
 
       {/* Playlists Section - hidden in compact mode */}
       {!isCompact && (
-        <div className={s.playlistsSection}>
-          <div className={s.playlistsHeader}>
-            <span className={s.sectionLabel}>{t('sidebar.playlists')}</span>
+        <div className={s.playlistsSection} data-ui={uiClassTokens([s, sInline], (s.playlistsSection))}>
+          <div className={s.playlistsHeader} data-ui={uiClassTokens([s, sInline], (s.playlistsHeader))}>
+            <span className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>{t('sidebar.playlists')}</span>
             <button
               onClick={handleCreatePlaylist}
               className={`${s.iconBtn} ${s.iconBtnSmall}`}
               title={t('sidebar.newPlaylist')}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.iconBtn} ${s.iconBtnSmall}`))}>
               <PlusOutlined />
             </button>
           </div>
 
-          <div className={s.playlistList}>
+          <div className={s.playlistList} data-ui={uiClassTokens([s, sInline], (s.playlistList))}>
             {playlists.map(playlist => {
               const isActive = activePlaylistId === playlist.id && activeSection === 'playlist';
               const isEditing = editingId === playlist.id;
@@ -393,11 +394,11 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                   key={playlist.id}
                   onClick={() => handleSelectPlaylist(playlist.id)}
                   className={`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`))}>
                   <span
                     className={s.playlistDot}
                     style={{ background: playlist.coverColor || '#6366F1' }}
-                  />
+                   data-ui={uiClassTokens([s, sInline], (s.playlistDot))}/>
 
                   {isEditing ? (
                     <input
@@ -408,37 +409,37 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                       onClick={e => e.stopPropagation()}
                       autoFocus
                       className={s.playlistEditInput}
-                    />
+                     data-ui={uiClassTokens([s, sInline], (s.playlistEditInput))}/>
                   ) : (
-                    <span className={s.playlistName}>
+                    <span className={s.playlistName} data-ui={uiClassTokens([s, sInline], (s.playlistName))}>
                       {playlist.name}
                     </span>
                   )}
 
-                  <span className={s.playlistCount}>
+                  <span className={s.playlistCount} data-ui={uiClassTokens([s, sInline], (s.playlistCount))}>
                     {playlist.itemCount || 0}
                   </span>
 
-                  <div className={s.playlistActions}>
+                  <div className={s.playlistActions} data-ui={uiClassTokens([s, sInline], (s.playlistActions))}>
                     <button
                       onClick={(e) => handleStartEdit(e, playlist)}
                       className={s.actionBtn}
                       title={t('sidebar.rename')}
-                    >
+                     data-ui={uiClassTokens([s, sInline], (s.actionBtn))}>
                       <EditOutlined />
                     </button>
                     <button
                       onClick={(e) => handleExportPlaylist(e, playlist.id)}
                       className={s.actionBtn}
                       title={t('sidebar.exportM3U')}
-                    >
+                     data-ui={uiClassTokens([s, sInline], (s.actionBtn))}>
                       <ExportOutlined />
                     </button>
                     <button
                       onClick={(e) => handleDeletePlaylist(e, playlist.id)}
                       className={s.actionBtn}
                       title={t('sidebar.deletePlaylist')}
-                    >
+                     data-ui={uiClassTokens([s, sInline], (s.actionBtn))}>
                       <DeleteOutlined />
                     </button>
                   </div>
@@ -451,9 +452,9 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
 
       {/* Footer - hidden in compact mode */}
       {!isCompact && (
-        <div className={s.footer}>
-          <span className={s.footerBrand}>SamplerHub</span>
-          <span className={s.footerVersion}>v1.0</span>
+        <div className={s.footer} data-ui={uiClassTokens([s, sInline], (s.footer))}>
+          <span className={s.footerBrand} data-ui={uiClassTokens([s, sInline], (s.footerBrand))}>SamplerHub</span>
+          <span className={s.footerVersion} data-ui={uiClassTokens([s, sInline], (s.footerVersion))}>v1.0</span>
         </div>
       )}
 
@@ -467,9 +468,9 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
         cancelText={t('common.cancel')}
         width={480}
       >
-        <div className={sInline.c1}>
+        <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>
           <div>
-            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderName')}</label>
+            <label className={`${sInline.c2} form-field-label`} data-ui={uiClassTokens([s, sInline], (`${sInline.c2} form-field-label`))}>{t('sidebar.smartFolderName')}</label>
             <Input
               value={smartFolderForm.name}
               onChange={e => setSmartFolderForm(f => ({ ...f, name: e.target.value }))}
@@ -477,24 +478,24 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             />
           </div>
           <div>
-            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderQuery')}</label>
+            <label className={`${sInline.c2} form-field-label`} data-ui={uiClassTokens([s, sInline], (`${sInline.c2} form-field-label`))}>{t('sidebar.smartFolderQuery')}</label>
             <Input
               value={smartFolderForm.query}
               onChange={e => setSmartFolderForm(f => ({ ...f, query: e.target.value }))}
               placeholder={t('sidebar.smartFolderQueryPlaceholder')}
             />
           </div>
-          <div className={sInline.c3}>
-            <div className={sInline.c4}>
-              <label className={`${sInline.c2} form-field-label`}>BPM Min</label>
+          <div className={sInline.c3} data-ui={uiClassTokens([s, sInline], (sInline.c3))}>
+            <div className={sInline.c4} data-ui={uiClassTokens([s, sInline], (sInline.c4))}>
+              <label className={`${sInline.c2} form-field-label`} data-ui={uiClassTokens([s, sInline], (`${sInline.c2} form-field-label`))}>BPM Min</label>
               <InputNumber
                 value={smartFolderForm.bpmMin}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMin: v ?? undefined }))}
                 min={0} max={300} style={{ width: '100%' }}
               />
             </div>
-            <div className={sInline.c4}>
-              <label className={`${sInline.c2} form-field-label`}>BPM Max</label>
+            <div className={sInline.c4} data-ui={uiClassTokens([s, sInline], (sInline.c4))}>
+              <label className={`${sInline.c2} form-field-label`} data-ui={uiClassTokens([s, sInline], (`${sInline.c2} form-field-label`))}>BPM Max</label>
               <InputNumber
                 value={smartFolderForm.bpmMax}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMax: v ?? undefined }))}
@@ -503,7 +504,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             </div>
           </div>
           <div>
-            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderKey')}</label>
+            <label className={`${sInline.c2} form-field-label`} data-ui={uiClassTokens([s, sInline], (`${sInline.c2} form-field-label`))}>{t('sidebar.smartFolderKey')}</label>
             <Select
               value={smartFolderForm.key}
               onChange={v => setSmartFolderForm(f => ({ ...f, key: v || undefined }))}

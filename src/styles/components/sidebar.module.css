@@ -224,7 +224,7 @@
   border-radius: 0 2px 2px 0;
   background: var(--brand-primary);
 }
-.quickSectionItemActive .quickSectionIcon { color: var(--brand-primary) !important; opacity: 1; }
+.quickSectionItemActive .quickSectionIcon { color: var(--brand-primary); opacity: 1; }
 .quickSectionItemActive .quickSectionLabel { color: var(--brand-primary); font-weight: 600; }
 
 .quickSectionIcon {
@@ -297,7 +297,7 @@
   transition: all 0.15s ease;
 }
 .collapsedIconBtn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.collapsedIconBtnActive { background: var(--brand-soft); color: var(--brand-primary) !important; }
+.collapsedIconBtnActive { background: var(--brand-soft); color: var(--brand-primary); }
 .collapsedDivider { width: 24px; height: 1px; background: var(--border-subtle); margin: 6px 0; flex-shrink: 0; }
 .collapsedPlaylistDot { width: 10px; height: 10px; border-radius: 3px; }
 .collapsedMore { font-size: 10px; color: var(--text-tertiary); font-weight: 600; line-height: 32px; text-align: center; }

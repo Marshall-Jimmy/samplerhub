@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -39,13 +40,13 @@ const ShortcutsPanel: React.FC<{
   }, [updateShortcut, setRecordingKey, t]);
 
   return (
-    <div className={s.c1}>
-      <div className={s.c2}>
-        <div className={s.c3}>
+    <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+        <div className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
           <KeyOutlined className={s.c4} />
-          <span className={s.c5}>{t('settings.shortcuts')}</span>
+          <span className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>{t('settings.shortcuts')}</span>
         </div>
-        <div className={s.c6}>
+        <div className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
           <Button size="small" icon={<ExportOutlined />} onClick={() => {
             const json = exportShortcuts();
             const blob = new Blob([json], { type: 'application/json' });
@@ -87,15 +88,15 @@ const ShortcutsPanel: React.FC<{
         </div>
       </div>
 
-      <div className={`${s.c7} shortcuts-list`}>
+      <div className={`${s.c7} shortcuts-list`} data-ui={uiClassTokens([s], (`${s.c7} shortcuts-list`))}>
         {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key, label]) => (
           <div
             key={key}
             className={`${s.p1} shortcut-row${recordingKey === key ? ' shortcut-row--recording' : ''}`}
             onClick={() => setRecordingKey(recordingKey === key ? null : key)}
-          >
-            <span className={s.c8}>{label}</span>
-            <span className={s.p2} style={{ color: recordingKey === key ? 'var(--brand-primary)' : 'var(--text-primary)', background: recordingKey === key ? 'var(--brand-primary)15' : 'var(--bg-active)' }}>
+           data-ui={uiClassTokens([s], (`${s.p1} shortcut-row${recordingKey === key ? ' shortcut-row--recording' : ''}`))}>
+            <span className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>{label}</span>
+            <span className={s.p2} style={{ color: recordingKey === key ? 'var(--brand-primary)' : 'var(--text-primary)' }} data-ui={uiClassTokens([s], (s.p2))}>
               {recordingKey === key ? t('settings.pressKey') : formatShortcut(shortcuts[key])}
             </span>
           </div>

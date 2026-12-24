@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState } from 'react';
 import { LineIcon } from '../common/LineIcon';
 import TrafficLights from '../common/TrafficLights';
@@ -125,9 +126,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
     return label || tip || btn.id;
   };
   return (
-    <div className={`${s.toolbar} ui-topbar`}>
+    <div className={`${s.toolbar} ui-topbar`} data-ui={uiClassTokens([s, sInline], (`${s.toolbar} ui-topbar`))}>
       {/* Left Section */}
-      <div className={s.left}>
+      <div className={s.left} data-ui={uiClassTokens([s, sInline], (s.left))}>
         <TrafficLights />
         <button
           onClick={onToggleSidebar}
@@ -135,68 +136,68 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={sidebarCollapsed ? t('toolbar.expandSidebar') : t('toolbar.collapseSidebar')}
           aria-label={sidebarCollapsed ? t('toolbar.expandSidebar') : t('toolbar.collapseSidebar')}
           aria-pressed={!sidebarCollapsed}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn`))}>
           <LineIcon name="sidebar" size={18} />
         </button>
 
-        <div className={s.brand} ref={brandRef}>
-          <span className={s.logoMark} data-brand-mark aria-hidden="true">
+        <div className={s.brand} ref={brandRef} data-ui={uiClassTokens([s, sInline], (s.brand))}>
+          <span className={s.logoMark} data-brand-mark aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.logoMark))}>
             <img src={brandGlyphUrl} alt="" width="28" height="28" draggable={false} />
           </span>
-          <span className={s.brandAccent}>Jima's</span>
-          <span className={s.brandSub}>SamplerHub</span>
+          <span className={s.brandAccent} data-ui={uiClassTokens([s, sInline], (s.brandAccent))}>Jima's</span>
+          <span className={s.brandSub} data-ui={uiClassTokens([s, sInline], (s.brandSub))}>SamplerHub</span>
         </div>
       </div>
 
       {/* Center Section */}
-      <div className={s.center}>
-        <div className={s.nowPlaying}>
+      <div className={s.center} data-ui={uiClassTokens([s, sInline], (s.center))}>
+        <div className={s.nowPlaying} data-ui={uiClassTokens([s, sInline], (s.nowPlaying))}>
           {isPlaying && currentSampleName ? (
             <>
-              <span className={s.equalizer} ref={eqRef} aria-hidden="true">
+              <span className={s.equalizer} ref={eqRef} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.equalizer))}>
                 {[0, 1, 2, 3, 4].map(i => (
-                  <span key={i} data-toolbar-eq-bar className={s.eqBar} />
+                  <span key={i} data-toolbar-eq-bar className={s.eqBar}  data-ui={uiClassTokens([s, sInline], (s.eqBar))}/>
                 ))}
               </span>
-              <span className={`${s.sampleName} ${s.sampleNameActive}`}>{currentSampleName}</span>
+              <span className={`${s.sampleName} ${s.sampleNameActive}`} data-ui={uiClassTokens([s, sInline], (`${s.sampleName} ${s.sampleNameActive}`))}>{currentSampleName}</span>
             </>
           ) : (
             <>
-              <span className={s.playingIndicator} aria-hidden="true" />
-              <span className={s.sampleName}>{t('toolbar.readyToPlay')}</span>
+              <span className={s.playingIndicator} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.playingIndicator))}/>
+              <span className={s.sampleName} data-ui={uiClassTokens([s, sInline], (s.sampleName))}>{t('toolbar.readyToPlay')}</span>
             </>
           )}
         </div>
       </div>
 
       {/* Right Section */}
-      <div className={s.right}>
-        <div className={`${s.studioGroup} ui-segment`} role="group" aria-label="Studio tools">
+      <div className={s.right} data-ui={uiClassTokens([s, sInline], (s.right))}>
+        <div className={`${s.studioGroup} ui-segment`} role="group" aria-label="Studio tools" data-ui={uiClassTokens([s, sInline], (`${s.studioGroup} ui-segment`))}>
           <button
             onClick={() => window.electronAPI.createPadWindow()}
             className={`${s.studioBtn} ui-segment__item ui-segment__item--labeled`}
             title={t('pad.title')}
             aria-label={t('pad.title')}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.studioBtn} ui-segment__item ui-segment__item--labeled`))}>
             <LineIcon name="grid" size={14} />
-            <span className={s.studioLabel}>{t('pad.title')}</span>
+            <span className={s.studioLabel} data-ui={uiClassTokens([s, sInline], (s.studioLabel))}>{t('pad.title')}</span>
           </button>
           <button
             onClick={() => window.electronAPI.createSequencerWindow()}
             className={`${s.studioBtn} ui-segment__item ui-segment__item--labeled`}
             title={t('sequencer.title')}
             aria-label={t('sequencer.title')}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.studioBtn} ui-segment__item ui-segment__item--labeled`))}>
             <LineIcon name="equalizer" size={14} />
-            <span className={s.studioLabel}>{t('sequencer.title')}</span>
+            <span className={s.studioLabel} data-ui={uiClassTokens([s, sInline], (s.studioLabel))}>{t('sequencer.title')}</span>
           </button>
         </div>
 
-        <div className={s.divider} />
+        <div className={s.divider}  data-ui={uiClassTokens([s, sInline], (s.divider))}/>
 
         {/* Mod Buttons：统一 SVG 图标胶囊组（禁止 emoji），超出容量自动收纳 */}
         {modButtons.length > 0 && (
-          <div className={s.modGroup} role="group" aria-label="模组快捷方式" data-testid="mod-toolbar-group">
+          <div className={s.modGroup} role="group" aria-label="模组快捷方式" data-testid="mod-toolbar-group" data-ui={uiClassTokens([s, sInline], (s.modGroup))}>
             {visibleModButtons.map(btn => (
               <button
                 key={btn.id}
@@ -206,7 +207,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 title={formatModTooltip(btn)}
                 aria-label={formatModTooltip(btn)}
                 data-mod-toolbar-button={btn.id}
-              >
+               data-ui={uiClassTokens([s, sInline], (`${s.modBtn} ${modMoreOpen ? s.modBtnActive : ''}`))}>
                 <ModIcon
                   icon={btn.icon}
                   context={{ id: btn.id, label: btn.label, tooltip: btn.tooltip }}
@@ -216,7 +217,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
               </button>
             ))}
             {overflowModButtons.length > 0 && (
-              <div className={s.modMoreWrap} ref={modMoreRef}>
+              <div className={s.modMoreWrap} ref={modMoreRef} data-ui={uiClassTokens([s, sInline], (s.modMoreWrap))}>
                 <button
                   type="button"
                   className={`${s.modMoreBtn} ${modMoreOpen ? s.modBtnActive : ''}`}
@@ -226,7 +227,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   aria-expanded={modMoreOpen}
                   aria-haspopup="menu"
                   data-mod-more-button
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.modMoreBtn} ${modMoreOpen ? s.modBtnActive : ''}`))}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <circle cx="5.5" cy="12" r="1.65" />
                     <circle cx="12" cy="12" r="1.65" />
@@ -234,8 +235,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   </svg>
                 </button>
                 {modMoreOpen && (
-                  <div className={s.modMenu} role="menu" data-testid="mod-overflow-menu">
-                    <div className={s.modMenuHeader}>更多模组 · {overflowModButtons.length}</div>
+                  <div className={s.modMenu} role="menu" data-testid="mod-overflow-menu" data-ui={uiClassTokens([s, sInline], (s.modMenu))}>
+                    <div className={s.modMenuHeader} data-ui={uiClassTokens([s, sInline], (s.modMenuHeader))}>更多模组 · {overflowModButtons.length}</div>
                     {overflowModButtons.map(btn => (
                       <button
                         key={btn.id}
@@ -247,14 +248,14 @@ const Toolbar: React.FC<ToolbarProps> = ({
                           runModButton(btn);
                         }}
                         data-mod-menu-button={btn.id}
-                      >
+                       data-ui={uiClassTokens([s, sInline], (s.modMenuItem))}>
                         <ModIcon
                           icon={btn.icon}
                           context={{ id: btn.id, label: btn.label, tooltip: btn.tooltip }}
                           size={15}
                           strokeWidth={1.75}
                         />
-                        <span className={s.modMenuLabel}>{(btn.label || '').trim() || (btn.tooltip || '').trim() || btn.id}</span>
+                        <span className={s.modMenuLabel} data-ui={uiClassTokens([s, sInline], (s.modMenuLabel))}>{(btn.label || '').trim() || (btn.tooltip || '').trim() || btn.id}</span>
                       </button>
                     ))}
                   </div>
@@ -264,7 +265,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           </div>
         )}
 
-        {modButtons.length > 0 && <div className={s.divider} />}
+        {modButtons.length > 0 && <div className={s.divider}  data-ui={uiClassTokens([s, sInline], (s.divider))}/>}
 
         <button
           onClick={onTogglePlayer}
@@ -272,7 +273,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.togglePlayer')}
           aria-label={t('toolbar.togglePlayer')}
           aria-pressed={playerVisible}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn ${playerVisible ? `${s.btnActive} ui-icon-btn--active` : ''}`))}>
           <LineIcon name="speaker" size={16} strokeWidth={1.7} />
         </button>
 
@@ -281,7 +282,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.help')}
           aria-label={t('toolbar.help')}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn`))}>
           <LineIcon name="question" size={16} strokeWidth={1.7} />
         </button>
 
@@ -290,7 +291,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.docs')}
           aria-label={t('toolbar.docs')}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn`))}>
           <LineIcon name="book" size={16} strokeWidth={1.7} />
         </button>
 
@@ -301,7 +302,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title={t('layoutCustomizer.entry', '页面比例与布局定制')}
             aria-label={t('layoutCustomizer.entry', '页面比例与布局定制')}
             data-open-layout-customizer
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn`))}>
             <LineIcon name="layout" size={16} strokeWidth={1.7} />
           </button>
         )}
@@ -311,7 +312,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.settings')}
           aria-label={t('toolbar.settings')}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.btn} ui-icon-btn`))}>
           <LineIcon name="gearshape" size={16} strokeWidth={1.7} />
         </button>
       </div>

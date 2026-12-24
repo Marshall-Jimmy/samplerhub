@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
 import { Modal, Divider } from 'antd';
 import {
@@ -61,63 +62,63 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   };
 
   const renderTutorial = () => (
-    <div className={sInline.c1}>
+    <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.gettingStarted')}</h3>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c3}><SoundOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}><SoundOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutAddFolder')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutAddFolder')}</p>
           <p style={descStyle}>{t('docs.tutAddFolderDesc')}</p>
         </div>
       </div>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c3}><AppstoreOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}><AppstoreOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutPadWindow')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutPadWindow')}</p>
           <p style={descStyle}>{t('docs.tutPadWindowDesc')}</p>
         </div>
       </div>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c3}><CustomerServiceOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}><CustomerServiceOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutSequencer')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutSequencer')}</p>
           <p style={descStyle}>{t('docs.tutSequencerDesc')}</p>
         </div>
       </div>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c3}><ControlOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c3} data-ui={uiClassTokens([sInline], (sInline.c3))}><ControlOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutMixer')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutMixer')}</p>
           <p style={descStyle}>{t('docs.tutMixerDesc')}</p>
         </div>
       </div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.tutEffects')}</h3>
       <p style={descStyle}>{t('docs.tutEffectsDesc')}</p>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c5}><SoundOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c5} data-ui={uiClassTokens([sInline], (sInline.c5))}><SoundOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutDelay')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutDelay')}</p>
           <p style={descStyle}>{t('docs.tutDelayDesc')}</p>
         </div>
       </div>
 
-      <div className={sInline.c2}>
-        <span className={sInline.c5}><SoundOutlined /></span>
+      <div className={sInline.c2} data-ui={uiClassTokens([sInline], (sInline.c2))}>
+        <span className={sInline.c5} data-ui={uiClassTokens([sInline], (sInline.c5))}><SoundOutlined /></span>
         <div>
-          <p className={sInline.c4}>{t('docs.tutReverb')}</p>
+          <p className={sInline.c4} data-ui={uiClassTokens([sInline], (sInline.c4))}>{t('docs.tutReverb')}</p>
           <p style={descStyle}>{t('docs.tutReverbDesc')}</p>
         </div>
       </div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.tutMods')}</h3>
       <p style={descStyle}>{t('docs.tutModsDesc')}</p>
@@ -125,7 +126,7 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   );
 
   const renderModApi = () => (
-    <div className={sInline.c1}>
+    <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.apiLifecycle')}</h3>
       <div style={codeStyle}>{`// 单文件：保存为 my-mod.mod.js 直接拖入主窗口或从「设置 → 模组」安装
 // 也支持顶层 async function activate(api) {} + export default { id, ...元数据 }
@@ -151,7 +152,7 @@ export default {
 // <style data-mod-style>、hooks、store 订阅、setTimeout/setInterval、效果器、
 // 以及通过 api.audio.getContext() 创建的所有 AudioNode。`}</div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.apiLogger')}</h3>
       <div style={codeStyle}>{`api.logger.info('message')   // 自动带 [Mod:<id>] 前缀
@@ -276,7 +277,7 @@ api.ui.theme.activate('my-theme')`}</div>
       <h3 style={headingStyle}>{t('docs.apiHooksList')}</h3>
       <table style={apiTableStyle}>
         <thead>
-          <tr className={sInline.c6}>
+          <tr className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
             <th style={{ ...{ textAlign: 'left', padding: '4px 8px', color: 'var(--text-tertiary)', fontWeight: 600 } }}>{t('docs.hookName')}</th>
             <th style={{ ...{ textAlign: 'left', padding: '4px 8px', color: 'var(--text-tertiary)', fontWeight: 600 } }}>{t('docs.hookParams')}</th>
           </tr>
@@ -291,9 +292,9 @@ api.ui.theme.activate('my-theme')`}</div>
             ['scan:complete / library:afterScan', 'result'],
             ['profile:modeChange', 'mode 字符串'],
           ].map(([name, params]) => (
-            <tr key={name} className={sInline.c6}>
-              <td className={sInline.c7}>{name}</td>
-              <td className={sInline.c8}>{params}</td>
+            <tr key={name} className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
+              <td className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>{name}</td>
+              <td className={sInline.c8} data-ui={uiClassTokens([sInline], (sInline.c8))}>{params}</td>
             </tr>
           ))}
         </tbody>
@@ -302,7 +303,7 @@ api.ui.theme.activate('my-theme')`}</div>
   );
 
   const renderModExamples = () => (
-    <div className={sInline.c1}>
+    <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.exampleHelloWorld')}</h3>
       <div style={codeStyle}>{`export default {
   id: 'com.example.hello',
@@ -318,7 +319,7 @@ api.ui.theme.activate('my-theme')`}</div>
   }
 };`}</div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.exampleDelayEffect')}</h3>
       <div style={codeStyle}>{`// 真实作用于全局主输出的低通滤波效果（串联机架，配合混音旋钮实时调节截止频率）
@@ -342,7 +343,7 @@ export default {
   // 禁用模组时滤波器和旋钮由框架自动移除
 };`}</div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.exampleTheme')}</h3>
       <div style={codeStyle}>{`export default {
@@ -364,7 +365,7 @@ export default {
   }
 };`}</div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>ZIP 双进程模组（main.js 沙箱 + renderer.js）</h3>
       <div style={codeStyle}>{`// manifest.json
@@ -394,7 +395,7 @@ export default {
 // 另外支持单文件顶层 main 写法：
 // export default { id, ... } + export function activateMain(api) {}（在 main.js 内）`}</div>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.exampleNetwork')}</h3>
       <div style={codeStyle}>{`export default {
@@ -415,13 +416,13 @@ export default {
   );
 
   const renderModPermissions = () => (
-    <div className={sInline.c1}>
+    <div className={sInline.c1} data-ui={uiClassTokens([sInline], (sInline.c1))}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.permissionsList')}</h3>
       <table style={apiTableStyle}>
         <thead>
-          <tr className={sInline.c6}>
-            <th className={sInline.c9}>{t('docs.permName')}</th>
-            <th className={sInline.c10}>{t('docs.permDesc')}</th>
+          <tr className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
+            <th className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>{t('docs.permName')}</th>
+            <th className={sInline.c10} data-ui={uiClassTokens([sInline], (sInline.c10))}>{t('docs.permDesc')}</th>
           </tr>
         </thead>
         <tbody>
@@ -438,20 +439,20 @@ export default {
             ['library:write', t('docs.permLibraryWrite'), <GlobalOutlined />],
             ['network', t('docs.permNetwork'), <GlobalOutlined />],
           ].map(([name, desc, icon]) => (
-            <tr key={name as string} className={sInline.c6}>
-              <td className={sInline.c11}>
-                <div className={sInline.c12}>
-                  <span className={sInline.c13}>{icon}</span>
-                  <code className={sInline.c14}>{name as string}</code>
+            <tr key={name as string} className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
+              <td className={sInline.c11} data-ui={uiClassTokens([sInline], (sInline.c11))}>
+                <div className={sInline.c12} data-ui={uiClassTokens([sInline], (sInline.c12))}>
+                  <span className={sInline.c13} data-ui={uiClassTokens([sInline], (sInline.c13))}>{icon}</span>
+                  <code className={sInline.c14} data-ui={uiClassTokens([sInline], (sInline.c14))}>{name as string}</code>
                 </div>
               </td>
-              <td className={sInline.c15}>{desc}</td>
+              <td className={sInline.c15} data-ui={uiClassTokens([sInline], (sInline.c15))}>{desc}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.permNetworkDetail')}</h3>
       <p style={descStyle}>{t('docs.permNetworkDesc')}（当前版本网络请求统一经主进程 net.fetch 代理发出，不受浏览器 CORS 限制，主进程会按磁盘 manifest.json 中的 permissions 做权威二次校验；内置白名单 App 通道会自动按上表所需权限放行或拒绝。）</p>
@@ -494,22 +495,21 @@ export default {
       width={880}
       title={null}
       styles={{
-        content: { background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 16, padding: 0, overflow: 'hidden' },
-        body: { padding: 0, background: 'var(--bg-surface)' },
+        body: { background: 'var(--bg-surface)' },
       }}
     >
-      <div className={sInline.c16}>
-        <div className={sInline.c17}>
-          <div className={sInline.c18}><BookOutlined /></div>
-          <span className={sInline.c19}>{t('docs.title')}</span>
+      <div className={sInline.c16} data-ui={uiClassTokens([sInline], (sInline.c16))}>
+        <div className={sInline.c17} data-ui={uiClassTokens([sInline], (sInline.c17))}>
+          <div className={sInline.c18} data-ui={uiClassTokens([sInline], (sInline.c18))}><BookOutlined /></div>
+          <span className={sInline.c19} data-ui={uiClassTokens([sInline], (sInline.c19))}>{t('docs.title')}</span>
         </div>
-        <button onClick={onClose} aria-label="Close" className={sInline.c20}>
+        <button onClick={onClose} aria-label="Close" className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div className={sInline.c21}>
-        <div className={sInline.c22}>
+      <div className={sInline.c21} data-ui={uiClassTokens([sInline], (sInline.c21))}>
+        <div className={sInline.c22} data-ui={uiClassTokens([sInline], (sInline.c22))}>
           {sections.map((section) => {
             const active = activeSection === section.key;
             return (
@@ -517,14 +517,14 @@ export default {
                 key={section.key}
                 onClick={() => setActiveSection(section.key)}
                 className={sInline.p1} style={{ fontWeight: active ? 600 : 500, background: active ? 'var(--brand-soft)' : 'transparent', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)' }}
-              >
-                <span className={sInline.c23}>{section.icon}</span>
+               data-ui={uiClassTokens([sInline], (sInline.p1))}>
+                <span className={sInline.c23} data-ui={uiClassTokens([sInline], (sInline.c23))}>{section.icon}</span>
                 <span>{section.label}</span>
               </button>
             );
           })}
         </div>
-        <div className={sInline.c24}>
+        <div className={sInline.c24} data-ui={uiClassTokens([sInline], (sInline.c24))}>
           {renderContent()}
         </div>
       </div>

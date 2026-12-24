@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -179,31 +180,31 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
       className={`${s.backdrop} sh-modal-backdrop`}
       data-modal-state={leaving ? 'leaving' : 'open'}
       onMouseDown={(e) => { if (!leaving && e.target === backdropRef.current && !dragRef.current) handleCancel(); }}
-    >
-      <div ref={cardRef} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer>
-        <div className={s.header}>
-          <div className={s.headerLeft}>
-            <div className={s.headerIcon} aria-hidden="true">
+     data-ui={uiClassTokens([s, sInline], (`${s.backdrop} sh-modal-backdrop`))}>
+      <div ref={cardRef} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer data-ui={uiClassTokens([s, sInline], (`${s.card} sh-modal-card`))}>
+        <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+          <div className={s.headerLeft} data-ui={uiClassTokens([s, sInline], (s.headerLeft))}>
+            <div className={s.headerIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.headerIcon))}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="3" />
                 <path d="M9 3v18M9 14h12M14 14v7" />
               </svg>
             </div>
             <div>
-              <h2 className={s.title}>{t('layoutCustomizer.title', '页面比例与布局定制')}</h2>
-              <p className={s.subtitle}>{t('layoutCustomizer.subtitle', '拖动预览中的分隔线或下方滑块，预览与真实页面同步调整')}</p>
+              <h2 className={s.title} data-ui={uiClassTokens([s, sInline], (s.title))}>{t('layoutCustomizer.title', '页面比例与布局定制')}</h2>
+              <p className={s.subtitle} data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('layoutCustomizer.subtitle', '拖动预览中的分隔线或下方滑块，预览与真实页面同步调整')}</p>
             </div>
           </div>
-          <button type="button" className={s.closeBtn} onClick={handleCancel} aria-label="close">
+          <button type="button" className={s.closeBtn} onClick={handleCancel} aria-label="close" data-ui={uiClassTokens([s, sInline], (s.closeBtn))}>
             <CloseOutlined />
           </button>
         </div>
 
-        <div className={s.body}>
+        <div className={s.body} data-ui={uiClassTokens([s, sInline], (s.body))}>
           {/* Left controls */}
-          <div className={s.controls}>
-            <div className={s.sectionLabel}>{t('layoutCustomizer.presets', '快速预设')}</div>
-            <div className={s.presetGrid}>
+          <div className={s.controls} data-ui={uiClassTokens([s, sInline], (s.controls))}>
+            <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>{t('layoutCustomizer.presets', '快速预设')}</div>
+            <div className={s.presetGrid} data-ui={uiClassTokens([s, sInline], (s.presetGrid))}>
               {PRESETS.map(p => (
                 <button
                   key={p.key}
@@ -211,19 +212,19 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                   className={s.presetBtn}
                   onClick={() => setLayoutPrefs(p.prefs)}
                   data-layout-preset={p.key}
-                >
+                 data-ui={uiClassTokens([s, sInline], (s.presetBtn))}>
                   {t(p.labelKey, p.defaultLabel)}
                 </button>
               ))}
             </div>
 
-            <div className={`${s.sectionLabel} ${sInline.c1}`} >{t('layoutCustomizer.fineTune', '精细比例调节')}</div>
-            <div className={s.sliderList}>
+            <div className={`${s.sectionLabel} ${sInline.c1}`}  data-ui={uiClassTokens([s, sInline], (`${s.sectionLabel} ${sInline.c1}`))}>{t('layoutCustomizer.fineTune', '精细比例调节')}</div>
+            <div className={s.sliderList} data-ui={uiClassTokens([s, sInline], (s.sliderList))}>
               {sliders.map(item => (
-                <div className={s.sliderItem} key={item.key}>
-                  <div className={s.sliderLabelRow}>
+                <div className={s.sliderItem} key={item.key} data-ui={uiClassTokens([s, sInline], (s.sliderItem))}>
+                  <div className={s.sliderLabelRow} data-ui={uiClassTokens([s, sInline], (s.sliderLabelRow))}>
                     <span>{item.label}</span>
-                    <span className={s.sliderValue}>{item.display}</span>
+                    <span className={s.sliderValue} data-ui={uiClassTokens([s, sInline], (s.sliderValue))}>{item.display}</span>
                   </div>
                   <input
                     type="range"
@@ -238,20 +239,20 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                       const num = Number(e.target.value);
                       setLayoutPrefs({ [item.key]: item.key === 'uiScale' ? Math.round(num * 100) / 100 : Math.round(num) });
                     }}
-                  />
+                   data-ui={uiClassTokens([s, sInline], (s.range))}/>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Right interactive preview canvas */}
-          <div className={s.previewColumn}>
-            <div className={s.previewToolbar}>
-              <span className={s.previewHint}>
+          <div className={s.previewColumn} data-ui={uiClassTokens([s, sInline], (s.previewColumn))}>
+            <div className={s.previewToolbar} data-ui={uiClassTokens([s, sInline], (s.previewToolbar))}>
+              <span className={s.previewHint} data-ui={uiClassTokens([s, sInline], (s.previewHint))}>
                 <DragOutlined className={sInline.c2} />
                 {t('layoutCustomizer.dragHint', '可直接拖动预览中的彩色手柄')}
               </span>
-              <label className={s.toggleLabel}>
+              <label className={s.toggleLabel} data-ui={uiClassTokens([s, sInline], (s.toggleLabel))}>
                 <input
                   type="checkbox"
                   checked={showDetailInPreview}
@@ -261,33 +262,33 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
               </label>
             </div>
 
-            <div className={s.previewOuter} ref={previewOuterRef}>
+            <div className={s.previewOuter} ref={previewOuterRef} data-ui={uiClassTokens([s, sInline], (s.previewOuter))}>
               <div
                 className={s.previewFrame}
                 style={{ width: previewWidth, height: previewHeight, borderRadius: Math.max(6, uiRadius * scale) }}
                 data-preview-frame
-              >
+               data-ui={uiClassTokens([s, sInline], (s.previewFrame))}>
                 {/* Mini top toolbar */}
-                <div className={s.miniTopbar} style={{ height: Math.max(18, 36 * scale) }}>
-                  <div className={s.miniLogo} />
-                  <div className={`${s.miniBar} ${sInline.c3}`}  />
-                  <div className={s.miniSpacer} />
-                  <div className={s.miniDotBtn} />
-                  <div className={s.miniDotBtn} />
+                <div className={s.miniTopbar} style={{ height: Math.max(18, 36 * scale) }} data-ui={uiClassTokens([s, sInline], (s.miniTopbar))}>
+                  <div className={s.miniLogo}  data-ui={uiClassTokens([s, sInline], (s.miniLogo))}/>
+                  <div className={`${s.miniBar} ${sInline.c3}`}   data-ui={uiClassTokens([s, sInline], (`${s.miniBar} ${sInline.c3}`))}/>
+                  <div className={s.miniSpacer}  data-ui={uiClassTokens([s, sInline], (s.miniSpacer))}/>
+                  <div className={s.miniDotBtn}  data-ui={uiClassTokens([s, sInline], (s.miniDotBtn))}/>
+                  <div className={s.miniDotBtn}  data-ui={uiClassTokens([s, sInline], (s.miniDotBtn))}/>
                 </div>
 
                 {/* Main body */}
-                <div className={s.miniBody}>
+                <div className={s.miniBody} data-ui={uiClassTokens([s, sInline], (s.miniBody))}>
                   {/* Mini sidebar */}
-                  <div className={s.miniSidebar} style={{ width: sidePx }}>
-                    <div className={`${s.miniSideTitle} ${sInline.c4}`} >LIBRARY</div>
+                  <div className={s.miniSidebar} style={{ width: sidePx }} data-ui={uiClassTokens([s, sInline], (s.miniSidebar))}>
+                    <div className={`${s.miniSideTitle} ${sInline.c4}`}  data-ui={uiClassTokens([s, sInline], (`${s.miniSideTitle} ${sInline.c4}`))}>LIBRARY</div>
                     {[48, 36, 44, 56, 40, 52].map((w, i) => (
-                      <div key={i} className={`${s.miniNavItem} ${i === 0 ? s.miniNavActive : ''}`} style={{ height: Math.max(10, 26 * scale) }}>
-                        <span className={s.miniNavDot} />
-                        <span className={s.miniNavBar} style={{ width: `${w}%` }} />
+                      <div key={i} className={`${s.miniNavItem} ${i === 0 ? s.miniNavActive : ''}`} style={{ height: Math.max(10, 26 * scale) }} data-ui={uiClassTokens([s, sInline], (`${s.miniNavItem} ${i === 0 ? s.miniNavActive : ''}`))}>
+                        <span className={s.miniNavDot}  data-ui={uiClassTokens([s, sInline], (s.miniNavDot))}/>
+                        <span className={s.miniNavBar} style={{ width: `${w}%` }}  data-ui={uiClassTokens([s, sInline], (s.miniNavBar))}/>
                       </div>
                     ))}
-                    <div className={`${s.miniDimBadge} ${sInline.c5}`} >{sidebarWidth}px</div>
+                    <div className={`${s.miniDimBadge} ${sInline.c5}`}  data-ui={uiClassTokens([s, sInline], (`${s.miniDimBadge} ${sInline.c5}`))}>{sidebarWidth}px</div>
                   </div>
 
                   {/* Sidebar drag handle */}
@@ -297,41 +298,41 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                     data-preview-handle="sidebarWidth"
                     onPointerDown={e => startDrag(e, 'sidebarWidth', sidebarWidth, 180, 360)}
                     title={t('layoutCustomizer.dragSidebar', '拖动调整侧边栏宽度')}
-                  >
+                   data-ui={uiClassTokens([s, sInline], (`${s.dragBarVertical} ${activeDrag === 'sidebarWidth' ? s.dragBarActive : ''}`))}>
                     <DragHandleIcon />
                   </div>
 
                   {/* Mini sample list */}
-                  <div className={s.miniContent}>
-                    <div className={s.miniSearch} />
-                    <div className={s.miniListHeader} />
-                    <div className={s.miniRows}>
+                  <div className={s.miniContent} data-ui={uiClassTokens([s, sInline], (s.miniContent))}>
+                    <div className={s.miniSearch}  data-ui={uiClassTokens([s, sInline], (s.miniSearch))}/>
+                    <div className={s.miniListHeader}  data-ui={uiClassTokens([s, sInline], (s.miniListHeader))}/>
+                    <div className={s.miniRows} data-ui={uiClassTokens([s, sInline], (s.miniRows))}>
                       {[0, 1, 2, 3].map(i => (
-                        <div key={i} className={s.miniRow} style={{ height: rowPx }}>
-                          <span className={s.miniPlay} />
-                          <div className={s.miniWave}>
+                        <div key={i} className={s.miniRow} style={{ height: rowPx }} data-ui={uiClassTokens([s, sInline], (s.miniRow))}>
+                          <span className={s.miniPlay}  data-ui={uiClassTokens([s, sInline], (s.miniPlay))}/>
+                          <div className={s.miniWave} data-ui={uiClassTokens([s, sInline], (s.miniWave))}>
                             {WAVE_HEIGHTS.slice(0, 16).map((h, j) => (
                               <span key={j} style={{ height: `${Math.min(95, h)}%` }} />
                             ))}
                           </div>
-                          <div className={s.miniMeta}>
-                            <div className={s.miniNameBar} style={{ width: `${62 + (i % 3) * 14}%` }} />
-                            <div className={`${s.miniSubBar} ${sInline.c6}`}  />
+                          <div className={s.miniMeta} data-ui={uiClassTokens([s, sInline], (s.miniMeta))}>
+                            <div className={s.miniNameBar} style={{ width: `${62 + (i % 3) * 14}%` }}  data-ui={uiClassTokens([s, sInline], (s.miniNameBar))}/>
+                            <div className={`${s.miniSubBar} ${sInline.c6}`}   data-ui={uiClassTokens([s, sInline], (`${s.miniSubBar} ${sInline.c6}`))}/>
                           </div>
-                          <span className={s.miniPill}>{120 + i * 2}</span>
+                          <span className={s.miniPill} data-ui={uiClassTokens([s, sInline], (s.miniPill))}>{120 + i * 2}</span>
                           {i === 0 && (
                             <div
                               className={`${s.dragBarHorizontalRow} ${activeDrag === 'listRowHeight' ? s.dragBarActive : ''}`}
                               data-preview-handle="listRowHeight"
                               onPointerDown={e => startDrag(e, 'listRowHeight', listRowHeight, 40, 76)}
                               title={t('layoutCustomizer.dragRow', '拖动调整列表行高')}
-                            >
+                             data-ui={uiClassTokens([s, sInline], (`${s.dragBarHorizontalRow} ${activeDrag === 'listRowHeight' ? s.dragBarActive : ''}`))}>
                               <DragHandleIcon vertical />
                             </div>
                           )}
                         </div>
                       ))}
-                      <div className={s.miniRowSizeTag}>{listRowHeight}px</div>
+                      <div className={s.miniRowSizeTag} data-ui={uiClassTokens([s, sInline], (s.miniRowSizeTag))}>{listRowHeight}px</div>
                     </div>
                   </div>
 
@@ -344,44 +345,44 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                         data-preview-handle="detailPanelWidth"
                         onPointerDown={e => startDrag(e, 'detailPanelWidth', detailPanelWidth, 240, 560)}
                         title={t('layoutCustomizer.dragDetail', '拖动调整详情面板宽度')}
-                      >
+                       data-ui={uiClassTokens([s, sInline], (`${s.dragBarVertical}${activeDrag === 'detailPanelWidth' ? ` ${s.dragBarActive}` : ''} ${sInline.p1}`))}>
                         <DragHandleIcon />
                       </div>
-                      <div className={s.miniDetail} style={{ width: detailPx }}>
-                        <div className={s.miniDetailTitle}>{t('layoutCustomizer.detailTitle', '详情')}</div>
-                        <div className={s.miniDetailWave}>
+                      <div className={s.miniDetail} style={{ width: detailPx }} data-ui={uiClassTokens([s, sInline], (s.miniDetail))}>
+                        <div className={s.miniDetailTitle} data-ui={uiClassTokens([s, sInline], (s.miniDetailTitle))}>{t('layoutCustomizer.detailTitle', '详情')}</div>
+                        <div className={s.miniDetailWave} data-ui={uiClassTokens([s, sInline], (s.miniDetailWave))}>
                           {WAVE_HEIGHTS.map((h, j) => <span key={j} style={{ height: `${h}%` }} />)}
                         </div>
                         {[85, 70, 78, 60].map((w, i) => (
-                          <div key={i} className={s.miniDetailLine} style={{ width: `${w}%` }} />
+                          <div key={i} className={s.miniDetailLine} style={{ width: `${w}%` }}  data-ui={uiClassTokens([s, sInline], (s.miniDetailLine))}/>
                         ))}
-                        <div className={`${s.miniDimBadge} ${sInline.c7}`} >{detailPanelWidth}px</div>
+                        <div className={`${s.miniDimBadge} ${sInline.c7}`}  data-ui={uiClassTokens([s, sInline], (`${s.miniDimBadge} ${sInline.c7}`))}>{detailPanelWidth}px</div>
                       </div>
                     </>
                   )}
                 </div>
 
                 {/* Mini player bar */}
-                <div className={s.miniPlayer} style={{ height: playerPx }}>
+                <div className={s.miniPlayer} style={{ height: playerPx }} data-ui={uiClassTokens([s, sInline], (s.miniPlayer))}>
                   <div
                     className={`${s.dragBarPlayer} ${activeDrag === 'playerBarHeight' ? s.dragBarActive : ''}`}
                     data-preview-handle="playerBarHeight"
                     onPointerDown={e => startDrag(e, 'playerBarHeight', playerBarHeight, 56, 96)}
                     title={t('layoutCustomizer.dragPlayer', '拖动调整播放栏高度')}
-                  >
+                   data-ui={uiClassTokens([s, sInline], (`${s.dragBarPlayer} ${activeDrag === 'playerBarHeight' ? s.dragBarActive : ''}`))}>
                     <DragHandleIcon vertical />
                   </div>
-                  <span className={s.miniPlayCircle}>
+                  <span className={s.miniPlayCircle} data-ui={uiClassTokens([s, sInline], (s.miniPlayCircle))}>
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8V4z" /></svg>
                   </span>
-                  <div className={s.miniProgress}><div className={sInline.c8} /></div>
-                  <span className={s.miniPlayerTag}>{playerBarHeight}px</span>
+                  <div className={s.miniProgress} data-ui={uiClassTokens([s, sInline], (s.miniProgress))}><div className={sInline.c8}  data-ui={uiClassTokens([s, sInline], (sInline.c8))}/></div>
+                  <span className={s.miniPlayerTag} data-ui={uiClassTokens([s, sInline], (s.miniPlayerTag))}>{playerBarHeight}px</span>
                 </div>
               </div>
             </div>
 
             {/* Live dimension summary */}
-            <div className={s.summaryRow} data-layout-summary>
+            <div className={s.summaryRow} data-layout-summary data-ui={uiClassTokens([s, sInline], (s.summaryRow))}>
               <span>{t('layoutCustomizer.summaryScale', '缩放')} <b>{Math.round(uiScale * 100)}%</b></span>
               <span>{t('layoutCustomizer.summarySide', '侧栏')} <b>{sidebarWidth}px</b></span>
               <span>{t('layoutCustomizer.summaryDetail', '详情')} <b>{detailPanelWidth}px</b></span>
@@ -392,16 +393,16 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
           </div>
         </div>
 
-        <div className={s.footer}>
-          <button type="button" className={s.resetBtn} onClick={resetLayoutPrefs}>
+        <div className={s.footer} data-ui={uiClassTokens([s, sInline], (s.footer))}>
+          <button type="button" className={s.resetBtn} onClick={resetLayoutPrefs} data-ui={uiClassTokens([s, sInline], (s.resetBtn))}>
             <UndoOutlined className={sInline.c2} />
             {t('layoutCustomizer.reset', '恢复默认')}
           </button>
-          <div className={s.footerRight}>
-            <button type="button" className={s.cancelBtn} onClick={handleCancel} data-layout-cancel>
+          <div className={s.footerRight} data-ui={uiClassTokens([s, sInline], (s.footerRight))}>
+            <button type="button" className={s.cancelBtn} onClick={handleCancel} data-layout-cancel data-ui={uiClassTokens([s, sInline], (s.cancelBtn))}>
               {t('layoutCustomizer.cancel', '取消')}
             </button>
-            <button type="button" className={s.saveBtn} onClick={() => { dragRef.current = null; setActiveDrag(null); onClose(); }} data-layout-save>
+            <button type="button" className={s.saveBtn} onClick={() => { dragRef.current = null; setActiveDrag(null); onClose(); }} data-layout-save data-ui={uiClassTokens([s, sInline], (s.saveBtn))}>
               <CheckOutlined className={sInline.c2} />
               {t('layoutCustomizer.save', '保存并应用')}
             </button>

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
 import s from './CollapsibleSection.module.css';
 
@@ -16,10 +17,10 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon, ch
       <div
         onClick={() => setOpen(!open)}
         className={s.p1} style={{ marginBottom: open ? 12 : 0 }}
-      >
+       data-ui={uiClassTokens([s], (s.p1))}>
         {icon}
-        <span className={s.c1}>{title}</span>
-        <span className={s.p2} style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>
+        <span className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>{title}</span>
+        <span className={s.p2} style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }} data-ui={uiClassTokens([s], (s.p2))}>
           {'\u25B6'}
         </span>
       </div>

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef } from 'react';
 import s from './Fader.module.css';
 
@@ -71,7 +72,7 @@ export const Fader: React.FC<FaderProps> = ({
     <div
       className={s.c1}
       title={`${ariaLabel}：拖动调节，Shift+滚轮精调，双击复位`}
-    >
+     data-ui={uiClassTokens([s], (s.c1))}>
       {/* Fader track + cap */}
       <div
         ref={trackRef}
@@ -92,31 +93,31 @@ export const Fader: React.FC<FaderProps> = ({
           if (e.key === 'ArrowDown') { e.preventDefault(); onChange(clamp(Math.round((value - 0.02) * 100) / 100)); }
         }}
         className={s.c2}
-      >
+       data-ui={uiClassTokens([s], (s.c2))}>
         {/* Track groove */}
         <div
           className={s.c3}
-        />
+         data-ui={uiClassTokens([s], (s.c3))}/>
         {/* Active fill below cap */}
         <div
           className={s.p1} style={{ height: `calc(${pct.toFixed(4)} * (100% - 12px))` }}
-        />
+         data-ui={uiClassTokens([s], (s.p1))}/>
         {/* White hardware-style cap */}
         <div
           className={s.p2} style={{ top: `calc(${(1 - pct).toFixed(4)} * (100% - 14px))` }}
-        >
-          <div className={s.c4} />
+         data-ui={uiClassTokens([s], (s.p2))}>
+          <div className={s.c4}  data-ui={uiClassTokens([s], (s.c4))}/>
         </div>
       </div>
 
       {/* Segmented LED meter — driven directly via meterRef.clipPath by parent rAF */}
       <div
         className={s.c5}
-      >
+       data-ui={uiClassTokens([s], (s.c5))}>
         <div
           ref={meterRef}
           className={s.c6}
-        />
+         data-ui={uiClassTokens([s], (s.c6))}/>
       </div>
     </div>
   );

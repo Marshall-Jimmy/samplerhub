@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
@@ -84,30 +85,30 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
       onClick={handleClick}
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, sample) : undefined}
       className={`${s.row} ${isSelected ? s.rowSelected : ''} ${isPlaying ? s.rowPlaying : ''} ${isDragging ? s.rowDragging : ''}`}
-    >
+     data-ui={uiClassTokens([s, sInline], (`${s.row} ${isSelected ? s.rowSelected : ''} ${isPlaying ? s.rowPlaying : ''} ${isDragging ? s.rowDragging : ''}`))}>
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); onPlay(sample.id); }}
         className={`${s.playBtn} ${isPlaying ? s.playBtnPlaying : ''}`}
         aria-label={isPlaying ? 'Pause' : 'Play'}
-      >
-        {isPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} />}
+       data-ui={uiClassTokens([s, sInline], (`${s.playBtn} ${isPlaying ? s.playBtnPlaying : ''}`))}>
+        {isPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} data-ui="c1" />}
       </button>
 
-      <span className={s.catIcon} style={{ color: accentColor }}>
+      <span className={s.catIcon} style={{ color: accentColor }} data-ui={uiClassTokens([s, sInline], (s.catIcon))}>
         <CategoryIcon name={catName} size={14} stroke={1.7} color={accentColor} />
       </span>
 
-      <div className={s.nameCol}>
-        <div className={`${s.name} ${isPlaying ? s.namePlaying : ''}`}>{sample.fileName.replace(/\.[^/.]+$/, '')}</div>
-        <div className={s.subInfo}>
+      <div className={s.nameCol} data-ui={uiClassTokens([s, sInline], (s.nameCol))}>
+        <div className={`${s.name} ${isPlaying ? s.namePlaying : ''}`} data-ui={uiClassTokens([s, sInline], (`${s.name} ${isPlaying ? s.namePlaying : ''}`))}>{sample.fileName.replace(/\.[^/.]+$/, '')}</div>
+        <div className={s.subInfo} data-ui={uiClassTokens([s, sInline], (s.subInfo))}>
           {sample.bpm != null && <span>{Math.round(sample.bpm)} BPM</span>}
-          {sample.key && <span className={sInline.c2}>{sample.key}</span>}
-          <span className={sInline.c3}>{sample.fileType === 'midi' ? 'MIDI' : sample.fileName.split('.').pop()?.toUpperCase()}</span>
+          {sample.key && <span className={sInline.c2} data-ui={uiClassTokens([s, sInline], (sInline.c2))}>{sample.key}</span>}
+          <span className={sInline.c3} data-ui={uiClassTokens([s, sInline], (sInline.c3))}>{sample.fileType === 'midi' ? 'MIDI' : sample.fileName.split('.').pop()?.toUpperCase()}</span>
         </div>
       </div>
 
-      <div className={s.waveformCol}>
+      <div className={s.waveformCol} data-ui={uiClassTokens([s, sInline], (s.waveformCol))}>
         {sample.fileType === 'midi' ? (
           <MidiShapeCanvas
             filePath={sample.filePath}
@@ -127,18 +128,18 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
             onMouseMove={e => setHoverX(e.clientX - e.currentTarget.getBoundingClientRect().left)}
             onMouseLeave={() => setHoverX(null)}
             className={s.waveform}
-          />
+           data-ui={uiClassTokens([s, sInline], (s.waveform))}/>
         )}
       </div>
 
-      <span className={s.duration}>{sample.duration > 0 ? formatDuration(sample.duration) : '--'}</span>
+      <span className={s.duration} data-ui={uiClassTokens([s, sInline], (s.duration))}>{sample.duration > 0 ? formatDuration(sample.duration) : '--'}</span>
 
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); onFavorite(sample.id); }}
         className={`${s.favBtn} ${sample.isFavorite ? s.favBtnActive : ''}`}
         aria-label="Favorite"
-      >
+       data-ui={uiClassTokens([s, sInline], (`${s.favBtn} ${sample.isFavorite ? s.favBtnActive : ''}`))}>
         {sample.isFavorite ? <HeartFilled /> : <HeartOutlined />}
       </button>
     </div>

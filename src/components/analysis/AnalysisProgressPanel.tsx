@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Progress, Button, Tooltip, Tag } from 'antd';
 import {
@@ -197,8 +198,8 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
       >
         {/* 顶部：状态标签 + 当前文件名 */}
-        <div className={s.header}>
-          <div className={s.statusArea}>
+        <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
+          <div className={s.statusArea} data-ui={uiClassTokens([s], (s.statusArea))}>
             <Tag
               color={statusColorMap[status] || 'default'}
               icon={statusIconMap[status]}
@@ -208,7 +209,7 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
             </Tag>
             {progress?.currentFile && (
               <Tooltip title={progress.currentFile} placement="topLeft">
-                <span className={s.currentFileLabel}>
+                <span className={s.currentFileLabel} data-ui={uiClassTokens([s], (s.currentFileLabel))}>
                   <FileOutlined className={s.fileIcon} />
                   {t('analysis.currentFile')}: {progress.currentFile}
                 </span>
@@ -218,7 +219,7 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
         </div>
 
         {/* 中间：进度条 */}
-        <div className={s.progressArea}>
+        <div className={s.progressArea} data-ui={uiClassTokens([s], (s.progressArea))}>
           <Progress
             percent={percent}
             strokeColor={progressGradient}
@@ -226,7 +227,7 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
             size="small"
             className={s.progressBar}
           />
-          <span className={s.progressText}>
+          <span className={s.progressText} data-ui={uiClassTokens([s], (s.progressText))}>
             {progress
               ? `${progress.completedFiles} / ${progress.totalFiles}`
               : '-- / --'}
@@ -234,25 +235,25 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
         </div>
 
         {/* 下方三列统计 */}
-        <div className={s.statsRow}>
-          <div className={s.statItem}>
+        <div className={s.statsRow} data-ui={uiClassTokens([s], (s.statsRow))}>
+          <div className={s.statItem} data-ui={uiClassTokens([s], (s.statItem))}>
             <CheckCircleOutlined className={`${s.statIcon} ${s.statIconSuccess}`} />
-            <span className={s.statLabel}>{t('analysis.completedCount')}</span>
-            <span className={s.statValue}>
+            <span className={s.statLabel} data-ui={uiClassTokens([s], (s.statLabel))}>{t('analysis.completedCount')}</span>
+            <span className={s.statValue} data-ui={uiClassTokens([s], (s.statValue))}>
               {progress?.completedFiles ?? 0}
             </span>
           </div>
-          <div className={s.statItem}>
+          <div className={s.statItem} data-ui={uiClassTokens([s], (s.statItem))}>
             <WarningOutlined className={`${s.statIcon} ${s.statIconError}`} />
-            <span className={s.statLabel}>{t('analysis.failedCount')}</span>
-            <span className={s.statValue}>
+            <span className={s.statLabel} data-ui={uiClassTokens([s], (s.statLabel))}>{t('analysis.failedCount')}</span>
+            <span className={s.statValue} data-ui={uiClassTokens([s], (s.statValue))}>
               {progress?.failedFiles ?? 0}
             </span>
           </div>
-          <div className={s.statItem}>
+          <div className={s.statItem} data-ui={uiClassTokens([s], (s.statItem))}>
             <ClockCircleOutlined className={`${s.statIcon} ${s.statIconTime}`} />
-            <span className={s.statLabel}>{t('analysis.remainingTime')}</span>
-            <span className={s.statValue}>
+            <span className={s.statLabel} data-ui={uiClassTokens([s], (s.statLabel))}>{t('analysis.remainingTime')}</span>
+            <span className={s.statValue} data-ui={uiClassTokens([s], (s.statValue))}>
               {remainingMs !== null
                 ? formatRemainingTime(remainingMs)
                 : '--'}
@@ -261,7 +262,7 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
         </div>
 
         {/* 底部操作按钮 */}
-        <div className={s.actions}>
+        <div className={s.actions} data-ui={uiClassTokens([s], (s.actions))}>
           {status === 'running' && (
             <>
               <Button

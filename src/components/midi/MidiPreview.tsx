@@ -2,6 +2,7 @@
  * MIDI 预览组件（详情面板内嵌）
  * 展示与主题一致的精美钢琴卷帘、音轨筛选、拍号/音符统计与乐器标签。
  */
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { NiceSelect } from '../common/NiceSelect';
 import { useTranslation } from 'react-i18next';
@@ -92,22 +93,22 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
   }, [shape, sample.midiInstruments]);
 
   return (
-    <div className={s.container} data-testid="midi-preview">
-      <div className={s.header}>
-        <div className={s.title}>
-          <span className={s.midiBadge}>MIDI</span>
-          <span className={s.sectionTitle}>{t('midi.pianoRoll', '钢琴卷帘')}</span>
-          {bpmText && <span className={s.inlineMeta}>{bpmText} BPM</span>}
-          {tsText && <span className={s.inlineMeta}>{tsText}</span>}
+    <div className={s.container} data-testid="midi-preview" data-ui={uiClassTokens([s], (s.container))}>
+      <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
+        <div className={s.title} data-ui={uiClassTokens([s], (s.title))}>
+          <span className={s.midiBadge} data-ui={uiClassTokens([s], (s.midiBadge))}>MIDI</span>
+          <span className={s.sectionTitle} data-ui={uiClassTokens([s], (s.sectionTitle))}>{t('midi.pianoRoll', '钢琴卷帘')}</span>
+          {bpmText && <span className={s.inlineMeta} data-ui={uiClassTokens([s], (s.inlineMeta))}>{bpmText} BPM</span>}
+          {tsText && <span className={s.inlineMeta} data-ui={uiClassTokens([s], (s.inlineMeta))}>{tsText}</span>}
         </div>
-        <span className={s.countSummary}>
+        <span className={s.countSummary} data-ui={uiClassTokens([s], (s.countSummary))}>
           {noteCount != null ? `${noteCount.toLocaleString()} ${t('midi.notesShort', '音符')}` : ''}
         </span>
       </div>
 
       {/* 试听音色选择栏（边播边换，即时生效） */}
-      <div className={s.timbreBar} data-testid="midi-timbre-bar">
-        <span className={s.timbreBarLabel}>{isZh ? '试听音色' : 'Sound'}</span>
+      <div className={s.timbreBar} data-testid="midi-timbre-bar" data-ui={uiClassTokens([s], (s.timbreBar))}>
+        <span className={s.timbreBarLabel} data-ui={uiClassTokens([s], (s.timbreBarLabel))}>{isZh ? '试听音色' : 'Sound'}</span>
         <NiceSelect
             value={instrumentChoice}
             onChange={handleInstrumentChange}
@@ -117,7 +118,7 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
             menuWidth={160}
           />
         {isCurrent && liveTimbres.length > 0 && (
-          <span className={s.activeTimbreHint}>
+          <span className={s.activeTimbreHint} data-ui={uiClassTokens([s], (s.activeTimbreHint))}>
             {isZh ? '正在发声：' : 'Playing: '}
             <b>{liveTimbres.map(id => (isZh ? TIMBRE_META[id]?.zh : TIMBRE_META[id]?.en) || id).join(' + ')}</b>
           </span>
@@ -125,7 +126,7 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
       </div>
 
       {/* 钢琴卷帘主体 */}
-      <div className={s.rollContainer}>
+      <div className={s.rollContainer} data-ui={uiClassTokens([s], (s.rollContainer))}>
         <MidiPianoRoll
           filePath={sample.filePath}
           sampleId={sample.id}
@@ -135,13 +136,13 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
           drumHint={/drum|percussion/i.test(sample.categoryName || '')}
         />
         {!loaded && (
-          <div className={s.loadingOverlay}>{t('common.loading', '加载中...')}</div>
+          <div className={s.loadingOverlay} data-ui={uiClassTokens([s], (s.loadingOverlay))}>{t('common.loading', '加载中...')}</div>
         )}
       </div>
 
       {/* 多音轨筛选胶囊 */}
       {trackItems.length > 1 && (
-        <div className={s.trackFilterRow}>
+        <div className={s.trackFilterRow} data-ui={uiClassTokens([s], (s.trackFilterRow))}>
           {trackItems.map((tr, i) => {
             const active = !hiddenTracks.has(tr.idx);
             const hue = (i * 47 + 205) % 360;
@@ -152,17 +153,17 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
                 onClick={() => toggleTrack(tr.idx)}
                 className={`${s.trackChip} ${active ? s.trackChipActive : ''}`}
                 title={tr.instrument || tr.name}
-              >
+               data-ui={uiClassTokens([s], (`${s.trackChip} ${active ? s.trackChipActive : ''}`))}>
                 <span
                   className={s.trackDot}
                   style={{
                     background: active ? `hsl(${hue}, 72%, 56%)` : 'var(--text-tertiary)',
                   }}
-                />
-                <span className={s.trackName}>
+                 data-ui={uiClassTokens([s], (s.trackDot))}/>
+                <span className={s.trackName} data-ui={uiClassTokens([s], (s.trackName))}>
                   {tr.instrument || tr.name || `Track ${tr.idx + 1}`}
                 </span>
-                <span className={s.trackCount}>{tr.notes.length}</span>
+                <span className={s.trackCount} data-ui={uiClassTokens([s], (s.trackCount))}>{tr.notes.length}</span>
               </button>
             );
           })}
@@ -170,21 +171,21 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
       )}
 
       {/* 乐器标签 + 交互提示 */}
-      <div className={s.footerRow}>
+      <div className={s.footerRow} data-ui={uiClassTokens([s], (s.footerRow))}>
         {shape?.isDrumHeavy || shape?.isRhythmPattern || /drum|percussion/i.test(sample.categoryName || '') ? (
-          <div className={s.instrumentTags}>
-            <span className={s.legendItem}><i style={{ background: '#FF5E57' }} />Kick</span>
-            <span className={s.legendItem}><i style={{ background: '#F5A623' }} />Snare / Clap</span>
-            <span className={s.legendItem}><i style={{ background: '#0DB7A4' }} />Hi-Hat</span>
+          <div className={s.instrumentTags} data-ui={uiClassTokens([s], (s.instrumentTags))}>
+            <span className={s.legendItem} data-ui={uiClassTokens([s], (s.legendItem))}><i style={{ background: '#FF5E57' }} />Kick</span>
+            <span className={s.legendItem} data-ui={uiClassTokens([s], (s.legendItem))}><i style={{ background: '#F5A623' }} />Snare / Clap</span>
+            <span className={s.legendItem} data-ui={uiClassTokens([s], (s.legendItem))}><i style={{ background: '#0DB7A4' }} />Hi-Hat</span>
           </div>
         ) : (isCurrent && liveTimbres.length > 0) ? (
-          <div className={s.instrumentTags}>
+          <div className={s.instrumentTags} data-ui={uiClassTokens([s], (s.instrumentTags))}>
             {liveTimbres.slice(0, 4).map(id => (
-              <span key={id} className={s.instrumentTag}>{isZh ? TIMBRE_META[id]?.zh : TIMBRE_META[id]?.en}</span>
+              <span key={id} className={s.instrumentTag} data-ui={uiClassTokens([s], (s.instrumentTag))}>{isZh ? TIMBRE_META[id]?.zh : TIMBRE_META[id]?.en}</span>
             ))}
           </div>
         ) : <span />}
-        <span className={s.hintText}>{t('midi.rollHint', '悬停查看音符 · 点击卷帘跳转')}</span>
+        <span className={s.hintText} data-ui={uiClassTokens([s], (s.hintText))}>{t('midi.rollHint', '悬停查看音符 · 点击卷帘跳转')}</span>
       </div>
     </div>
   );

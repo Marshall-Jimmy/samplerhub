@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation, Trans } from 'react-i18next';
@@ -98,16 +99,16 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       className={`${s.panel} filter-panel`}
     >
       {/* Category */}
-      <div className={s.section}>
-        <div className={s.sectionLabel}>
-          <FolderOutlined className={sInline.c1} />
+      <div className={s.section} data-ui={uiClassTokens([s, sInline], (s.section))}>
+        <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>
+          <FolderOutlined className={sInline.c1} data-ui="c1" />
           {t('search.category')}
         </div>
-        <div className={s.chips}>
+        <div className={s.chips} data-ui={uiClassTokens([s, sInline], (s.chips))}>
           <button
             onClick={() => handleCategoryClick(undefined)}
             className={`${s.chip} ${!filters.categoryId ? s.chipActive : ''}`}
-          >
+           data-ui={uiClassTokens([s, sInline], (`${s.chip} ${!filters.categoryId ? s.chipActive : ''}`))}>
             {t('search.all')}
           </button>
           {(categories || []).map((cat: Category) => (
@@ -115,7 +116,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
               key={cat.id}
               onClick={() => handleCategoryClick(filters.categoryId === cat.id ? undefined : cat.id)}
               className={`${s.chip} ${filters.categoryId === cat.id ? s.chipActive : ''}`}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.chip} ${filters.categoryId === cat.id ? s.chipActive : ''}`))}>
               {cat.name}
             </button>
           ))}
@@ -123,18 +124,18 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       </div>
 
       {/* Duration */}
-      <div className={s.section}>
-        <div className={s.sectionLabel}>
-          <ClockCircleOutlined className={sInline.c1} />
+      <div className={s.section} data-ui={uiClassTokens([s, sInline], (s.section))}>
+        <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>
+          <ClockCircleOutlined className={sInline.c1} data-ui="c1" />
           {t('search.duration')}
         </div>
-        <div className={s.chips}>
+        <div className={s.chips} data-ui={uiClassTokens([s, sInline], (s.chips))}>
           {durationPresets.map((dur, idx) => (
             <button
               key={dur.labelKey}
               onClick={() => handleDurationClick(idx)}
               className={`${s.chip} ${activeDurationIdx === idx ? s.chipActive : ''}`}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.chip} ${activeDurationIdx === idx ? s.chipActive : ''}`))}>
               {dur.labelKey === 'search.all' ? t(dur.labelKey) : dur.labelKey}
             </button>
           ))}
@@ -142,18 +143,18 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       </div>
 
       {/* BPM */}
-      <div className={s.section}>
-        <div className={s.sectionLabel}>
-          <PlayCircleOutlined className={sInline.c1} />
+      <div className={s.section} data-ui={uiClassTokens([s, sInline], (s.section))}>
+        <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>
+          <PlayCircleOutlined className={sInline.c1} data-ui="c1" />
           BPM
         </div>
-        <div className={s.chips}>
+        <div className={s.chips} data-ui={uiClassTokens([s, sInline], (s.chips))}>
           {bpmPresets.map((bpm, idx) => (
             <button
               key={bpm.labelKey}
               onClick={() => handleBpmClick(idx)}
               className={`${s.chip} ${activeBpmIdx === idx ? s.chipActive : ''}`}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.chip} ${activeBpmIdx === idx ? s.chipActive : ''}`))}>
               {bpm.labelKey === 'search.all' ? t(bpm.labelKey) : bpm.labelKey}
             </button>
           ))}
@@ -161,18 +162,18 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       </div>
 
       {/* Key */}
-      <div className={s.section}>
-        <div className={s.sectionLabel}>
-          <TagOutlined className={sInline.c1} />
+      <div className={s.section} data-ui={uiClassTokens([s, sInline], (s.section))}>
+        <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>
+          <TagOutlined className={sInline.c1} data-ui="c1" />
           {t('search.key')}
         </div>
-        <div className={s.chips}>
+        <div className={s.chips} data-ui={uiClassTokens([s, sInline], (s.chips))}>
           {musicalKeys.map(k => (
             <button
               key={k}
               onClick={() => handleKeyClick(k)}
               className={`${s.chip} ${s.chipKey} ${filters.key === k ? s.chipActive : ''}`}
-            >
+             data-ui={uiClassTokens([s, sInline], (`${s.chip} ${s.chipKey} ${filters.key === k ? s.chipActive : ''}`))}>
               {k}
             </button>
           ))}
@@ -181,12 +182,12 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
 
       {/* Tags */}
       {tags && tags.length > 0 && (
-        <div className={s.section}>
-          <div className={s.sectionLabel}>
-            <TagOutlined className={sInline.c1} />
+        <div className={s.section} data-ui={uiClassTokens([s, sInline], (s.section))}>
+          <div className={s.sectionLabel} data-ui={uiClassTokens([s, sInline], (s.sectionLabel))}>
+            <TagOutlined className={sInline.c1} data-ui="c1" />
             {t('search.tags')}
           </div>
-          <div className={s.chips}>
+          <div className={s.chips} data-ui={uiClassTokens([s, sInline], (s.chips))}>
             {tags.map((tag: Tag) => {
               const isSelected = filters.tagIds?.includes(tag.id);
               return (
@@ -201,7 +202,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
                   }}
                   className={`${s.chip} ${isSelected ? s.chipActive : ''}`}
                   style={isSelected ? { background: `${tag.color}20`, color: tag.color } : undefined}
-                >
+                 data-ui={uiClassTokens([s, sInline], (`${s.chip} ${isSelected ? s.chipActive : ''}`))}>
                   {tag.name}
                 </button>
               );
@@ -211,18 +212,18 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       )}
 
       {/* Divider + Result Count */}
-      <div className={s.footer}>
-        <span className={s.resultCount}>
-          <Trans i18nKey="search.resultCount" values={{ count: resultCount.toLocaleString() }} components={{ strong: <strong className={sInline.c2} /> }} />
+      <div className={s.footer} data-ui={uiClassTokens([s, sInline], (s.footer))}>
+        <span className={s.resultCount} data-ui={uiClassTokens([s, sInline], (s.resultCount))}>
+          <Trans i18nKey="search.resultCount" values={{ count: resultCount.toLocaleString() }} components={{ strong: <strong className={sInline.c2}  data-ui={uiClassTokens([s, sInline], (sInline.c2))}/> }} />
         </span>
-        <div className={s.footerActions}>
+        <div className={s.footerActions} data-ui={uiClassTokens([s, sInline], (s.footerActions))}>
           {hasActiveFilters && (
-            <button onClick={handleClear} className={s.footerBtn}>
+            <button onClick={handleClear} className={s.footerBtn} data-ui={uiClassTokens([s, sInline], (s.footerBtn))}>
               <ClearOutlined />
               {t('search.clear')}
             </button>
           )}
-          <button onClick={onClose} className={s.footerBtn}>
+          <button onClick={onClose} className={s.footerBtn} data-ui={uiClassTokens([s, sInline], (s.footerBtn))}>
             {t('search.close')}
           </button>
         </div>

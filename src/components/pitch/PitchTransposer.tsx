@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { LineIcon } from '../common/LineIcon';
@@ -218,29 +219,29 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-    >
+     data-ui={uiClassTokens([s], (`${s.card} ${compact ? s.compact : ''}`))}>
       {/* Header */}
-      <div className={s.header}>
-        <div className={s.titleWrap}>
+      <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
+        <div className={s.titleWrap} data-ui={uiClassTokens([s], (s.titleWrap))}>
           <LineIcon name="sliders" size={14} className={s.titleIcon} />
-          <span className={s.title}>变调</span>
+          <span className={s.title} data-ui={uiClassTokens([s], (s.title))}>变调</span>
           {semitones !== 0 && (
-            <span className={s.semiBadge}>{formatSemitoneOffset(semitones)} st</span>
+            <span className={s.semiBadge} data-ui={uiClassTokens([s], (s.semiBadge))}>{formatSemitoneOffset(semitones)} st</span>
           )}
         </div>
-        <div className={s.headerRight}>
+        <div className={s.headerRight} data-ui={uiClassTokens([s], (s.headerRight))}>
           <button
             type="button"
             className={`${s.autoToggle} ${autoPreview ? s.autoToggleOn : ''}`}
             onClick={() => setAutoPreview(v => !v)}
             title="调整变调后自动试听效果"
             aria-pressed={autoPreview}
-          >
-            <span className={s.autoDot} />
+           data-ui={uiClassTokens([s], (`${s.autoToggle} ${autoPreview ? s.autoToggleOn : ''}`))}>
+            <span className={s.autoDot}  data-ui={uiClassTokens([s], (s.autoDot))}/>
             自动试听
           </button>
           {semitones !== 0 && (
-            <button type="button" className={s.resetBtn} onClick={() => applySemitones(0)} title="还原到原始音高">
+            <button type="button" className={s.resetBtn} onClick={() => applySemitones(0)} title="还原到原始音高" data-ui={uiClassTokens([s], (s.resetBtn))}>
               还原
             </button>
           )}
@@ -248,10 +249,10 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
       </div>
 
       {/* Key conversion summary */}
-      <div className={s.keyFlow}>
-        <div className={s.keySide}>
-          <span className={s.keyCaption}>原调</span>
-          <div className={s.selectWrap}>
+      <div className={s.keyFlow} data-ui={uiClassTokens([s], (s.keyFlow))}>
+        <div className={s.keySide} data-ui={uiClassTokens([s], (s.keySide))}>
+          <span className={s.keyCaption} data-ui={uiClassTokens([s], (s.keyCaption))}>原调</span>
+          <div className={s.selectWrap} data-ui={uiClassTokens([s], (s.selectWrap))}>
             <NiceSelect
               size="md"
               value={customSourceKey || (originalKey ? '__detected__' : '__none__')}
@@ -275,22 +276,22 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
           </div>
         </div>
 
-        <div className={s.keyArrow}>
+        <div className={s.keyArrow} data-ui={uiClassTokens([s], (s.keyArrow))}>
           <svg width="20" height="14" viewBox="0 0 20 14" fill="none" aria-hidden="true">
             <path d="M1 7h16M13 2.5L17.5 7 13 11.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
 
-        <div className={`${s.keySide} ${s.keySideTarget}`}>
-          <span className={s.keyCaption}>变调后</span>
-          <span className={`${s.targetKey} ${semitones !== 0 ? s.targetKeyActive : ''}`} data-pitch-target-label>
+        <div className={`${s.keySide} ${s.keySideTarget}`} data-ui={uiClassTokens([s], (`${s.keySide} ${s.keySideTarget}`))}>
+          <span className={s.keyCaption} data-ui={uiClassTokens([s], (s.keyCaption))}>变调后</span>
+          <span className={`${s.targetKey} ${semitones !== 0 ? s.targetKeyActive : ''}`} data-pitch-target-label data-ui={uiClassTokens([s], (`${s.targetKey} ${semitones !== 0 ? s.targetKeyActive : ''}`))}>
             {dstLabel}
           </span>
         </div>
       </div>
 
       {/* 12 chromatic target notes */}
-      <div className={s.noteGrid} role="group" aria-label="目标调选择">
+      <div className={s.noteGrid} role="group" aria-label="目标调选择" data-ui={uiClassTokens([s], (s.noteGrid))}>
         {NOTE_NAMES.map((note, idx) => {
           const active = currentTargetRootPc === idx;
           return (
@@ -301,7 +302,7 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
               onClick={() => handleTargetNoteClick(idx)}
               title={parsedSource ? `变调到 ${toCompactKey(formatMusicalKey(idx, parsedSource.minor, parsedSource.minor ? 'm' : ''))}（${formatSemitoneOffset(computeSemitonesForTarget(effectiveSourceKey, idx))} 半音）` : `偏移到音级 ${note}`}
               aria-pressed={active}
-            >
+             data-ui={uiClassTokens([s], (`${s.noteBtn} ${active ? s.noteBtnActive : ''}`))}>
               {note}
             </button>
           );
@@ -309,8 +310,8 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
       </div>
 
       {/* Semitone fine adjustment */}
-      <div className={s.fineRow}>
-        <button type="button" className={s.stepBtn} onClick={() => applySemitones(semitones - 1)} aria-label="降低半音" title="降低 1 半音">−</button>
+      <div className={s.fineRow} data-ui={uiClassTokens([s], (s.fineRow))}>
+        <button type="button" className={s.stepBtn} onClick={() => applySemitones(semitones - 1)} aria-label="降低半音" title="降低 1 半音" data-ui={uiClassTokens([s], (s.stepBtn))}>−</button>
         <input
           type="range"
           min={-12}
@@ -321,31 +322,31 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
           className={s.pitchSlider}
           aria-label="半音偏移"
           aria-valuetext={`${formatSemitoneOffset(semitones)} 半音`}
-        />
-        <button type="button" className={s.stepBtn} onClick={() => applySemitones(semitones + 1)} aria-label="升高半音" title="升高 1 半音">+</button>
+         data-ui={uiClassTokens([s], (s.pitchSlider))}/>
+        <button type="button" className={s.stepBtn} onClick={() => applySemitones(semitones + 1)} aria-label="升高半音" title="升高 1 半音" data-ui={uiClassTokens([s], (s.stepBtn))}>+</button>
         <button
           type="button"
           className={s.semiValue}
           onClick={() => applySemitones(0)}
           title="点击归零半音偏移"
-        >
-          {semitones === 0 ? '0' : formatSemitoneOffset(semitones)}<span className={s.stUnit}>st</span>
+         data-ui={uiClassTokens([s], (s.semiValue))}>
+          {semitones === 0 ? '0' : formatSemitoneOffset(semitones)}<span className={s.stUnit} data-ui={uiClassTokens([s], (s.stUnit))}>st</span>
         </button>
       </div>
 
       {/* Filename sync preview */}
-      <div className={s.filePreview} title={`导出到 DAW 的文件名：\n${fileInfo.fileName}\n（BPM 与原曲速度保持不变）`}>
+      <div className={s.filePreview} title={`导出到 DAW 的文件名：\n${fileInfo.fileName}\n（BPM 与原曲速度保持不变）`} data-ui={uiClassTokens([s], (s.filePreview))}>
         <LineIcon name="music" size={12} className={s.fileIcon} />
-        <span className={s.fileNameText}>{semitones !== 0 ? fileInfo.fileName : originalFileName}</span>
+        <span className={s.fileNameText} data-ui={uiClassTokens([s], (s.fileNameText))}>{semitones !== 0 ? fileInfo.fileName : originalFileName}</span>
         {semitones !== 0 && (
-          <span className={`${s.syncBadge} ${fileInfo.replacedInName ? s.syncBadgeBlue : ''}`}>
+          <span className={`${s.syncBadge} ${fileInfo.replacedInName ? s.syncBadgeBlue : ''}`} data-ui={uiClassTokens([s], (`${s.syncBadge} ${fileInfo.replacedInName ? s.syncBadgeBlue : ''}`))}>
             {fileInfo.replacedInName ? '调名同步' : '新名标记'}
           </span>
         )}
       </div>
 
       {/* Actions: DAW drag + Export */}
-      <div className={s.actionRow}>
+      <div className={s.actionRow} data-ui={uiClassTokens([s], (s.actionRow))}>
         <div
           role="button"
           tabIndex={0}
@@ -360,11 +361,11 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
           title={semitones !== 0
             ? `按住左键拖到 DAW 导入变调后的 WAV（${dstLabel}），点击试听`
             : '按住拖到 DAW 导入原始音频，点击试听'}
-        >
+         data-ui={uiClassTokens([s], (`${s.dragHandle} ${semitones !== 0 ? s.dragHandlePitched : ''}`))}>
           <LineIcon name="grip" size={14} className={s.gripIcon} />
-          <span className={s.dragLabel}>{semitones !== 0 ? `拖到 DAW · ${dstLabel}` : '按住拖到 DAW'}</span>
+          <span className={s.dragLabel} data-ui={uiClassTokens([s], (s.dragLabel))}>{semitones !== 0 ? `拖到 DAW · ${dstLabel}` : '按住拖到 DAW'}</span>
           {semitones !== 0 && (
-            <span className={`${s.readyDot} ${dragTokenReady ? s.readyDotOn : ''}`} title={dragTokenReady ? '变调 WAV 已就绪' : '正在渲染 WAV…'} />
+            <span className={`${s.readyDot} ${dragTokenReady ? s.readyDotOn : ''}`} title={dragTokenReady ? '变调 WAV 已就绪' : '正在渲染 WAV…'}  data-ui={uiClassTokens([s], (`${s.readyDot} ${dragTokenReady ? s.readyDotOn : ''}`))}/>
           )}
         </div>
 
@@ -374,14 +375,14 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
           onClick={handleExport}
           disabled={exporting}
           title="将当前变调结果保存为 16-bit WAV（文件名自动带新调性）"
-        >
+         data-ui={uiClassTokens([s], (s.exportBtn))}>
           <LineIcon name="download" size={13} />
           <span>{exporting ? '导出中' : '导出'}</span>
         </button>
       </div>
 
       {(!parsedSource || !compact) && (
-        <div className={s.footnote}>
+        <div className={s.footnote} data-ui={uiClassTokens([s], (s.footnote))}>
           {!parsedSource
             ? '当前采样未标原调：可在上方「原调」下拉选原调，自动精确换算半音与文件名。'
             : '变调不改变速度与 BPM，试听与导出 WAV 完全一致。'}

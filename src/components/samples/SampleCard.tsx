@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   CaretRightOutlined,
@@ -154,7 +155,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
       onContextMenu={onContextMenu ? (e) => onContextMenu(e, id) : undefined}
       className={`${s.card} ${isCurrentlyPlaying ? s.cardPlaying : ''} ${isFocused ? s.cardFocused : ''} ${isSelected ? s.cardSelected : ''} ${filePath ? s.cardDraggable : ''}`}
       style={{ '--card-accent': catColor } as React.CSSProperties}
-    >
+     data-ui={uiClassTokens([s, sInline], (`${s.card} ${isCurrentlyPlaying ? s.cardPlaying : ''} ${isFocused ? s.cardFocused : ''} ${isSelected ? s.cardSelected : ''} ${filePath ? s.cardDraggable : ''}`))}>
       {/* Play button */}
       <button
         onClick={handlePlay}
@@ -162,28 +163,28 @@ const SampleCard: React.FC<SampleCardProps> = ({
         aria-label={isCurrentlyPlaying ? t('a11y.pauseSample', { name: displayName }) : t('a11y.playSample', { name: displayName })}
         aria-pressed={isCurrentlyPlaying}
         type="button"
-      >
-        {isCurrentlyPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} />}
+       data-ui={uiClassTokens([s, sInline], (`${s.playBtn} ${isCurrentlyPlaying ? s.playBtnPlaying : ''}`))}>
+        {isCurrentlyPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} data-ui="c1" />}
       </button>
 
       {/* Name + sub info */}
-      <div className={s.nameBlock}>
-        <div className={s.nameRow}>
-          <span className={`${s.name} ${isCurrentlyPlaying ? s.namePlaying : ''} ${isCorrupted ? s.nameCorrupted : ''}`}>
+      <div className={s.nameBlock} data-ui={uiClassTokens([s, sInline], (s.nameBlock))}>
+        <div className={s.nameRow} data-ui={uiClassTokens([s, sInline], (s.nameRow))}>
+          <span className={`${s.name} ${isCurrentlyPlaying ? s.namePlaying : ''} ${isCorrupted ? s.nameCorrupted : ''}`} data-ui={uiClassTokens([s, sInline], (`${s.name} ${isCurrentlyPlaying ? s.namePlaying : ''} ${isCorrupted ? s.nameCorrupted : ''}`))}>
             {searchQuery ? highlightText(displayName, searchQuery) : displayName}
           </span>
-          {isCorrupted && <span className={s.corruptedBadge}>ERR</span>}
+          {isCorrupted && <span className={s.corruptedBadge} data-ui={uiClassTokens([s, sInline], (s.corruptedBadge))}>ERR</span>}
         </div>
-        <div className={s.subRow}>
-          <span className={s.catLabel}>{category || t('detail.uncategorized', 'Uncategorized')}</span>
+        <div className={s.subRow} data-ui={uiClassTokens([s, sInline], (s.subRow))}>
+          <span className={s.catLabel} data-ui={uiClassTokens([s, sInline], (s.catLabel))}>{category || t('detail.uncategorized', 'Uncategorized')}</span>
           {(!isMidi || !(category || '').toLowerCase().includes('midi')) && (
-            <span className={s.fmtTag}>{ext}</span>
+            <span className={s.fmtTag} data-ui={uiClassTokens([s, sInline], (s.fmtTag))}>{ext}</span>
           )}
         </div>
       </div>
 
       {/* Wide waveform */}
-      <div className={s.waveWrap}>
+      <div className={s.waveWrap} data-ui={uiClassTokens([s, sInline], (s.waveWrap))}>
         {isMidi ? (
           filePath ? (
             <MidiShapeCanvas
@@ -202,31 +203,31 @@ const SampleCard: React.FC<SampleCardProps> = ({
             onClick={handleWaveClick}
             className={s.miniWaveform}
             title={t('library.clickWaveSeek', '点击波形播放或跳转进度')}
-          />
+           data-ui={uiClassTokens([s, sInline], (s.miniWaveform))}/>
         )}
       </div>
 
       {/* Category icon cell */}
-      <div className={s.catCell}>
-        <span className={s.catBadgeBox} style={{ color: catColor }}>
+      <div className={s.catCell} data-ui={uiClassTokens([s, sInline], (s.catCell))}>
+        <span className={s.catBadgeBox} style={{ color: catColor }} data-ui={uiClassTokens([s, sInline], (s.catBadgeBox))}>
           <CategoryIcon name={category} size={13} stroke={1.8} color={catColor} />
         </span>
       </div>
 
       {/* Metadata cells (aligned with listHeader) */}
-      <span className={`${s.metaNum} ${s.bpmCell}`}>{bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
-      <span className={`${s.metaNum} ${s.keyCell}`}>{musicalKey || '—'}</span>
-      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null && duration > 0 ? formatDuration(duration) : '—'}</span>
+      <span className={`${s.metaNum} ${s.bpmCell}`} data-ui={uiClassTokens([s, sInline], (`${s.metaNum} ${s.bpmCell}`))}>{bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
+      <span className={`${s.metaNum} ${s.keyCell}`} data-ui={uiClassTokens([s, sInline], (`${s.metaNum} ${s.keyCell}`))}>{musicalKey || '—'}</span>
+      <span className={`${s.metaNum} ${s.durCell}`} data-ui={uiClassTokens([s, sInline], (`${s.metaNum} ${s.durCell}`))}>{duration != null && duration > 0 ? formatDuration(duration) : '—'}</span>
 
       {/* Actions */}
-      <div className={`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`} onClick={e => e.stopPropagation()}>
+      <div className={`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`} onClick={e => e.stopPropagation()} data-ui={uiClassTokens([s, sInline], (`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`))}>
         <button
           type="button"
           onClick={e => { e.stopPropagation(); onFavorite?.(id); }}
           className={`${s.actionBtn} ${isFavorite ? s.actionBtnFavorite : ''}`}
           aria-label={isFavorite ? t('a11y.unfavoriteSample', { name: displayName }) : t('a11y.favoriteSample', { name: displayName })}
           aria-pressed={isFavorite}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.actionBtn} ${isFavorite ? s.actionBtnFavorite : ''}`))}>
           {isFavorite ? <HeartFilled /> : <HeartOutlined />}
         </button>
         <button
@@ -235,7 +236,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
           className={`${s.actionBtn} ${showTagManager ? s.actionBtnTagActive : ''}`}
           aria-label={showTagManager ? t('a11y.closeTagManager') : t('a11y.openTagManager')}
           aria-expanded={showTagManager}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.actionBtn} ${showTagManager ? s.actionBtnTagActive : ''}`))}>
           <TagOutlined />
         </button>
       </div>
@@ -246,7 +247,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
           onClick={e => e.stopPropagation()}
           onMouseEnter={() => { if (tagCloseTimeoutRef.current) clearTimeout(tagCloseTimeoutRef.current); }}
           onMouseLeave={() => { tagCloseTimeoutRef.current = setTimeout(() => setShowTagManager(false), 300); }}
-        >
+         data-ui={uiClassTokens([s, sInline], (s.tagPopup))}>
           <TagManager sampleId={id} sampleTags={tagIds} onClose={() => setShowTagManager(false)} />
         </div>
       )}

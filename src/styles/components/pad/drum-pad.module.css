@@ -36,10 +36,10 @@
 
 .padActive,
 .padActive:hover {
-  background: linear-gradient(180deg, var(--pad-color), color-mix(in srgb, var(--pad-color) 85%, #000 15%)) !important;
-  border-color: var(--pad-color) !important;
-  transform: translateY(2px) scale(0.985) !important;
-  box-shadow: 0 0 26px color-mix(in srgb, var(--pad-color) 48%, transparent), 0 0 0 1px var(--pad-color) !important;
+  background: linear-gradient(180deg, var(--pad-color), color-mix(in srgb, var(--pad-color) 85%, #000 15%));
+  border-color: var(--pad-color);
+  transform: translateY(2px) scale(0.985);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--pad-color) 48%, transparent), 0 0 0 1px var(--pad-color);
 }
 
 .padKeyCap {
@@ -78,10 +78,10 @@
 .controlRow { display: flex; align-items: center; gap: 6px; }
 .panLabel { font-family: var(--font-mono); font-size: 9px; font-weight: 600; color: var(--text-tertiary); width: 28px; flex-shrink: 0; text-align: left; letter-spacing: 0.03em; }
 
-.slider { flex: 1; height: 3px !important; border-radius: 99px; background: var(--bg-active) !important; appearance: none; cursor: pointer; outline: none; min-width: 0; }
+.slider { flex: 1; height: 3px; border-radius: 99px; background: var(--bg-active); appearance: none; cursor: pointer; outline: none; min-width: 0; }
 .slider::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; width: 10px !important; height: 10px !important; border-radius: 50%;
-  background: var(--pad-color, var(--brand-primary)) !important; border: none !important; box-shadow: 0 1px 4px rgba(0,0,0,0.4) !important;
+  -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--pad-color, var(--brand-primary)); border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
 }
 
 .controlValue { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-tertiary); width: 24px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }

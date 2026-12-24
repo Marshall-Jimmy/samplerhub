@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -210,13 +211,13 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
               handleNodeClick(node);
             }
           }}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.node} ${isActive ? s.nodeActive : ''}`))}>
           {isActive && (
             <div
               className={s.activeIndicator}
               data-active-indicator
               style={{ background: node.color || 'var(--brand-accent)' }}
-            />
+             data-ui={uiClassTokens([s, sInline], (s.activeIndicator))}/>
           )}
 
           {hasChildren ? (
@@ -228,21 +229,21 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
               <CaretRightOutlined />
             </motion.span>
           ) : (
-            <span className={s.expandSpacer} />
+            <span className={s.expandSpacer}  data-ui={uiClassTokens([s, sInline], (s.expandSpacer))}/>
           )}
 
-          <span className={s.nodeIcon} style={{ color: node.color }}>
+          <span className={s.nodeIcon} style={{ color: node.color }} data-ui={uiClassTokens([s, sInline], (s.nodeIcon))}>
             {node.icon || (
-              <span className={s.nodeDot} style={{ background: node.color }} />
+              <span className={s.nodeDot} style={{ background: node.color }}  data-ui={uiClassTokens([s, sInline], (s.nodeDot))}/>
             )}
           </span>
 
-          <span className={s.nodeName}>
+          <span className={s.nodeName} data-ui={uiClassTokens([s, sInline], (s.nodeName))}>
             {node.name}
           </span>
 
           {node.sampleCount !== undefined && (
-            <span className={s.nodeCount} title={`${node.name}: ${node.sampleCount} 个采样`}>
+            <span className={s.nodeCount} title={`${node.name}: ${node.sampleCount} 个采样`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
               {formatCountBadge(node.sampleCount)}
             </span>
           )}
@@ -290,9 +291,9 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
               handleFolderClick(node.path);
             }
           }}
-        >
+         data-ui={uiClassTokens([s, sInline], (`${s.node} ${isActive ? s.nodeActive : ''}`))}>
           {isActive && (
-            <div className={`${s.activeIndicator} ${sInline.c1}`} data-active-indicator  />
+            <div className={`${s.activeIndicator} ${sInline.c1}`} data-active-indicator   data-ui={uiClassTokens([s, sInline], (`${s.activeIndicator} ${sInline.c1}`))}/>
           )}
 
           {hasChildren ? (
@@ -304,18 +305,18 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
               <CaretRightOutlined />
             </motion.span>
           ) : (
-            <span className={s.expandSpacer} />
+            <span className={s.expandSpacer}  data-ui={uiClassTokens([s, sInline], (s.expandSpacer))}/>
           )}
 
-          <span className={`${s.nodeIcon} ${sInline.c2}`} >
-            {isExpanded && hasChildren ? <FolderOpenOutlined className={sInline.c3} /> : <FolderOutlined className={sInline.c3} />}
+          <span className={`${s.nodeIcon} ${sInline.c2}`}  data-ui={uiClassTokens([s, sInline], (`${s.nodeIcon} ${sInline.c2}`))}>
+            {isExpanded && hasChildren ? <FolderOpenOutlined className={sInline.c3} data-ui="c3" /> : <FolderOutlined className={sInline.c3} data-ui="c3" />}
           </span>
 
-          <span className={s.nodeName}>
+          <span className={s.nodeName} data-ui={uiClassTokens([s, sInline], (s.nodeName))}>
             {node.name}
           </span>
 
-          <span className={s.nodeCount} title={`${node.name}: ${(node.sampleCount ?? 0).toLocaleString()} 个采样（含子文件夹）`}>
+          <span className={s.nodeCount} title={`${node.name}: ${(node.sampleCount ?? 0).toLocaleString()} 个采样（含子文件夹）`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
             {(node.sampleCount ?? 0).toLocaleString()}
           </span>
         </div>
@@ -338,7 +339,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   };
 
   return (
-    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef}>
+    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef} data-ui={uiClassTokens([s, sInline], (s.tree))}>
       {/* 分类组 - 可折叠 */}
       <div
         className={s.groupHeader}
@@ -346,7 +347,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCategoriesCollapsed(!categoriesCollapsed); } }}
-      >
+       data-ui={uiClassTokens([s, sInline], (s.groupHeader))}>
         <motion.span
           animate={{ rotate: categoriesCollapsed ? 0 : 90 }}
           transition={{ duration: 0.15 }}
@@ -354,7 +355,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
         >
           <CaretRightOutlined />
         </motion.span>
-        <span className={s.treeLabel}>{t('sidebar.categories')}</span>
+        <span className={s.treeLabel} data-ui={uiClassTokens([s, sInline], (s.treeLabel))}>{t('sidebar.categories')}</span>
         <span
           role="button"
           tabIndex={-1}
@@ -397,7 +398,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilesCollapsed(!filesCollapsed); } }}
-      >
+       data-ui={uiClassTokens([s, sInline], (s.groupHeader))}>
         <motion.span
           animate={{ rotate: filesCollapsed ? 0 : 90 }}
           transition={{ duration: 0.15 }}
@@ -405,7 +406,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
         >
           <CaretRightOutlined />
         </motion.span>
-        <span className={s.treeLabel}>{t('sidebar.files')}</span>
+        <span className={s.treeLabel} data-ui={uiClassTokens([s, sInline], (s.treeLabel))}>{t('sidebar.files')}</span>
       </div>
 
       <AnimatePresence>
@@ -420,7 +421,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             {folderTree ? (
               folderTree.map(node => renderFolderNode(node))
             ) : (
-              <div className={sInline.c4}>
+              <div className={sInline.c4} data-ui={uiClassTokens([s, sInline], (sInline.c4))}>
                 {filesSectionExpanded ? t('common.loading', 'Loading...') : t('sidebar.clickToLoad', 'Click to load folders')}
               </div>
             )}

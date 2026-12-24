@@ -1,143 +1,143 @@
 /* Glass adapter layer — sidebar (cascade order preserved; loaded by glass-theme.css) */
 /* ── Sidebar (.ui-sidebar & wrapper) ─────────────────────────── */
-html[data-theme^="glass-"] [class*="_sidebarWrapper_"] {
-  background: var(--glass-sidebar) !important;
-  backdrop-filter: var(--glass-material-filter) !important;
-  -webkit-backdrop-filter: var(--glass-material-filter) !important;
-  border-right: 0.5px solid var(--glass-separator) !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root [data-ui~="sidebarWrapper"] {
+  background: var(--glass-sidebar);
+  backdrop-filter: var(--glass-material-filter);
+  -webkit-backdrop-filter: var(--glass-material-filter);
+  border-right: 0.5px solid var(--glass-separator);
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-sidebar { background: transparent !important; }
-html[data-theme^="glass-"] .ui-sidebar > div:first-child { padding: 12px 10px 8px !important; }
+html[data-theme^="glass-"]:root .ui-sidebar { background: transparent; }
+html[data-theme^="glass-"]:root .ui-sidebar > div:first-child { padding: 12px 10px 8px; }
 
-html[data-theme^="glass-"] .ui-sidebar [class*="_importCta_"] {
-  height: 28px !important;
-  border-radius: 7px !important;
-  background: var(--glass-bezel-bg) !important;
-  border: none !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
-  color: var(--text-primary) !important;
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  gap: 6px !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="importCta"] {
+  height: 28px;
+  border-radius: 7px;
+  background: var(--glass-bezel-bg);
+  border: none;
+  box-shadow: var(--glass-bezel-shadow);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 6px;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_importCta_"] svg { color: var(--brand-primary) !important; }
-html[data-theme^="glass-"] .ui-sidebar [class*="_importCta_"]:hover:not(:disabled) {
-  background: var(--glass-card-bg) !important;
-  color: var(--text-primary) !important;
-  box-shadow: var(--glass-bezel-shadow) !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="importCta"] svg { color: var(--brand-primary); }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="importCta"]:hover:not(:disabled) {
+  background: var(--glass-card-bg);
+  color: var(--text-primary);
+  box-shadow: var(--glass-bezel-shadow);
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_navGroup_"] { padding: 4px 0 8px !important; }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="navGroup"] { padding: 4px 0 8px; }
 
 /* Tree & categories inside sidebar */
-html[data-theme^="glass-"] .ui-sidebar [class*="_treeArea_"] { padding: 0 0 8px !important; }
-html[data-theme^="glass-"] .ui-sidebar [class*="_treeLabel_"] {
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  color: var(--text-tertiary) !important;
-  text-transform: none !important;
-  letter-spacing: 0.01em !important;
-  padding-left: 14px !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="treeArea"] { padding: 0 0 8px; }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="treeLabel"] {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  padding-left: 14px;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_groupHeader_"] {
-  height: 26px !important;
-  margin: 4px 8px 2px !important;
-  padding: 0 10px !important;
-  border-radius: 6px !important;
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  color: var(--text-secondary) !important;
-  background: transparent !important;
-  border: none !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="groupHeader"] {
+  height: 26px;
+  margin: 4px 8px 2px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
 }
-html[data-theme^="glass-"] .ui-sidebar div[class*="_node_"],
-html[data-theme^="glass-"] .ui-sidebar div[class*="_nodeActive_"],
-html[data-theme^="glass-"] .ui-sidebar button[class*="_node_"],
-html[data-theme^="glass-"] .ui-sidebar button[class*="_nodeActive_"] {
-  min-height: 28px !important;
-  margin: 0 8px !important;
-  border-radius: 6px !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-sidebar div[data-ui~="node"],
+html[data-theme^="glass-"]:root .ui-sidebar div[data-ui~="nodeActive"],
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="node"],
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="nodeActive"] {
+  min-height: 28px;
+  margin: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeName_"] {
-  font-size: 13px !important;
-  color: var(--text-primary) !important;
-  font-weight: 400 !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeName"] {
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 400;
 }
-html[data-theme^="glass-"] .ui-sidebar div[class*="_node_"]:hover,
-html[data-theme^="glass-"] .ui-sidebar button[class*="_node_"]:hover {
-  background: var(--glass-hover-bg) !important;
+html[data-theme^="glass-"]:root .ui-sidebar div[data-ui~="node"]:hover,
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="node"]:hover {
+  background: var(--glass-hover-bg);
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeActive_"],
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeActive_"]:hover {
-  background: var(--glass-selection-bg) !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeActive"],
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeActive"]:hover {
+  background: var(--glass-selection-bg);
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeActive_"] [class*="_nodeName_"] {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeActive"] [data-ui~="nodeName"] {
+  color: var(--text-primary);
+  font-weight: 600;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_activeIndicator_"] { display: none !important; }
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeIcon_"] {
-  background: transparent !important;
-  border: none !important;
-  width: 20px !important;
-  height: 20px !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="activeIndicator"] { display: none; }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeIcon"] {
+  background: transparent;
+  border: none;
+  width: 20px;
+  height: 20px;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_nodeCount_"] {
-  font-size: 11px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="nodeCount"] {
+  font-size: 11px;
+  color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
 }
 
-html[data-theme^="glass-"] .ui-sidebar [class*="_sectionLabel_"],
-html[data-theme^="glass-"] .ui-sidebar .sectionLabel {
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
-  color: var(--text-tertiary) !important;
-  text-transform: none !important;
-  letter-spacing: 0.01em !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="sectionLabel"],
+html[data-theme^="glass-"]:root .ui-sidebar .sectionLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: none;
+  letter-spacing: 0.01em;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistsSection_"] {
-  border-top: 0.5px solid var(--glass-hairline-soft) !important;
-  background: transparent !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistsSection"] {
+  border-top: 0.5px solid var(--glass-hairline-soft);
+  background: transparent;
 }
-html[data-theme^="glass-"] .ui-sidebar button[class*="_playlistItem_"],
-html[data-theme^="glass-"] .ui-sidebar div[class*="_playlistItem_"],
-html[data-theme^="glass-"] .ui-sidebar button[class*="_playlistItemActive_"] {
-  width: calc(100% - 16px) !important;
-  margin: 0 8px 1px !important;
-  height: 28px !important;
-  border-radius: 6px !important;
-  font-size: 12.5px !important;
-  color: var(--text-primary) !important;
-  background: transparent !important;
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="playlistItem"],
+html[data-theme^="glass-"]:root .ui-sidebar div[data-ui~="playlistItem"],
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="playlistItemActive"] {
+  width: calc(100% - 16px);
+  margin: 0 8px 1px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  background: transparent;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistItem_"]:hover { background: var(--glass-hover-bg) !important; }
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistItemActive_"],
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistItemActive_"]:hover {
-  background: var(--glass-selection-bg) !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistItem"]:hover { background: var(--glass-hover-bg); }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistItemActive"],
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistItemActive"]:hover {
+  background: var(--glass-selection-bg);
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistItemActive_"] [class*="_playlistName_"] {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistItemActive"] [data-ui~="playlistName"] {
+  color: var(--text-primary);
+  font-weight: 600;
 }
-html[data-theme^="glass-"] .ui-sidebar [class*="_playlistDot_"] { border-radius: 50% !important; width: 8px !important; height: 8px !important; }
-html[data-theme^="glass-"] .ui-sidebar [class*="_emptyHint_"] {
-  margin: 2px 10px !important;
-  font-size: 12px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="playlistDot"] { border-radius: 50%; width: 8px; height: 8px; }
+html[data-theme^="glass-"]:root .ui-sidebar [data-ui~="emptyHint"] {
+  margin: 2px 10px;
+  font-size: 12px;
+  color: var(--text-tertiary);
 }
-html[data-theme^="glass-"] .ui-sidebar div[class*="_footer_"] {
-  background: transparent !important;
-  border-top: 0.5px solid var(--glass-hairline-soft) !important;
+html[data-theme^="glass-"]:root .ui-sidebar div[data-ui~="footer"] {
+  background: transparent;
+  border-top: 0.5px solid var(--glass-hairline-soft);
 }
-html[data-theme^="glass-"] .ui-sidebar button[class*="_iconBtn_"] {
-  border-radius: 5px !important;
-  color: var(--text-tertiary) !important;
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="iconBtn"] {
+  border-radius: 5px;
+  color: var(--text-tertiary);
 }
-html[data-theme^="glass-"] .ui-sidebar button[class*="_iconBtn_"]:hover {
-  background: var(--glass-hover-bg) !important;
-  color: var(--text-primary) !important;
+html[data-theme^="glass-"]:root .ui-sidebar button[data-ui~="iconBtn"]:hover {
+  background: var(--glass-hover-bg);
+  color: var(--text-primary);
 }

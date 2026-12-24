@@ -2,6 +2,7 @@
  * 缩略 MIDI 音符形状画布
  * 用于列表行、波形行、网格卡片与底部播放栏：懒加载音符数据，实时播放进度通过 rAF 直接绘制。
  */
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useMidiShape } from '../../services/midiShapeCache';
 import { drawMidiShape } from '../../utils/midiDraw';
@@ -121,7 +122,7 @@ export const MidiShapeCanvas: React.FC<MidiShapeCanvasProps> = ({
   };
 
   return (
-    <div ref={wrapRef} className={`${s.wrap} ${className || ''}`} data-midi-shape="true">
+    <div ref={wrapRef} className={`${s.wrap} ${className || ''}`} data-midi-shape="true" data-ui={uiClassTokens([s], (`${s.wrap} ${className || ''}`))}>
       <canvas
         ref={canvasRef}
         className={`${s.canvas} ${seekable || onActivate ? s.clickable : ''}`}
@@ -133,9 +134,9 @@ export const MidiShapeCanvas: React.FC<MidiShapeCanvasProps> = ({
         onMouseLeave={() => setHoverX(null)}
         role="img"
         aria-label={ariaLabel || (shape ? `MIDI 音符序列，共 ${shape.noteCount} 个音符` : 'MIDI 音符序列')}
-      />
+       data-ui={uiClassTokens([s], (`${s.canvas} ${seekable || onActivate ? s.clickable : ''}`))}/>
       {loaded && shape && shape.notes.length === 0 && (
-        <span className={s.emptyHint}>MIDI</span>
+        <span className={s.emptyHint} data-ui={uiClassTokens([s], (s.emptyHint))}>MIDI</span>
       )}
     </div>
   );

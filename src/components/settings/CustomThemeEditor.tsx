@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
 import { Button, Input, ColorPicker } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -55,8 +56,8 @@ const CustomThemeEditor: React.FC<{
   const groups = [...new Set(COLOR_FIELD_KEYS.map(f => f.groupKey))];
 
   return (
-    <div className={s.c1}>
-      <div className={s.c2}>
+    <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
         <Input
           value={name}
           onChange={e => setName(e.target.value)}
@@ -64,42 +65,42 @@ const CustomThemeEditor: React.FC<{
           size="small"
           style={{ width: 160, background: 'var(--bg-base)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
         />
-        <div className={s.c3}>
+        <div className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
           <Button size="small" onClick={onCancel}>{t('common.cancel')}</Button>
           <Button size="small" type="primary" onClick={() => onSave({ id: Date.now().toString(), name, colors })}>{t('common.save')}</Button>
         </div>
       </div>
 
       {/* 预览 */}
-      <div className={s.p1} style={{ background: colors.bgBase, border: `1px solid ${colors.borderDefault}` }}>
-        <span className={s.c4}>
-          <span className={s.p2} style={{ background: colors.bgBase, border: `1px solid ${colors.borderSubtle}` }} />
-          <span className={s.p2} style={{ background: colors.bgSurface, border: `1px solid ${colors.borderSubtle}` }} />
-          <span className={s.p2} style={{ background: colors.bgElevated, border: `1px solid ${colors.borderDefault}` }} />
-          <span className={s.p2} style={{ background: colors.brandPrimary }} />
-          <span className={s.p2} style={{ background: colors.brandAccent }} />
+      <div className={s.p1} style={{ background: colors.bgBase, border: `1px solid ${colors.borderDefault}` }} data-ui={uiClassTokens([s], (s.p1))}>
+        <span className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
+          <span className={s.p2} style={{ background: colors.bgBase, border: `1px solid ${colors.borderSubtle}` }}  data-ui={uiClassTokens([s], (s.p2))}/>
+          <span className={s.p2} style={{ background: colors.bgSurface, border: `1px solid ${colors.borderSubtle}` }}  data-ui={uiClassTokens([s], (s.p2))}/>
+          <span className={s.p2} style={{ background: colors.bgElevated, border: `1px solid ${colors.borderDefault}` }}  data-ui={uiClassTokens([s], (s.p2))}/>
+          <span className={s.p2} style={{ background: colors.brandPrimary }}  data-ui={uiClassTokens([s], (s.p2))}/>
+          <span className={s.p2} style={{ background: colors.brandAccent }}  data-ui={uiClassTokens([s], (s.p2))}/>
         </span>
-        <div className={s.c5}>
-          <span className={s.p3} style={{ color: colors.textPrimary }}>Aa {t('settings.themePreviewTextPrimary')}</span>
-          <span className={s.p4} style={{ color: colors.textSecondary }}>Aa {t('settings.themePreviewTextSecondary')}</span>
-          <span className={s.p5} style={{ color: colors.textTertiary }}>Aa {t('settings.themePreviewTextTertiary')}</span>
+        <div className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>
+          <span className={s.p3} style={{ color: colors.textPrimary }} data-ui={uiClassTokens([s], (s.p3))}>Aa {t('settings.themePreviewTextPrimary')}</span>
+          <span className={s.p4} style={{ color: colors.textSecondary }} data-ui={uiClassTokens([s], (s.p4))}>Aa {t('settings.themePreviewTextSecondary')}</span>
+          <span className={s.p5} style={{ color: colors.textTertiary }} data-ui={uiClassTokens([s], (s.p5))}>Aa {t('settings.themePreviewTextTertiary')}</span>
         </div>
       </div>
 
       {/* 颜色编辑 */}
-      <div className={s.c6}>
+      <div className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
         {groups.map(group => (
           <div key={group}>
-            <div className={s.c7}>{t(group)}</div>
-            <div className={s.c8}>
+            <div className={s.c7} data-ui={uiClassTokens([s], (s.c7))}>{t(group)}</div>
+            <div className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>
               {COLOR_FIELD_KEYS.filter(f => f.groupKey === group).map(field => (
-                <div key={field.key} className={s.c9}>
+                <div key={field.key} className={s.c9} data-ui={uiClassTokens([s], (s.c9))}>
                   <ColorPicker
                     size="small"
                     value={colors[field.key]}
                     onChange={(_, hex) => updateColor(field.key, hex)}
                   />
-                  <span className={s.c10}>{t(field.labelKey)}</span>
+                  <span className={s.c10} data-ui={uiClassTokens([s], (s.c10))}>{t(field.labelKey)}</span>
                 </div>
               ))}
             </div>

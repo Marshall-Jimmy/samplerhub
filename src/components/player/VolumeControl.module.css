@@ -111,8 +111,8 @@
 
 .trackHit:focus,
 .trackHit:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
+  outline: none;
+  box-shadow: none;
 }
 
 .trackHitKb .rail {
@@ -190,8 +190,8 @@
 .isDragging .fill,
 .isDragging .thumbPos,
 .bubble.bubbleDragging {
-  transition-duration: 0ms !important;
-  transition-property: none !important;
+  transition-duration: 0ms;
+  transition-property: none;
 }
 
 .readout {

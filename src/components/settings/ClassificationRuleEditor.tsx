@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input, Button, Switch, Select, Tag, Empty, Modal } from 'antd';
@@ -223,32 +224,32 @@ const ClassificationRuleEditor: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className={s.c1}>
-        <div className={s.c2}>
-          <div className={s.c3} />
-          <div className={s.c4}>
-            <div className={s.c5} />
-            <div className={s.c5} />
-            <div className={s.c5} />
-            <div className={s.c5} />
+      <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
+        <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+          <div className={s.c3}  data-ui={uiClassTokens([s], (s.c3))}/>
+          <div className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
+            <div className={s.c5}  data-ui={uiClassTokens([s], (s.c5))}/>
+            <div className={s.c5}  data-ui={uiClassTokens([s], (s.c5))}/>
+            <div className={s.c5}  data-ui={uiClassTokens([s], (s.c5))}/>
+            <div className={s.c5}  data-ui={uiClassTokens([s], (s.c5))}/>
           </div>
         </div>
-        <div className={s.c6} />
+        <div className={s.c6}  data-ui={uiClassTokens([s], (s.c6))}/>
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className={s.p1} style={{ animation: `pulse 1.5s ease-in-out ${i * 0.1}s infinite` }} />
+          <div key={i} className={s.p1} style={{ animation: `pulse 1.5s ease-in-out ${i * 0.1}s infinite` }}  data-ui={uiClassTokens([s], (s.p1))}/>
         ))}
       </div>
     );
   }
 
   return (
-    <div className={s.c7}>
+    <div className={s.c7} data-ui={uiClassTokens([s], (s.c7))}>
       {/* Header */}
-      <div className={s.c2}>
-        <h2 className={s.c8}>
+      <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
+        <h2 className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>
           {t('rules.title')}
         </h2>
-        <div className={`${s.c4} rules-header-actions`}>
+        <div className={`${s.c4} rules-header-actions`} data-ui={uiClassTokens([s], (`${s.c4} rules-header-actions`))}>
           <Button size="small" icon={<ImportOutlined />} onClick={handleImport}>{t('rules.import')}</Button>
           <Button size="small" icon={<ExportOutlined />} onClick={handleExport}>{t('rules.export')}</Button>
           <Button size="small" icon={<ReloadOutlined />} onClick={handleResetDefaults}>{t('rules.resetDefaults', '恢复默认规则')}</Button>
@@ -258,7 +259,7 @@ const ClassificationRuleEditor: React.FC = () => {
       </div>
 
       {/* Test area */}
-      <div className={s.c9}>
+      <div className={s.c9} data-ui={uiClassTokens([s], (s.c9))}>
         <Input
           placeholder={t('rules.testPlaceholder')}
           value={testInput}
@@ -272,12 +273,12 @@ const ClassificationRuleEditor: React.FC = () => {
 
       {/* Test results */}
       {testResult && (
-        <div className={s.c10}>
+        <div className={s.c10} data-ui={uiClassTokens([s], (s.c10))}>
           {testResult.map(({ rule, matched }, i) => (
-            <div key={i} className={s.p2} style={{ color: matched ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
+            <div key={i} className={s.p2} style={{ color: matched ? 'var(--text-primary)' : 'var(--text-tertiary)' }} data-ui={uiClassTokens([s], (s.p2))}>
               {matched ? <CheckCircleOutlined className={s.c11} /> : <CloseCircleOutlined className={s.c12} />}
               <span>{rule.name.replace(/^\[Built-in\]\s*/i, '')}</span>
-              <span className={s.c12}>→</span>
+              <span className={s.c12} data-ui={uiClassTokens([s], (s.c12))}>→</span>
               <span>{categoryMap.get(rule.targetCategoryId) || `ID:${rule.targetCategoryId}`}</span>
             </div>
           ))}
@@ -285,7 +286,7 @@ const ClassificationRuleEditor: React.FC = () => {
       )}
 
       {/* Rules list */}
-      <div className={`${s.c13} rules-list`}>
+      <div className={`${s.c13} rules-list`} data-ui={uiClassTokens([s], (`${s.c13} rules-list`))}>
         {processedRules.length === 0 && <Empty description={t('rules.noRules')} />}
         {processedRules.map(rule => {
           const isEditing = editingId === rule.id;
@@ -295,10 +296,10 @@ const ClassificationRuleEditor: React.FC = () => {
               key={rule.id}
               className={`${s.p3} rule-row${isEditing ? ' rule-row--editing' : ''}`}
               style={{ opacity: rule.isActive ? 1 : 0.5 }}
-            >
+             data-ui={uiClassTokens([s], (`${s.p3} rule-row${isEditing ? ' rule-row--editing' : ''}`))}>
               {isEditing ? (
-                <div className={s.c13}>
-                  <div className={s.c4}>
+                <div className={s.c13} data-ui={uiClassTokens([s], (s.c13))}>
+                  <div className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
                     <Input size="small" value={editName} onChange={e => setEditName(e.target.value)} placeholder={t('rules.ruleName')} style={{ flex: 1 }} />
                     <Select size="small" value={editRuleType} onChange={setEditRuleType} style={{ width: 100 }}
                       options={ruleTypeOptions}
@@ -306,7 +307,7 @@ const ClassificationRuleEditor: React.FC = () => {
                     <Input size="small" type="number" value={editPriority} onChange={e => setEditPriority(Number(e.target.value))} style={{ width: 70 }} placeholder={t('rules.priority')} />
                   </div>
                   <Input size="small" value={editPattern} onChange={e => setEditPattern(e.target.value)} placeholder={t('rules.matchPattern')} />
-                  <div className={s.c14}>
+                  <div className={s.c14} data-ui={uiClassTokens([s], (s.c14))}>
                     <Select size="small" value={editTargetCategoryId} onChange={setEditTargetCategoryId} style={{ flex: 1 }}
                       options={categoryOptions}
                       placeholder={t('rules.targetCategory')}
@@ -316,28 +317,28 @@ const ClassificationRuleEditor: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className={s.c15}>
-                  <div className={s.c16}>
+                <div className={s.c15} data-ui={uiClassTokens([s], (s.c15))}>
+                  <div className={s.c16} data-ui={uiClassTokens([s], (s.c16))}>
                     <Switch size="small" checked={rule.isActive} onChange={() => handleToggleActive(rule.id, rule.isActive)} />
                   </div>
-                  <span className={s.c17}>
-                    <span className={s.p4} style={{ background: rule.typeColor }} />
+                  <span className={s.c17} data-ui={uiClassTokens([s], (s.c17))}>
+                    <span className={s.p4} style={{ background: rule.typeColor }}  data-ui={uiClassTokens([s], (s.p4))}/>
                     {rule.typeLabel}
                   </span>
-                  <span title={rule.name} className={s.c18}>
+                  <span title={rule.name} className={s.c18} data-ui={uiClassTokens([s], (s.c18))}>
                     {rule.displayName}
                   </span>
-                  <code title={rule.pattern} className={s.c19}>
+                  <code title={rule.pattern} className={s.c19} data-ui={uiClassTokens([s], (s.c19))}>
                     {rule.pattern}
                   </code>
-                  <span className={s.c20}>
+                  <span className={s.c20} data-ui={uiClassTokens([s], (s.c20))}>
                     → {categoryMap.get(rule.targetCategoryId) || `ID:${rule.targetCategoryId}`}
                   </span>
-                  <span className={s.c21}>
+                  <span className={s.c21} data-ui={uiClassTokens([s], (s.c21))}>
                     P{rule.priority}
                   </span>
-                  <div className={s.c22}>
-                    <Button size="small" type="text" onClick={() => handleStartEdit(rule)} style={{ fontSize: 11, padding: '0 6px' }}>{t('rules.edit')}</Button>
+                  <div className={s.c22} data-ui={uiClassTokens([s], (s.c22))}>
+                    <Button size="small" type="text" onClick={() => handleStartEdit(rule)} style={{ padding: '0 6px' }}>{t('rules.edit')}</Button>
                     <Button size="small" type="text" danger onClick={() => handleDelete(rule.id)} icon={<DeleteOutlined />} style={{ padding: '0 4px' }} />
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ipcClient } from '../services/ipcClient';
@@ -32,8 +33,8 @@ const ToolButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () =
       (e.target as HTMLElement).style.background = 'transparent';
       (e.target as HTMLElement).style.color = 'var(--text-secondary)';
     }}
-  >
-    <span className={s.c2}>{icon}</span>
+   data-ui={uiClassTokens([s], (s.c1))}>
+    <span className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>{icon}</span>
     <span>{label}</span>
   </button>
 );
@@ -91,12 +92,12 @@ const GameCategoryTree: React.FC = () => {
   if (loading) return <InlineLoader />;
 
   return (
-    <div className={s.c3}>
-      <div className={s.c4}>
+    <div className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
+      <div className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
         {t('game.ucsCategories', 'UCS 分类')}
       </div>
       {categories.length === 0 ? (
-        <div className={s.c5}>
+        <div className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>
           {t('game.noCategories', '暂无分类数据')}
         </div>
       ) : (
@@ -106,21 +107,21 @@ const GameCategoryTree: React.FC = () => {
           const isSelected = selectedCat === cat.id && !selectedSub;
 
           return (
-            <div key={cat.id} className={s.c6}>
+            <div key={cat.id} className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
               <div
                 onClick={() => { toggleExpand(cat.id); handleSelectCat(cat.id); }}
                 className={s.p1} style={{ background: isSelected ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: isSelected ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)', fontWeight: isSelected ? 600 : 500 }}
-              >
-                <span className={s.p2} style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', opacity: cat.subCount > 0 ? 1 : 0 }}>
+               data-ui={uiClassTokens([s], (s.p1))}>
+                <span className={s.p2} style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', opacity: cat.subCount > 0 ? 1 : 0 }} data-ui={uiClassTokens([s], (s.p2))}>
                   {'\u25B6'}
                 </span>
-                <span className={s.c7}>{isZh ? cat.cat_name_zh : cat.cat_name_en}</span>
+                <span className={s.c7} data-ui={uiClassTokens([s], (s.c7))}>{isZh ? cat.cat_name_zh : cat.cat_name_en}</span>
                 {cat.subCount > 0 && (
-                  <span className={s.c8}>{cat.subCount}</span>
+                  <span className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>{cat.subCount}</span>
                 )}
               </div>
               {isExpanded && subs.length > 0 && (
-                <div className={s.c9}>
+                <div className={s.c9} data-ui={uiClassTokens([s], (s.c9))}>
                   {subs.map(sub => {
                     const isSubSelected = selectedSub === sub.id;
                     return (
@@ -128,7 +129,7 @@ const GameCategoryTree: React.FC = () => {
                         key={sub.id}
                         onClick={(e) => { e.stopPropagation(); handleSelectSub(sub.id); }}
                         className={s.p3} style={{ color: isSubSelected ? 'var(--brand-primary, #6366F1)' : 'var(--text-tertiary, #71717A)', fontWeight: isSubSelected ? 500 : 400 }}
-                      >
+                       data-ui={uiClassTokens([s], (s.p3))}>
                         {isZh ? sub.name_zh : sub.name_en}
                       </div>
                     );
@@ -140,11 +141,11 @@ const GameCategoryTree: React.FC = () => {
         })
       )}
       {/* Game Mode Tools */}
-      <div className={s.c10}>
-        <div className={s.c11}>
+      <div className={s.c10} data-ui={uiClassTokens([s], (s.c10))}>
+        <div className={s.c11} data-ui={uiClassTokens([s], (s.c11))}>
           {t('game.tools', '工具')}
         </div>
-        <div className={s.c12}>
+        <div className={s.c12} data-ui={uiClassTokens([s], (s.c12))}>
           <ToolButton
             icon={<AuditOutlined />}
             label={t('game.qaCheck', '交付质检')}

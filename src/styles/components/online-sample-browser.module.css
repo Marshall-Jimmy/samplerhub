@@ -89,12 +89,12 @@
 .searchBar { display: flex; gap: 8px; }
 .searchInput { flex: 1; }
 .searchInput input {
-  height: 40px !important; background: var(--bg-surface) !important;
-  border-color: var(--border-default) !important; color: var(--text-primary) !important;
-  border-radius: 10px !important; font-size: 13.5px !important; transition: box-shadow 0.16s ease, border-color 0.16s ease;
+  height: 40px; background: var(--bg-surface);
+  border-color: var(--border-default); color: var(--text-primary);
+  border-radius: 10px; font-size: 13.5px; transition: box-shadow 0.16s ease, border-color 0.16s ease;
 }
 .searchInput.ant-input-affix-wrapper:focus, .searchInput.ant-input-affix-wrapper-focused {
-  border-color: var(--brand-primary) !important; box-shadow: var(--brand-ring) !important;
+  border-color: var(--brand-primary); box-shadow: var(--brand-ring);
 }
 
 .searchBtn {
@@ -223,8 +223,8 @@
 .sampleItem:hover { border-color: var(--border-default); background: var(--bg-elevated); }
 .sampleItem:hover::before { opacity: 0.5; }
 .sampleItemPlaying {
-  border-color: var(--brand-border) !important;
-  background: color-mix(in srgb, var(--brand-primary) 7%, var(--bg-surface)) !important;
+  border-color: var(--brand-border);
+  background: color-mix(in srgb, var(--brand-primary) 7%, var(--bg-surface));
 }
 .sampleItemPlaying::before { opacity: 1; }
 
@@ -247,7 +247,7 @@
 .thumbnailFallback ~ .playOverlay, .playOverlay { background: transparent; color: var(--text-primary); }
 .sampleItem:hover .playOverlay, .sampleItemPlaying .playOverlay { background: rgba(10, 12, 16, 0.38); color: #fff; }
 .sampleItemPlaying .playOverlay { background: rgba(10, 12, 16, 0.28); color: #fff; }
-.playOverlay:hover { background: rgba(10, 12, 16, 0.55) !important; color: #fff !important; }
+.playOverlay:hover { background: rgba(10, 12, 16, 0.55); color: #fff; }
 
 .sampleInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 

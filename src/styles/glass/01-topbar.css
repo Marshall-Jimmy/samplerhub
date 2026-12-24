@@ -1,68 +1,68 @@
 /* Glass adapter layer — topbar (cascade order preserved; loaded by glass-theme.css) */
 /* ── Top Chrome Toolbar (.ui-topbar) ─────────────────────────── */
-html[data-theme^="glass-"] .ui-topbar {
-  height: 52px !important;
-  padding: 0 12px 0 0 !important;
-  background: var(--glass-chrome) !important;
-  backdrop-filter: var(--glass-material-filter) !important;
-  -webkit-backdrop-filter: var(--glass-material-filter) !important;
-  border-bottom: 0.5px solid var(--glass-separator) !important;
-  box-shadow: none !important;
+html[data-theme^="glass-"]:root .ui-topbar {
+  height: 52px;
+  padding: 0 12px 0 0;
+  background: var(--glass-chrome);
+  backdrop-filter: var(--glass-material-filter);
+  -webkit-backdrop-filter: var(--glass-material-filter);
+  border-bottom: 0.5px solid var(--glass-separator);
+  box-shadow: none;
   -webkit-app-region: drag;
   z-index: 40;
 }
-html[data-theme^="glass-"] .ui-topbar button,
-html[data-theme^="glass-"] .ui-topbar input,
-html[data-theme^="glass-"] .ui-topbar select { -webkit-app-region: no-drag; }
-html[data-theme^="glass-"] .ui-topbar > div:first-child { min-width: 0 !important; gap: 6px !important; }
+html[data-theme^="glass-"]:root .ui-topbar button,
+html[data-theme^="glass-"]:root .ui-topbar input,
+html[data-theme^="glass-"]:root .ui-topbar select { -webkit-app-region: no-drag; }
+html[data-theme^="glass-"]:root .ui-topbar > div:first-child { min-width: 0; gap: 6px; }
 
-html[data-theme^="glass-"] .ui-topbar [data-brand-mark] {
-  width: 22px !important;
-  height: 22px !important;
-  border-radius: 6px !important;
-  background: linear-gradient(160deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 76%, #1D4ED8)) !important;
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.14) !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-brand-mark] {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(160deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 76%, #1D4ED8));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.14);
 }
-html[data-theme^="glass-"] .ui-topbar span[class*="_brandAccent_"] {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
-  font-size: 12.5px !important;
+html[data-theme^="glass-"]:root .ui-topbar span[data-ui~="brandAccent"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 12.5px;
 }
-html[data-theme^="glass-"] .ui-topbar span[class*="_brandSub_"] {
-  color: var(--text-secondary) !important;
-  font-weight: 500 !important;
-  font-size: 12.5px !important;
-  margin-left: -3px !important;
+html[data-theme^="glass-"]:root .ui-topbar span[data-ui~="brandSub"] {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 12.5px;
+  margin-left: -3px;
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_brand_"] { gap: 6px !important; margin-left: 4px; }
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="brand"] { gap: 6px; margin-left: 4px; }
 
-html[data-theme^="glass-"] .ui-topbar [class*="_nowPlaying_"] {
-  background: transparent !important;
-  border: none !important;
-  padding: 2px 8px !important;
-  min-height: 24px !important;
-  gap: 7px !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="nowPlaying"] {
+  background: transparent;
+  border: none;
+  padding: 2px 8px;
+  min-height: 24px;
+  gap: 7px;
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_sampleName_"] {
-  font-size: 12.5px !important;
-  font-weight: 500 !important;
-  color: var(--text-secondary) !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="sampleName"] {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_sampleNameActive_"] {
-  color: var(--text-primary) !important;
-  font-weight: 600 !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="sampleNameActive"] {
+  color: var(--text-primary);
+  font-weight: 600;
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_playingIndicator_"] {
-  width: 5px !important;
-  height: 5px !important;
-  background: rgba(120, 120, 128, 0.4) !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="playingIndicator"] {
+  width: 5px;
+  height: 5px;
+  background: rgba(120, 120, 128, 0.4);
 }
-html[data-theme^="glass-"] .ui-topbar [class*="_eqBar_"] { background: var(--brand-primary) !important; }
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="eqBar"] { background: var(--brand-primary); }
 
 
-html[data-theme^="glass-"] .ui-topbar [class*="_divider_"] {
-  width: 0.5px !important;
-  height: 16px !important;
-  background: var(--glass-separator) !important;
-  margin: 0 6px !important;
+html[data-theme^="glass-"]:root .ui-topbar [data-ui~="divider"] {
+  width: 0.5px;
+  height: 16px;
+  background: var(--glass-separator);
+  margin: 0 6px;
 }

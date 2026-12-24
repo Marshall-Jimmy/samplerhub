@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useRef, useEffect } from 'react';
 import s from '../../styles/components/similarity-radar.module.css';
@@ -116,7 +117,7 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
   if (data.length < 3) return null;
 
   return (
-    <div className={s.container}>
+    <div className={s.container} data-ui={uiClassTokens([s], (s.container))}>
       <canvas ref={canvasRef} style={{ width: size, height: size }} />
     </div>
   );

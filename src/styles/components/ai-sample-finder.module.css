@@ -155,10 +155,10 @@ html[data-theme="glass-dark"] .statusBadgeOn {
 .promptInput {
   flex: 1;
   min-width: 0;
-  border: none !important;
-  outline: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
   font-size: 13.5px;
   font-family: var(--font-sans);
   color: var(--text-primary);
@@ -601,8 +601,8 @@ html[data-theme="glass-dark"] .statusBadgeOn {
 }
 
 .sampleCardPlaying {
-  background: var(--brand-soft) !important;
-  border-color: rgba(0, 122, 255, 0.35) !important;
+  background: var(--brand-soft);
+  border-color: rgba(0, 122, 255, 0.35);
 }
 
 .cardTopRow {

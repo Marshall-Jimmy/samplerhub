@@ -1,3 +1,4 @@
+import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -162,15 +163,15 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
   if (isSmallScreen) {
     return (
       <>
-        <div className={s.overlayBackdrop} onClick={onClose} />
-        <div className={s.panelOverlay}>
-          <div className={s.header}>
-            <span className={s.headerTitle}>{t('detail.title')}</span>
-            <button onClick={onClose} className={s.closeBtn}>
+        <div className={s.overlayBackdrop} onClick={onClose}  data-ui={uiClassTokens([s, sInline], (s.overlayBackdrop))}/>
+        <div className={s.panelOverlay} data-ui={uiClassTokens([s, sInline], (s.panelOverlay))}>
+          <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+            <span className={s.headerTitle} data-ui={uiClassTokens([s, sInline], (s.headerTitle))}>{t('detail.title')}</span>
+            <button onClick={onClose} className={s.closeBtn} data-ui={uiClassTokens([s, sInline], (s.closeBtn))}>
               <CloseOutlined />
             </button>
           </div>
-          <div className={s.content}>
+          <div className={s.content} data-ui={uiClassTokens([s, sInline], (s.content))}>
             {/* Reuse same content structure */}
             <DetailContent
               sample={sample}
@@ -194,21 +195,21 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
 
   // Desktop: resizable side panel
   return (
-    <div className={`${s.panel} ui-detail-panel`} style={{ width: panelWidth }} ref={panelRef}>
+    <div className={`${s.panel} ui-detail-panel`} style={{ width: panelWidth }} ref={panelRef} data-ui={uiClassTokens([s, sInline], (`${s.panel} ui-detail-panel`))}>
       {/* Drag handle */}
       <div
         className={s.resizeHandle}
         onMouseDown={handleDragStart}
-      />
+       data-ui={uiClassTokens([s, sInline], (s.resizeHandle))}/>
 
-      <div className={s.header}>
-        <span className={s.headerTitle}>{t('detail.title')}</span>
-        <button onClick={onClose} className={s.closeBtn}>
+      <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
+        <span className={s.headerTitle} data-ui={uiClassTokens([s, sInline], (s.headerTitle))}>{t('detail.title')}</span>
+        <button onClick={onClose} className={s.closeBtn} data-ui={uiClassTokens([s, sInline], (s.closeBtn))}>
           <CloseOutlined />
         </button>
       </div>
 
-      <div className={s.content}>
+      <div className={s.content} data-ui={uiClassTokens([s, sInline], (s.content))}>
         <DetailContent
           sample={sample}
           canvasRef={canvasRef}
@@ -304,8 +305,8 @@ const DetailContent: React.FC<DetailContentProps> = ({
   return (
     <>
     {/* Hero title & badges */}
-    <h2 className={s.heroTitle}>{sample.fileName}</h2>
-    <div className={s.heroBadges}>
+    <h2 className={s.heroTitle} data-ui={uiClassTokens([s, sInline], (s.heroTitle))}>{sample.fileName}</h2>
+    <div className={s.heroBadges} data-ui={uiClassTokens([s, sInline], (s.heroBadges))}>
       {(() => {
         const catName = getSampleCategoryName(sample.category, t('detail.uncategorized'));
         const ext = (sample.fileName.split('.').pop() || '').toUpperCase();
@@ -313,29 +314,29 @@ const DetailContent: React.FC<DetailContentProps> = ({
         const catColor = getCategoryColor(catName);
         return (
           <>
-            <span className={s.heroChip} style={{ color: catColor }}>
-              <span className={sInline.catDot} style={{ background: catColor }} />
+            <span className={s.heroChip} data-ui={uiClassTokens([s, sInline], (s.heroChip))}>
+              <span className={sInline.catDot} style={{ background: catColor }}  data-ui={uiClassTokens([s, sInline], (sInline.catDot))}/>
               <span style={{ color: 'var(--text-primary)' }}>{catName}</span>
             </span>
-            {!sameAsExt && ext && sample.fileType !== 'midi' && <span className={s.heroChip}>{ext}</span>}
+            {!sameAsExt && ext && sample.fileType !== 'midi' && <span className={s.heroChip} data-ui={uiClassTokens([s, sInline], (s.heroChip))}>{ext}</span>}
           </>
         );
       })()}
     </div>
 
     {/* Stat tiles */}
-    <div className={s.statGrid}>
-      <div className={s.statTile}>
-        <span className={s.statLabel}>BPM</span>
-        <span className={s.statValue}>{sample.bpm != null ? Math.round(sample.bpm) : '—'}</span>
+    <div className={s.statGrid} data-ui={uiClassTokens([s, sInline], (s.statGrid))}>
+      <div className={s.statTile} data-ui={uiClassTokens([s, sInline], (s.statTile))}>
+        <span className={s.statLabel} data-ui={uiClassTokens([s, sInline], (s.statLabel))}>BPM</span>
+        <span className={s.statValue} data-ui={uiClassTokens([s, sInline], (s.statValue))}>{sample.bpm != null ? Math.round(sample.bpm) : '—'}</span>
       </div>
-      <div className={s.statTile}>
-        <span className={s.statLabel}>KEY</span>
-        <span className={`${s.statValue} ${s.statValueAccent}`}>{sample.key || '—'}</span>
+      <div className={s.statTile} data-ui={uiClassTokens([s, sInline], (s.statTile))}>
+        <span className={s.statLabel} data-ui={uiClassTokens([s, sInline], (s.statLabel))}>KEY</span>
+        <span className={`${s.statValue} ${s.statValueAccent}`} data-ui={uiClassTokens([s, sInline], (`${s.statValue} ${s.statValueAccent}`))}>{sample.key || '—'}</span>
       </div>
-      <div className={s.statTile}>
-        <span className={s.statLabel}>{t('detail.duration')}</span>
-        <span className={`${s.statValue} ${sInline.c1}`} >{sample.duration != null ? `${sample.duration.toFixed(2)}s` : '—'}</span>
+      <div className={s.statTile} data-ui={uiClassTokens([s, sInline], (s.statTile))}>
+        <span className={s.statLabel} data-ui={uiClassTokens([s, sInline], (s.statLabel))}>{t('detail.duration')}</span>
+        <span className={`${s.statValue} ${sInline.c1}`}  data-ui={uiClassTokens([s, sInline], (`${s.statValue} ${sInline.c1}`))}>{sample.duration != null ? `${sample.duration.toFixed(2)}s` : '—'}</span>
       </div>
     </div>
 
@@ -343,8 +344,8 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {sample.fileType === 'midi' ? (
       <MidiPreview sample={{ ...sample, categoryName: getSampleCategoryName(sample.category, '') }} />
     ) : (
-      <div className={s.waveCard}>
-      <div className={s.waveCardHead}>
+      <div className={s.waveCard} data-ui={uiClassTokens([s, sInline], (s.waveCard))}>
+      <div className={s.waveCardHead} data-ui={uiClassTokens([s, sInline], (s.waveCardHead))}>
         <span>{t('detail.waveformPreview', '波形预览')}</span>
         <span>{t('detail.dragHintShort', '点击跳转 · 拖到 DAW')}</span>
       </div>
@@ -357,16 +358,16 @@ const DetailContent: React.FC<DetailContentProps> = ({
           e.stopPropagation();
           if (sample.fileType === 'audio') startSmartLocalDrag([sample]);
         }}
-      >
+       data-ui={uiClassTokens([s, sInline], (s.waveformWrap))}>
         <canvas
           ref={canvasRef}
           onClick={onCanvasClick}
           onMouseMove={e => setHoverX(e.clientX - e.currentTarget.getBoundingClientRect().left)}
           onMouseLeave={() => setHoverX(null)}
           className={s.waveform}
-        />
+         data-ui={uiClassTokens([s, sInline], (s.waveform))}/>
       </div>
-      <div className={s.waveRuler}>
+      <div className={s.waveRuler} data-ui={uiClassTokens([s, sInline], (s.waveRuler))}>
         <span>0.00s</span>
         <span>{sample.duration ? `${(sample.duration / 2).toFixed(2)}s` : ''}</span>
         <span>{sample.duration ? `${sample.duration.toFixed(2)}s` : ''}</span>
@@ -375,27 +376,27 @@ const DetailContent: React.FC<DetailContentProps> = ({
     )}
 
     {sample.fileType !== 'midi' && (
-      <div className={sInline.c2}>
+      <div className={sInline.c2} data-ui={uiClassTokens([s, sInline], (sInline.c2))}>
         <DetailPitchSection sample={sample} onPlay={onPlay} />
       </div>
     )}
 
-    <div className={s.playRow}>
-      <button onClick={onPlay} className={s.playBtn}>
+    <div className={s.playRow} data-ui={uiClassTokens([s, sInline], (s.playRow))}>
+      <button onClick={onPlay} className={s.playBtn} data-ui={uiClassTokens([s, sInline], (s.playBtn))}>
         {isCurrentPlaying ? <PauseOutlined /> : <PlayCircleOutlined />}
         {isCurrentPlaying ? t('player.pause') : t('player.play')}
       </button>
-      <button onClick={() => onFavorite(sample.id)} className={`${s.favBtn} ${sample.isFavorite ? s.favBtnActive : ''}`}>
+      <button onClick={() => onFavorite(sample.id)} className={`${s.favBtn} ${sample.isFavorite ? s.favBtnActive : ''}`} data-ui={uiClassTokens([s, sInline], (`${s.favBtn} ${sample.isFavorite ? s.favBtnActive : ''}`))}>
         {sample.isFavorite ? <HeartFilled /> : <HeartOutlined />}
       </button>
     </div>
 
-    <div className={s.quickActions}>
-      <button onClick={() => ipcClient.showItemInFolder(sample.filePath)} className={s.quickBtn}>
-        <FolderOpenOutlined className={sInline.c3} /> {t('detail.openFolder')}
+    <div className={s.quickActions} data-ui={uiClassTokens([s, sInline], (s.quickActions))}>
+      <button onClick={() => ipcClient.showItemInFolder(sample.filePath)} className={s.quickBtn} data-ui={uiClassTokens([s, sInline], (s.quickBtn))}>
+        <FolderOpenOutlined className={sInline.c3} data-ui="c3" /> {t('detail.openFolder')}
       </button>
-      <button onClick={() => { navigator.clipboard.writeText(sample.filePath); }} className={s.quickBtn}>
-        <CopyOutlined className={sInline.c3} /> {t('detail.copyPath')}
+      <button onClick={() => { navigator.clipboard.writeText(sample.filePath); }} className={s.quickBtn} data-ui={uiClassTokens([s, sInline], (s.quickBtn))}>
+        <CopyOutlined className={sInline.c3} data-ui="c3" /> {t('detail.copyPath')}
       </button>
       <button
         type="button"
@@ -407,26 +408,26 @@ const DetailContent: React.FC<DetailContentProps> = ({
           if (sample.fileType === 'audio') startSmartLocalDrag([sample]);
         }}
         className={s.quickBtn}
-      >
-        <DesktopOutlined className={sInline.c3} /> {t('detail.dragToDAW')}
+       data-ui={uiClassTokens([s, sInline], (s.quickBtn))}>
+        <DesktopOutlined className={sInline.c3} data-ui="c3" /> {t('detail.dragToDAW')}
       </button>
     </div>
 
-    <div className={s.metaBlock}>
+    <div className={s.metaBlock} data-ui={uiClassTokens([s, sInline], (s.metaBlock))}>
       {metaItems.map(item => (
-        <div key={item.label} className={s.metaRow}>
-          <span className={s.metaLabel}>{item.label}</span>
-          <span className={s.metaValue}>{item.value}</span>
+        <div key={item.label} className={s.metaRow} data-ui={uiClassTokens([s, sInline], (s.metaRow))}>
+          <span className={s.metaLabel} data-ui={uiClassTokens([s, sInline], (s.metaLabel))}>{item.label}</span>
+          <span className={s.metaValue} data-ui={uiClassTokens([s, sInline], (s.metaValue))}>{item.value}</span>
         </div>
       ))}
     </div>
 
     {userTags.length > 0 && (
-      <div className={s.tagsSection}>
-        <span className={s.tagsTitle}>{t('detail.tags')}</span>
-        <div className={s.tagsList}>
+      <div className={s.tagsSection} data-ui={uiClassTokens([s, sInline], (s.tagsSection))}>
+        <span className={s.tagsTitle} data-ui={uiClassTokens([s, sInline], (s.tagsTitle))}>{t('detail.tags')}</span>
+        <div className={s.tagsList} data-ui={uiClassTokens([s, sInline], (s.tagsList))}>
           {userTags.map(tag => (
-            <span key={tag.id} className={s.tag} style={{ background: `${tag.color}18`, color: tag.color, borderColor: `${tag.color}30` }}>
+            <span key={tag.id} className={s.tag} style={{ background: `${tag.color}18`, color: tag.color, borderColor: `${tag.color}30` }} data-ui={uiClassTokens([s, sInline], (s.tag))}>
               {tag.name}
             </span>
           ))}
@@ -436,11 +437,11 @@ const DetailContent: React.FC<DetailContentProps> = ({
 
     {/* 频谱推断标签 */}
     {inferredTags && (
-      <div className={s.tagsSection}>
-        <span className={s.tagsTitle}>{t('detail.inferredTags') || '音频特征'}</span>
-        <div className={s.tagsList}>
+      <div className={s.tagsSection} data-ui={uiClassTokens([s, sInline], (s.tagsSection))}>
+        <span className={s.tagsTitle} data-ui={uiClassTokens([s, sInline], (s.tagsTitle))}>{t('detail.inferredTags') || '音频特征'}</span>
+        <div className={s.tagsList} data-ui={uiClassTokens([s, sInline], (s.tagsList))}>
           {inferredTags.split(',').filter(Boolean).map(tag => (
-            <span key={tag} className={`${s.tag} ${sInline.c4}`} >
+            <span key={tag} className={`${s.tag} ${sInline.c4}`}  data-ui={uiClassTokens([s, sInline], (`${s.tag} ${sInline.c4}`))}>
               {t(`inferredTags.${tag.trim()}`, tag.trim())}
             </span>
           ))}
@@ -450,19 +451,19 @@ const DetailContent: React.FC<DetailContentProps> = ({
 
     {/* PANNs 音频事件时间轴标签 */}
     {groupedSegments.length > 0 && (
-      <div className={s.segmentsSection}>
-        <div className={s.segmentsHeader}>
+      <div className={s.segmentsSection} data-ui={uiClassTokens([s, sInline], (s.segmentsSection))}>
+        <div className={s.segmentsHeader} data-ui={uiClassTokens([s, sInline], (s.segmentsHeader))}>
           <SoundOutlined className={sInline.c5} />
-          <span className={s.segmentsTitle}>{t('detail.audioSegments')}</span>
+          <span className={s.segmentsTitle} data-ui={uiClassTokens([s, sInline], (s.segmentsTitle))}>{t('detail.audioSegments')}</span>
         </div>
-        <div className={s.segmentsList}>
+        <div className={s.segmentsList} data-ui={uiClassTokens([s, sInline], (s.segmentsList))}>
           {groupedSegments.map(({ label, segs, maxProb }) => (
-            <div key={label} className={s.segmentGroup}>
-              <div className={s.segmentLabel}>
-                <span className={s.segmentName}>{label}</span>
-                <span className={s.segmentProb}>{Math.round(maxProb * 100)}%</span>
+            <div key={label} className={s.segmentGroup} data-ui={uiClassTokens([s, sInline], (s.segmentGroup))}>
+              <div className={s.segmentLabel} data-ui={uiClassTokens([s, sInline], (s.segmentLabel))}>
+                <span className={s.segmentName} data-ui={uiClassTokens([s, sInline], (s.segmentName))}>{label}</span>
+                <span className={s.segmentProb} data-ui={uiClassTokens([s, sInline], (s.segmentProb))}>{Math.round(maxProb * 100)}%</span>
               </div>
-              <div className={s.segmentTimeline}>
+              <div className={s.segmentTimeline} data-ui={uiClassTokens([s, sInline], (s.segmentTimeline))}>
                 {segs.map((seg, idx) => (
                   <div
                     key={idx}
@@ -473,7 +474,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
                       opacity: 0.4 + seg.peakProb * 0.6,
                     }}
                     title={`${label}: ${seg.startTime.toFixed(2)}s - ${seg.endTime.toFixed(2)}s (${Math.round(seg.peakProb * 100)}%)`}
-                  />
+                   data-ui={uiClassTokens([s, sInline], (s.segmentBar))}/>
                 ))}
               </div>
             </div>
@@ -483,10 +484,10 @@ const DetailContent: React.FC<DetailContentProps> = ({
     )}
 
     {similarSamples && similarSamples.length > 0 && (
-      <div className={s.similarSection}>
-        <div className={s.similarHeader}>
+      <div className={s.similarSection} data-ui={uiClassTokens([s, sInline], (s.similarSection))}>
+        <div className={s.similarHeader} data-ui={uiClassTokens([s, sInline], (s.similarHeader))}>
           <ThunderboltOutlined className={sInline.c5} />
-          <span className={s.similarTitle}>{t('detail.similar')}</span>
+          <span className={s.similarTitle} data-ui={uiClassTokens([s, sInline], (s.similarTitle))}>{t('detail.similar')}</span>
         </div>
         {similarSamples.length > 0 && (
           <SimilarityRadar
@@ -494,17 +495,17 @@ const DetailContent: React.FC<DetailContentProps> = ({
             size={160}
           />
         )}
-        <div className={s.similarList}>
+        <div className={s.similarList} data-ui={uiClassTokens([s, sInline], (s.similarList))}>
           {similarSamples.slice(0, 6).map((sim: Sample) => (
             <button
               key={sim.id}
               onClick={() => onPlaySample?.(sim)}
               className={s.similarItem}
-            >
+             data-ui={uiClassTokens([s, sInline], (s.similarItem))}>
               <PlayCircleOutlined className={sInline.c6} />
-              <span className={s.similarName}>{sim.fileName}</span>
+              <span className={s.similarName} data-ui={uiClassTokens([s, sInline], (s.similarName))}>{sim.fileName}</span>
               {sim.bpm != null && (
-                <span className={s.similarBpm}>{Math.round(sim.bpm)} BPM</span>
+                <span className={s.similarBpm} data-ui={uiClassTokens([s, sInline], (s.similarBpm))}>{Math.round(sim.bpm)} BPM</span>
               )}
             </button>
           ))}
