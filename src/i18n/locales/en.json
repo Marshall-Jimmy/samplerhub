@@ -130,7 +130,10 @@
     "exportSelection": "Export Selection",
     "exportSuccess": "Selection exported to {{path}}",
     "progress": "Playback Progress",
-    "noSample": "No sample selected"
+    "noSample": "No sample selected",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "volumeTip": "Scroll to adjust · Shift for fine tune · Double-click for 75%"
   },
   "settings": {
     "title": "Settings",

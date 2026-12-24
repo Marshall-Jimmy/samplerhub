@@ -12,6 +12,7 @@ import { ipcClient } from '../../services/ipcClient';
 import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../utils/onlineDrag';
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { LineIcon } from '../common/LineIcon';
+import VolumeControl from './VolumeControl';
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './PlayerBar.module.css';
@@ -78,7 +79,6 @@ const PlayerBar: React.FC = () => {
     duration,
     currentTime,
     progress,
-    volume,
     isLooping,
     loopStart,
     loopEnd,
@@ -86,7 +86,6 @@ const PlayerBar: React.FC = () => {
     pause,
     resume,
     seek,
-    setVolume,
     toggleLoop,
     playNext,
     playPrev,
@@ -264,9 +263,7 @@ const PlayerBar: React.FC = () => {
     seek(newProgress * duration);
   }, [duration, seek]);
 
-  const handleVolumeChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setVolume(Number(e.target.value) / 100);
-  }, [setVolume]);
+  // Volume is handled by the dedicated silky VolumeControl component
 
   const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -531,21 +528,7 @@ const PlayerBar: React.FC = () => {
 
         {/* 变速播放 */}
 
-        <div className={s.volumeControl}>
-          <LineIcon name="speaker" size={16} className={s.volumeIcon} />
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(volume * 100)}
-            onChange={handleVolumeChange}
-            className={s.volumeSlider}
-            aria-label={t('player.volume')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(volume * 100)}
-          />
-        </div>
+        <VolumeControl />
       </div>
     </div>
   );

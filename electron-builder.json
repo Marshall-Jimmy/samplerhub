@@ -25,6 +25,18 @@
       "to": "icon.png"
     },
     {
+      "from": "build/icon.ico",
+      "to": "icon.ico"
+    },
+    {
+      "from": "build/tray.ico",
+      "to": "tray.ico"
+    },
+    {
+      "from": "build/tray-32.png",
+      "to": "tray-32.png"
+    },
+    {
       "from": "apps/analyzer",
       "to": "analyzer",
       "filter": [
@@ -65,7 +77,7 @@
   },
   "win": {
     "icon": "build/icon.ico",
-    "signAndEditExecutable": false,
+    "signAndEditExecutable": true,
     "target": [
       {
         "target": "nsis",
@@ -88,7 +100,13 @@
     "deleteAppDataOnUninstall": false,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
     "artifactName": "${productName}_${version}_Setup.${ext}"
+  },
+  "linux": {
+    "icon": "build/icon.png"
   },
   "portable": {
     "artifactName": "${productName}_${version}_Portable.${ext}"

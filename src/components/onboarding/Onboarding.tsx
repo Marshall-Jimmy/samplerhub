@@ -10,11 +10,10 @@ import {
   FolderOpenOutlined, FolderOutlined, CheckOutlined, LeftOutlined,
 } from '@ant-design/icons';
 import sInline from './Onboarding.module.css';
+import brandIconUrl from '../../assets/brand-icon.png';
 
 const WaveformHeroMark = () => (
-  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
-    <path d="M3 10v4M7 6v12M11 9v6M15 3v18M19 8v8M22 11v2" />
-  </svg>
+  <img src={brandIconUrl} width="100" height="100" alt="" draggable={false} style={{ display: 'block', borderRadius: 24 }} />
 );
 
 const LANGUAGES = [

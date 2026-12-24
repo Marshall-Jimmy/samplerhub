@@ -30,15 +30,16 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(140deg, var(--brand-primary), var(--brand-primary-hover));
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--brand-primary) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(8, 38, 46, 0.24);
   flex-shrink: 0;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.logoMark img { display: block; width: 28px; height: 28px; border-radius: 8px; }
 .brand:hover .logoMark { transform: rotate(-6deg) scale(1.05); }
 
 .logo { width: 28px; height: 28px; border-radius: 8px; }

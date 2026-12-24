@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import s from './AppLoader.module.css';
+import brandIconUrl from '../../assets/brand-icon.png';
 
 interface AppLoaderProps {
   /** 是否可见 */
@@ -40,11 +41,7 @@ const LoaderContent: React.FC = () => (
   <>
     {/* Logo 脉冲动画 */}
     <div className={s.c1}>
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M9 18V5l12-2v13" />
-        <circle cx="6" cy="18" r="3" />
-        <circle cx="18" cy="16" r="3" />
-      </svg>
+      <img src={brandIconUrl} width="64" height="64" alt="SamplerHub" draggable={false} />
     </div>
 
     {/* 标题 */}

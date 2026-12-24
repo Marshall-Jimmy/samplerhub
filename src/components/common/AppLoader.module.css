@@ -3,13 +3,13 @@
   width: 64px;
   height: 64px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 24px;
   animation: apploader-pulse 2s ease-in-out infinite;
-  box-shadow: 0 0 32px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 12px 32px rgba(16, 105, 120, 0.28);
 }
 
 /* lines: 73 */

@@ -191,12 +191,6 @@ html[data-theme^="glass-"] .ui-playerbar select[class*="_rateSelect_"] {
   padding: 0 8px !important;
   box-sizing: border-box !important;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_volumeControl_"] {
-  height: 28px !important;
-  padding: 0 2px !important;
-  display: flex !important;
-  align-items: center !important;
-}
 
 /* 3) Online page — clean header, right-aligned count in filter bar, unified 28px filter controls */
 html[data-theme^="glass-"] .ui-online {

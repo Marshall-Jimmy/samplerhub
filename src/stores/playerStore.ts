@@ -4,6 +4,7 @@ import { ipcClient } from '../services/ipcClient';
 import { midiPlay, midiStop, midiIsPlaying } from '../hooks/useMidiPreview';
 import { usePitchStore } from './pitchStore';
 import { renderPitchedWav } from '../services/pitchService';
+import { useSettingsStore } from './settingsStore';
 
 interface PlayableItem {
   id: number;
@@ -134,7 +135,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   duration: 0,
   currentTime: 0,
   progress: 0,
-  volume: 0.75,
+  volume: Math.min(1, Math.max(0, useSettingsStore.getState().volume ?? 0.75)),
   isLooping: false,
   playbackRate: 1,
   playQueue: [],
@@ -591,10 +592,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   setVolume: (volume: number) => {
+    const clamped = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0;
     if (currentHowl) {
-      currentHowl.volume(volume);
+      currentHowl.volume(clamped);
     }
-    set({ volume });
+    set({ volume: clamped });
+    // 同步并持久化到 settingsStore，保证底部音量条、设置页与重启后音量一致
+    if (useSettingsStore.getState().volume !== clamped) {
+      useSettingsStore.getState().setVolume(clamped);
+    }
   },
 
   toggleLoop: () => {

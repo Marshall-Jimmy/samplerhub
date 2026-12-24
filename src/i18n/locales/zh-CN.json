@@ -132,7 +132,10 @@
     "exportSelection": "导出选区",
     "exportSuccess": "选区已导出至 {{path}}",
     "progress": "播放进度",
-    "noSample": "未选择采样"
+    "noSample": "未选择采样",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "volumeTip": "滚轮调节 · Shift 微调 · 双击恢复 75%"
   },
   "settings": {
     "title": "设置",

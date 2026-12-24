@@ -121,14 +121,6 @@ html[data-theme^="glass-"] .ui-playerbar select[class*="_rateSelectActive_"] {
   color: var(--brand-primary) !important;
   box-shadow: inset 0 0 0 0.5px var(--brand-border) !important;
 }
-html[data-theme^="glass-"] .ui-playerbar [class*="_volumeControl_"] {
-  background: transparent !important;
-  border: none !important;
-  padding: 4px 2px !important;
-  border-radius: 6px !important;
-  gap: 7px !important;
-}
-html[data-theme^="glass-"] .ui-playerbar [class*="_volumeIcon_"] { color: var(--text-secondary) !important; }
 html[data-theme^="glass-"] .ui-playerbar [class*="_dragToDawBtn_"] {
   border-radius: 5px !important;
   color: var(--text-tertiary) !important;

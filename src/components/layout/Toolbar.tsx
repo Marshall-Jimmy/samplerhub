@@ -7,6 +7,7 @@ import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
 import s from '../../styles/components/toolbar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './Toolbar.module.css';
+import brandIconUrl from '../../assets/brand-icon.png';
 
 interface ToolbarProps {
   sidebarCollapsed: boolean;
@@ -98,9 +99,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <div className={s.brand} ref={brandRef}>
           <span className={s.logoMark} data-brand-mark aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
-              <path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 10.5v3" />
-            </svg>
+            <img src={brandIconUrl} alt="" width="28" height="28" draggable={false} />
           </span>
           <span className={s.brandAccent}>Jima's</span>
           <span className={s.brandSub}>SamplerHub</span>

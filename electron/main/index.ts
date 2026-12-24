@@ -55,6 +55,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 process.env.APP_ROOT = path.join(__dirname, '..')
 
+// Windows 任务栏分组与图标归属必须与 electron-builder.json 的 appId 一致
+app.setAppUserModelId('com.jima.samplerhub')
+
 export const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL']
 export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron')
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist')
@@ -132,16 +135,12 @@ function createSplash() {
 
   // 读取应用图标为 data URL，嵌入 splash HTML
   let iconDataUrl = ''
-  const iconCandidates: string[] = []
-  if (app.isPackaged) {
-    iconCandidates.push(path.join(__dirname, '..', 'dist', 'appIcon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'dist', 'appIcon.png'))
-    iconCandidates.push(path.join(process.resourcesPath, 'icon.png'))
-  } else {
-    iconCandidates.push(path.join(__dirname, '..', 'public', 'appIcon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'build', 'icon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'public', 'appIcon.png'))
-  }
+  const iconCandidates: string[] = [
+    ...getIconCandidates('appIcon_256.png'),
+    ...getIconCandidates('icon_256.png'),
+    ...getIconCandidates('appIcon.png'),
+    ...getIconCandidates('icon.png'),
+  ]
   for (const iconPath of iconCandidates) {
     try {
       if (fs.existsSync(iconPath)) {
@@ -197,7 +196,7 @@ function createSplash() {
         .progress-bar {
           height: 100%;
           width: 0%;
-          background: linear-gradient(90deg, #6366f1, #22d3ee);
+          background: linear-gradient(90deg, #1CC3F2, #5CF5EC);
           border-radius: 2px;
           transition: width 0.3s ease;
         }
@@ -248,25 +247,42 @@ function createSplash() {
   })
 }
 
+function getIconCandidates(fileName: string): string[] {
+  const appRoot = process.env.APP_ROOT || path.join(__dirname, '..')
+  if (app.isPackaged) {
+    return [
+      path.join(process.resourcesPath, fileName),
+      path.join(appRoot, 'dist', fileName),
+    ]
+  }
+  return [
+    path.join(appRoot, 'build', fileName),
+    path.join(appRoot, 'public', fileName),
+  ]
+}
+
+let cachedWindowIcon: Electron.NativeImage | null = null
+
 function loadWindowIcon(): Electron.NativeImage {
+  if (cachedWindowIcon && !cachedWindowIcon.isEmpty()) return cachedWindowIcon
   let windowIcon: Electron.NativeImage = nativeImage.createEmpty()
   try {
     const candidates: string[] = []
-    if (app.isPackaged) {
-      candidates.push(path.join(__dirname, '..', 'dist', 'appIcon_256.png'))
-      candidates.push(path.join(__dirname, '..', 'dist', 'appIcon.png'))
-      candidates.push(path.join(process.resourcesPath, 'icon.png'))
-    } else {
-      candidates.push(path.join(__dirname, '..', 'public', 'appIcon_256.png'))
-      candidates.push(path.join(__dirname, '..', 'build', 'icon_256.png'))
-      candidates.push(path.join(__dirname, '..', 'public', 'appIcon.png'))
+    // Windows 原生多尺寸 ICO 在任务栏 / Alt+Tab 下可按 DPI 选取最清晰的帧
+    if (process.platform === 'win32') {
+      candidates.push(...getIconCandidates('icon.ico'))
     }
+    candidates.push(
+      ...getIconCandidates('appIcon_256.png'),
+      ...getIconCandidates('icon_256.png'),
+      ...getIconCandidates('appIcon.png'),
+      ...getIconCandidates('icon.png'),
+    )
 
     let loadedPath = ''
     for (const iconPath of candidates) {
-      if (fs.existsSync(iconPath)) {
-        const stats = fs.statSync(iconPath)
-        if (stats.size > 1000) {
+      try {
+        if (fs.existsSync(iconPath) && fs.statSync(iconPath).size > 500) {
           const icon = nativeImage.createFromPath(iconPath)
           if (!icon.isEmpty()) {
             windowIcon = icon
@@ -274,13 +290,19 @@ function loadWindowIcon(): Electron.NativeImage {
             break
           }
         }
+      } catch {
+        // try next candidate
       }
     }
 
     if (!loadedPath) {
       console.error('[Icon] No valid icon found. Tried:', candidates)
     } else {
+      cachedWindowIcon = windowIcon
       console.log('[Icon] Loaded from:', loadedPath, 'size:', windowIcon.getSize())
+      if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
+        try { app.dock.setIcon(windowIcon) } catch {}
+      }
     }
   } catch (e) {
     console.error('[Icon] Failed to load app icon:', e)
@@ -401,26 +423,21 @@ export function createNewWindow() {
 }
 
 function createTray() {
-  // 加载托盘图标
-  const iconCandidates: string[] = []
-  if (app.isPackaged) {
-    iconCandidates.push(path.join(__dirname, '..', 'dist', 'appIcon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'dist', 'appIcon.png'))
-    iconCandidates.push(path.join(process.resourcesPath, 'icon.png'))
-  } else {
-    iconCandidates.push(path.join(__dirname, '..', 'public', 'appIcon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'build', 'icon_256.png'))
-    iconCandidates.push(path.join(__dirname, '..', 'public', 'appIcon.png'))
-  }
+  // 加载托盘专用图标（tray.ico 含 16/20/24/32 原生帧，Windows 下按系统 DPI 自动选帧，不模糊）
+  const trayCandidates: string[] = []
+  if (process.platform === 'win32') trayCandidates.push(...getIconCandidates('tray.ico'))
+  trayCandidates.push(...getIconCandidates('tray-32.png'), ...getIconCandidates('appIcon_256.png'))
 
   let trayIcon = nativeImage.createEmpty()
-  for (const iconPath of iconCandidates) {
+  for (const iconPath of trayCandidates) {
     try {
       if (fs.existsSync(iconPath)) {
-        const img = nativeImage.createFromPath(iconPath)
+        let img = nativeImage.createFromPath(iconPath)
         if (!img.isEmpty()) {
-          // Windows 托盘图标建议 16x16
-          trayIcon = img.resize({ width: 16, height: 16 })
+          if (iconPath.endsWith('.png') && process.platform === 'win32') {
+            img = img.resize({ width: 16, height: 16, quality: 'best' })
+          }
+          trayIcon = img
           break
         }
       }
