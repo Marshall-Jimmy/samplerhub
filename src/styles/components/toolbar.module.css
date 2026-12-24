@@ -45,13 +45,14 @@
 .brandAccent { color: var(--brand-primary); font-weight: 750; }
 .brandSub { color: var(--text-primary); font-weight: 600; margin-left: -3px; }
 
-.center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.center { flex: 1; display: flex; justify-content: center; min-width: 0; overflow: hidden; }
 
 .nowPlaying {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
   max-width: min(420px, 42vw);
   min-height: 28px;
   padding: 3px 13px;
@@ -70,6 +71,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 .sampleNameActive { color: var(--text-primary); font-weight: 550; }
 
@@ -117,6 +119,16 @@
   .studioLabel { display: none; }
   .studioBtn { padding: 0 8px; }
   .left { min-width: 170px; }
+}
+
+/* Narrow widths (small window or uiScale zoom): drop the now-playing pill first,
+   then the wordmark, so the left / center / right clusters can never collide. */
+@media (max-width: 780px) {
+  .center { display: none; }
+  .left { min-width: 0; }
+}
+@media (max-width: 620px) {
+  .brand { display: none; }
 }
 
 .btn {

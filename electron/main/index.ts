@@ -295,6 +295,10 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1400,
     height: 900,
+    // Keep the frameless window within the range the responsive layout supports:
+    // below ~900px the top chrome and the library column layout start to collide.
+    minWidth: 900,
+    minHeight: 620,
     show: false,
     autoHideMenuBar: true,
     frame: false,
