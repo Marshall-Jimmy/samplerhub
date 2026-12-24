@@ -71,7 +71,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 **Precision Audio Workstation Design System**
 - Cohesive **theme-token-driven surfaces**: hairline translucent borders, layered elevation (no muddy background blobs), subtle ambient top tint, unified focus rings
-- Native frosted-glass default appearance (**原生浅色** and **原生深色**, Apple-inspired desktop design language): 52px translucent window chrome with traffic-light window controls, vibrancy source-list sidebar, segmented view switchers, AppKit-style bezel buttons & white-knob sliders, monochrome transport controls, neutral waveforms that fill with Apple blue (`#007AFF`) when playing — plus **Obsidian** and 15 other curated themes in Settings
+- Native frosted-glass appearance in **Light** and **Dark** only (Apple-inspired desktop design language): 52px translucent window chrome with traffic-light window controls, vibrancy source-list sidebar, segmented view switchers, AppKit-style bezel buttons & white-knob sliders, monochrome transport controls, neutral waveforms that fill with Apple blue (`#007AFF`) when playing — switch between the two modes in Settings
 - Crisp vector brand mark, tabular monospace BPM/Key/time readouts, `<kbd>` keycap chips, styled faders, and **inline SVG icons everywhere** (zero emoji icons)
 - Redesigned shell: labeled **Studio tools** entry (Drum Pad & Step Sequencer) in the top bar, quick navigation at top of sidebar, full-width search & aligned lists
 - **Settings dialog** with left navigation rail, **mini-window preview theme gallery**, clean rule editor; redesigned **Agreement**, **Help**, **Docs**, **Context Menu**, and **Onboarding** wizard card
@@ -242,7 +242,7 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 
 **Precision Audio 精密音频工作站设计系统**
 - 全局统一走**主题令牌与 CSS 变量**：半透明发丝边框、清晰的四阶表面层级（去除脏乱的彩色大光团）、统一聚焦光圈
-- 全新默认旗舰 **Obsidian 黑曜石主题**：深炭黑底 + **暖珊瑚朱橙（`#FF5A3C`）+ 琥珀金（`#FFB547`）**专业信号色，另有 15 套精调深浅主题（极光、赛博朋克、青绿、樱花、薰衣草等），Ant Design 组件也跟随主题变量同步换肤
+- 仅保留 **浅色 / 深色** 两种原生磨砂玻璃模式，默认浅色，遵循「单一系统蓝、一个表面一个 tint」的克制原则（系统蓝 `#007AFF` / `#0A84FF`、单一中性表面底色，无彩色大光团），Ant Design 组件跟随主题变量同步换肤
 - 矢量品牌 Logo、等宽对齐的 BPM / 调性 / 时间数字、`<kbd>` 立体键帽、统一推子滑块，**全软件纯内联 SVG 图标（零 emoji）**
 - 重构顶栏（新增带文字的「打击垫 / 步进音序器」工作室入口）、侧栏（顶部快捷导航 + 主导入按钮）、**左侧导航栏式设置中心（缩略窗口主题预览画廊）**、规则编辑器、协议弹窗、帮助/文档与新手引导卡片
 

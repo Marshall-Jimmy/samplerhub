@@ -284,22 +284,8 @@
     "viewDetail": "Подробности"
   },
   "themes": {
-    "obsidian": "Обсидиан",
-    "midnight": "Полночный синий",
-    "rose": "Розовый",
-    "forest": "Лесной зелёный",
-    "ink": "Тушь",
-    "light": "Светлая",
-    "highContrast": "Высокий контраст",
-    "aurora": "Аврора",
-    "cyberpunk": "Киберпанк",
-    "sunset": "Закат",
-    "ocean": "Океан",
-    "lavender": "Лаванда",
-    "sakura": "Сакура",
-    "mint": "Мята",
-    "sand": "Песок",
-    "teal": "Бирюзовый",
+    "glassLight": "Светлая",
+    "glassDark": "Тёмная",
     "custom": "Пользовательская"
   },
   "help": {

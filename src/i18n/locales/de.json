@@ -284,22 +284,8 @@
     "viewDetail": "Details anzeigen"
   },
   "themes": {
-    "obsidian": "Obsidian",
-    "midnight": "Mitternachtsblau",
-    "rose": "Rosenpink",
-    "forest": "Waldgrün",
-    "ink": "Tusche",
-    "light": "Hell",
-    "highContrast": "Hoher Kontrast",
-    "aurora": "Polarlicht",
-    "cyberpunk": "Cyberpunk",
-    "sunset": "Sonnenuntergang",
-    "ocean": "Ozean",
-    "lavender": "Lavendel",
-    "sakura": "Sakura",
-    "mint": "Minze",
-    "sand": "Sand",
-    "teal": "Blaugrün",
+    "glassLight": "Hell",
+    "glassDark": "Dunkel",
     "custom": "Benutzerdefiniert"
   },
   "help": {

@@ -43,6 +43,8 @@ test/screenshots
 *.tar
 *.tar.gz
 *.blockmap
+*.tsbuildinfo
+electron-vite-react-debug.gif
 
 # 审计和文档草稿
 .trae/documents/

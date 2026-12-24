@@ -288,24 +288,8 @@
     "viewDetail": "查看详情"
   },
   "themes": {
-    "glassLight": "原生浅色",
-    "glassDark": "原生深色",
-    "obsidian": "黑曜石",
-    "midnight": "午夜蓝",
-    "rose": "玫瑰粉",
-    "forest": "墨绿",
-    "ink": "水墨",
-    "light": "浅色",
-    "highContrast": "高对比度",
-    "aurora": "极光",
-    "cyberpunk": "赛博朋克",
-    "sunset": "日落",
-    "ocean": "深海",
-    "lavender": "薰衣草",
-    "sakura": "樱花",
-    "mint": "薄荷",
-    "sand": "沙漠",
-    "teal": "青绿",
+    "glassLight": "浅色",
+    "glassDark": "深色",
     "custom": "自定义"
   },
   "help": {

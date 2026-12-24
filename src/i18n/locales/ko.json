@@ -284,22 +284,8 @@
     "viewDetail": "상세 보기"
   },
   "themes": {
-    "obsidian": "흑요석",
-    "midnight": "미드나잇 블루",
-    "rose": "로즈 핑크",
-    "forest": "포레스트 그린",
-    "ink": "수묵",
-    "light": "라이트",
-    "highContrast": "하이 콘트라스트",
-    "aurora": "오로라",
-    "cyberpunk": "사이버펑크",
-    "sunset": "선셋",
-    "ocean": "오션",
-    "lavender": "라벤더",
-    "sakura": "벚꽃",
-    "mint": "민트",
-    "sand": "샌드",
-    "teal": "틸",
+    "glassLight": "라이트",
+    "glassDark": "다크",
     "custom": "사용자 지정"
   },
   "help": {

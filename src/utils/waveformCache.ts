@@ -287,8 +287,10 @@ function isLightThemeNow(): boolean {
   const now = performance.now();
   const attr = document.documentElement.getAttribute('data-theme') || '';
   if (cachedIsLight !== null && cachedIsLightAttr === attr && now - cachedIsLightAt < 2000) return cachedIsLight;
-  cachedIsLight = ['glass-light', 'light', 'lavender', 'sakura', 'mint', 'sand'].includes(attr) || attr.startsWith('custom-') && getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim().length > 0 && isHexLight(getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim());
-  if (attr === 'obsidian' || attr === 'teal' || attr === 'glass-dark') cachedIsLight = false;
+  cachedIsLight = attr === 'glass-light' || (attr.startsWith('custom-')
+    && getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim().length > 0
+    && isHexLight(getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim()));
+  if (attr === 'glass-dark') cachedIsLight = false;
   cachedIsLightAt = now;
   cachedIsLightAttr = attr;
   return cachedIsLight;

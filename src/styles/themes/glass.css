@@ -36,11 +36,8 @@ html[data-theme="glass-light"] {
   --glass-shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.08), 0 20px 48px -8px rgba(0, 0, 0, 0.2);
   --glass-shadow-modal: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 32px rgba(0, 0, 0, 0.14), 0 32px 80px -12px rgba(0, 0, 0, 0.28);
 
-  --glass-ambient:
-    radial-gradient(720px 480px at 4% -4%, rgba(0, 122, 255, 0.13), transparent 68%),
-    radial-gradient(620px 520px at 38% 4%, rgba(120, 110, 235, 0.09), transparent 70%),
-    radial-gradient(520px 460px at 8% 90%, rgba(255, 140, 120, 0.09), transparent 72%),
-    linear-gradient(135deg, #ECECF2 0%, #E7ECF4 52%, #EFECEF 100%);
+  /* 单一中性表面 tint（无彩色大光团） */
+  --glass-ambient: #F5F5F7;
   --glass-step-inactive: #FFFFFF;
   --glass-step-lane: #EFEFF3;
   --brand-soft: rgba(0, 122, 255, 0.1);
@@ -83,11 +80,8 @@ html[data-theme="glass-dark"] {
   --glass-shadow-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.36), 0 24px 56px -8px rgba(0, 0, 0, 0.55);
   --glass-shadow-modal: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 16px 48px rgba(0, 0, 0, 0.5), 0 32px 90px rgba(0, 0, 0, 0.55);
 
-  --glass-ambient:
-    radial-gradient(760px 520px at 4% -4%, rgba(10, 132, 255, 0.2), transparent 68%),
-    radial-gradient(640px 540px at 38% 4%, rgba(94, 92, 230, 0.14), transparent 70%),
-    radial-gradient(540px 480px at 8% 92%, rgba(80, 140, 220, 0.11), transparent 72%),
-    linear-gradient(135deg, #1E1F25 0%, #17181C 52%, #1E1B22 100%);
+  /* 单一中性表面 tint（无彩色大光团） */
+  --glass-ambient: #1E1E1E;
   --glass-step-inactive: #323236;
   --glass-step-lane: #1B1B1E;
   --brand-soft: rgba(10, 132, 255, 0.16);

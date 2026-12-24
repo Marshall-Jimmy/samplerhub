@@ -286,24 +286,8 @@
     "viewDetail": "View Detail"
   },
   "themes": {
-    "glassLight": "Light Glass",
-    "glassDark": "Dark Glass",
-    "obsidian": "Obsidian",
-    "midnight": "Midnight Blue",
-    "rose": "Rose Pink",
-    "forest": "Forest Green",
-    "ink": "Ink Wash",
-    "light": "Light",
-    "highContrast": "High Contrast",
-    "aurora": "Aurora",
-    "cyberpunk": "Cyberpunk",
-    "sunset": "Sunset",
-    "ocean": "Ocean",
-    "lavender": "Lavender",
-    "sakura": "Sakura",
-    "mint": "Mint",
-    "sand": "Sand",
-    "teal": "Teal",
+    "glassLight": "Light",
+    "glassDark": "Dark",
     "custom": "Custom"
   },
   "help": {

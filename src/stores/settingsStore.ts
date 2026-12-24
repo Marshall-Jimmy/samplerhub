@@ -1,12 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type BuiltinThemeName =
-  | 'glass-light' | 'glass-dark'
-  | 'obsidian' | 'midnight' | 'rose' | 'forest' | 'ink' | 'light' | 'high-contrast'
-  | 'aurora' | 'cyberpunk' | 'sunset' | 'ocean'
-  | 'lavender' | 'sakura' | 'mint' | 'sand'
-  | 'teal';
+export type BuiltinThemeName = 'glass-light' | 'glass-dark';
 
 export type ThemeName = BuiltinThemeName | `custom-${string}`;
 
@@ -33,45 +28,13 @@ export interface CustomTheme {
 }
 
 export const THEME_LABELS: Record<BuiltinThemeName, string> = {
-  'glass-light': '原生浅色',
-  'glass-dark': '原生深色',
-  obsidian: '黑曜石',
-  midnight: '午夜蓝',
-  rose: '玫瑰粉',
-  forest: '墨绿',
-  ink: '水墨',
-  light: '浅色',
-  'high-contrast': '高对比度',
-  aurora: '极光',
-  cyberpunk: '赛博朋克',
-  sunset: '日落',
-  ocean: '深海',
-  lavender: '薰衣草',
-  sakura: '樱花',
-  mint: '薄荷',
-  sand: '沙漠',
-  teal: '青绿',
+  'glass-light': '浅色',
+  'glass-dark': '深色',
 };
 
 export const THEME_COLORS: Record<BuiltinThemeName, { primary: string; bg: string; accent: string }> = {
   'glass-light': { primary: '#007AFF', bg: '#F2F2F7', accent: '#34C759' },
   'glass-dark': { primary: '#0A84FF', bg: '#1E1E1E', accent: '#30D158' },
-  obsidian: { primary: '#FF5A3C', bg: '#0C0D10', accent: '#FFB547' },
-  midnight: { primary: '#3B82F6', bg: '#0B1120', accent: '#06B6D4' },
-  rose: { primary: '#F43F5E', bg: '#1A0A10', accent: '#FB923C' },
-  forest: { primary: '#22C55E', bg: '#0A120A', accent: '#A3E635' },
-  ink: { primary: '#A78BFA', bg: '#0D0D0D', accent: '#F9A8D4' },
-  light: { primary: '#4F46E5', bg: '#F8F9FA', accent: '#0891B2' },
-  'high-contrast': { primary: '#FFD700', bg: '#000000', accent: '#00FFFF' },
-  aurora: { primary: '#8B5CF6', bg: '#0C0E1A', accent: '#34D399' },
-  cyberpunk: { primary: '#FF2D78', bg: '#0A0A0F', accent: '#00FFD4' },
-  sunset: { primary: '#FF6B35', bg: '#120A08', accent: '#C084FC' },
-  ocean: { primary: '#0EA5E9', bg: '#040810', accent: '#2DD4BF' },
-  lavender: { primary: '#7C3AED', bg: '#F5F0FF', accent: '#A78BFA' },
-  sakura: { primary: '#EC4899', bg: '#FFF5F7', accent: '#FB7185' },
-  mint: { primary: '#10B981', bg: '#F0FBF4', accent: '#06B6D4' },
-  sand: { primary: '#D97706', bg: '#FBF7F0', accent: '#EF4444' },
-  teal: { primary: '#14B8A6', bg: '#061112', accent: '#5EEAD4' },
 };
 
 /** 将自定义主题的 colors 应用到 document */
@@ -322,18 +285,16 @@ export const useSettingsStore = create<SettingsState>()(
       version: 1,
       merge: (persistedState: unknown, currentState: SettingsState) => {
         const p = (persistedState || {}) as Partial<SettingsState>;
+        const validBuiltin: BuiltinThemeName[] = ['glass-light', 'glass-dark'];
+        const theme = p.theme && (validBuiltin.includes(p.theme as BuiltinThemeName) || p.theme.startsWith('custom-'))
+          ? p.theme
+          : 'glass-light';
         return {
           ...currentState,
           ...p,
+          theme,
           aiConfig: { ...DEFAULT_AI_CONFIG, ...(p.aiConfig || {}) },
         } as SettingsState;
-      },
-      migrate: (persistedState: unknown, version: number) => {
-        const st = persistedState as Partial<SettingsState> | undefined;
-        if (version < 1 && st && typeof st === 'object') {
-          if (!st.theme || st.theme === 'obsidian') st.theme = 'glass-light';
-        }
-        return st as SettingsState;
       },
     }
   )

@@ -205,7 +205,7 @@ try {
   }
 
   if (wanted('themes')) {
-    const themeMap = [['glass-dark', '原生深色'], ['aurora', '极光'], ['cyberpunk', '赛博朋克'], ['obsidian', '黑曜石'], ['glass-light', '原生浅色']];
+    const themeMap = [['glass-dark', '深色'], ['glass-light', '浅色']];
     for (const [key, labelZh] of themeMap) {
       await click('[aria-label="设置"], [title="设置"]');
       await sleep(900);

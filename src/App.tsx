@@ -221,9 +221,14 @@ const App: React.FC = () => {
     return cleanup;
   }, []);
 
-  const isLightTheme = ['glass-light', 'light', 'lavender', 'sakura', 'mint', 'sand'].includes(currentTheme);
+  const customThemes = useSettingsStore((s) => s.customThemes);
+  const isLightTheme = currentTheme === 'glass-light' || (currentTheme.startsWith('custom-')
+    && customThemes.some(t => `custom-${t.id}` === currentTheme && /^#(?:[0-9A-Fa-f]{6})$/.test(t.colors.bgBase)
+      && parseInt(t.colors.bgBase.slice(1, 3), 16) * 0.299 + parseInt(t.colors.bgBase.slice(3, 5), 16) * 0.587 + parseInt(t.colors.bgBase.slice(5, 7), 16) * 0.114 > 140));
 
-  const primaryColor = THEME_COLORS[currentTheme as BuiltinThemeName]?.primary || '#6366F1';
+  const primaryColor = THEME_COLORS[currentTheme as BuiltinThemeName]?.primary
+    || customThemes.find(t => `custom-${t.id}` === currentTheme)?.colors.brandPrimary
+    || '#007AFF';
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;

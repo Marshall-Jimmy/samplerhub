@@ -39,22 +39,6 @@ import CollapsibleSection from '../common/CollapsibleSection';
 const THEME_I18N_KEYS: Record<BuiltinThemeName, string> = {
   'glass-light': 'themes.glassLight',
   'glass-dark': 'themes.glassDark',
-  obsidian: 'themes.obsidian',
-  midnight: 'themes.midnight',
-  rose: 'themes.rose',
-  forest: 'themes.forest',
-  ink: 'themes.ink',
-  light: 'themes.light',
-  'high-contrast': 'themes.highContrast',
-  aurora: 'themes.aurora',
-  cyberpunk: 'themes.cyberpunk',
-  sunset: 'themes.sunset',
-  ocean: 'themes.ocean',
-  lavender: 'themes.lavender',
-  sakura: 'themes.sakura',
-  mint: 'themes.mint',
-  sand: 'themes.sand',
-  teal: 'themes.teal',
 };
 
 
@@ -325,7 +309,7 @@ const GeneralTab: React.FC = () => {
           <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.theme')}</span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(138px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(138px, 176px))', gap: 10 }}>
           {(Object.entries(THEME_LABELS) as [BuiltinThemeName, string][]).map(([key, label]) => {
             const colors = THEME_COLORS[key];
             return (

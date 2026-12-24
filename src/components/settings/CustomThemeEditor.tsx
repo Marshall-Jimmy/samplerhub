@@ -4,21 +4,21 @@ import { useTranslation } from 'react-i18next';
 import { CustomTheme } from '../../stores/settingsStore';
 
 export const CUSTOM_THEME_DEFAULTS: CustomTheme['colors'] = {
-  bgBase: '#0A0A0B',
-  bgSurface: '#111114',
-  bgElevated: '#1A1A1F',
-  bgHover: '#242429',
-  bgActive: '#2C2C33',
-  borderSubtle: '#222228',
-  borderDefault: '#2C2C34',
-  borderStrong: '#3A3A44',
-  textPrimary: '#EEEEF0',
-  textSecondary: '#9898A4',
-  textTertiary: '#7A7A88',
-  textDisabled: '#55555F',
-  brandPrimary: '#6366F1',
-  brandPrimaryHover: '#7577F5',
-  brandAccent: '#22D3EE',
+  bgBase: '#1E1E1E',
+  bgSurface: '#262628',
+  bgElevated: '#2D2D30',
+  bgHover: '#363639',
+  bgActive: '#3E3E42',
+  borderSubtle: '#333336',
+  borderDefault: '#414145',
+  borderStrong: '#55555A',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A1A1A6',
+  textTertiary: '#8E8E93',
+  textDisabled: '#636366',
+  brandPrimary: '#0A84FF',
+  brandPrimaryHover: '#2B96FF',
+  brandAccent: '#30D158',
 };
 
 export const COLOR_FIELD_KEYS: { key: keyof CustomTheme['colors']; labelKey: string; groupKey: string }[] = [

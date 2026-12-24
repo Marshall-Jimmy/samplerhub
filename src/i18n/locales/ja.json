@@ -284,22 +284,8 @@
     "viewDetail": "詳細を表示"
   },
   "themes": {
-    "obsidian": "オブシディアン",
-    "midnight": "ミッドナイトブルー",
-    "rose": "ローズピンク",
-    "forest": "フォレストグリーン",
-    "ink": "墨",
-    "light": "ライト",
-    "highContrast": "ハイコントラスト",
-    "aurora": "オーロラ",
-    "cyberpunk": "サイバーパンク",
-    "sunset": "サンセット",
-    "ocean": "オーシャン",
-    "lavender": "ラベンダー",
-    "sakura": "サクラ",
-    "mint": "ミント",
-    "sand": "サンド",
-    "teal": "ティール",
+    "glassLight": "ライト",
+    "glassDark": "ダーク",
     "custom": "カスタム"
   },
   "help": {

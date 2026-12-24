@@ -49,8 +49,6 @@
 }
 .inactive .glyph { opacity: 0 !important; }
 
-[data-theme="glass-dark"] .inactive .light,
-[data-theme="obsidian"] .inactive .light,
-[data-theme="midnight"] .inactive .light {
+[data-theme="glass-dark"] .inactive .light {
   background: rgba(255, 255, 255, 0.17) !important;
 }
