@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Input, Button, Switch, Select, Tag, Empty } from 'antd';
+import { Input, Button, Switch, Select, Tag, Empty, Modal } from 'antd';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../../utils/ipcError';
@@ -15,6 +15,7 @@ import {
 } from '@ant-design/icons';
 import { ipcClient } from '../../services/ipcClient';
 import type { ClassificationRule, Category } from '@shared/types/sample.types';
+import { doesRuleMatch } from '../../../electron/main/services/classifier';
 import s from './ClassificationRuleEditor.module.css';
 
 const RuleTypeColors: Record<string, string> = {
@@ -75,7 +76,7 @@ const ClassificationRuleEditor: React.FC = () => {
         name: t('rules.newRule'),
         pattern: '',
         ruleType: 'keyword',
-        targetCategoryId: 19, // Uncategorized
+        targetCategoryId: 106, // Uncategorized (19 no longer exists in schema — caused FK failure)
         priority: 100,
       });
       queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
@@ -133,32 +134,16 @@ const ClassificationRuleEditor: React.FC = () => {
 
   const handleTest = useCallback(() => {
     if (!testInput.trim() || !rules) return;
-    const results = rules
-      .filter(r => r.isActive)
+    const input = testInput.trim();
+    const isPathLike = input.includes('/') || input.includes('\\');
+    const fileName = isPathLike ? input.split(/[\\/]/).pop()! : input;
+    const results = [...rules]
       .sort((a, b) => b.priority - a.priority)
-      .map(rule => {
-        let matched = false;
-        const lowerName = testInput.toLowerCase();
-        switch (rule.ruleType) {
-          case 'keyword': {
-            const keywords = rule.pattern.split('|').map(k => k.trim());
-            matched = keywords.some(kw => lowerName.includes(kw));
-            break;
-          }
-          case 'regex': {
-            try {
-              matched = new RegExp(rule.pattern, 'i').test(testInput);
-            } catch { matched = false; }
-            break;
-          }
-          case 'folder': {
-            const folders = rule.pattern.split('|').map(f => f.trim().toLowerCase());
-            matched = folders.some(fp => lowerName.includes(fp));
-            break;
-          }
-        }
-        return { rule, matched };
-      });
+      .map(rule => ({
+        rule,
+        matched: rule.isActive && doesRuleMatch(rule, fileName, isPathLike ? input : input),
+      }))
+      .sort((a, b) => Number(b.matched) - Number(a.matched));
     setTestResult(results);
   }, [testInput, rules]);
 
@@ -167,9 +152,28 @@ const ClassificationRuleEditor: React.FC = () => {
       const count = await ipcClient.classifyAll();
       toast.success(t('rules.classified', { count }));
       queryClient.invalidateQueries({ queryKey: ['samples'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
     } catch (err) {
       handleIpcError(err, t('rules.classifyFailed'));
     }
+  }, [queryClient, t]);
+
+  const handleResetDefaults = useCallback(() => {
+    Modal.confirm({
+      title: '恢复默认内置分类规则？',
+      content: '将恢复为软件内置的优化规则（不影响你自建的自定义规则）。恢复后点击“重新分类”即可应用。',
+      okText: '恢复默认',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await ipcClient.resetClassificationRules();
+          queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
+          toast.success('已恢复默认内置规则');
+        } catch (err) {
+          handleIpcError(err, t('rules.updateFailed'));
+        }
+      },
+    });
   }, [queryClient, t]);
 
   const handleExport = useCallback(() => {
@@ -242,6 +246,7 @@ const ClassificationRuleEditor: React.FC = () => {
         <div className={s.c4}>
           <Button size="small" icon={<ImportOutlined />} onClick={handleImport}>{t('rules.import')}</Button>
           <Button size="small" icon={<ExportOutlined />} onClick={handleExport}>{t('rules.export')}</Button>
+          <Button size="small" onClick={handleResetDefaults}>恢复默认规则</Button>
           <Button size="small" icon={<PlayCircleOutlined />} onClick={handleClassifyAll}>{t('rules.reclassify')}</Button>
           <Button type="primary" size="small" icon={<PlusOutlined />} onClick={handleCreate}>{t('rules.createRule')}</Button>
         </div>

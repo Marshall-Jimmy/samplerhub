@@ -56,6 +56,7 @@ export const IPC_CHANNELS = {
   CLASSIFY_SAMPLE: 'classify:sample',
   CLASSIFY_ALL: 'classify:all',
   GET_CLASSIFICATION_RULES: 'classify:rules',
+  RESET_CLASSIFICATION_RULES: 'classify:resetRules',
 
   // 对话框
   DIALOG_OPEN_FOLDER: 'dialog:openFolder',

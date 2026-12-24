@@ -3,6 +3,8 @@ import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { classificationRules } from '../../../drizzle/schema';
 import { eq, desc } from 'drizzle-orm';
+import { getSqlite } from './database';
+import { TAXONOMY_V2_RULES, deleteBuiltInRules } from '../../../shared/constants/taxonomy';
 
 export function registerClassificationHandlers(ctx: IpcContext): void {
   const { db } = ctx;
@@ -66,6 +68,26 @@ export function registerClassificationHandlers(ctx: IpcContext): void {
     try {
       await db.delete(classificationRules).where(eq(classificationRules.id, data.id));
       return { success: true };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  // 恢复内置默认分类规则（保留用户自建规则）
+  ipcMain.handle(IPC_CHANNELS.RESET_CLASSIFICATION_RULES, async () => {
+    try {
+      const sqlite = getSqlite();
+      const nowSec = Math.trunc(Date.now() / 1000);
+      const run = sqlite.transaction(() => {
+        deleteBuiltInRules(sqlite);
+        const ins = sqlite.prepare('INSERT INTO classification_rules (name, pattern, rule_type, target_category_id, priority, is_active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        for (const r of TAXONOMY_V2_RULES) {
+          ins.run(r.name, r.pattern, r.ruleType, r.targetCategoryId, r.priority, r.isActive ? 1 : 0, nowSec);
+        }
+      });
+      run();
+      const list = await db.select().from(classificationRules).orderBy(desc(classificationRules.priority));
+      return { success: true, data: list };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

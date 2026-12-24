@@ -5,7 +5,8 @@ import { watchedFolders, samples } from '../../../drizzle/schema';
 import { eq, sql, desc } from 'drizzle-orm';
 import { scanFolder, abortScan } from './fileScanner';
 import { startWatching, stopWatching } from './fileWatcher';
-import { classifyAllSamples, classifySampleById } from './classifier';
+import { reclassifySamplesSync, classifySampleByIdSync } from './classifier';
+import { getSqlite } from './database';
 import { detectSilence } from './waveformGenerator';
 import { validatePath, validatePositiveInt } from './ipcValidation';
 
@@ -275,21 +276,21 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
     }
   });
 
-  // 分类单个采样
+  // 分类单个采样（用户显式触发：忽略锁定标记并更新该条）
   ipcMain.handle(IPC_CHANNELS.CLASSIFY_SAMPLE, async (_event, data: { sampleId: number }) => {
     try {
-      const categoryId = await classifySampleById(data.sampleId);
+      const categoryId = classifySampleByIdSync(getSqlite(), Number(data?.sampleId));
       return { success: true, data: categoryId };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
   });
 
-  // 分类所有采样
+  // 分类所有采样（重跑所有未手动锁定分类的样本；之前只查 category_id IS NULL 导致永远返回 0）
   ipcMain.handle(IPC_CHANNELS.CLASSIFY_ALL, async () => {
     try {
-      const classifiedCount = await classifyAllSamples();
-      return { success: true, data: classifiedCount };
+      const stats = reclassifySamplesSync(getSqlite(), { respectLocked: true });
+      return { success: true, data: stats.updated };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

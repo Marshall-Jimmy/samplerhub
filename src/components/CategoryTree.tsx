@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ipcClient } from '../services/ipcClient';
 import { useLibraryStore } from '../stores/libraryStore';
@@ -10,6 +10,7 @@ import {
   FolderOpenOutlined,
 } from '@ant-design/icons';
 import CategoryIcon from './common/CategoryIcon';
+import { getCategoryColor } from '../utils/categoryColors';
 import type { Category, FolderNode } from '@shared/types/sample.types';
 import s from '../styles/components/category-tree.module.css';
 import { gsap, motionEnabled } from '../utils/motion';
@@ -21,6 +22,7 @@ interface CategoryNode {
   icon?: React.ReactNode;
   color?: string;
   count?: number;
+  sampleCount?: number;
   children?: CategoryNode[];
   isSystem?: boolean;
   dbId?: number;
@@ -31,72 +33,16 @@ interface CategoryTreeProps {
   onSectionChange: (key: string) => void;
 }
 
-const categoryColorMap: Record<string, string> = {
-  // 父分类
-  'Drums': '#EF4444',
-  'Bass': '#38BDF8',
-  'Synths': '#818CF8',
-  'Instruments': '#F59E0B',
-  'Loops': '#A3E635',
-  'Vocal & FX': '#FB7185',
-  'Uncategorized': '#6B7280',
-  // Drums 子分类
-  'Kick': '#EF4444',
-  'Snare': '#F59E0B',
-  'Clap': '#FB923C',
-  'Hi-Hat': '#EAB308',
-  'Open Hat': '#FCD34D',
-  '808 Bass': '#22D3EE',
-  'Percussion': '#A78BFA',
-  'Rim': '#C084FC',
-  'Shaker': '#FBBF24',
-  'Tom': '#F87171',
-  'Cymbal': '#FDE68A',
-  'Crash': '#FCA5A5',
-  'Ride': '#FED7AA',
-  // Bass 子分类
-  'Sub Bass': '#0EA5E9',
-  'Acoustic Bass': '#06B6D4',
-  // Synths 子分类
-  'Synth Lead': '#818CF8',
-  'Pad': '#67E8F9',
-  'Pluck': '#A5B4FC',
-  'Arp': '#C4B5FD',
-  'Chord': '#DDD6FE',
-  'Stab': '#E9D5FF',
-  // Instruments 子分类
-  'Piano': '#F59E0B',
-  'Guitar': '#D97706',
-  'Electric Guitar': '#B45309',
-  'Bass Guitar': '#92400E',
-  'Violin': '#DC2626',
-  'Cello': '#991B1B',
-  'Strings': '#7C3AED',
-  'Brass': '#D97706',
-  'Woodwind': '#059669',
-  'Organ': '#4338CA',
-  'Flute': '#0891B2',
-  'Saxophone': '#BE185D',
-  // Loops 子分类
-  'Drum Loop': '#F472B6',
-  'Top Loop': '#E879F9',
-  'Loop': '#A3E635',
-  'Instrument Loop': '#86EFAC',
-  'Vocal Loop': '#FDA4AF',
-  // Vocal & FX 子分类
-  'Vocal': '#FB7185',
-  'Vocal Chop': '#F43F5E',
-  'FX': '#34D399',
-  'Riser': '#F97316',
-  'Impact': '#EF4444',
-  'Sweep': '#06B6D4',
-  'Transition': '#8B5CF6',
-  'One Shot': '#60A5FA',
-};
+function formatCountBadge(n: number): string {
+  if (n >= 10000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
 
 const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionChange }) => {
   const { t } = useTranslation();
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const queryClient = useQueryClient();
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(['cat-100']));
   const [categoriesCollapsed, setCategoriesCollapsed] = useState(false);
   const [filesCollapsed, setFilesCollapsed] = useState(false);
   const { setActiveCategory, setActiveFolder, setActiveSection, activeCategoryId, activeFolderPath } = useLibraryStore();
@@ -130,7 +76,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
     
     // 构建节点
     const buildNode = (cat: Category): CategoryNode => {
-      const color = categoryColorMap[cat.name] || '#6B7280';
+      const color = getCategoryColor(cat.name);
       const childCats = childrenMap.get(cat.id) || [];
       // 先复制再排序，避免修改 childrenMap 中的原始数组
       const childNodes = [...childCats]
@@ -139,10 +85,11 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
       return {
         id: `cat-${cat.id}`,
         name: cat.name,
-        icon: <CategoryIcon name={cat.name} size={14} color={color} />,
+        icon: <CategoryIcon name={cat.name} size={14} stroke={1.65} color={color} />,
         color,
         isSystem: cat.isSystem,
         dbId: cat.id,
+        sampleCount: cat.sampleCount,
         children: childNodes.length > 0 ? childNodes : undefined,
       };
     };
@@ -180,6 +127,52 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   }, [setActiveFolder, onSectionChange]);
 
   const treeRef = useRef<HTMLDivElement>(null);
+
+  // Keep sidebar counts fresh when background analysis / library changes reclassify samples.
+  useEffect(() => {
+    const unsubMeta = ipcClient.onMetadataJobComplete(() => {
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      queryClient.invalidateQueries({ queryKey: ['samples'] });
+    });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubLib = ipcClient.onLibraryChanged(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['categories'] });
+      }, 800);
+    });
+    return () => {
+      if (typeof unsubMeta === 'function') unsubMeta();
+      if (typeof unsubLib === 'function') unsubLib();
+      if (timer) clearTimeout(timer);
+    };
+  }, [queryClient]);
+
+  // Expand ancestors of the selected category so deep navigation stays visible.
+  useEffect(() => {
+    if (!activeCategoryId || !categories) return;
+    const byId = new Map<number, Category>((categories as Category[]).map(c => [c.id, c]));
+    const chain: string[] = [];
+    let cur = byId.get(activeCategoryId);
+    while (cur && cur.parentId !== null && cur.parentId !== undefined) {
+      chain.push(`cat-${cur.parentId}`);
+      cur = byId.get(cur.parentId);
+    }
+    if (chain.length > 0) {
+      setExpandedIds(prev => {
+        if (chain.every(id => prev.has(id))) return prev;
+        const next = new Set(prev);
+        chain.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  }, [activeCategoryId, categories]);
+
+  const allParentNodeIds = React.useMemo(
+    () => dbCategoryNodes.filter(n => n.children && n.children.length > 0).map(n => n.id),
+    [dbCategoryNodes],
+  );
+  const allExpanded = allParentNodeIds.length > 0 && allParentNodeIds.every(id => expandedIds.has(id));
 
   // Active nav item: indicator grows in and the row springs back like a physical pill
   useEffect(() => {
@@ -247,6 +240,12 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           <span className={s.nodeName}>
             {node.name}
           </span>
+
+          {node.sampleCount !== undefined && (
+            <span className={s.nodeCount} title={`${node.name}: ${node.sampleCount} 个采样`}>
+              {formatCountBadge(node.sampleCount)}
+            </span>
+          )}
         </div>
 
         <AnimatePresence>
@@ -356,6 +355,19 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           <CaretRightOutlined />
         </motion.span>
         <span className={s.treeLabel}>{t('sidebar.categories')}</span>
+        <span
+          role="button"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpandedIds(allExpanded ? new Set() : new Set(allParentNodeIds));
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-tertiary)', cursor: 'pointer', padding: '0 2px' }}
+          title={allExpanded ? '收起全部分类' : '展开全部分类'}
+        >
+          {allExpanded ? '收起' : '展开全部'}
+        </span>
       </div>
 
       <AnimatePresence>

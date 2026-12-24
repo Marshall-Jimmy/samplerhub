@@ -86,6 +86,7 @@ export const ipcClient = {
   updateRule: (id: number, data: { name?: string; pattern?: string; ruleType?: string; targetCategoryId?: number; priority?: number; isActive?: boolean }) => invoke<void>(IPC_CHANNELS.UPDATE_RULE, { id, ...data }),
   deleteRule: (id: number) => invoke<void>(IPC_CHANNELS.DELETE_RULE, { id }),
   classifyAll: () => invoke<number>(IPC_CHANNELS.CLASSIFY_ALL),
+  resetClassificationRules: () => invoke<ClassificationRule[]>(IPC_CHANNELS.RESET_CLASSIFICATION_RULES),
   classifySample: (sampleId: number) => invoke<number | null>(IPC_CHANNELS.CLASSIFY_SAMPLE, { sampleId }),
 
   // 对话框

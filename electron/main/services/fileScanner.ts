@@ -4,7 +4,7 @@ import { ALL_SUPPORTED_EXTENSIONS } from '../../../shared/constants/audioFormats
 import { getDatabase, getSqlite } from './database';
 import { parseAudioFile } from './audioParser';
 import { parseMidiFile, isMidiFile } from './midiParser';
-import { classifySample } from './classifier';
+import { reclassifySamplesSync } from './classifier';
 import { extractBPMAndKey, normalizeKeyName } from './bpmKeyParser';
 import { writeWaveformFile, deleteWaveformFiles } from './waveformGenerator';
 import { extractAudioFeatures, hasFfmpeg } from './audioFeatureExtractor';
@@ -56,22 +56,17 @@ function classifyFilesInTransactions(
   signal: AbortSignal,
   idByPath?: Map<string, number>,
 ): number {
-  const updateStmt = sqlite.prepare('UPDATE samples SET category_id = ? WHERE id = ?');
-  const deleteTagsStmt = sqlite.prepare('DELETE FROM sample_categories WHERE sample_id = ?');
-  const insertTagStmt = sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES (?, ?, ?)');
+  if (files.length === 0 || signal.aborted) return 0;
   const lookupStmt = idByPath ? null : sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
-
-  return runChunkedTransaction(sqlite, files, (file) => {
-    const id = idByPath?.get(file.path) ?? lookupStmt?.get(file.path)?.id;
-    if (!id) return;
-    const result = classifySample(file.name, file.path, rules);
-    updateStmt.run(result.primary, id);
-    deleteTagsStmt.run(id);
-    insertTagStmt.run(id, result.primary, 1);
-    for (const categoryId of result.secondary) {
-      insertTagStmt.run(id, categoryId, 0);
-    }
-  }, { batchSize: 500, signal });
+  const ids: number[] = [];
+  for (const file of files) {
+    if (signal.aborted) break;
+    const id = idByPath?.get(file.path) ?? (lookupStmt?.get(file.path) as { id: number } | undefined)?.id;
+    if (id) ids.push(Number(id));
+  }
+  if (ids.length === 0) return 0;
+  const stats = reclassifySamplesSync(sqlite, { onlyIds: ids, respectLocked: true, rules });
+  return stats.updated;
 }
 
 // ============ 后台元数据/波形队列（音频走 Rust 流式，MIDI 走轻量 JS） ============
@@ -601,6 +596,13 @@ async function processMetadataQueue(): Promise<void> {
     const processed = metadataJobProgress.current;
     metadataJobProgress = { current: 0, total: 0, currentFile: '' };
     metadataJobProcessed = 0;
+    // Refine generic/unclassified rows (and any file-watcher rows inserted with category_id NULL)
+    // using the freshly analyzed duration/BPM/key. Specific instrument categories are untouched.
+    try {
+      reclassifySamplesSync(getSqlite(), { onlyUnclassifiedOrGeneric: true, respectLocked: true });
+    } catch (err) {
+      console.warn('[MetadataJob] Post-analysis classification pass skipped:', (err as Error).message);
+    }
     if (!signal.aborted) {
       broadcast('metadata-job:complete', { processed });
       scheduleEmbeddingsInBackground();

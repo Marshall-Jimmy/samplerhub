@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { samples, categories, sampleTags, audioSegments } from '../../../drizzle/schema';
-import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray } from 'drizzle-orm';
+import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray, isNull } from 'drizzle-orm';
 import type { SearchFilters } from '../../../shared/types/sample.types';
 import { validatePath, validateString, validatePositiveInt, validateArray, validateNumber, sanitizeFtsQuery } from './ipcValidation';
 import { extractBPMAndKey } from './bpmKeyParser';
@@ -52,6 +52,25 @@ import { resetDatabase, getSqlite } from './database';
 import { handleFileAdd } from './fileWatcher';
 import { canonicalizeLibraryPath, getDescendantPathRange } from './scanFileSystem';
 
+function collectCategorySubtreeIds(sqlite: any, rootIds: number[]): number[] {
+  const out = new Set<number>();
+  const all = sqlite.prepare('SELECT id, parent_id FROM categories').all() as Array<{ id: number; parent_id: number | null }>;
+  const children = new Map<number | null, number[]>();
+  for (const c of all) {
+    const arr = children.get(c.parent_id) || [];
+    arr.push(c.id);
+    children.set(c.parent_id, arr);
+  }
+  const stack = [...rootIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (out.has(id)) continue;
+    out.add(id);
+    for (const childId of children.get(id) || []) stack.push(childId);
+  }
+  return Array.from(out);
+}
+
 export function registerSamplesHandlers(ctx: IpcContext): void {
   const { db, sqlite, sampleListFields } = ctx;
 
@@ -92,11 +111,20 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       if (!current) return { success: false, error: 'Sample not found' };
 
       const patch: Record<string, any> = {};
-      const numFields = ['categoryId', 'bpm', 'playCount', 'rating'] as const;
+      const numFields = ['bpm', 'playCount', 'rating'] as const;
       for (const f of numFields) {
         if (rawPatch[f] !== undefined) {
           const n = Number(rawPatch[f]);
           if (Number.isFinite(n)) patch[f] = n;
+        }
+      }
+      if (rawPatch.categoryId !== undefined) {
+        if (rawPatch.categoryId === null || rawPatch.categoryId === '') {
+          const uncat = sqlite.prepare("SELECT id FROM categories WHERE name = 'Uncategorized' LIMIT 1").get() as { id: number } | undefined;
+          if (uncat) patch.categoryId = uncat.id;
+        } else {
+          const cid = Math.trunc(Number(rawPatch.categoryId));
+          if (Number.isInteger(cid) && cid > 0) patch.categoryId = cid;
         }
       }
       if (rawPatch.key !== undefined) patch.key = rawPatch.key ? String(rawPatch.key).slice(0, 32) : null;
@@ -115,6 +143,12 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       const nextTags = patch.tags !== undefined ? (patch.tags as string | null) : current.tags;
       if (patch.fileName !== undefined || patch.tags !== undefined) {
         upsertFtsRow(sqlite, id, nextFileName, nextTags ?? '');
+      }
+      // Manual category assignment: lock it against future auto-classification and sync join table.
+      if (patch.categoryId !== undefined) {
+        try { sqlite.prepare('UPDATE samples SET category_locked = 1 WHERE id = ?').run(id); } catch { /* older schema */ }
+        sqlite.prepare('DELETE FROM sample_categories WHERE sample_id = ?').run(id);
+        sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES (?, ?, 1)').run(id, patch.categoryId);
       }
       const updated = await db.select(sampleListFields).from(samples).where(eq(samples.id, id)).limit(1);
       return { success: true, data: updated[0] ?? null };
@@ -190,41 +224,22 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         conditions.push(eq(samples.fileType, filters.fileType));
       }
 
-      // 分类筛选（支持父分类 + 多标签：同时查主分类和关联表）
+      // 分类筛选：按主分类 + 所有后代子分类精确匹配（与侧边栏分类计数徽标严格一致）。
+      // 历史版本叠加 OR sample_categories 导致点击 Loop 混入上千条副标签样本。
       if (filters.categoryId) {
-        // 查询该分类及其所有子分类的 ID
-        const catIds: number[] = [filters.categoryId];
-        const childCats = sqlite.prepare(
-          'SELECT id FROM categories WHERE parent_id = ?'
-        ).all(filters.categoryId) as Array<{ id: number }>;
-        childCats.forEach(c => catIds.push(c.id));
-        
-        // 同时匹配主分类 (samples.category_id) 和多标签 (sample_categories)
-        // 使用整数内联（安全：catIds 全部来自数据库整数 ID）
-        const idList = catIds.join(',');
-        conditions.push(
-          sql.raw(`(
-            samples.category_id IN (${idList})
-            OR samples.id IN (SELECT sample_id FROM sample_categories WHERE category_id IN (${idList}))
-          )`)
-        );
+        const catIds = collectCategorySubtreeIds(sqlite, [filters.categoryId]);
+        const uncatRow = sqlite.prepare("SELECT id FROM categories WHERE name = 'Uncategorized'").get() as { id: number } | undefined;
+        const includeNull = uncatRow ? catIds.includes(uncatRow.id) : false;
+        const clause = inArray(samples.categoryId, catIds);
+        conditions.push(includeNull ? sql`(${clause} OR ${isNull(samples.categoryId)})` : clause);
       }
 
       // 多分类筛选（选音色弹窗“推荐”标签一次查询多个相关分类）
       if (filters.categoryIds && filters.categoryIds.length > 0) {
         const rootIds = filters.categoryIds.map((v) => Math.trunc(Number(v))).filter((n) => Number.isInteger(n) && n > 0);
-        const allIds = new Set<number>(rootIds);
-        if (rootIds.length > 0) {
-          const ph = rootIds.map(() => '?').join(',');
-          const children = sqlite.prepare(`SELECT id FROM categories WHERE parent_id IN (${ph})`).all(...rootIds) as Array<{ id: number }>;
-          for (const c of children) allIds.add(c.id);
-        }
-        const idArr = Array.from(allIds);
-        if (idArr.length > 0) {
-          const idList = idArr.join(',');
-          conditions.push(
-            sql`(${samples.categoryId} IN (${sql.raw(idList)}) OR ${samples.id} IN (SELECT sample_id FROM sample_categories WHERE category_id IN (${sql.raw(idList)})))`,
-          );
+        const catIds = collectCategorySubtreeIds(sqlite, rootIds);
+        if (catIds.length > 0) {
+          conditions.push(inArray(samples.categoryId, catIds));
         }
       }
 
@@ -332,11 +347,33 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
     }
   });
 
-  // 获取分类
+  // 获取分类（附带含子分类汇总的主分类样本计数，用于侧边栏徽标）
   ipcMain.handle(IPC_CHANNELS.GET_CATEGORIES, async () => {
     try {
       const result = await db.select().from(categories);
-      return { success: true, data: result };
+      const uncat = (result as Array<{ id: number; name: string }>).find((c) => c.name === 'Uncategorized');
+      const fallbackUncatId = uncat ? uncat.id : 106;
+      const direct = new Map<number, number>();
+      for (const r of sqlite.prepare('SELECT COALESCE(category_id, ?) AS cid, COUNT(*) AS c FROM samples GROUP BY COALESCE(category_id, ?)').all(fallbackUncatId, fallbackUncatId) as Array<{ cid: number; c: number }>) {
+        direct.set(r.cid, r.c);
+      }
+      const childMap = new Map<number | null, number[]>();
+      for (const c of result as Array<{ id: number; parentId: number | null }>) {
+        const arr = childMap.get(c.parentId) || [];
+        arr.push(c.id);
+        childMap.set(c.parentId, arr);
+      }
+      const subtreeCache = new Map<number, number>();
+      const subtreeCount = (id: number): number => {
+        const cached = subtreeCache.get(id);
+        if (cached !== undefined) return cached;
+        let sum = direct.get(id) || 0;
+        for (const childId of childMap.get(id) || []) sum += subtreeCount(childId);
+        subtreeCache.set(id, sum);
+        return sum;
+      };
+      const withCounts = (result as any[]).map((c) => ({ ...c, sampleCount: subtreeCount(c.id) }));
+      return { success: true, data: withCounts };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

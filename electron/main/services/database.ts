@@ -5,6 +5,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { ensureTaxonomyV2 } from './classifier';
 
 const require = createRequire(import.meta.url);
 
@@ -334,6 +335,12 @@ async function initializeDatabase(): Promise<void> {
   if (currentVersion >= DB_SCHEMA_VERSION) {
     const applied = applyPendingSqlMigrations(s, getMigrationsDir());
     ensureStandaloneFtsIndex(s);
+    try {
+      const tax = ensureTaxonomyV2(s);
+      if (tax.migrated) console.log(`[DB] Taxonomy v2 applied: ${JSON.stringify(tax.stats)} (${Date.now() - startTime}ms)`);
+    } catch (err) {
+      console.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
+    }
     console.log(`[DB] Schema v${currentVersion} already up to date; applied ${applied.length} pending migration(s) (${Date.now() - startTime}ms)`);
     isDatabaseInitialized = true;
     return;
@@ -962,6 +969,12 @@ async function initializeDatabase(): Promise<void> {
   setDbVersion(s, DB_SCHEMA_VERSION);
   // Re-verify FTS AFTER all column migrations (e.g. `tags`) have completed.
   ensureStandaloneFtsIndex(s);
+  try {
+    const tax = ensureTaxonomyV2(s);
+    if (tax.migrated) console.log(`[DB] Taxonomy v2 applied (slow path): ${JSON.stringify(tax.stats)}`);
+  } catch (err) {
+    console.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
+  }
   isDatabaseInitialized = true;
   console.log(`[DB] Init completed in ${Date.now() - startTime}ms`);
 }

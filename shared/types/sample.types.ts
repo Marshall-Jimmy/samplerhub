@@ -37,6 +37,8 @@ export interface Category {
   parentId: number | null;
   isSystem: boolean;
   sortOrder: number;
+  /** Number of samples in this category (including descendant subcategories for parent groups). */
+  sampleCount?: number;
   children?: Category[];
 }
 
