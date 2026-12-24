@@ -17,7 +17,6 @@ export default defineConfig({
         'src/type/**',
         'src/types/**',
         'src/vite-env.d.ts',
-        'src/demos/**',
         'src/i18n/locales/**',
         'src/**/*.module.css',
       ],

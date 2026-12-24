@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ensureTaxonomyV2 } from './classifier';
+import { pruneOldBackupFiles } from './backupRetention';
 
 const require = createRequire(import.meta.url);
 
@@ -138,13 +139,11 @@ export async function backupDatabase(): Promise<string> {
   // 使用 SQLite backup API（安全在线备份）
   await backupDatabaseTo(backupPath);
 
-  // 清理旧备份，保留最近 10 个
-  const backups = fs.readdirSync(backupDir)
-    .filter(f => f.startsWith('samplerhub-') && f.endsWith('.db'))
-    .sort()
-    .reverse();
-  for (let i = 10; i < backups.length; i++) {
-    fs.unlinkSync(path.join(backupDir, backups[i]));
+  // 清理旧备份：手动 database_* 与自动 samplerhub-* 合计保留最近 5 个
+  try {
+    pruneOldBackupFiles(backupDir, 5);
+  } catch (cleanupErr) {
+    console.warn('[Backup] Failed to prune old backups:', cleanupErr);
   }
 
   return backupPath;

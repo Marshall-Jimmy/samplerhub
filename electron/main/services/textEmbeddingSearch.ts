@@ -284,22 +284,8 @@ class TextEmbeddingSearcherImpl {
   }
 }
 
-// ── 方案 C 预留：CLAP ONNX 音频语义搜索 ────────────────────────────────
-
-/**
- * CLAP ONNX 音频语义搜索（预留实现区域）
- *
- * TODO: 实现 CLAP ONNX 推理
- * 1. 转换 CLAP 模型为 ONNX 格式
- *    - clap_audio_encoder.onnx (~150MB)
- *    - clap_text_encoder.onnx (~50MB)
- * 2. 安装 onnxruntime-node
- * 3. 实现 ClapAudioSearcher 类
- *
- * 接口定义见 semanticSearch.ts 中的 ClapAudioSearcher
- * 数据库字段：samples.clap_embedding (BLOB, 512维 float32)
- *
- * 集成点：
- * - analysisQueue.ts 的 processFile() 中调用
- * - ipcSamples.ts 的搜索 handler 中作为混合搜索的一部分
- */
+// ── CLAP ONNX 音频语义搜索（预留，当前未启用）─────────────────────────────
+// 接口契约见 semanticSearch.ts 的 ClapAudioSearcher。
+// 如需启用，可接入 onnxruntime-node + CLAP ONNX 模型，并将 512 维向量写入
+// samples.clap_embedding；注意该方案会显著增加安装包体积（模型约 200MB）。
+// 当前版本仅使用上方已实现的文本 Embedding 语义搜索。

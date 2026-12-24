@@ -378,20 +378,14 @@ export function buildSynonymFtsQuery(query: string): string {
   return expanded.map(t => `"${t}"*`).join(' OR ');
 }
 
-// ── 方案 B：文本 Embedding 搜索（预留接口）────────────────────────────
+// ── 文本 Embedding 搜索接口（已由 textEmbeddingSearch.ts 实现）──────────
 
 /**
  * 文本 Embedding 搜索接口
  *
- * 使用 Transformers.js 的 all-MiniLM-L6-v2 模型，
- * 将文件名+标签编码为 384 维向量，查询时计算余弦相似度。
- *
- * TODO: 实现
- * 1. 安装 @xenova/transformers
- * 2. 在后台加载模型（首次加载 ~2s，后续缓存）
- * 3. 扫描完成时为每个采样生成 embedding（存入 samples.text_embedding 字段）
- * 4. 搜索时：query → embedding → 余弦相似度排序 → 返回 top-K
- * 5. 万级以下可直接 JS 暴力算，万级以上用 sqlite-vec
+ * 将文件名+标签编码为语义向量（Transformers.js / @huggingface/transformers），
+ * 查询时计算余弦相似度。当前实现见 `textEmbeddingSearch.ts`，
+ * 扫描完成后的向量生成与搜索均走该实现。
  */
 export interface TextEmbeddingSearcher {
   /** 初始化模型（异步，首次较慢） */
@@ -418,21 +412,14 @@ export function buildEmbeddingText(fileName: string, tags: string | null, catego
   return parts.join(' ');
 }
 
-// ── 方案 C 预留：CLAP ONNX 音频语义搜索 ────────────────────────────────
+// ── CLAP ONNX 音频语义搜索接口（预留，当前未启用）──────────────────────
 
 /**
- * CLAP ONNX 音频语义搜索接口（预留）
+ * CLAP ONNX 音频语义搜索接口（预留契约）
  *
- * 使用 CLAP 模型的 ONNX 版本，直接在 Node.js 中对音频文件进行语义分析。
- * 与文本 Embedding 不同，CLAP 是"听"音频内容，效果更精准。
- *
- * TODO: 实现
- * 1. 将 CLAP 模型转换为 ONNX 格式（~200MB）
- * 2. 安装 onnxruntime-node
- * 3. 实现 CLAP audio encoder 和 text encoder
- * 4. 音频 → CLAP embedding（512维）存入 samples.clap_embedding 字段
- * 5. 查询文本 → CLAP text embedding → 余弦相似度排序
- * 6. 可与 analysisQueue.ts 集成，作为高级分析的一部分
+ * 计划用于直接“听”音频内容生成 512 维 CLAP embedding，实现音频级语义检索。
+ * 当前版本未集成 onnxruntime-node 与 CLAP 模型，因此没有运行时实现；
+ * 文本语义检索已由 `textEmbeddingSearch.ts` 提供。
  */
 export interface ClapAudioSearcher {
   /** 初始化 CLAP ONNX 模型 */

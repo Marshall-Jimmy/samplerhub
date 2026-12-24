@@ -55,3 +55,6 @@ coverage/
 
 # Rust accelerator build output
 rust-core/target/
+
+# Local scratch/verification scripts
+.cache/

@@ -8,6 +8,12 @@ import {
   resetDatabaseConnection,
 } from './database'
 import log from 'electron-log'
+import {
+  BACKUP_FILE_RE,
+  listBackupFiles,
+  pruneOldBackupFiles,
+  resolveBackupCreatedAt,
+} from './backupRetention'
 
 const BACKUP_DIR_NAME = 'backups'
 const MAX_BACKUPS = 5
@@ -66,7 +72,7 @@ export async function restoreBackup(backupFileName: string): Promise<{
     if (
       typeof backupFileName !== 'string' ||
       path.basename(backupFileName) !== backupFileName ||
-      !/^database_.+\.db$/u.test(backupFileName)
+      !BACKUP_FILE_RE.test(backupFileName)
     ) {
       return { success: false, error: 'Invalid backup file name' }
     }
@@ -150,73 +156,40 @@ function removeIfExists(filePath: string): void {
   }
 }
 
-/** 列出所有备份 */
+/** 列出所有备份（包含手动 database_* 与定时自动 samplerhub-*，按修改时间最新在前） */
 export function listBackups(): Array<{ name: string; size: number; createdAt: string }> {
   try {
     const backupDir = getBackupDir()
-    const files = fs.readdirSync(backupDir)
-      .filter(f => f.startsWith('database_') && f.endsWith('.db'))
-      .sort()
-      .reverse() // 最新的在前
-
-    return files.map(name => {
-      const filePath = path.join(backupDir, name)
-      const stats = fs.statSync(filePath)
-      // 从文件名精确还原 ISO 时间戳（秒与毫秒之间的分隔符也是 '-'），失败时回退到文件修改时间
-      const fallbackIso = stats.mtime.toISOString()
-      const timeMatch = name.match(/database_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{1,3}))?Z\.db$/)
-      const fromName = timeMatch
-        ? `${timeMatch[1]}-${timeMatch[2]}-${timeMatch[3]}T${timeMatch[4]}:${timeMatch[5]}:${timeMatch[6]}.${(timeMatch[7] || '0').padEnd(3, '0')}Z`
-        : fallbackIso
-      const createdAt = !Number.isNaN(new Date(fromName).getTime()) ? fromName : fallbackIso
-
-      return {
-        name,
-        size: stats.size,
-        createdAt,
-      }
-    })
+    return listBackupFiles(backupDir).map(({ name, size, mtimeIso }) => ({
+      name,
+      size,
+      createdAt: resolveBackupCreatedAt(name, mtimeIso),
+    }))
   } catch (err) {
     log.error('[Backup] Failed to list backups:', err)
     return []
   }
 }
 
-/** 清理旧备份，保留最近 MAX_BACKUPS 个 */
+/** 清理旧备份（手动 database_* 与自动 samplerhub-* 合计保留最近 MAX_BACKUPS 个） */
 function cleanupOldBackups(): void {
   try {
     const backupDir = getBackupDir()
-    const backups = fs.readdirSync(backupDir)
-      .filter(f => f.startsWith('database_') && f.endsWith('.db'))
-      .sort()
-      .reverse()
-
-    for (let i = MAX_BACKUPS; i < backups.length; i++) {
-      const filePath = path.join(backupDir, backups[i])
-      fs.unlinkSync(filePath)
-      log.info(`[Backup] Removed old backup: ${backups[i]}`)
+    for (const name of pruneOldBackupFiles(backupDir, MAX_BACKUPS)) {
+      log.info(`[Backup] Removed old backup: ${name}`)
     }
   } catch (err) {
     log.error('[Backup] Failed to cleanup old backups:', err)
   }
 }
 
-/** 检查是否需要自动备份（距离上次备份超过24小时） */
+/** 检查是否需要自动备份（距离上次任一备份超过 24 小时） */
 export function shouldAutoBackup(): boolean {
   try {
     const backupDir = getBackupDir()
-    const backups = fs.readdirSync(backupDir)
-      .filter(f => f.startsWith('database_') && f.endsWith('.db'))
-      .sort()
-      .reverse()
-
+    const backups = listBackupFiles(backupDir)
     if (backups.length === 0) return true
-
-    const latestBackupPath = path.join(backupDir, backups[0])
-    const stats = fs.statSync(latestBackupPath)
-    const elapsed = Date.now() - stats.mtimeMs
-
-    return elapsed > BACKUP_INTERVAL_MS
+    return Date.now() - backups[0].mtimeMs > BACKUP_INTERVAL_MS
   } catch {
     return true
   }

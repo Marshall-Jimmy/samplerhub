@@ -31,6 +31,90 @@ export interface AudioAnalysis {
   key: string | null;
 }
 
+/**
+ * 从 RIFF/WAVE PCM Buffer 中按秒精确裁剪一段，返回一个新的、可独立播放的标准 WAV Buffer。
+ *
+ * 支持：PCM 整数格式（audioFormat = 1），8/16/24/32-bit，单声道或多声道。
+ * 不支持（返回 null）：非 WAV / 非 PCM（如 IEEE float、WAVE_FORMAT_EXTENSIBLE）、
+ * 无效范围（endSec <= startSec）、NaN 参数或无法解析的文件结构。
+ */
+export function sliceWavBuffer(buffer: Buffer, startSec: number, endSec: number): Buffer | null {
+  if (!buffer || buffer.length < 44) return null;
+  if (!Number.isFinite(startSec) || !Number.isFinite(endSec)) return null;
+  if (buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') return null;
+
+  let fmt: { audioFormat: number; channels: number; sampleRate: number; blockAlign: number; bitsPerSample: number } | null = null;
+  let dataOffset = -1;
+  let dataSize = 0;
+
+  let offset = 12;
+  while (offset + 8 <= buffer.length) {
+    const chunkId = buffer.toString('ascii', offset, offset + 4);
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+    const body = offset + 8;
+
+    if (chunkId === 'fmt ') {
+      if (chunkSize < 16 || body + 16 > buffer.length) return null;
+      fmt = {
+        audioFormat: buffer.readUInt16LE(body),
+        channels: buffer.readUInt16LE(body + 2),
+        sampleRate: buffer.readUInt32LE(body + 4),
+        blockAlign: buffer.readUInt16LE(body + 12),
+        bitsPerSample: buffer.readUInt16LE(body + 14),
+      };
+    } else if (chunkId === 'data') {
+      // 部分流式 WAV 会写 0 / 0xFFFFFFFF 作为 data 长度，以实际文件长度兜底
+      dataOffset = body;
+      dataSize = Math.min(chunkSize, buffer.length - body);
+      break;
+    }
+
+    const next = body + chunkSize + (chunkSize & 1); // RIFF 块按 2 字节对齐
+    if (next <= offset) return null; // 防止恶意/损坏 chunk size 造成死循环
+    offset = next;
+  }
+
+  if (!fmt || dataOffset < 0 || dataSize <= 0) return null;
+  if (fmt.audioFormat !== 1) return null; // 仅支持未压缩 PCM
+  const { channels, sampleRate, bitsPerSample } = fmt;
+  if (channels < 1 || sampleRate < 1) return null;
+  if (![8, 16, 24, 32].includes(bitsPerSample)) return null;
+
+  const bytesPerSample = bitsPerSample / 8;
+  const frameBytes = channels * bytesPerSample;
+  const totalFrames = Math.floor(dataSize / frameBytes);
+  if (totalFrames < 1) return null;
+
+  const duration = totalFrames / sampleRate;
+  const start = Math.max(0, Math.min(duration, startSec));
+  const end = Math.max(0, Math.min(duration, endSec));
+  if (end <= start) return null;
+
+  const startFrame = Math.max(0, Math.min(totalFrames - 1, Math.floor(start * sampleRate)));
+  const endFrame = Math.max(startFrame + 1, Math.min(totalFrames, Math.ceil(end * sampleRate)));
+  if (endFrame <= startFrame) return null;
+
+  const pcmLength = (endFrame - startFrame) * frameBytes;
+  const pcmStart = dataOffset + startFrame * frameBytes;
+
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(pcmLength + 36, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16); // fmt 块长度
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * frameBytes, 28); // byteRate
+  header.writeUInt16LE(frameBytes, 32); // blockAlign
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(pcmLength, 40);
+
+  return Buffer.concat([header, buffer.subarray(pcmStart, pcmStart + pcmLength)]);
+}
+
 export class AudioFileHelper {
   private filePath: string;
   private buffer: Buffer | null = null;
@@ -220,8 +304,8 @@ export class AudioFileHelper {
   }
 
   /**
-   * 切片（用于预览）
-   * 当前简化实现：返回完整 buffer（后续可优化）
+   * 切片（用于预览/精确区间提取）：返回 [startSec, endSec] 范围内的标准 WAV Buffer。
+   * 仅 WAV PCM 可直接切片；MIDI 或 MP3/FLAC 等需解码格式返回 null（不再返回未裁剪整段数据）。
    */
   async slice(startSec: number, endSec: number): Promise<Buffer | null> {
     if (this.disposed) throw new Error('AudioFileHelper already disposed');
@@ -229,8 +313,7 @@ export class AudioFileHelper {
     if (metadata.isMidi) return null;
 
     const buffer = await this.ensureBuffer();
-    // TODO: 实现真正的切片（提取指定时间范围内的 PCM 数据）
-    return buffer;
+    return sliceWavBuffer(buffer, startSec, endSec);
   }
 
   /**

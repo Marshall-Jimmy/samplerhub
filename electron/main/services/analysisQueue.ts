@@ -833,29 +833,6 @@ export class AnalysisQueueManager {
     }
   }
 
-  // ── 内部：模拟分析耗时（占位实现） ──────────────────────────────────
-
-  /**
-   * 模拟分析耗时
-   * TODO: 后续对接 Python sidecar 时删除此方法
-   */
-  private async simulateAnalysis(config: AnalysisConfig, taskType: string): Promise<void> {
-    let delay = 0;
-    if (config.enableCLAP && (taskType === 'clap' || taskType === 'full')) {
-      delay += AVG_TIME_MS.clap;
-    }
-    if (config.enablePANNs && (taskType === 'panns' || taskType === 'full')) {
-      delay += AVG_TIME_MS.panns;
-    }
-    if (config.enableEssentia && (taskType === 'essentia' || taskType === 'full')) {
-      delay += AVG_TIME_MS.essentia;
-    }
-
-    // 缩短模拟时间以方便开发测试（实际耗时乘以 0.1）
-    const simulatedDelay = Math.max(Math.floor(delay * 0.1), 50);
-    await new Promise((resolve) => setTimeout(resolve, simulatedDelay));
-  }
-
   // ── 内部：根据配置确定任务类型 ──────────────────────────────────────
 
   /**
