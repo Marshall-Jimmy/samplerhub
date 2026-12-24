@@ -1,8 +1,11 @@
 import { useSettingsStore } from '../../stores/settingsStore';
+import { usePitchStore } from '../../stores/pitchStore';
+import { usePlayerStore } from '../../stores/playerStore';
+import { getPitchedDragToken, preparePitchedDragToken, type PitchDragDescriptor } from '../../services/pitchService';
+import { toast } from 'sonner';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { ExportOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { handleIpcError } from '../../utils/ipcError';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { ipcClient } from '../../services/ipcClient';
@@ -76,7 +79,6 @@ const PlayerBar: React.FC = () => {
     progress,
     volume,
     isLooping,
-    playbackRate,
     loopStart,
     loopEnd,
     isABLooping,
@@ -85,14 +87,12 @@ const PlayerBar: React.FC = () => {
     seek,
     setVolume,
     toggleLoop,
-    setPlaybackRate,
     playNext,
     playPrev,
     setLoopA,
     setLoopB,
     clearABLoop,
     formatTime,
-    PLAYBACK_RATES,
   } = useAudioPlayer();
 
   const [hoverTime, setHoverTime] = useState<number | null>(null);
@@ -284,6 +284,31 @@ const PlayerBar: React.FC = () => {
   const handleTrackDragStart = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const pitchKey = currentOnlineKey ? 'online:' + currentOnlineKey : (currentSampleId != null ? 'local:' + currentSampleId : '');
+    const activePitch = pitchKey ? (usePitchStore.getState().pitches[pitchKey] || 0) : 0;
+    if (activePitch !== 0) {
+      const customKey = usePitchStore.getState().customSourceKeys[pitchKey];
+      const desc: PitchDragDescriptor = {
+        pitchTargetKey: pitchKey,
+        sourceCacheKey: currentOnlineKey ? ('online-preview:' + currentSamplePath) : currentSamplePath,
+        originalFileName: currentSampleName || 'sample.wav',
+        sourceKey: customKey || null,
+        fetchBytes: currentOnlineKey
+          ? (async () => {
+              const cached = await ipcClient.onlineCachePreview(currentSamplePath, usePlayerStore.getState().currentOnlineSource || 'splice');
+              return ipcClient.getAudioBuffer(cached.previewUrl);
+            })
+          : (() => ipcClient.getAudioBuffer(currentSamplePath)),
+      };
+      const token = getPitchedDragToken(desc, activePitch);
+      if (token) {
+        ipcClient.startPreparedDrag(token);
+        return;
+      }
+      void preparePitchedDragToken(desc, activePitch);
+      toast.info('正在导出当前变调 WAV，请 1 秒后再次拖动');
+      return;
+    }
     if (currentOnlineKey) {
       const token = getOnlineDragToken(currentOnlineKey);
       if (token) {
@@ -296,7 +321,7 @@ const PlayerBar: React.FC = () => {
       return;
     }
     if (currentSampleId) ipcClient.startSampleDrag([currentSampleId]);
-  }, [currentOnlineKey, currentSampleId, t]);
+  }, [currentOnlineKey, currentSampleId, currentSamplePath, currentSampleName, t]);
 
   return (
     <div className={`${s.playerBar} ui-playerbar`} role="region" aria-label={t('player.play')} ref={playerBarRef}>
@@ -504,17 +529,6 @@ const PlayerBar: React.FC = () => {
         </div>
 
         {/* 变速播放 */}
-        <select
-          value={playbackRate}
-          onChange={(e) => setPlaybackRate(Number(e.target.value) as any)}
-          className={`${s.rateSelect} ${playbackRate !== 1 ? s.rateSelectActive : ''}`}
-          title={t('player.speed')}
-          aria-label={t('player.speed')}
-        >
-          {PLAYBACK_RATES.map(r => (
-            <option key={r} value={r}>{r}x</option>
-          ))}
-        </select>
 
         <div className={s.volumeControl}>
           <LineIcon name="speaker" size={16} className={s.volumeIcon} />

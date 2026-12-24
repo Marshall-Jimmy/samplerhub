@@ -42,7 +42,8 @@
     "deletePlaylist": "Delete",
     "defaultPlaylist": "Default List",
     "playlistName": "Playlist {{index}}",
-    "onlineSample": "Online Samples"
+    "onlineSample": "Online Samples",
+    "aiFinder": "AI Picks"
   },
   "library": {
     "search": "Search samples, tags...",
@@ -243,7 +244,8 @@
     "memoryUsage": "Memory Usage",
     "databaseSize": "Database Size",
     "sampleCount": "Sample Count",
-    "detailedMetrics": "Detailed Metrics"
+    "detailedMetrics": "Detailed Metrics",
+    "aiAssistant": "AI Assistant"
   },
   "detail": {
     "title": "Sample Detail",

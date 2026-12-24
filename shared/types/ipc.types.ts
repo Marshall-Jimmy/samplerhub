@@ -165,6 +165,11 @@ export const IPC_CHANNELS = {
   // 交付质检
   RUN_DELIVERY_QA: 'delivery:runQA',
   GET_QA_RULES: 'delivery:getRules',
+  // 智能变调与 AI 选样
+  PITCH_REGISTER_WAV: 'pitch:registerWav',
+  PITCH_EXPORT_WAV: 'pitch:exportWav',
+  PITCH_SET_SAMPLE_KEY: 'pitch:setSampleKey',
+  AI_CHAT_COMPLETION: 'ai:chatCompletion',
 } as const;
 
 export type IpcChannel = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS];

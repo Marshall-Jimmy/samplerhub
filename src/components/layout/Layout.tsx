@@ -28,6 +28,7 @@ const SettingsModal = lazy(() => import('../settings/SettingsModal'));
 const HelpModal = lazy(() => import('../help/HelpModal'));
 const DocsModal = lazy(() => import('../docs/DocsModal'));
 const OnlineSampleBrowser = lazy(() => import('../online/OnlineSampleBrowser'));
+const AiSampleFinder = lazy(() => import('../ai/AiSampleFinder'));
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useProfileStore } from '../../stores/profileStore';
 import { Modal } from 'antd';
@@ -71,6 +72,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [docsInitialTab, setDocsInitialTab] = useState<string>('tutorial');
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [showOnline, setShowOnline] = useState(false);
+  const [showAi, setShowAi] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'ai'>('general');
   const [closeDialogVisible, setCloseDialogVisible] = useState(false);
   const layoutRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -180,7 +183,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         onToggleSidebar={toggleSidebar}
         playerVisible={playerVisible}
         onTogglePlayer={togglePlayer}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => { setSettingsInitialTab('general'); setSettingsOpen(true); }}
         onOpenHelp={() => setHelpOpen(true)}
         onOpenDocs={openDocs}
         onOpenLayout={() => setLayoutCustomizerOpen(true)}
@@ -208,7 +211,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                   className={s.sidebarOverlay}
                 >
-                  <Sidebar collapsed={false} onOpenOnline={() => setShowOnline(true)} onNavigateLibrary={() => setShowOnline(false)} />
+                  <Sidebar collapsed={false} onOpenOnline={() => { setShowAi(false); setShowOnline(true); }} onOpenAi={() => { setShowOnline(false); setShowAi(true); }} onNavigateLibrary={() => { setShowOnline(false); setShowAi(false); }} />
                 </motion.div>
               </>
             )}
@@ -216,7 +219,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         ) : (
           sidebarVisible && (
             <div className={s.sidebarWrapper} style={{ width: effectiveWidth }}>
-              <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => setShowOnline(true)} onNavigateLibrary={() => setShowOnline(false)} />
+              <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => { setShowAi(false); setShowOnline(true); }} onOpenAi={() => { setShowOnline(false); setShowAi(true); }} onNavigateLibrary={() => { setShowOnline(false); setShowAi(false); }} />
             </div>
           )
         )}
@@ -227,6 +230,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             {showOnline ? (
               <Suspense fallback={null}>
                 <OnlineSampleBrowser />
+              </Suspense>
+            ) : showAi ? (
+              <Suspense fallback={null}>
+                <AiSampleFinder
+                  onBrowseLibrary={() => setShowAi(false)}
+                  onOpenAiSettings={() => { setSettingsInitialTab('ai'); setSettingsOpen(true); }}
+                />
               </Suspense>
             ) : (
               children
@@ -248,7 +258,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Modals */}
       <Suspense fallback={null}>
-        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onOpenDocs={openDocs} onOpenLayout={() => setLayoutCustomizerOpen(true)} />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onOpenDocs={openDocs} onOpenLayout={() => setLayoutCustomizerOpen(true)} initialTab={settingsInitialTab} />
         <LayoutCustomizerModal open={layoutCustomizerOpen} onClose={() => setLayoutCustomizerOpen(false)} />
         <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
         <DocsModal open={docsOpen} onClose={() => setDocsOpen(false)} initialTab={docsInitialTab} />

@@ -2718,3 +2718,37 @@ html[data-theme^="glass-"] .ui-search-field input::placeholder {
 html[data-theme="glass-dark"] .ui-search-field input::placeholder {
   color: rgba(255, 255, 255, 0.32) !important;
 }
+
+/* Mixer console layout adjustments */
+html[data-theme^="glass-"] .ui-pad-page [class*="_container_"] { overflow-y: auto !important; }
+html[data-theme^="glass-"] .ui-sequencer [class*="_container_"] { overflow-y: auto !important; }
+
+/* Guarantee docked mixer never pushes past viewport */
+html[data-theme^="glass-"] .ui-pad-page[class*="_pageShell_"],
+html[data-theme^="glass-"] .ui-sequencer[class*="_pageShell_"] {
+  height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+html[data-theme^="glass-"] .ui-pad-page > [class*="_container_"],
+html[data-theme^="glass-"] .ui-sequencer > [class*="_container_"] {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+}
+
+/* Guarantee docked mixer never pushes past viewport */
+html[data-theme^="glass-"] .ui-pad-page[class*="_pageShell_"],
+html[data-theme^="glass-"] .ui-sequencer[class*="_pageShell_"] {
+  height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+html[data-theme^="glass-"] .ui-pad-page > [class*="_container_"],
+html[data-theme^="glass-"] .ui-sequencer > [class*="_container_"] {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+}

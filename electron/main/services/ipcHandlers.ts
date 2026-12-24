@@ -5,6 +5,7 @@ import { getDatabase, getSqlite, initDatabase } from './database';
 import { sql } from 'drizzle-orm';
 import { samples } from '../../../drizzle/schema';
 import { registerAnalysisIpcHandlers } from './ipcAnalysis';
+import { registerPitchAiHandlers } from './ipcPitchAi';
 import type { IpcContext } from './ipcTypes';
 import { registerSamplesHandlers } from './ipcSamples';
 import { registerFoldersHandlers } from './ipcFolders';
@@ -121,6 +122,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerImportExportHandlers(ctx);
   registerBackupConfigHandlers(ctx);
   registerAnalysisIpcHandlers();
+  registerPitchAiHandlers();
 }
 
 // Re-export window handlers for main entry

@@ -157,10 +157,18 @@ try {
   await cdp.eval(`Array.from(document.querySelectorAll('div, button, span')).filter(e => (e.textContent || '').trim() === '查看详情').slice(-1)[0]?.click(); true`);
   await sleep(1200);
   localDrags.push(await dragLocalTarget(`document.querySelector('[class*="waveformWrap"]')`, 'detail-waveform'));
-  await cdp.eval(`(() => { const r = document.querySelectorAll('[role="listitem"][data-motion-row]')[0]?.querySelector('button[aria-label^="播放采样"]'); const rect = r?.getBoundingClientRect(); r?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect?.left || 400, clientY: rect?.top || 250 })); return true; })()`);
-  await sleep(500);
-  await cdp.eval(`Array.from(document.querySelectorAll('div, button, span')).filter(e => (e.textContent || '').trim() === '查看详情').slice(-1)[0]?.click(); true`);
   await sleep(1000);
+  releaseOsDrag();
+  await sleep(200);
+  await cdp.eval(`(() => {
+    const r = document.querySelectorAll('[role="listitem"][data-motion-row]')[0]?.querySelector('button[aria-label^="播放采样"]');
+    const rect = r?.getBoundingClientRect();
+    r?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect?.left || 400, clientY: rect?.top || 250 }));
+    return true;
+  })()`);
+  await sleep(600);
+  await cdp.eval(`Array.from(document.querySelectorAll('div, button, span')).filter(e => (e.textContent || '').trim() === '查看详情').slice(-1)[0]?.click(); true`);
+  await sleep(1200);
   localDrags.push(await dragLocalTarget(`Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('拖到 DAW'))`, 'detail-drag-button'));
 
   // Close detail panel & clear selection via Ctrl-click on selected rows
@@ -277,7 +285,7 @@ try {
   const readyCardInfo = await cdp.eval(`(() => {
     const card = document.querySelector('[data-sample-card][data-drag-ready="true"]') || document.querySelector('[data-sample-card]');
     if (!card) return null;
-    return { onlineId: card.getAttribute('data-online-id'), dragReady: card.getAttribute('data-drag-ready'), name: (card.querySelector('[class*="sampleName"]')?.textContent || '').trim(), card };
+    return { onlineId: card.getAttribute('data-online-id'), dragReady: card.getAttribute('data-drag-ready'), name: (card.querySelector('[class*="sampleName"]')?.textContent || '').trim() };
   })()`);
   const beforeOnlineDrags = countLog('[NativeDrag] startDrag(online-prepared)');
   await cdp.eval(`(() => {

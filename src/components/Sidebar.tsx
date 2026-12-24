@@ -26,12 +26,13 @@ import s from '../styles/components/sidebar.module.css';
 interface SidebarProps {
   collapsed?: boolean;
   onOpenOnline?: () => void;
+  onOpenAi?: () => void;
   onNavigateLibrary?: () => void;
 }
 
 const COMPACT_HEIGHT = 720; // 低于此高度进入紧凑模式
 
-const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNavigateLibrary }) => {
+const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOpenAi, onNavigateLibrary }) => {
   const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState<string>('all');
   const [isCompact, setIsCompact] = useState(false);
@@ -105,6 +106,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
       onNavigateLibrary?.();
     } else if (key === 'online') {
       onOpenOnline?.();
+    } else if (key === 'ai') {
+      onOpenAi?.();
     } else if (key.startsWith('folder:')) {
       // 文件夹选择已由 CategoryTree 内部通过 setActiveFolder 处理
       onNavigateLibrary?.();
@@ -209,6 +212,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onNa
   if (onlineSampleEnabled) {
     sections.push({ key: 'online', icon: <LineIcon name="cloud" size={16} />, label: t('sidebar.onlineSample'), color: 'var(--brand-primary)' });
   }
+  sections.push({ key: 'ai', icon: <LineIcon name="sparkles" size={16} />, label: t('sidebar.aiFinder', 'AI 选样'), color: 'var(--brand-primary)' });
 
   // Collapsed mode: icon-only sidebar
   if (collapsed) {

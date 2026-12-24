@@ -17,6 +17,8 @@ export interface PadConfig {
   // Effect sends
   delaySend: number; // 0~1
   reverbSend: number; // 0~1
+  muted?: boolean;
+  solo?: boolean;
 }
 
 export interface SequencerStep {
@@ -62,6 +64,8 @@ interface PadState {
   setPadMode: (id: string, mode: 'oneshot' | 'loop') => void;
   setPadDelaySend: (id: string, send: number) => void;
   setPadReverbSend: (id: string, send: number) => void;
+  setPadMuted: (id: string, muted: boolean) => void;
+  setPadSolo: (id: string, solo: boolean) => void;
   triggerPad: (key: string) => void;
   releasePad: (key: string) => void;
   setMasterVolume: (volume: number) => void;
@@ -172,6 +176,12 @@ export const usePadStore = create<PadState>((set, get) => ({
     set((state) => ({
       pads: state.pads.map((p) => (p.id === id ? { ...p, reverbSend } : p)),
     })),
+
+  setPadMuted: (id, muted) =>
+    set((state) => ({ pads: state.pads.map((p) => (p.id === id ? { ...p, muted } : p)) })),
+
+  setPadSolo: (id, solo) =>
+    set((state) => ({ pads: state.pads.map((p) => (p.id === id ? { ...p, solo } : p)) })),
 
   triggerPad: (key) =>
     set((state) => ({

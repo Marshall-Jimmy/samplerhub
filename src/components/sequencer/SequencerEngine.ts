@@ -5,6 +5,7 @@
 
 import { Track, TimeSignature } from '../../stores/sequencerStore';
 import { AudioContextManager } from '../../services/audioContextManager';
+import { MixerBusRack, type RackChannelState, type RackEffectsState } from '../../services/audioEngine/mixerBus';
 
 interface ActiveSourceEntry {
   source: AudioBufferSourceNode;
@@ -16,7 +17,10 @@ export class SequencerEngine {
   private masterGain: GainNode | null = null;
   private delayNode: DelayNode | null = null;
   private delayGain: GainNode | null = null;
-  private reverbNode: GainNode | null = null; // 简化为增益节点作为混响总线
+  private rack: MixerBusRack | null = null;
+  private lastMaster = 0.8;
+  private lastChannels: RackChannelState[] = [];
+  private lastEffects: RackEffectsState = { delayTime: 0.3, delayFeedback: 0.3, delayMix: 0.12, reverbMix: 0.12 };
   private isPlaying = false;
   private currentStep = 0;
   private tracks: Track[] = [];
@@ -39,19 +43,33 @@ export class SequencerEngine {
     this.context = AudioContextManager.getContext();
     this.masterGain = AudioContextManager.getMasterGain();
     AudioContextManager.acquire();
-    // 初始化效果器总线
-    if (!this.delayNode) {
-      this.delayNode = this.context.createDelay(5.0);
-      this.delayGain = this.context.createGain();
-      this.delayGain.gain.value = 0.3;
-      this.delayNode.connect(this.delayGain);
-      this.delayGain.connect(this.delayNode); // 反馈
-      this.delayGain.connect(this.masterGain);
+    if (!this.rack) {
+      this.rack = new MixerBusRack(this.context);
+      this.rack.sync(this.lastChannels, this.lastMaster, this.lastEffects);
     }
-    if (!this.reverbNode) {
-      this.reverbNode = this.context.createGain();
-      this.reverbNode.connect(this.masterGain);
-    }
+  }
+
+  private toRackChannels(tracks: Track[]): RackChannelState[] {
+    return tracks.map(t => ({
+      id: t.id,
+      volume: t.velocity,
+      pan: t.pan,
+      delaySend: t.delaySend,
+      reverbSend: t.reverbSend,
+      muted: t.muted,
+      solo: t.solo,
+    }));
+  }
+
+  syncMixer(channels: RackChannelState[], masterVolume: number, effects: RackEffectsState): void {
+    this.lastChannels = channels;
+    this.lastMaster = masterVolume;
+    this.lastEffects = effects;
+    this.rack?.sync(channels, masterVolume, effects);
+  }
+
+  getLevels(): Record<string, number> {
+    return this.rack ? this.rack.getLevels() : {};
   }
 
   getContext(): AudioContext | null {
@@ -75,9 +93,8 @@ export class SequencerEngine {
   }
 
   setMasterVolume(volume: number): void {
-    if (this.masterGain) {
-      this.masterGain.gain.value = volume;
-    }
+    this.lastMaster = volume;
+    this.rack?.setMasterVolume(volume);
   }
 
   hasBuffer(id: string): boolean {
@@ -94,6 +111,7 @@ export class SequencerEngine {
 
   updateTracks(tracks: Track[]): void {
     this.tracks = tracks;
+    this.rack?.sync(this.toRackChannels(tracks), this.lastMaster, this.lastEffects);
   }
 
   /**
@@ -136,106 +154,60 @@ export class SequencerEngine {
   }
 
   private playDrumTrack(track: Track, time: number): void {
-    if (!this.context || !this.masterGain) return;
+    if (!this.context || (!this.masterGain && !this.rack)) return;
     const buffer = this.buffers.get(track.id);
     if (!buffer) return;
 
+    const stripInput: AudioNode = this.rack ? this.rack.getChannelInput(track.id) : this.masterGain!;
     const source = this.context.createBufferSource();
     const gainNode = this.context.createGain();
-    const panNode = this.context.createStereoPanner();
 
     source.buffer = buffer;
-    // 将 pitch 转换为半音（原来直接 +track.pitch 不正确）
     source.playbackRate.value = Math.pow(2, track.pitch / 12);
-    gainNode.gain.value = track.velocity;
-    panNode.pan.value = track.pan;
+    gainNode.gain.value = 1; // track velocity/volume handled on the persistent strip
 
-    // 主输出链
     source.connect(gainNode);
-    gainNode.connect(panNode);
-    panNode.connect(this.masterGain);
-
-    // Delay Send
-    if (track.delaySend > 0 && this.delayNode) {
-      const sendGain = this.context.createGain();
-      sendGain.gain.value = track.delaySend * track.velocity;
-      panNode.connect(sendGain);
-      sendGain.connect(this.delayNode);
-    }
-
-    // Reverb Send
-    if (track.reverbSend > 0 && this.reverbNode) {
-      const sendGain = this.context.createGain();
-      sendGain.gain.value = track.reverbSend * track.velocity;
-      panNode.connect(sendGain);
-      sendGain.connect(this.reverbNode);
-    }
-
+    gainNode.connect(stripInput);
     source.start(time);
 
-    // 添加到活跃音源数组
     const entries = this.activeSources.get(track.id) || [];
     const entry: ActiveSourceEntry = { source, gainNode };
     entries.push(entry);
     this.activeSources.set(track.id, entries);
 
     source.onended = () => {
-      // 从数组中移除当前音源
       const currentEntries = this.activeSources.get(track.id);
       if (currentEntries) {
         const idx = currentEntries.indexOf(entry);
-        if (idx !== -1) {
-          currentEntries.splice(idx, 1);
-        }
-        if (currentEntries.length === 0) {
-          this.activeSources.delete(track.id);
-        }
+        if (idx !== -1) currentEntries.splice(idx, 1);
+        if (currentEntries.length === 0) this.activeSources.delete(track.id);
       }
+      try { source.disconnect(); } catch {}
       try { gainNode.disconnect(); } catch {}
-      try { panNode.disconnect(); } catch {}
     };
   }
 
   private startLoopTrack(track: Track): void {
-    if (!this.context || !this.masterGain) return;
+    if (!this.context || (!this.masterGain && !this.rack)) return;
     if (this.loopSources.has(track.id)) return;
 
     const buffer = this.buffers.get(track.id);
     if (!buffer) return;
 
+    const stripInput: AudioNode = this.rack ? this.rack.getChannelInput(track.id) : this.masterGain!;
     const source = this.context.createBufferSource();
     const gainNode = this.context.createGain();
-    const panNode = this.context.createStereoPanner();
 
     source.buffer = buffer;
     source.playbackRate.value = Math.pow(2, track.pitch / 12);
     source.loop = true;
-    gainNode.gain.value = track.velocity;
-    panNode.pan.value = track.pan;
+    gainNode.gain.value = 1;
 
     source.connect(gainNode);
-    gainNode.connect(panNode);
-    panNode.connect(this.masterGain);
-
-    // Delay Send
-    if (track.delaySend > 0 && this.delayNode) {
-      const sendGain = this.context.createGain();
-      sendGain.gain.value = track.delaySend * track.velocity;
-      panNode.connect(sendGain);
-      sendGain.connect(this.delayNode);
-    }
-
-    // Reverb Send
-    if (track.reverbSend > 0 && this.reverbNode) {
-      const sendGain = this.context.createGain();
-      sendGain.gain.value = track.reverbSend * track.velocity;
-      panNode.connect(sendGain);
-      sendGain.connect(this.reverbNode);
-    }
+    gainNode.connect(stripInput);
 
     source.start();
     this.loopSources.set(track.id, source);
-    // loop 轨道只存一个音源
     const entries = this.activeSources.get(track.id) || [];
     entries.push({ source, gainNode });
     this.activeSources.set(track.id, entries);
@@ -280,7 +252,9 @@ export class SequencerEngine {
       }
     }
 
+    const anySolo = this.tracks.some(t => t.solo);
     for (const track of this.tracks) {
+      if (track.muted || (anySolo && !track.solo)) continue;
       // Map global stepIndex to track-local step based on stepCount ratio
       const ratio = 32 / track.stepCount; // 32 is our base grid
       // 只在格子的起始列触发，避免重复触发
@@ -365,13 +339,10 @@ export class SequencerEngine {
 
   dispose(): void {
     this.stop();
-    // 断开效果器节点
-    try { this.delayNode?.disconnect(); } catch {}
-    try { this.delayGain?.disconnect(); } catch {}
-    try { this.reverbNode?.disconnect(); } catch {}
+    this.rack?.dispose();
+    this.rack = null;
     this.delayNode = null;
     this.delayGain = null;
-    this.reverbNode = null;
     AudioContextManager.release();
     this.context = null;
     this.masterGain = null;

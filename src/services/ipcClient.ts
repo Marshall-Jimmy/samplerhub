@@ -310,6 +310,17 @@ export const ipcClient = {
   startPreparedDrag: (token: string) => {
     window.electronAPI.send('drag:start-prepared', { token });
   },
+  startPreparedDragTokens: (tokens: string[]) => {
+    window.electronAPI.send('drag:start-prepared', tokens.length === 1 ? { token: tokens[0] } : { tokens });
+  },
+  pitchRegisterWav: (data: { wavData: Uint8Array; fileName: string }) =>
+    invoke<{ token: string; filePath: string; fileName: string }>(IPC_CHANNELS.PITCH_REGISTER_WAV, data),
+  pitchSetSampleKey: (id: number, key: string | null) =>
+    invoke<{ id: number; key: string | null }>(IPC_CHANNELS.PITCH_SET_SAMPLE_KEY, { id, key }),
+  pitchExportWav: (data: { wavData: Uint8Array; fileName: string }) =>
+    invoke<{ saved: boolean; filePath?: string }>(IPC_CHANNELS.PITCH_EXPORT_WAV, data),
+  aiChatCompletion: (data: { baseUrl: string; apiKey?: string; model: string; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>; temperature?: number; maxTokens?: number; jsonMode?: boolean; timeoutMs?: number }) =>
+    invoke<{ content: string; model: string; latencyMs: number }>(IPC_CHANNELS.AI_CHAT_COMPLETION, data),
   onlineChannelAgreementStatus: (channel: 'splice' = 'splice') =>
     invoke<{
       channel: string;

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import Howl from 'howler';
 import { ipcClient } from '../services/ipcClient';
 import { midiPlay, midiStop, midiIsPlaying } from '../hooks/useMidiPreview';
+import { usePitchStore } from './pitchStore';
+import { renderPitchedWav } from '../services/pitchService';
 
 interface PlayableItem {
   id: number;
@@ -110,6 +112,7 @@ interface PlayerState {
   setVolume: (volume: number) => void;
   toggleLoop: () => void;
   setPlaybackRate: (rate: PlaybackRate) => void;
+  reapplyPitchForCurrent: () => void;
   tick: () => void;
   setQueue: (items: PlayableItem[], startIndex?: number) => void;
   playNext: () => void;
@@ -247,9 +250,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     get().addToRecent({ id: sampleId, filePath, fileName });
 
     // 通过 IPC 读取音频文件并创建 Blob URL，绕过 file:// URL 特殊字符问题
-    ipcClient.getAudioBuffer(filePath).then((arrayBuffer) => {
+    ipcClient.getAudioBuffer(filePath).then(async (arrayBuffer) => {
       if (playGeneration !== gen) return;
-      const blob = new Blob([arrayBuffer], { type: 'audio/wav' });
+      const semis = usePitchStore.getState().pitches["local:" + sampleId] || 0;
+      let playBytes: BlobPart = arrayBuffer;
+      if (semis !== 0) {
+        try {
+          const rendered = await renderPitchedWav(filePath, semis, () => Promise.resolve(arrayBuffer));
+          if (playGeneration !== gen) return;
+          playBytes = rendered.wav;
+        } catch (err) {
+          console.warn('[Player] pitch shift failed, playing original:', err);
+        }
+      }
+      const blob = new Blob([playBytes], { type: 'audio/wav' });
       const blobUrl = URL.createObjectURL(blob);
 
       const newHowl = new Howl.Howl({
@@ -382,10 +396,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
 
     // 从主进程预览缓存取字节生成 Blob URL，交给 Howler HTML5 Audio 播放（复用全部播放器状态机）
-    ipcClient.getAudioBuffer(url).then((arrayBuffer) => {
+    ipcClient.getAudioBuffer(url).then(async (arrayBuffer) => {
       if (playGeneration !== gen) return;
-      const isWav = fileName.toLowerCase().endsWith('.wav');
-      const blob = new Blob([arrayBuffer], { type: isWav ? 'audio/wav' : 'audio/mpeg' });
+      const semis = usePitchStore.getState().pitches["online:" + key] || 0;
+      let playBytes: BlobPart = arrayBuffer;
+      if (semis !== 0) {
+        try {
+          const rendered = await renderPitchedWav(url, semis, () => Promise.resolve(arrayBuffer));
+          if (playGeneration !== gen) return;
+          playBytes = rendered.wav;
+        } catch (err) {
+          console.warn('[Player] online pitch shift failed, playing original:', err);
+        }
+      }
+      const isWav = semis !== 0 || fileName.toLowerCase().endsWith('.wav');
+      const blob = new Blob([playBytes], { type: isWav ? 'audio/wav' : 'audio/mpeg' });
       const blobUrl = URL.createObjectURL(blob);
 
       const newHowl = new Howl.Howl({
@@ -450,6 +475,80 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (typeof window !== 'undefined') {
       (window as any).__modEventBus?.emit('player:play', { sampleId: null, filePath: url, fileName });
     }
+  },
+
+  reapplyPitchForCurrent: () => {
+    const st = get();
+    const isOnline = st.currentOnlineKey != null && st.currentOnlineSource != null;
+    const srcKey = isOnline ? st.currentOnlineKey! : (st.currentSampleId != null ? st.currentSamplePath : '');
+    const cacheKey = isOnline ? st.currentOnlineKey! : (st.currentSampleId != null ? 'local:' + st.currentSampleId : '');
+    if (!srcKey) return;
+    const semis = usePitchStore.getState().pitches[cacheKey] || 0;
+    const wasPlaying = st.isPlaying;
+    const prevPos = currentHowl && wasPlaying ? Number(currentHowl.seek() || st.currentTime) : st.currentTime;
+    const gen = ++playGeneration;
+    lastTickStateUpdate = 0;
+    cleanupHowl(currentHowl, currentBlobUrl);
+    currentHowl = null;
+    currentBlobUrl = null;
+    ipcClient.getAudioBuffer(srcKey).then(async (arrayBuffer) => {
+      if (playGeneration !== gen) return;
+      let playBytes: BlobPart = arrayBuffer;
+      if (semis !== 0) {
+        try {
+          const rendered = await renderPitchedWav(srcKey, semis, () => Promise.resolve(arrayBuffer));
+          if (playGeneration !== gen) return;
+          playBytes = rendered.wav;
+        } catch (err) {
+          console.warn('[Player] reapply pitch failed:', err);
+        }
+      }
+      const blob = new Blob([playBytes], { type: 'audio/wav' });
+      const blobUrl = URL.createObjectURL(blob);
+      const newHowl = new Howl.Howl({
+        src: [blobUrl],
+        format: ['wav'],
+        volume: get().volume,
+        rate: get().playbackRate,
+        loop: get().isLooping,
+        html5: true,
+        onload: () => {
+          if (playGeneration !== gen) return;
+          const dur = newHowl.duration() || st.duration;
+          set({ duration: dur });
+          const target = Number.isFinite(prevPos) ? Math.max(0, Math.min(prevPos, Math.max(0, dur - 0.08))) : 0;
+          try { newHowl.seek(target); } catch { /* ignore */ }
+          if (wasPlaying) {
+            newHowl.play();
+          } else {
+            set({ isPlaying: false, currentTime: target, progress: dur > 0 ? (target / dur) * 100 : 0 });
+          }
+        },
+        onplay: () => { if (playGeneration === gen) set({ isPlaying: true }); },
+        onpause: () => { if (playGeneration === gen) set({ isPlaying: false }); },
+        onstop: () => { if (playGeneration === gen) set({ isPlaying: false, currentTime: 0, progress: 0 }); },
+        onend: () => {
+          if (playGeneration !== gen || get().isLooping) return;
+          setTimeout(() => {
+            if (currentHowl === newHowl) {
+              cleanupHowl(newHowl, blobUrl);
+              currentHowl = null;
+              currentBlobUrl = null;
+            } else {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }, 0);
+          set({ isPlaying: false, currentTime: 0, progress: 0 });
+        },
+      });
+      currentHowl = newHowl;
+      currentBlobUrl = blobUrl;
+      if (!wasPlaying) newHowl.load();
+    }).catch((err) => {
+      if (playGeneration !== gen) return;
+      console.error('[Player] pitch reload failed:', err);
+      set({ isPlaying: false });
+    });
   },
 
   pause: () => {

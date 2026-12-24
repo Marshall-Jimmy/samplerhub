@@ -1,8 +1,26 @@
-import React from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UpOutlined, DownOutlined, SoundOutlined } from '@ant-design/icons';
-import { MixerProps } from './types';
+import { LineIcon } from '../common/LineIcon';
+import { MixerProps, MixerChannel } from './types';
+import { Fader, formatDb } from './Fader';
+import { MiniKnob } from './MiniKnob';
 import s from '../../styles/components/mixer/mixer.module.css';
+
+const PALETTE = ['#FF5A5F', '#FF9F0A', '#FFD60A', '#30D158', '#32ADE6', '#0A84FF', '#5E5CE6', '#BF5AF2', '#FF375F', '#64D2FF'];
+
+const panLabel = (p: number): string => {
+  if (Math.abs(p) < 0.06) return 'C';
+  return p < 0 ? `L${Math.round(Math.abs(p) * 50)}` : `R${Math.round(p * 50)}`;
+};
+
+const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
+
+const cleanChannelLabel = (raw: string): string => {
+  const noExt = raw.replace(/\.(wav|mp3|flac|ogg|aiff?|m4a)$/i, '');
+  const noBpm = noExt.replace(/[_\-\s]*\d{2,3}\s*bpm[_\-\s]*/gi, ' ').replace(/(^|[_\-\s])\d{2,3}(?=[_\-\s]|$)/g, '$1');
+  const cleaned = noBpm.replace(/[_\-]{2,}/g, ' ').replace(/^[_\-\s]+|[_\-\s]+$/g, '').trim();
+  return cleaned.length >= 2 ? cleaned : noExt;
+};
 
 export const Mixer: React.FC<MixerProps> = ({
   channels,
@@ -13,179 +31,298 @@ export const Mixer: React.FC<MixerProps> = ({
   onMasterVolumeChange,
   onEffectChange,
   callbacks,
+  getLevels,
 }) => {
   const { t } = useTranslation();
+  const meterElements = useRef<Map<string, HTMLDivElement>>(new Map());
+  const smoothedLevels = useRef<Record<string, number>>({});
 
-  return (
-    <div className={`${s.mixer} ${visible ? s.visible : ''}`}>
-      {/* Toggle button */}
-      <button className={s.toggleBtn} onClick={onToggleVisible}>
-        {visible ? <DownOutlined /> : <UpOutlined />}
-        <span>{visible ? t('mixer.hide') : t('mixer.show')}</span>
-      </button>
+  const registerMeter = useCallback((id: string) => (el: HTMLDivElement | null) => {
+    if (el) meterElements.current.set(id, el);
+    else meterElements.current.delete(id);
+  }, []);
 
-      {/* Mixer panel */}
-      <div className={s.panel}>
-        {/* Channel strips */}
-        <div className={s.channels}>
-          {channels.map((channel) => (
-            <div key={channel.id} className={s.channel}>
-              <div className={s.channelHeader}>
-                {channel.key && (
-                  <span className={s.channelKey}>{channel.key}</span>
-                )}
-                <span className={s.channelName}>{channel.name}</span>
-              </div>
+  // Drive LED meters directly via DOM clip-path (no React re-render per frame)
+  useEffect(() => {
+    if (!visible || !getLevels) return;
+    let rafId = 0;
+    const tick = () => {
+      try {
+        const levels = getLevels();
+        for (const [id, el] of meterElements.current) {
+          const target = levels[id] || 0;
+          const prev = smoothedLevels.current[id] || 0;
+          const next = target > prev ? target : prev * 0.82 + target * 0.18;
+          smoothedLevels.current[id] = next;
+          el.style.clipPath = `inset(${Math.max(0, Math.min(100, (1 - next) * 100)).toFixed(1)}% 0 0 0)`;
+        }
+      } catch { /* ignore metering errors */ }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [visible, getLevels]);
 
-              {/* Volume fader */}
-              <div className={s.fader}>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={channel.volume}
-                  onChange={(e) => callbacks.onVolumeChange(channel.id, parseFloat(e.target.value))}
-                  className={s.verticalSlider}
-                />
-                <span className={s.faderValue}>{Math.round(channel.volume * 100)}</span>
-              </div>
+  const handleResetAll = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    for (const ch of channels) {
+      callbacks.onVolumeChange(ch.id, 0.8);
+      callbacks.onPanChange(ch.id, 0);
+      callbacks.onPitchChange?.(ch.id, 0);
+      callbacks.onDelaySendChange?.(ch.id, 0);
+      callbacks.onReverbSendChange?.(ch.id, 0);
+      if (ch.muted) callbacks.onMuteToggle?.(ch.id);
+      if (ch.solo) callbacks.onSoloToggle?.(ch.id);
+    }
+    onMasterVolumeChange(0.8);
+    onEffectChange('delayTime', 0.3);
+    onEffectChange('delayFeedback', 0.3);
+    onEffectChange('delayMix', 0.12);
+    onEffectChange('reverbMix', 0.12);
+  };
 
-              {/* Pan */}
-              <div className={s.knobRow}>
-                <label>{t('mixer.pan')}</label>
-                <input
-                  type="range"
-                  min="-1"
-                  max="1"
-                  step="0.1"
-                  value={channel.pan}
-                  onChange={(e) => callbacks.onPanChange(channel.id, parseFloat(e.target.value))}
-                />
-              </div>
+  const renderChannel = (channel: MixerChannel, index: number) => {
+    const color = channel.color || PALETTE[index % PALETTE.length];
+    const dly = channel.delaySend ?? 0;
+    const rev = channel.reverbSend ?? 0;
+    const pitch = channel.pitch;
 
-              {/* Pitch */}
-              {channel.pitch !== undefined && callbacks.onPitchChange && (
-                <div className={s.knobRow}>
-                  <label>{t('mixer.pitch')}</label>
-                  <input
-                    type="range"
-                    min="-12"
-                    max="12"
-                    step="1"
-                    value={channel.pitch}
-                    onChange={(e) => callbacks.onPitchChange!(channel.id, parseInt(e.target.value))}
-                  />
-                  <span>{channel.pitch > 0 ? `+${channel.pitch}` : channel.pitch}</span>
-                </div>
-              )}
+    return (
+      <div
+        key={channel.id}
+        className={`${s.channel} ${channel.solo ? s.channelSolo : ''}`}
+        data-mixer-channel={channel.id}
+      >
+        <div className={s.accentBar} style={{ background: color }} />
 
-              {/* Delay Send */}
-              {channel.delaySend !== undefined && callbacks.onDelaySendChange && (
-                <div className={s.knobRow}>
-                  <label>{t('mixer.delay')}</label>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.01"
-                    value={channel.delaySend}
-                    onChange={(e) => callbacks.onDelaySendChange!(channel.id, parseFloat(e.target.value))}
-                  />
-                </div>
-              )}
-
-              {/* Reverb Send */}
-              {channel.reverbSend !== undefined && callbacks.onReverbSendChange && (
-                <div className={s.knobRow}>
-                  <label>{t('mixer.reverb')}</label>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.01"
-                    value={channel.reverbSend}
-                    onChange={(e) => callbacks.onReverbSendChange!(channel.id, parseFloat(e.target.value))}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
+        <div className={s.channelHeader}>
+          {channel.key ? (
+            <span className={s.channelKey} style={{ background: `${color}22`, color }}>{channel.key}</span>
+          ) : null}
+          <span className={s.channelName} title={channel.name}>{cleanChannelLabel(channel.name)}</span>
         </div>
 
-        {/* Master & Effects section */}
-        <div className={s.masterSection}>
-          <div className={s.sectionTitle}>{t('mixer.master')}</div>
+        <Fader
+          value={channel.volume}
+          defaultValue={0.8}
+          onChange={(v) => callbacks.onVolumeChange(channel.id, v)}
+          ariaLabel={`${channel.name} 音量`}
+          meterRef={registerMeter(channel.id)}
+        />
+        <div className={s.faderDb}>{formatDb(channel.volume)}<span className={s.dbUnit}>dB</span></div>
 
-          <div className={s.masterFader}>
-            <SoundOutlined />
+        <div className={s.msRow}>
+          <button
+            type="button"
+            className={`${s.msBtn} ${channel.muted ? s.muteActive : ''}`}
+            onClick={() => callbacks.onMuteToggle?.(channel.id)}
+            aria-pressed={!!channel.muted}
+            aria-label={`${channel.name} 静音`}
+            title="静音（M）"
+          >
+            M
+          </button>
+          <button
+            type="button"
+            className={`${s.msBtn} ${channel.solo ? s.soloActive : ''}`}
+            onClick={() => callbacks.onSoloToggle?.(channel.id)}
+            aria-pressed={!!channel.solo}
+            aria-label={`${channel.name} 独奏`}
+            title="独奏（S）"
+          >
+            S
+          </button>
+        </div>
+
+        <div className={s.knobGrid}>
+          <MiniKnob
+            label="PAN"
+            value={channel.pan}
+            min={-1}
+            max={1}
+            defaultValue={0}
+            displayValue={panLabel(channel.pan)}
+            onChange={(v) => callbacks.onPanChange(channel.id, v)}
+            ariaLabel={`${channel.name} 声像`}
+          />
+          <MiniKnob
+            label="DLY"
+            value={dly}
+            min={0}
+            max={1}
+            defaultValue={0}
+            displayValue={fmtPct(dly)}
+            onChange={(v) => callbacks.onDelaySendChange?.(channel.id, v)}
+            ariaLabel={`${channel.name} 延迟发送`}
+          />
+          <MiniKnob
+            label="REV"
+            value={rev}
+            min={0}
+            max={1}
+            defaultValue={0}
+            displayValue={fmtPct(rev)}
+            onChange={(v) => callbacks.onReverbSendChange?.(channel.id, v)}
+            ariaLabel={`${channel.name} 混响发送`}
+          />
+        </div>
+
+        {pitch !== undefined && callbacks.onPitchChange && (
+          <div className={s.pitchRow}>
+            <span className={s.pitchLabel}>PITCH</span>
             <input
               type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={masterVolume}
-              onChange={(e) => onMasterVolumeChange(parseFloat(e.target.value))}
-              className={s.verticalSlider}
+              min={-12}
+              max={12}
+              step={1}
+              value={pitch}
+              onChange={(e) => callbacks.onPitchChange!(channel.id, parseInt(e.target.value, 10))}
+              onDoubleClick={() => callbacks.onPitchChange!(channel.id, 0)}
+              className={s.pitchSlider}
+              aria-label={`${channel.name} 音高`}
             />
-            <span>{Math.round(masterVolume * 100)}</span>
+            <span className={s.pitchVal}>{pitch > 0 ? `+${pitch}` : pitch}</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section
+      className={`${s.mixer} ${visible ? s.visible : ''}`}
+      data-mixer-root
+      data-visible={visible ? 'true' : 'false'}
+      aria-label={t('mixer.master')}
+    >
+      <button
+        type="button"
+        className={s.bar}
+        onClick={onToggleVisible}
+        data-mixer-toggle
+        aria-expanded={visible}
+        title={visible ? t('mixer.hide') : t('mixer.show')}
+      >
+        <div className={s.barLeft}>
+          <LineIcon name="equalizer" size={15} className={s.barIcon} />
+          <span className={s.barTitle}>混音台</span>
+          <span className={s.barCount}>{channels.length} 通道</span>
+        </div>
+
+        {!visible && (
+          <div className={s.barSummary}>
+            <span>Delay {fmtPct(effects.delayMix)}</span>
+            <span className={s.barDot}>·</span>
+            <span>Reverb {fmtPct(effects.reverbMix)}</span>
+          </div>
+        )}
+
+        <div className={s.barRight}>
+          <span className={s.barMaster}>主输出 {fmtPct(masterVolume)}</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" style={{ transform: visible ? 'rotate(0deg)' : 'rotate(180deg)', transition: 'transform 0.2s ease' }}>
+            <path d="M3 8.5L7 4.5L11 8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      </button>
+
+      {visible && (
+        <div className={s.panel}>
+          <div className={s.toolbar}>
+            <span className={s.toolbarHint}>推子调音量 · 旋钮上下拖 / 滚轮 · Shift 精调 · 双击复位</span>
+            <button type="button" className={s.resetAllBtn} onClick={handleResetAll}>复位混音</button>
           </div>
 
-          <div className={s.effects}>
-            <div className={s.effectControl}>
-              <label>{t('mixer.delayTime')}</label>
-              <input
-                type="range"
-                min="0.05"
-                max="1"
-                step="0.01"
-                value={effects.delayTime}
-                onChange={(e) => onEffectChange('delayTime', parseFloat(e.target.value))}
-              />
-              <span>{Math.round(effects.delayTime * 1000)}ms</span>
+          <div className={s.body}>
+            <div className={s.channelsScroll}>
+              <div className={s.channels}>
+                {channels.map((ch, i) => renderChannel(ch, i))}
+              </div>
             </div>
 
-            <div className={s.effectControl}>
-              <label>{t('mixer.delayFeedback')}</label>
-              <input
-                type="range"
-                min="0"
-                max="0.95"
-                step="0.01"
-                value={effects.delayFeedback}
-                onChange={(e) => onEffectChange('delayFeedback', parseFloat(e.target.value))}
-              />
-              <span>{Math.round(effects.delayFeedback * 100)}%</span>
-            </div>
+            <div className={s.masterRack}>
+              <div className={s.masterStrip}>
+                <span className={s.masterTitle}>{t('mixer.master')}</span>
+                <Fader
+                  value={masterVolume}
+                  defaultValue={0.8}
+                  onChange={onMasterVolumeChange}
+                  ariaLabel="主输出音量"
+                  meterRef={registerMeter('master')}
+                />
+                <div className={s.faderDb}>{formatDb(masterVolume)}<span className={s.dbUnit}>dB</span></div>
+              </div>
 
-            <div className={s.effectControl}>
-              <label>{t('mixer.delayMix')}</label>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={effects.delayMix}
-                onChange={(e) => onEffectChange('delayMix', parseFloat(e.target.value))}
-              />
-              <span>{Math.round(effects.delayMix * 100)}%</span>
-            </div>
+              <div className={s.fxRack}>
+                <div className={s.fxCard}>
+                  <div className={s.fxHeader}>
+                    <span className={s.fxTitle}>延迟 Delay</span>
+                    <span className={s.fxBadge}>{fmtPct(effects.delayMix)}</span>
+                  </div>
+                  <div className={s.fxKnobs}>
+                    <MiniKnob
+                      label="TIME"
+                      size={30}
+                      value={effects.delayTime}
+                      min={0.05}
+                      max={1}
+                      defaultValue={0.3}
+                      displayValue={`${Math.round(effects.delayTime * 1000)}ms`}
+                      onChange={(v) => onEffectChange('delayTime', v)}
+                      ariaLabel="延迟时间"
+                    />
+                    <MiniKnob
+                      label="FDBK"
+                      size={30}
+                      value={effects.delayFeedback}
+                      min={0}
+                      max={0.95}
+                      defaultValue={0.3}
+                      displayValue={fmtPct(effects.delayFeedback)}
+                      onChange={(v) => onEffectChange('delayFeedback', v)}
+                      ariaLabel="延迟反馈"
+                    />
+                    <MiniKnob
+                      label="MIX"
+                      size={30}
+                      value={effects.delayMix}
+                      min={0}
+                      max={1}
+                      defaultValue={0.12}
+                      displayValue={fmtPct(effects.delayMix)}
+                      onChange={(v) => onEffectChange('delayMix', v)}
+                      ariaLabel="延迟混合"
+                    />
+                  </div>
+                </div>
 
-            <div className={s.effectControl}>
-              <label>{t('mixer.reverbMix')}</label>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={effects.reverbMix}
-                onChange={(e) => onEffectChange('reverbMix', parseFloat(e.target.value))}
-              />
-              <span>{Math.round(effects.reverbMix * 100)}%</span>
+                <div className={s.fxCard}>
+                  <div className={s.fxHeader}>
+                    <span className={s.fxTitle}>混响 Reverb</span>
+                    <span className={s.fxBadge}>{fmtPct(effects.reverbMix)}</span>
+                  </div>
+                  <div className={s.reverbBody}>
+                    <MiniKnob
+                      label="MIX"
+                      size={30}
+                      value={effects.reverbMix}
+                      min={0}
+                      max={1}
+                      defaultValue={0.12}
+                      displayValue={fmtPct(effects.reverbMix)}
+                      onChange={(v) => onEffectChange('reverbMix', v)}
+                      ariaLabel="混响混合"
+                    />
+                    <div className={s.reverbInfo}>
+                      <span className={s.reverbInfoTitle}>大厅脉冲混响</span>
+                      <span className={s.reverbInfoSub}>1.8s · 各通道 REV 发送</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { LineIcon } from '../common/LineIcon';
@@ -7,29 +7,35 @@ import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
 import { ModManager } from '../mods/ModManager';
 import GeneralTab from './GeneralTab';
+import AiSettingsTab from './AiSettingsTab';
 import ShortcutsPanel from './ShortcutsTab';
 import s from '../../styles/components/settings-modal.module.css';
 
 const ClassificationRuleEditor = lazy(() => import('./ClassificationRuleEditor'));
+
+type TabId = 'general' | 'shortcuts' | 'rules' | 'mods' | 'ai';
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   onOpenDocs?: (tab?: string) => void;
   onOpenLayout?: () => void;
+  initialTab?: TabId;
 }
-
-type TabId = 'general' | 'shortcuts' | 'rules' | 'mods';
 
 const TABS: { id: TabId; icon: React.ReactNode; labelKey: string }[] = [
   { id: 'general', icon: <LineIcon name="sliders" size={15} />, labelKey: 'settings.general' },
   { id: 'shortcuts', icon: <LineIcon name="command" size={15} />, labelKey: 'settings.shortcuts' },
   { id: 'rules', icon: <LineIcon name="list" size={15} />, labelKey: 'settings.rules' },
   { id: 'mods', icon: <LineIcon name="grid" size={15} />, labelKey: 'mods.title' },
+  { id: 'ai', icon: <LineIcon name="sparkles" size={15} />, labelKey: 'settings.aiAssistant' },
 ];
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs, onOpenLayout }) => {
-  const [activeTab, setActiveTab] = useState<TabId>('general');
+const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs, onOpenLayout, initialTab }) => {
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab || 'general');
+  useEffect(() => {
+    if (open && initialTab) setActiveTab(initialTab);
+  }, [open, initialTab]);
   const { t } = useTranslation();
 
   const shortcuts = useShortcutStore(st => st.shortcuts);
@@ -103,6 +109,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
 
         <div className={s.pane}>
           {activeTab === 'general' && <GeneralTab />}
+
+          {activeTab === 'ai' && (
+            <div id="tabpanel-ai" role="tabpanel" aria-labelledby="tab-ai">
+              <AiSettingsTab />
+            </div>
+          )}
 
           {activeTab === 'shortcuts' && (
             <div id="tabpanel-shortcuts" role="tabpanel" aria-labelledby="tab-shortcuts">

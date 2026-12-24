@@ -253,6 +253,26 @@ const SequencerPage: React.FC = () => {
     }
   }, [isPlaying, tracks, setIsPlaying, stopPlayback]);
 
+  const setTrackMuted = useSequencerStore(s => s.setTrackMuted);
+  const setTrackSolo = useSequencerStore(s => s.setTrackSolo);
+  const getMixerLevels = useCallback(() => engineRef.current?.getLevels() || {}, []);
+
+  useEffect(() => {
+    engineRef.current?.syncMixer(
+      tracks.map(t => ({
+        id: t.id,
+        volume: t.velocity,
+        pan: t.pan,
+        delaySend: t.delaySend,
+        reverbSend: t.reverbSend,
+        muted: t.muted,
+        solo: t.solo,
+      })),
+      masterVolume,
+      { delayTime, delayFeedback, delayMix, reverbMix },
+    );
+  }, [tracks, masterVolume, delayTime, delayFeedback, delayMix, reverbMix]);
+
   const handleToggleStep = useCallback((trackId: string, stepIndex: number) => {
     toggleStep(trackId, stepIndex);
   }, [toggleStep]);
@@ -719,7 +739,8 @@ const SequencerPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Mixer */}
+    </div>
+      {/* Mixer — docked to window bottom, outside scroll container */}
       <Mixer
         channels={tracks.map((track) => ({
           id: track.id,
@@ -729,6 +750,8 @@ const SequencerPage: React.FC = () => {
           pitch: track.pitch,
           delaySend: track.delaySend,
           reverbSend: track.reverbSend,
+          muted: track.muted,
+          solo: track.solo,
         }))}
         masterVolume={masterVolume}
         effects={{
@@ -754,9 +777,11 @@ const SequencerPage: React.FC = () => {
           onPitchChange: setTrackPitch,
           onDelaySendChange: setTrackDelaySend,
           onReverbSendChange: setTrackReverbSend,
+          onMuteToggle: (id) => { const t = tracks.find(x => x.id === id); if (t) setTrackMuted(id, !t.muted); },
+          onSoloToggle: (id) => { const t = tracks.find(x => x.id === id); if (t) setTrackSolo(id, !t.solo); },
         }}
+        getLevels={getMixerLevels}
       />
-    </div>
       </div>
   );
 };

@@ -172,3 +172,57 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
     cached,
   };
 }
+
+/**
+ * Persist a renderer-rendered 16-bit PCM WAV (already pitch-shifted) into the private staging
+ * directory and issue a main-process token so dragstart can synchronously call startDrag.
+ * File content is hashed for dedup, while the on-disk basename stays the clean transposed name.
+ */
+export function registerCustomDragWav(
+  wavData: Uint8Array | ArrayBuffer | { type: 'Buffer'; data: number[] },
+  fileName: string,
+): { token: string; filePath: string; fileName: string } {
+  let bytes: Buffer;
+  if (wavData instanceof Uint8Array) {
+    bytes = Buffer.from(wavData.buffer, wavData.byteOffset, wavData.byteLength);
+  } else if (wavData instanceof ArrayBuffer) {
+    bytes = Buffer.from(wavData);
+  } else if (wavData && typeof wavData === 'object' && Array.isArray((wavData as any).data)) {
+    bytes = Buffer.from((wavData as any).data);
+  } else {
+    throw new Error('Invalid WAV payload');
+  }
+
+  if (bytes.length < 44 || bytes.length > 200 * 1024 * 1024) {
+    throw new Error('WAV size out of allowed bounds');
+  }
+  if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('Payload is not a valid RIFF/WAVE file');
+  }
+
+  const rawName = (typeof fileName === 'string' && fileName.trim() ? fileName.trim() : 'pitched.wav')
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
+    .replace(/\.wav$/i, '')
+    .slice(0, 120)
+    .trim() || 'pitched';
+  const safeName = rawName + '.wav';
+
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  const subDir = path.join(getStagingRoot(), 'custom-wav', hash);
+  fs.mkdirSync(subDir, { recursive: true });
+  const targetPath = path.join(subDir, safeName);
+
+  if (!fs.existsSync(targetPath) || fs.statSync(targetPath).size !== bytes.length) {
+    const tmp = targetPath + '.' + process.pid + '.' + Date.now() + '.part';
+    fs.writeFileSync(tmp, bytes);
+    fs.renameSync(tmp, targetPath);
+  }
+
+  const realFile = fs.realpathSync(targetPath);
+  const root = getStagingRoot();
+  if (!realFile.toLowerCase().startsWith((root + path.sep).toLowerCase())) {
+    throw new Error('Invalid staging path');
+  }
+
+  return { token: registerToken(realFile), filePath: realFile, fileName: safeName };
+}

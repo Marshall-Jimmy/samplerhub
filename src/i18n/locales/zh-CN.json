@@ -42,7 +42,8 @@
     "deletePlaylist": "删除",
     "defaultPlaylist": "默认列表",
     "playlistName": "播放列表 {{index}}",
-    "onlineSample": "在线采样"
+    "onlineSample": "在线采样",
+    "aiFinder": "AI 选样"
   },
   "library": {
     "search": "搜索采样名称、标签...",
@@ -245,7 +246,8 @@
     "memoryUsage": "内存占用",
     "databaseSize": "数据库大小",
     "sampleCount": "采样数量",
-    "detailedMetrics": "详细指标"
+    "detailedMetrics": "详细指标",
+    "aiAssistant": "AI 助手"
   },
   "detail": {
     "title": "采样详情",

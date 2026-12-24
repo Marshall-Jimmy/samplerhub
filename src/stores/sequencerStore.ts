@@ -21,6 +21,8 @@ export interface Track {
   pitch: number;
   delaySend: number;
   reverbSend: number;
+  muted?: boolean;
+  solo?: boolean;
 }
 
 interface SequencerState {
@@ -47,6 +49,8 @@ interface SequencerState {
   setTrackPitch: (trackId: string, pitch: number) => void;
   setTrackDelaySend: (trackId: string, send: number) => void;
   setTrackReverbSend: (trackId: string, send: number) => void;
+  setTrackMuted: (trackId: string, muted: boolean) => void;
+  setTrackSolo: (trackId: string, solo: boolean) => void;
   setTrackType: (trackId: string, type: TrackType) => void;
   setTrackStepCount: (trackId: string, stepCount: StepCount) => void;
   setTimeSignature: (timeSignature: TimeSignature) => void;
@@ -96,6 +100,10 @@ export const useSequencerStore = create<SequencerState>((set) => ({
   reverbMix: 0.2,
 
   setTracks: (tracks) => set({ tracks }),
+  setTrackMuted: (trackId, muted) =>
+    set((state) => ({ tracks: state.tracks.map((t) => (t.id === trackId ? { ...t, muted } : t)) })),
+  setTrackSolo: (trackId, solo) =>
+    set((state) => ({ tracks: state.tracks.map((t) => (t.id === trackId ? { ...t, solo } : t)) })),
 
   toggleStep: (trackId, stepIndex) =>
     set((state) => ({

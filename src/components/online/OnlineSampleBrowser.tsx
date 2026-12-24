@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
-import { Input, Tag, Empty, Tooltip } from 'antd';
+import { Input, Tag, Empty, Tooltip, Popover } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import InlineLoader from '../common/InlineLoader';
@@ -30,6 +30,11 @@ import { prepareOnlineDrag, getOnlineDragToken, getOnlineDragMeta } from '../../
 import s from '../../styles/components/online-sample-browser.module.css';
 import { LineIcon } from '../common/LineIcon';
 import { drawWaveformToCanvas } from '../../utils/waveformCache';
+import PitchTransposer from '../pitch/PitchTransposer';
+import { usePitchStore } from '../../stores/pitchStore';
+import { startSmartOnlineDrag, getOnlineSamplePitch, buildOnlinePitchDescriptor } from '../../utils/pitchedDrag';
+import { preparePitchedDragToken } from '../../services/pitchService';
+import { transposeMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
 type SpliceType = '' | 'loop' | 'oneshot';
@@ -577,6 +582,10 @@ const OnlineSampleBrowser: React.FC = () => {
     e.preventDefault();
     e.stopPropagation();
     if ((e.target as HTMLElement).closest('button')) return;
+    if (getOnlineSamplePitch(sample.id) !== 0) {
+      startSmartOnlineDrag(sample, () => getOnlineDragToken(sample.id));
+      return;
+    }
     const token = getOnlineDragToken(sample.id);
     if (token) {
       ipcClient.startPreparedDrag(token);
@@ -595,6 +604,11 @@ const OnlineSampleBrowser: React.FC = () => {
   const handleCardPointerDown = useCallback((e: React.PointerEvent, sample: OnlineSampleItem) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('button')) return;
+    const semis = getOnlineSamplePitch(sample.id);
+    if (semis !== 0) {
+      void preparePitchedDragToken(buildOnlinePitchDescriptor(sample), semis);
+      return;
+    }
     void prepareOnlineDrag({
       id: sample.id,
       name: sample.name,
@@ -1103,7 +1117,9 @@ const OnlineSampleBrowser: React.FC = () => {
                           </span>
                         )}
                         {isSpliceItem && bpm && <span className={`${s.pill} ${s.pillBpm}`}>{bpm} BPM</span>}
-                        {isSpliceItem && key && <span className={`${s.pill} ${s.pillKey}`}>{key}</span>}
+                        {isSpliceItem && key && (
+                          <OnlineKeyPitchTrigger sample={sample} hasKeyBadge label={key} isCurrentOnlineTrack={isCurrentOnlineTrack} />
+                        )}
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
@@ -1123,6 +1139,9 @@ const OnlineSampleBrowser: React.FC = () => {
                         )}
                         {sample.extras?.downloadCount && (
                           <span className={s.statBadge}><DownloadCountIcon /> {formatCount(sample.extras.downloadCount)}</span>
+                        )}
+                        {(!isSpliceItem || !key) && (
+                          <OnlineKeyPitchTrigger sample={sample} hasKeyBadge={false} label={null} isCurrentOnlineTrack={isCurrentOnlineTrack} />
                         )}
                         {sample.license && (
                           <Tooltip title={sample.license}>
@@ -1188,3 +1207,83 @@ const OnlineSampleBrowser: React.FC = () => {
 };
 
 export default OnlineSampleBrowser;
+
+const OnlineKeyPitchTrigger: React.FC<{
+  sample: OnlineSampleItem;
+  hasKeyBadge: boolean;
+  label: string | null;
+  isCurrentOnlineTrack: boolean;
+}> = ({ sample, hasKeyBadge, label, isCurrentOnlineTrack }) => {
+  const [open, setOpen] = useState(false);
+  const pitchSemis = usePitchStore(st => st.pitches['online:' + sample.id] || 0);
+  const customKey = usePitchStore(st => st.customSourceKeys['online:' + sample.id]);
+  const effSourceKey = customKey || label || sample.extras?.key || null;
+  const transposedKey = pitchSemis !== 0 && effSourceKey ? transposeMusicalKey(effSourceKey, pitchSemis) : null;
+
+  const fetchBytes = useCallback(async () => {
+    const { previewUrl: cachedPath } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+    return ipcClient.getAudioBuffer(cachedPath);
+  }, [sample.previewUrl, sample.source]);
+
+  const handlePlayPreview = useCallback(() => {
+    const btn = document.querySelector('[data-preview-btn="' + sample.id + '"]') as HTMLButtonElement | null;
+    if (btn) btn.click();
+  }, [sample.id]);
+
+  const displayBadge = transposedKey ? toCompactKey(transposedKey) : (hasKeyBadge && label ? label : '变调');
+
+  const content = (
+    <div style={{ width: 292 }}>
+      <PitchTransposer
+        pitchTargetKey={'online:' + sample.id}
+        originalKey={sample.extras?.key || null}
+        originalFileName={sample.name}
+        sourceCacheKey={'online-preview:' + sample.previewUrl}
+        fetchBytes={fetchBytes}
+        onPlayPreview={handlePlayPreview}
+        isCurrentTrack={isCurrentOnlineTrack}
+        onOriginalDragStart={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const t = getOnlineDragToken(sample.id);
+          if (t) ipcClient.startPreparedDrag(t);
+        }}
+        compact
+      />
+    </div>
+  );
+
+  return (
+    <Popover
+      content={content}
+      trigger="click"
+      open={open}
+      onOpenChange={(next) => setOpen(next)}
+      placement="bottomLeft"
+      autoAdjustOverflow={false}
+      align={{ offset: [0, 6] }}
+      overlayClassName="pitch-transposer-popover"
+      arrow={false}
+    >
+      <span
+        role="button"
+        tabIndex={0}
+        data-pitch-trigger={sample.id}
+        className={hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag}
+        style={{
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          fontFamily: 'var(--font-sans)',
+          fontWeight: pitchSemis !== 0 ? 600 : 500,
+          ...(pitchSemis !== 0 ? { color: 'var(--brand-primary)', background: 'var(--brand-soft)', boxShadow: 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' } : {}),
+        }}
+        title="点击变调（支持拖到 DAW 并自动改文件名调性）"
+        onClick={(e) => { e.stopPropagation(); }}
+      >
+        {displayBadge}
+      </span>
+    </Popover>
+  );
+};

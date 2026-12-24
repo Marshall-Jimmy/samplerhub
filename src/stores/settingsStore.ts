@@ -182,7 +182,23 @@ export const DEFAULT_LAYOUT_PREFS: LayoutPrefs = {
   uiRadius: 10,
 };
 
+export interface AiConfig {
+  provider: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+export const DEFAULT_AI_CONFIG: AiConfig = {
+  provider: 'openai',
+  baseUrl: 'https://api.openai.com/v1',
+  apiKey: '',
+  model: 'gpt-4o-mini',
+};
+
 interface SettingsState extends LayoutPrefs {
+  aiConfig: AiConfig;
+  setAiConfig: (partial: Partial<AiConfig>) => void;
   volume: number;
   autoPlayNext: boolean;
   waveformDataEnabled: boolean;
@@ -219,6 +235,8 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       volume: 0.75,
+      aiConfig: DEFAULT_AI_CONFIG,
+      setAiConfig: (partial) => set((st) => ({ aiConfig: { ...st.aiConfig, ...partial } })),
       autoPlayNext: true,
       waveformDataEnabled: true,
       theme: 'glass-light' as ThemeName,
@@ -302,6 +320,14 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'samplerhub-settings',
       version: 1,
+      merge: (persistedState: unknown, currentState: SettingsState) => {
+        const p = (persistedState || {}) as Partial<SettingsState>;
+        return {
+          ...currentState,
+          ...p,
+          aiConfig: { ...DEFAULT_AI_CONFIG, ...(p.aiConfig || {}) },
+        } as SettingsState;
+      },
       migrate: (persistedState: unknown, version: number) => {
         const st = persistedState as Partial<SettingsState> | undefined;
         if (version < 1 && st && typeof st === 'object') {

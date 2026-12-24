@@ -33,6 +33,8 @@ const PadPage: React.FC = () => {
     masterVolume,
     isInitialized,
     setPadVolume,
+    setPadMuted,
+    setPadSolo,
     setPadPan,
     setPadPitch,
     setPadSample,
@@ -83,7 +85,8 @@ const PadPage: React.FC = () => {
       setInitialized(true);
     };
     init();
-    return () => {
+
+  return () => {
       seqEngineRef.current.dispose();
       engineRef.current.dispose();
     };
@@ -99,7 +102,7 @@ const PadPage: React.FC = () => {
         if (!pad) return;
         triggerPad(pad.key);
         engineRef.current.play(padId, {
-          volume: pad.volume * masterVolume,
+          volume: 1, // volume is controlled by mixer strip gain
           pan: pad.pan,
           pitch: pad.pitch,
           mode: pad.mode,
@@ -115,6 +118,24 @@ const PadPage: React.FC = () => {
       },
     });
   }, [isInitialized, pads, masterVolume, triggerPad, releasePad, setCurrentStep]);
+
+  // 同步混音台参数到独立混音总线（推子/声像/发送/M/S 实时生效）
+  useEffect(() => {
+    if (!isInitialized) return;
+    engineRef.current.syncMixer(
+      pads.map(p => ({
+        id: p.id,
+        volume: p.volume,
+        pan: p.pan,
+        delaySend: p.delaySend,
+        reverbSend: p.reverbSend,
+        muted: p.muted,
+        solo: p.solo,
+      })),
+      masterVolume,
+      { delayTime, delayFeedback, delayMix, reverbMix },
+    );
+  }, [isInitialized, pads, masterVolume, delayTime, delayFeedback, delayMix, reverbMix]);
 
   // 主音量
   useEffect(() => {
@@ -177,7 +198,7 @@ const PadPage: React.FC = () => {
 
       triggerPad(pad.key);
       engineRef.current.play(padId, {
-        volume: pad.volume * masterVolume,
+        volume: 1, // volume is controlled by mixer strip gain
         pan: pad.pan,
         pitch: pad.pitch,
         mode: pad.mode,
@@ -322,6 +343,8 @@ const PadPage: React.FC = () => {
     [setPadSample]
   );
 
+  const getMixerLevels = useCallback(() => engineRef.current.getLevels(), []);
+
   return (
     <div className={`${s.pageShell} ui-pad-page`}>
       <WindowTitleStrip title={t('pad.title')} />
@@ -353,22 +376,6 @@ const PadPage: React.FC = () => {
             {isPinned ? <PushpinFilled /> : <PushpinOutlined />}
           </button>
         </div>
-      </div>
-
-      {/* Master Volume */}
-      <div className={s.masterControl}>
-        <SoundOutlined className={s.masterIcon} />
-        <span className={s.masterLabel}>{t('pad.masterVolume')}</span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={masterVolume}
-          onChange={(e) => setMasterVolume(parseFloat(e.target.value))}
-          className={s.masterSlider}
-        />
-        <span className={s.masterValue}>{Math.round(masterVolume * 100)}%</span>
       </div>
 
       {/* Step Sequencer - collapsible */}
@@ -473,17 +480,20 @@ const PadPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Mixer */}
+    </div>
+      {/* Mixer — docked to window bottom, outside scroll container */}
       <Mixer
         channels={pads.map((pad) => ({
           id: pad.id,
-          name: pad.filePath ? pad.name : `${pad.key} - ${pad.name}`,
+          name: pad.filePath ? pad.name : pad.name,
           key: pad.key,
           volume: pad.volume,
           pan: pad.pan,
           pitch: pad.pitch,
           delaySend: pad.delaySend,
           reverbSend: pad.reverbSend,
+          muted: pad.muted,
+          solo: pad.solo,
         }))}
         masterVolume={masterVolume}
         effects={{
@@ -509,9 +519,11 @@ const PadPage: React.FC = () => {
           onPitchChange: handlePitchChange,
           onDelaySendChange: handleDelaySendChange,
           onReverbSendChange: handleReverbSendChange,
+          onMuteToggle: (id) => { const p = pads.find(x => x.id === id); if (p) setPadMuted(id, !p.muted); },
+          onSoloToggle: (id) => { const p = pads.find(x => x.id === id); if (p) setPadSolo(id, !p.solo); },
         }}
+        getLevels={getMixerLevels}
       />
-    </div>
       </div>
   );
 };

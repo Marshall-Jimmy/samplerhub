@@ -52,6 +52,7 @@ import EmptyState from '../components/common/EmptyState';
 import SampleListSkeleton from '../components/common/SampleListSkeleton';
 import { getNativeDragSampleIds } from '../utils/nativeDrag';
 import { LineIcon } from '../components/common/LineIcon';
+import { startSmartLocalDrag } from '../utils/pitchedDrag';
 import s from '../styles/components/library-page.module.css';
 
 function useDebounce<T>(value: T, delay: number): T {
@@ -266,16 +267,46 @@ const LibraryPage: React.FC = () => {
     return () => ctx.revert();
   }, [motionKey, hasListData, viewMode]);
 
+  useEffect(() => {
+    const onOpenDetail = (e: Event) => {
+      const id = (e as CustomEvent<{ sampleId?: number }>).detail?.sampleId;
+      if (!id) { if (displaySamples[0]) setDetailSample(displaySamples[0]); return; }
+      const found = displaySamples.find(s => s.id === id);
+      if (found) { setDetailSample(found); return; }
+      if (!id && displaySamples[0]) { setDetailSample(displaySamples[0]); return; }
+      ipcClient.getSamples().then(list => {
+        const s = (list || []).find(x => x.id === id);
+        if (s) setDetailSample(s);
+      }).catch(() => {});
+    };
+    window.addEventListener('samplerhub:open-sample-detail', onOpenDetail);
+    return () => window.removeEventListener('samplerhub:open-sample-detail', onOpenDetail);
+  }, [displaySamples]);
+
+  useEffect(() => {
+    const handler = () => { queryClient.invalidateQueries({ queryKey: ['samples'] }); };
+    window.addEventListener('samplerhub:sample-key-updated', handler);
+    return () => window.removeEventListener('samplerhub:sample-key-updated', handler);
+  }, [queryClient]);
+
   const handleNativeDragStart = useCallback((sampleId: number) => {
-    ipcClient.startSampleDrag(getNativeDragSampleIds(sampleId, selectedIds, visibleSampleIds));
-  }, [selectedIds, visibleSampleIds]);
+    const ids = getNativeDragSampleIds(sampleId, selectedIds, visibleSampleIds);
+    const map = new Map(displaySamples.map(s => [s.id, s] as const));
+    const items = ids.map(id => map.get(id)).filter((s): s is NonNullable<typeof s> => !!s);
+    if (items.length === ids.length && items.length > 0) startSmartLocalDrag(items);
+    else ipcClient.startSampleDrag(ids);
+  }, [selectedIds, visibleSampleIds, displaySamples]);
 
   const handleSelectedNativeDragStart = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     const selectedSampleIds = visibleSampleIds.filter((id) => selectedIds.has(id));
-    if (selectedSampleIds.length > 0) ipcClient.startSampleDrag(selectedSampleIds);
-  }, [selectedIds, visibleSampleIds]);
+    if (selectedSampleIds.length === 0) return;
+    const map = new Map(displaySamples.map(s => [s.id, s] as const));
+    const items = selectedSampleIds.map(id => map.get(id)).filter((s): s is NonNullable<typeof s> => !!s);
+    if (items.length === selectedSampleIds.length) startSmartLocalDrag(items);
+    else ipcClient.startSampleDrag(selectedSampleIds);
+  }, [selectedIds, visibleSampleIds, displaySamples]);
 
   // 构建面包屑路径
   const breadcrumbItems = useMemo<{ label: string; onClick: () => void }[]>(() => {

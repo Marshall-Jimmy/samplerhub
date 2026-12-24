@@ -23,6 +23,8 @@ import { formatDuration, formatFileSize } from '../../utils/format';
 import { normalizeSampleTags, getInferredTags, getSampleCategoryName } from '../../utils/sampleFields';
 import SimilarityRadar, { computeSimilarityRadar } from './SimilarityRadar';
 import { MidiPreview } from '../midi/MidiPreview';
+import PitchTransposer from '../pitch/PitchTransposer';
+import { startSmartLocalDrag } from '../../utils/pitchedDrag';
 import s from '../../styles/components/sample-detail-panel.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
@@ -225,6 +227,30 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
   );
 };
 
+const DetailPitchSection: React.FC<{ sample: Sample; onPlay: () => void }> = ({ sample, onPlay }) => {
+  const isCurrentTrack = usePlayerStore(st => st.currentSampleId === sample.id && st.currentOnlineKey === null);
+  const fetchBytes = useCallback(() => ipcClient.getAudioBuffer(sample.filePath), [sample.filePath]);
+  const handleOriginalDrag = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    startSmartLocalDrag([sample]);
+  }, [sample]);
+
+  return (
+    <PitchTransposer
+      pitchTargetKey={'local:' + sample.id}
+      originalKey={sample.key}
+      originalFileName={sample.fileName}
+      sourceCacheKey={sample.filePath}
+      fetchBytes={fetchBytes}
+      onPlayPreview={onPlay}
+      isCurrentTrack={isCurrentTrack}
+      localSampleId={sample.id}
+      onOriginalDragStart={handleOriginalDrag}
+    />
+  );
+};
+
 /* Extracted content to avoid duplication */
 interface DetailContentProps {
   sample: Sample;
@@ -317,7 +343,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
         onDragStart={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (sample.fileType === 'audio') ipcClient.startSampleDrag([sample.id]);
+          if (sample.fileType === 'audio') startSmartLocalDrag([sample]);
         }}
       >
         <canvas
@@ -333,6 +359,12 @@ const DetailContent: React.FC<DetailContentProps> = ({
         <span>{sample.duration ? `${(sample.duration / 2).toFixed(2)}s` : ''}</span>
         <span>{sample.duration ? `${sample.duration.toFixed(2)}s` : ''}</span>
       </div>
+      </div>
+    )}
+
+    {sample.fileType !== 'midi' && (
+      <div style={{ marginBottom: 12 }}>
+        <DetailPitchSection sample={sample} onPlay={onPlay} />
       </div>
     )}
 
@@ -360,7 +392,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
         onDragStart={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (sample.fileType === 'audio') ipcClient.startSampleDrag([sample.id]);
+          if (sample.fileType === 'audio') startSmartLocalDrag([sample]);
         }}
         className={s.quickBtn}
       >

@@ -142,20 +142,32 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
   // 必须在 dragstart 同一同步回合调用（通过 ipcRenderer.send -> ipcMain.on）。
   ipcMain.on('drag:start-prepared', (event, payload: unknown) => {
     try {
-      const token = (payload as { token?: unknown } | null)?.token;
-      const filePath = resolveDragToken(token);
-      if (!filePath) {
-        console.warn('[NativeDrag] drag:start-prepared invalid or missing file for token');
+      const p = payload as { token?: unknown; tokens?: unknown } | null;
+      const rawTokens: unknown[] = Array.isArray(p?.tokens) ? p!.tokens as unknown[] : [p?.token];
+      if (rawTokens.length === 0 || rawTokens.length > 50) {
+        console.warn('[NativeDrag] drag:start-prepared invalid token count');
         return;
+      }
+      const filePaths: string[] = [];
+      for (const t of rawTokens) {
+        const resolved = resolveDragToken(t);
+        if (!resolved) {
+          console.warn('[NativeDrag] drag:start-prepared invalid or missing file for token');
+          return;
+        }
+        if (!filePaths.includes(resolved)) filePaths.push(resolved);
       }
       const dragIcon = createDragIcon();
       if (!dragIcon) throw new Error('Unable to create native drag icon');
       if (event.sender.isDestroyed()) return;
+      const fields = filePaths.length === 1 ? { file: filePaths[0] } : buildNativeDragFileFields(filePaths);
       event.sender.startDrag({
-        file: filePath,
+        ...fields,
         icon: dragIcon,
       });
-      console.log(`[NativeDrag] startDrag(online-prepared): file=${filePath}`);
+      console.log(filePaths.length === 1
+        ? `[NativeDrag] startDrag(online-prepared): file=${filePaths[0]}`
+        : `[NativeDrag] startDrag(online-prepared): file=${filePaths[0]} count=${filePaths.length}`);
     } catch (error) {
       console.error('Online prepared drag failed:', error);
     }

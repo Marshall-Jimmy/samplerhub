@@ -15,6 +15,7 @@ import { ipcClient } from './services/ipcClient';
 
 const PadPage = lazy(() => import('./pages/PadPage'));
 const SequencerPage = lazy(() => import('./pages/SequencerPage'));
+import { ToolWindowLoader } from './components/common/ToolWindowLoader';
 
 // 检测当前窗口类型
 function getToolType(): 'main' | 'pad' | 'sequencer' {
@@ -328,7 +329,7 @@ const App: React.FC = () => {
         }}
       >
         {isToolWindow ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ToolWindowLoader kind={toolType === 'pad' ? 'pad' : 'sequencer'} />}>
             {toolType === 'pad' && <PadPage />}
             {toolType === 'sequencer' && <SequencerPage />}
           </Suspense>

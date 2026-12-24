@@ -1,0 +1,225 @@
+/**
+ * Pure DSP helpers for pitch shifting (tempo-preserving) and 16-bit WAV encoding.
+ *
+ * Signal flow (classic time-stretch + resample):
+ *   1. WSOLA time-stretch x by stretch = ratio = 2^(semitones/12):
+ *      output length M = round(N * ratio), pitch unchanged (still f0).
+ *      Synthesis hop Hs fixed, analysis hop Ha = Hs / ratio, fixed window size winSize,
+ *      overlap cross-correlation alignment keeps frames phase-coherent.
+ *      Reads use boundary reflection so positions never clamp/hard-stop.
+ *   2. Resample stretched signal back to exact length N via y[n] = S[n * ratio]:
+ *      pitch becomes ratio * f0, duration in samples returns to exact N (BPM preserved).
+ *   3. Frame positions are computed once on a mono mix and shared across all channels,
+ *      keeping stereo image and inter-channel phase intact.
+ */
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+/** Mirror-reflect index into [0, n-1] so boundary reads never clamp or jump to DC. */
+function reflectIndex(idx: number, n: number): number {
+  if (n <= 1) return 0;
+  let i = idx;
+  // Handle arbitrarily large excursions via period 2*(n-1)
+  const period = 2 * (n - 1);
+  i = ((i % period) + period) % period;
+  return i < n ? i : period - i;
+}
+
+export function pitchShiftMultiChannel(
+  channels: Float32Array[],
+  semitones: number,
+  sampleRate: number,
+): Float32Array[] {
+  if (!channels.length || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    return channels.map(c => c.slice());
+  }
+  if (!Number.isFinite(semitones) || Math.abs(semitones) < 1e-4) {
+    return channels.map(c => c.slice());
+  }
+
+  const n = channels[0].length;
+  if (n < 1024) return channels.map(c => c.slice());
+
+  const ratio = Math.pow(2, clamp(semitones, -36, 36) / 12);
+
+  // ── Step 1: WSOLA time-stretch to length M = round(N * ratio), preserving pitch ──
+  const mLen = Math.max(256, Math.round(n * ratio));
+  const winSize = Math.max(512, Math.round(sampleRate * 0.045)); // 45 ms window
+  const hopOut = Math.max(64, Math.round(winSize / 5)); // ~9 ms synthesis hop
+  const hopIn = hopOut / ratio; // analysis hop Ha = Hs / stretch
+  const overlap = winSize - hopOut;
+  const corrLen = Math.min(overlap - 16, Math.max(128, Math.round(sampleRate * 0.018)));
+  const searchRadius = Math.round(sampleRate * 0.01); // +/- 10 ms local alignment
+
+  const numFrames = Math.max(1, Math.ceil(mLen / hopOut));
+  const positions = new Int32Array(numFrames);
+
+  const hann = new Float32Array(winSize);
+  for (let i = 0; i < winSize; i++) {
+    hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, winSize - 1));
+  }
+
+  // Mono reference for phase alignment search
+  const mono = new Float32Array(n);
+  for (const src of channels) {
+    for (let i = 0; i < n; i++) mono[i] += src[i];
+  }
+  const invC = 1 / channels.length;
+  for (let i = 0; i < n; i++) mono[i] *= invC;
+
+  const stretchedMono = new Float32Array(mLen);
+  const wRef = new Float32Array(mLen);
+
+  // Pre-pad channels with mirrored extension for zero-overhead inner-loop indexing
+  const padLeft = winSize + searchRadius + 64;
+  const padRight = winSize + searchRadius + Math.ceil(Math.abs(n - mLen)) + 64;
+  const totalPad = padLeft + n + padRight;
+  const padChannel = (src: Float32Array) => {
+    const padded = new Float32Array(totalPad);
+    for (let i = 0; i < totalPad; i++) padded[i] = src[reflectIndex(i - padLeft, n)];
+    return padded;
+  };
+  const monoPad = padChannel(mono);
+  const readMono = (idx: number) => monoPad[idx + padLeft];
+
+  const scoreCandidate = (cand: number, outStart: number): number => {
+    let sumXY = 0, sumXX = 0, sumYY = 0;
+    for (let j = 0; j < corrLen; j++) {
+      const xv = readMono(cand + j);
+      const yv = stretchedMono[outStart + j];
+      sumXY += xv * yv;
+      sumXX += xv * xv;
+      sumYY += yv * yv;
+    }
+    if (sumYY < 1e-11) return 0;
+    return sumXY / (Math.sqrt(sumXX * sumYY) + 1e-12);
+  };
+
+  for (let k = 0; k < numFrames; k++) {
+    const outStart = k * hopOut;
+    const center = Math.round(k * hopIn);
+
+    if (k === 0 || outStart + corrLen > mLen) {
+      positions[k] = center;
+    } else {
+      let bestPos = center;
+      let bestScore = -Infinity;
+      const lo = center - searchRadius;
+      const hi = center + searchRadius;
+      for (let c = lo; c <= hi; c += 4) {
+        const s = scoreCandidate(c, outStart);
+        if (s > bestScore) {
+          bestScore = s;
+          bestPos = c;
+        }
+      }
+      const fLo = bestPos - 6;
+      const fHi = bestPos + 6;
+      for (let c = fLo; c <= fHi; c++) {
+        const s = scoreCandidate(c, outStart);
+        if (s >= bestScore) {
+          bestScore = s;
+          bestPos = c;
+        }
+      }
+      positions[k] = bestPos;
+    }
+
+    // Accumulate mono reference with exact window-weight normalization
+    const cand = positions[k];
+    for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+      const w = hann[j];
+      stretchedMono[outStart + j] += readMono(cand + j) * w;
+      wRef[outStart + j] += w * w;
+    }
+    // Normalize written prefix so subsequent correlation compares raw signal amplitudes
+    const normEnd = Math.min(mLen, outStart + hopOut);
+    for (let i = outStart; i < normEnd; i++) {
+      // Divide out the accumulated window weights so far (approximately constant ~2.5)
+      if (wRef[i] > 1e-6) stretchedMono[i] /= wRef[i];
+    }
+  }
+
+  // build padded channels once per channel for clean loops
+  const perChPadded = channels.map(padChannel);
+  const rawStretched = perChPadded.map((srcPad) => {
+    const out = new Float32Array(mLen);
+    const wSum = new Float32Array(mLen);
+    for (let k = 0; k < numFrames; k++) {
+      const outStart = k * hopOut;
+      const cand = positions[k] + padLeft;
+      for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+        const w = hann[j];
+        out[outStart + j] += srcPad[cand + j] * w;
+        wSum[outStart + j] += w * w;
+      }
+    }
+    for (let i = 0; i < mLen; i++) out[i] = wSum[i] > 1e-6 ? out[i] / wSum[i] : 0;
+    return out;
+  });
+
+  return rawStretched.map((s) => {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const pos = i * (mLen / n); // maps [0, N) -> [0, M)
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const a = s[Math.min(mLen - 1, idx)] || 0;
+      const b = s[Math.min(mLen - 1, idx + 1)] || 0;
+      out[i] = a + (b - a) * frac;
+    }
+    // Click-free 2ms micro-fades at file boundaries
+    const edge = Math.max(1, Math.round(sampleRate * 0.002));
+    for (let i = 0; i < edge && i < n; i++) {
+      out[i] *= i / edge;
+      out[n - 1 - i] *= i / edge;
+    }
+    return out;
+  });
+}
+
+/**
+ * Encode float32 channels (range -1..1, clipped) into a standard 16-bit PCM WAV file.
+ */
+export function encodeWavPcm16(channels: Float32Array[], sampleRate: number): Uint8Array {
+  const numChannels = Math.max(1, channels.length);
+  const numFrames = channels[0]?.length ?? 0;
+  const bytesPerSample = 2;
+  const blockAlign = numChannels * bytesPerSample;
+  const byteRate = sampleRate * blockAlign;
+  const dataSize = numFrames * blockAlign;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  let offset = 44;
+  for (let i = 0; i < numFrames; i++) {
+    for (let ch = 0; ch < numChannels; ch++) {
+      const src = channels[Math.min(ch, channels.length - 1)];
+      const v = clamp(src[i] || 0, -1, 1);
+      view.setInt16(offset, v < 0 ? Math.round(v * 0x8000) : Math.round(v * 0x7fff), true);
+      offset += 2;
+    }
+  }
+
+  return new Uint8Array(buffer);
+}
