@@ -95,7 +95,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.15 }}
-      className={s.panel}
+      className={`${s.panel} filter-panel`}
     >
       {/* Category */}
       <div className={s.section}>

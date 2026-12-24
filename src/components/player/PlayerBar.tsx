@@ -13,6 +13,7 @@ import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { LineIcon } from '../common/LineIcon';
 import VolumeControl from './VolumeControl';
+import MidiShapeCanvas from '../midi/MidiShapeCanvas';
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './PlayerBar.module.css';
@@ -144,9 +145,11 @@ const PlayerBar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [loopMenuOpen]);
 
-  // 通过 IPC 从主进程获取真实波形数据（带 LRU 缓存）
+  const isCurrentMidi = !currentOnlineKey && /\.(mid|midi)$/i.test(currentSamplePath || '');
+
+  // 通过 IPC 从主进程获取真实波形数据（带 LRU 缓存）；MIDI 走音符卷帘无需音频波形
   useEffect(() => {
-    if (!currentSamplePath) {
+    if (!currentSamplePath || isCurrentMidi) {
       waveformDataRef.current = null;
       setWaveformLoaded(false);
       return;
@@ -205,7 +208,7 @@ const PlayerBar: React.FC = () => {
 
     loadWaveform();
     return () => { cancelled = true; };
-  }, [currentSamplePath]);
+  }, [currentSamplePath, isCurrentMidi]);
 
   // Draw waveform（使用统一绘制函数 + 峰值包络）
   useEffect(() => {
@@ -251,6 +254,35 @@ const PlayerBar: React.FC = () => {
         }
         ctx.restore();
       }
+    } else {
+      // 未加载或空闲时绘制干净的中线基准与节拍刻度，不留旧波形残影也不留白
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const w = Math.max(1, rect.width || 320);
+      const h = Math.max(1, rect.height || 26);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        const light = (document.documentElement.getAttribute('data-theme') || '') !== 'glass-dark';
+        ctx.fillStyle = light ? 'rgba(120,120,128,0.3)' : 'rgba(235,235,245,0.3)';
+        ctx.fillRect(0, h / 2 - 0.5, w, 1);
+        ctx.fillStyle = light ? 'rgba(120,120,128,0.34)' : 'rgba(235,235,245,0.32)';
+        const ticks = 64;
+        for (let i = 0; i < ticks; i++) {
+          const x = ((i + 0.5) / ticks) * w;
+          const bh = i % 4 === 0 ? 10 : 5;
+          ctx.beginPath();
+          ctx.roundRect(x - 1, (h - bh) / 2, 2, bh, 1);
+          ctx.fill();
+        }
+        if (hoverTime !== null && duration > 0) {
+          ctx.fillStyle = light ? 'rgba(60,60,67,0.32)' : 'rgba(235,235,245,0.32)';
+          ctx.fillRect((hoverTime / duration) * w - 0.5, 0, 1, h);
+        }
+      }
     }
   }, [progress, waveformLoaded, isPlaying, loopStart, loopEnd, isABLooping, duration, hoverTime, currentTheme]);
 
@@ -265,7 +297,7 @@ const PlayerBar: React.FC = () => {
 
   // Volume is handled by the dedicated silky VolumeControl component
 
-  const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
     const canvas = canvasRef.current;
     if (!canvas || !duration) return;
     const rect = canvas.getBoundingClientRect();
@@ -361,56 +393,77 @@ const PlayerBar: React.FC = () => {
         </button>
       </div>
 
-      {/* Center: Waveform + Time */}
+      {/* Center: Waveform / MIDI Roll + Time */}
       <div className={s.waveformArea}>
-        {currentSampleName && (
-          <div className={s.sampleNameRow} data-player-track-name={currentOnlineKey ? 'online' : 'local'}>
-            <div className={s.equalizer} ref={eqRef} aria-hidden="true">
-              {[0, 1, 2, 3, 4].map(i => (
-                <span key={i} data-player-eq-bar className={s.eqBar} />
-              ))}
-            </div>
-            {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
-            <div
-              className={s.sampleName}
-              data-player-song-name
-              draggable={!!(currentSampleId || currentOnlineKey)}
-              onDragStart={handleTrackDragStart}
-              title={t('player.dragNameToDaw', '按住拖到 DAW 直接使用')}
-            >
-              {currentSampleName}
-            </div>
-            {(currentSampleId || currentOnlineKey) && (
-              <span
-                draggable
-                className={s.dragToDawBtn}
-                onDragStart={handleTrackDragStart}
-                title={t('player.dragToDaw', '按住拖动到 DAW')}
-                data-player-drag-handle
+        <div className={s.sampleNameRow} data-player-track-name={currentOnlineKey ? 'online' : 'local'}>
+          {currentSampleName ? (
+            <>
+              <div className={s.equalizer} ref={eqRef} aria-hidden="true">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <span key={i} data-player-eq-bar className={s.eqBar} />
+                ))}
+              </div>
+              {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
+              {isCurrentMidi && <span className={s.onlineTag}>MIDI</span>}
+              <div
+                className={s.sampleName}
+                data-player-song-name
+                draggable={!!(currentSampleId || currentOnlineKey) && !isCurrentMidi}
+                onDragStart={isCurrentMidi ? undefined : handleTrackDragStart}
+                title={isCurrentMidi ? currentSampleName : t('player.dragNameToDaw', '按住拖到 DAW 直接使用')}
               >
-                <LineIcon name="grip" size={14} />
-              </span>
-            )}
-          </div>
-        )}
-        <div className={s.waveformContainer}>
-          <canvas
-            ref={canvasRef}
-            onClick={handleCanvasClick}
-            onMouseMove={handleCanvasMouseMove}
-            onMouseLeave={handleCanvasMouseLeave}
-            className={s.waveformCanvas}
-            role="slider"
-            aria-label={t('player.progress')}
-            aria-valuemin={0}
-            aria-valuemax={duration}
-            aria-valuenow={currentTime}
-            tabIndex={0}
-          />
-          {hoverTime !== null && (
+                {currentSampleName}
+              </div>
+              {(currentSampleId || currentOnlineKey) && !isCurrentMidi && (
+                <span
+                  draggable
+                  className={s.dragToDawBtn}
+                  onDragStart={handleTrackDragStart}
+                  title={t('player.dragToDaw', '按住拖动到 DAW')}
+                  data-player-drag-handle
+                >
+                  <LineIcon name="grip" size={14} />
+                </span>
+              )}
+            </>
+          ) : (
+            <span className={s.idleTitle}>{t('toolbar.readyToPlay', '准备播放')}</span>
+          )}
+        </div>
+        <div
+          className={s.waveformContainer}
+          onMouseMove={isCurrentMidi ? handleCanvasMouseMove : undefined}
+          onMouseLeave={isCurrentMidi ? handleCanvasMouseLeave : undefined}
+        >
+          {isCurrentMidi && currentSamplePath ? (
+            <div className={s.midiLayer}>
+              <MidiShapeCanvas
+                filePath={currentSamplePath}
+                sampleId={currentSampleId ?? undefined}
+                onSeek={t => seek(t)}
+                seekable
+                ariaLabel="MIDI 播放进度卷帘"
+              />
+            </div>
+          ) : (
+            <canvas
+              ref={canvasRef}
+              onClick={handleCanvasClick}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseLeave={handleCanvasMouseLeave}
+              className={s.waveformCanvas}
+              role="slider"
+              aria-label={t('player.progress')}
+              aria-valuemin={0}
+              aria-valuemax={duration}
+              aria-valuenow={currentTime}
+              tabIndex={0}
+            />
+          )}
+          {hoverTime !== null && duration > 0 && (
             <div
               className={s.hoverTooltip}
-              style={{ left: Math.min(Math.max(hoverX - 20, 0), 200) }}
+              style={{ left: Math.max(hoverX - 22, 0) }}
             >
               {formatTime(hoverTime)}
             </div>

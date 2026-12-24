@@ -1,123 +1,154 @@
-import { CloseOutlined } from '@ant-design/icons';
 /**
- * MIDI 预览组件
- * 独立于音频播放器，专门处理 MIDI 文件的预览展示
- * 显示钢琴卷帘视图 + 音轨列表 + 元数据信息
+ * MIDI 预览组件（详情面板内嵌）
+ * 展示与主题一致的精美钢琴卷帘、音轨筛选、拍号/音符统计与乐器标签。
  */
-import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useMemo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ipcClient } from '../../services/ipcClient';
+import { useMidiShape } from '../../services/midiShapeCache';
 import { MidiPianoRoll } from './MidiPianoRoll';
-import type { Sample } from '@shared/types/sample.types';
 import s from '../../styles/components/midi-preview.module.css';
 
 interface MidiPreviewProps {
-  sample: Sample;
+  sample: {
+    id: number;
+    filePath: string;
+    fileName: string;
+    fileType?: string;
+    bpm?: number | null;
+    midiInstruments?: string | string[] | null;
+    midiTimeSignature?: string | null;
+    midiTrackCount?: number | null;
+    midiNoteCount?: number | null;
+    duration?: number | null;
+    categoryName?: string;
+  };
   onClose?: () => void;
 }
 
-export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample, onClose }) => {
+export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
   const { t } = useTranslation();
+  const [hiddenTracks, setHiddenTracks] = useState<Set<number>>(() => new Set());
 
-  const { data: previewData, isLoading } = useQuery({
-    queryKey: ['midiPreview', sample.filePath],
-    queryFn: async () => {
-      const result = await ipcClient.getMidiPreview(sample.filePath);
-      return result;
-    },
-    enabled: sample.fileType === 'midi',
-  });
+  const { shape, loaded } = useMidiShape(sample.filePath, true, sample.bpm);
+
+  const visibleTracks = useMemo(() => {
+    if (!shape) return null;
+    if (hiddenTracks.size === 0) return null;
+    const set = new Set<number>();
+    shape.tracks.forEach((_, idx) => { if (!hiddenTracks.has(idx)) set.add(idx); });
+    return set;
+  }, [shape, hiddenTracks]);
+
+  const toggleTrack = useCallback((idx: number) => {
+    setHiddenTracks(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  }, []);
+
+  if (sample.fileType && sample.fileType !== 'midi') return null;
+
+  const bpmText = shape?.bpm ? Math.round(shape.bpm) : (sample.bpm ? Math.round(sample.bpm) : null);
+  const tsText = shape?.timeSig
+    ? `${shape.timeSig[0]}/${shape.timeSig[1]}`
+    : (sample.midiTimeSignature || null);
+  const noteCount = shape?.noteCount ?? sample.midiNoteCount ?? null;
+  const trackItems = useMemo(() => {
+    if (!shape) return [];
+    return shape.tracks
+      .map((tr, idx) => ({ idx, ...tr }))
+      .filter(tr => tr.notes.length > 0);
+  }, [shape]);
 
   const instruments = useMemo(() => {
+    if (shape?.instruments?.length) return shape.instruments;
     if (!sample.midiInstruments) return [];
     if (typeof sample.midiInstruments === 'string') {
       try { return JSON.parse(sample.midiInstruments); } catch { return []; }
     }
     return sample.midiInstruments;
-  }, [sample.midiInstruments]);
-
-  if (sample.fileType !== 'midi') return null;
+  }, [shape, sample.midiInstruments]);
 
   return (
-    <div className={s.container}>
+    <div className={s.container} data-testid="midi-preview">
       <div className={s.header}>
         <div className={s.title}>
           <span className={s.midiBadge}>MIDI</span>
-          <span className={s.fileName}>{sample.fileName}</span>
+          <span className={s.sectionTitle}>{t('midi.pianoRoll', '钢琴卷帘')}</span>
+          {bpmText && <span className={s.inlineMeta}>{bpmText} BPM</span>}
+          {tsText && <span className={s.inlineMeta}>{tsText}</span>}
         </div>
-        {onClose && (
-          <button className={s.closeBtn} onClick={onClose} aria-label={t('common.close')}>
-            ✕
-          </button>
-        )}
+        <span className={s.countSummary}>
+          {noteCount != null ? `${noteCount.toLocaleString()} ${t('midi.notesShort', '音符')}` : ''}
+        </span>
       </div>
 
-      {/* 元数据信息条 */}
-      <div className={s.metaBar}>
-        {sample.bpm && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>BPM</span>
-            <span className={s.metaValue}>{sample.bpm}</span>
-          </span>
-        )}
-        {sample.key && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>Key</span>
-            <span className={s.metaValue}>{sample.key}</span>
-          </span>
-        )}
-        {sample.midiTimeSignature && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>{t('midi.timeSignature', '拍号')}</span>
-            <span className={s.metaValue}>{sample.midiTimeSignature}</span>
-          </span>
-        )}
-        {sample.midiTrackCount != null && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>{t('midi.tracks', '音轨')}</span>
-            <span className={s.metaValue}>{sample.midiTrackCount}</span>
-          </span>
-        )}
-        {sample.midiNoteCount != null && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>{t('midi.notes', '音符')}</span>
-            <span className={s.metaValue}>{sample.midiNoteCount}</span>
-          </span>
-        )}
-        {sample.duration > 0 && (
-          <span className={s.metaItem}>
-            <span className={s.metaLabel}>{t('midi.duration', '时长')}</span>
-            <span className={s.metaValue}>{sample.duration.toFixed(1)}s</span>
-          </span>
-        )}
-      </div>
-
-      {/* 钢琴卷帘 */}
+      {/* 钢琴卷帘主体 */}
       <div className={s.rollContainer}>
-        {isLoading ? (
-          <div className={s.loading}>{t('common.loading', '加载中...')}</div>
-        ) : previewData ? (
-          <MidiPianoRoll
-            tracks={previewData.tracks}
-            duration={previewData.duration}
-          />
-        ) : (
-          <div className={s.noData}>{t('midi.noPreviewData', '无法加载预览数据')}</div>
+        <MidiPianoRoll
+          filePath={sample.filePath}
+          sampleId={sample.id}
+          bpm={sample.bpm}
+          height={214}
+          visibleTracks={visibleTracks}
+          drumHint={/drum|percussion/i.test(sample.categoryName || '')}
+        />
+        {!loaded && (
+          <div className={s.loadingOverlay}>{t('common.loading', '加载中...')}</div>
         )}
       </div>
 
-      {/* 乐器列表 */}
-      {instruments.length > 0 && (
-        <div className={s.instrumentList}>
-          <span className={s.instrumentLabel}>{t('midi.instruments', '乐器')}</span>
+      {/* 多音轨筛选胶囊 */}
+      {trackItems.length > 1 && (
+        <div className={s.trackFilterRow}>
+          {trackItems.map((tr, i) => {
+            const active = !hiddenTracks.has(tr.idx);
+            const hue = (i * 47 + 205) % 360;
+            return (
+              <button
+                key={tr.idx}
+                type="button"
+                onClick={() => toggleTrack(tr.idx)}
+                className={`${s.trackChip} ${active ? s.trackChipActive : ''}`}
+                title={tr.instrument || tr.name}
+              >
+                <span
+                  className={s.trackDot}
+                  style={{
+                    background: active ? `hsl(${hue}, 72%, 56%)` : 'var(--text-tertiary)',
+                  }}
+                />
+                <span className={s.trackName}>
+                  {tr.instrument || tr.name || `Track ${tr.idx + 1}`}
+                </span>
+                <span className={s.trackCount}>{tr.notes.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 乐器标签 + 交互提示 */}
+      <div className={s.footerRow}>
+        {shape?.isDrumHeavy || shape?.isRhythmPattern || /drum|percussion/i.test(sample.categoryName || '') ? (
           <div className={s.instrumentTags}>
-            {instruments.map((inst: string, i: number) => (
+            <span className={s.legendItem}><i style={{ background: '#FF5E57' }} />Kick</span>
+            <span className={s.legendItem}><i style={{ background: '#F5A623' }} />Snare / Clap</span>
+            <span className={s.legendItem}><i style={{ background: '#0DB7A4' }} />Hi-Hat</span>
+          </div>
+        ) : instruments.length > 0 ? (
+          <div className={s.instrumentTags}>
+            {instruments.slice(0, 4).map((inst: string, i: number) => (
               <span key={i} className={s.instrumentTag}>{inst}</span>
             ))}
           </div>
-        </div>
-      )}
+        ) : <span />}
+        <span className={s.hintText}>{t('midi.rollHint', '悬停查看音符 · 点击卷帘跳转')}</span>
+      </div>
     </div>
   );
 };
+
+export default MidiPreview;

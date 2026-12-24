@@ -10,11 +10,25 @@ import {
   FolderOpenOutlined, FolderOutlined, CheckOutlined, LeftOutlined,
 } from '@ant-design/icons';
 import sInline from './Onboarding.module.css';
-import brandIconUrl from '../../assets/brand-icon.png';
+import brandIconDark from '../../assets/brand-icon.png';
+import brandIconLight from '../../assets/brand-icon-light.png';
 
-const WaveformHeroMark = () => (
-  <img src={brandIconUrl} width="100" height="100" alt="" draggable={false} style={{ display: 'block', borderRadius: 24 }} />
-);
+const WaveformHeroMark = () => {
+  const theme = useSettingsStore(st => st.theme);
+  const isDark = typeof document !== 'undefined'
+    ? document.documentElement.getAttribute('data-theme') === 'glass-dark'
+    : theme === 'glass-dark';
+  return (
+    <img
+      src={isDark ? brandIconDark : brandIconLight}
+      width="108"
+      height="108"
+      alt=""
+      draggable={false}
+      style={{ display: 'block', width: 108, height: 108 }}
+    />
+  );
+};
 
 const LANGUAGES = [
   { code: 'zh-CN', label: '中文', short: '中' },

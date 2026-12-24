@@ -97,7 +97,7 @@ export const AiSettingsTab: React.FC = () => {
                 key={p.id}
                 type="button"
                 onClick={() => handlePresetChange(p.id)}
-                className={sInline.p1} style={{ fontWeight: active ? 600 : 500, fontFamily: 'var(--font-sans)', background: active ? 'var(--brand-soft)' : 'rgba(120,120,128,0.09)', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', boxShadow: active ? 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' : 'none' }}
+                className={`${sInline.p1} ai-preset-chip`} style={{ fontWeight: active ? 600 : 500, fontFamily: 'var(--font-sans)', background: active ? 'var(--brand-soft)' : 'rgba(120,120,128,0.09)', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', boxShadow: 'none' }}
               >
                 {p.label}
               </button>

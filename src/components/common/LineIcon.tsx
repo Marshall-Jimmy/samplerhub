@@ -197,16 +197,16 @@ export const LineIcon: React.FC<LineIconProps> = ({ name, size = 16, strokeWidth
   }
   if (name === 'backward' || name === 'forward') {
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" className={className} style={style} aria-hidden="true">
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} style={style} aria-hidden="true">
         {name === 'backward' ? (
           <>
-            <path d="M19.4 6.4v11.2L9.4 12l10-5.6Z" />
-            <path d="M12.2 6.4v11.2L2.2 12l10-5.6Z" />
+            <rect x="4.4" y="5.2" width="2.6" height="13.6" rx="1.2" />
+            <path d="M19.6 6.1v11.8c0 .96-1.05 1.53-1.87.98l-8.9-5.9c-.76-.5-.76-1.46 0-1.96l8.9-5.9c.82-.55 1.87.02 1.87.98Z" />
           </>
         ) : (
           <>
-            <path d="M4.6 6.4v11.2L14.6 12l-10-5.6Z" />
-            <path d="M11.8 6.4v11.2l10-5.6-10-5.6Z" />
+            <rect x="17" y="5.2" width="2.6" height="13.6" rx="1.2" />
+            <path d="M4.4 6.1v11.8c0 .96 1.05 1.53 1.87.98l8.9-5.9c.76-.5.76-1.46 0-1.96l-8.9-5.9C5.45 5.06 4.4 5.14 4.4 6.1Z" />
           </>
         )}
       </svg>

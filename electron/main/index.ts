@@ -162,28 +162,37 @@ function createSplash() {
         body {
           width: 480px;
           height: 320px;
-          background: #0f0f14;
-          border-radius: 16px;
+          background: radial-gradient(120% 110% at 50% 12%, #16343D 0%, #0D1F27 52%, #081319 100%);
+          border-radius: 18px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          color: #e5e5e5;
+          color: #eef7f8;
           overflow: hidden;
-          border: 1px solid rgba(255,255,255,0.06);
+          border: 1px solid rgba(94, 234, 212, 0.16);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
         }
         .app-icon {
-          width: 80px;
-          height: 80px;
-          border-radius: 18px;
-          margin-bottom: 12px;
+          width: 88px;
+          height: 88px;
+          border-radius: 20px;
+          margin-bottom: 16px;
           object-fit: contain;
+          filter: drop-shadow(0 10px 24px rgba(6, 182, 212, 0.28));
+        }
+        .brand-title {
+          font-size: 15px;
+          font-weight: 700;
+          letter-spacing: -0.01em;
+          color: #f0fdfa;
+          margin-bottom: 6px;
         }
         .subtitle {
-          font-size: 13px;
-          color: #71717a;
-          margin-bottom: 32px;
+          font-size: 12px;
+          color: #8ab4be;
+          margin-bottom: 28px;
         }
         .progress-container {
           width: 240px;
@@ -207,8 +216,9 @@ function createSplash() {
       </style>
     </head>
     <body>
-      ${iconDataUrl ? `<img class="app-icon" src="${iconDataUrl}" alt="SamplerHub" />` : '<div class="app-icon" style="background:linear-gradient(135deg,#6366f1,#22d3ee);border-radius:18px;"></div>'}
-      <div class="subtitle">Jima's Sample Manager</div>
+      ${iconDataUrl ? `<img class="app-icon" src="${iconDataUrl}" alt="SamplerHub" />` : '<div class="app-icon" style="background:linear-gradient(135deg,#14C8B8,#0A84FF);border-radius:20px;"></div>'}
+      <div class="brand-title">Jima's SamplerHub</div>
+      <div class="subtitle">Sample Library &amp; MIDI Studio</div>
       <div class="progress-container">
         <div class="progress-bar" id="bar"></div>
       </div>

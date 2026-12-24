@@ -56,7 +56,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
       width={920}
       title={null}
       styles={{
-        content: { background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 16, padding: 0, overflow: 'hidden' },
+        content: { background: 'var(--glass-card-bg, var(--bg-surface))', border: '0.5px solid rgba(0,0,0,0.08)', borderRadius: 16, padding: 0, overflow: 'hidden' },
         body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
@@ -65,7 +65,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
           <div className={`${s.headerIconBox} ui-sheet__icon`}><LineIcon name="gearshape" size={16} /></div>
           <div>
             <div className={`${s.title} ui-sheet__title`}>{t('settings.title')}</div>
-            <div className={s.subtitle}>外观、音频与播放器偏好 · 所有更改自动保存</div>
+            <div className={s.subtitle}>{t('settings.subtitle', '外观、音频与播放器偏好 · 所有更改自动保存')}</div>
           </div>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${`${s.railLayoutBtn} ui-btn`} ${sInline.c3}`} >
@@ -97,13 +97,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
           </div>
 
           <div className={s.railFoot}>
-            <div>想调整侧栏宽度、行高或缩放比例？</div>
+            <div>{t('settings.layoutTip', '想调整侧栏宽度、行高或缩放比例？')}</div>
             <button
               type="button"
               className={`${s.railLayoutBtn} ui-btn`}
               onClick={() => { onClose(); onOpenLayout?.(); }}
             >
-              页面比例与布局定制
+              {t('layoutCustomizer.entry', '页面比例与布局定制')}
             </button>
           </div>
         </aside>

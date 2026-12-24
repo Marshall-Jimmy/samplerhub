@@ -7,7 +7,7 @@ import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
 import s from '../../styles/components/toolbar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './Toolbar.module.css';
-import brandIconUrl from '../../assets/brand-icon.png';
+import brandGlyphUrl from '../../assets/brand-glyph.svg';
 
 interface ToolbarProps {
   sidebarCollapsed: boolean;
@@ -99,7 +99,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <div className={s.brand} ref={brandRef}>
           <span className={s.logoMark} data-brand-mark aria-hidden="true">
-            <img src={brandIconUrl} alt="" width="28" height="28" draggable={false} />
+            <img src={brandGlyphUrl} alt="" width="28" height="28" draggable={false} />
           </span>
           <span className={s.brandAccent}>Jima's</span>
           <span className={s.brandSub}>SamplerHub</span>
@@ -174,7 +174,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           aria-label={t('toolbar.togglePlayer')}
           aria-pressed={playerVisible}
         >
-          <LineIcon name="speaker" size={16} />
+          <LineIcon name="speaker" size={16} strokeWidth={1.7} />
         </button>
 
         <button
@@ -183,7 +183,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.help')}
           aria-label={t('toolbar.help')}
         >
-          <LineIcon name="question" size={16} />
+          <LineIcon name="question" size={16} strokeWidth={1.7} />
         </button>
 
         <button
@@ -192,7 +192,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.docs')}
           aria-label={t('toolbar.docs')}
         >
-          <LineIcon name="book" size={16} />
+          <LineIcon name="book" size={16} strokeWidth={1.7} />
         </button>
 
         {onOpenLayout && (
@@ -203,10 +203,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             aria-label={t('layoutCustomizer.entry', '页面比例与布局定制')}
             data-open-layout-customizer
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M9 3v18M9 14h12" />
-            </svg>
+            <LineIcon name="layout" size={16} strokeWidth={1.7} />
           </button>
         )}
 
@@ -216,7 +213,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           title={t('toolbar.settings')}
           aria-label={t('toolbar.settings')}
         >
-          <LineIcon name="gearshape" size={16} />
+          <LineIcon name="gearshape" size={16} strokeWidth={1.7} />
         </button>
       </div>
     </div>

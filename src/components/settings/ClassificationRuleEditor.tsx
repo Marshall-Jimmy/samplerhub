@@ -12,6 +12,7 @@ import {
   ImportOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import { ipcClient } from '../../services/ipcClient';
 import type { ClassificationRule, Category } from '@shared/types/sample.types';
@@ -67,6 +68,10 @@ const ClassificationRuleEditor: React.FC = () => {
       ...rule,
       typeColor: RuleTypeColors[rule.ruleType] || '#6B7280',
       typeLabel: t(`rules.${rule.ruleType}`),
+      // 展示时隐藏内部标记前缀与冗余类型后缀（类型徽章已说明关键词/正则/文件夹）
+      displayName: rule.name
+        .replace(/^\[Built-in\]\s*/i, '')
+        .replace(/\s+-\s+(keyword|folder|regex|bracket)$/i, ''),
     }));
   }, [rules, t]);
 
@@ -243,10 +248,10 @@ const ClassificationRuleEditor: React.FC = () => {
         <h2 className={s.c8}>
           {t('rules.title')}
         </h2>
-        <div className={s.c4}>
+        <div className={`${s.c4} rules-header-actions`}>
           <Button size="small" icon={<ImportOutlined />} onClick={handleImport}>{t('rules.import')}</Button>
           <Button size="small" icon={<ExportOutlined />} onClick={handleExport}>{t('rules.export')}</Button>
-          <Button size="small" onClick={handleResetDefaults}>恢复默认规则</Button>
+          <Button size="small" icon={<ReloadOutlined />} onClick={handleResetDefaults}>{t('rules.resetDefaults', '恢复默认规则')}</Button>
           <Button size="small" icon={<PlayCircleOutlined />} onClick={handleClassifyAll}>{t('rules.reclassify')}</Button>
           <Button type="primary" size="small" icon={<PlusOutlined />} onClick={handleCreate}>{t('rules.createRule')}</Button>
         </div>
@@ -271,7 +276,7 @@ const ClassificationRuleEditor: React.FC = () => {
           {testResult.map(({ rule, matched }, i) => (
             <div key={i} className={s.p2} style={{ color: matched ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
               {matched ? <CheckCircleOutlined className={s.c11} /> : <CloseCircleOutlined className={s.c12} />}
-              <span>{rule.name}</span>
+              <span>{rule.name.replace(/^\[Built-in\]\s*/i, '')}</span>
               <span className={s.c12}>→</span>
               <span>{categoryMap.get(rule.targetCategoryId) || `ID:${rule.targetCategoryId}`}</span>
             </div>
@@ -280,13 +285,17 @@ const ClassificationRuleEditor: React.FC = () => {
       )}
 
       {/* Rules list */}
-      <div className={s.c13}>
+      <div className={`${s.c13} rules-list`}>
         {processedRules.length === 0 && <Empty description={t('rules.noRules')} />}
         {processedRules.map(rule => {
           const isEditing = editingId === rule.id;
 
           return (
-            <div key={rule.id} className={s.p3} style={{ border: isEditing ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)', opacity: rule.isActive ? 1 : 0.5 }}>
+            <div
+              key={rule.id}
+              className={`${s.p3} rule-row${isEditing ? ' rule-row--editing' : ''}`}
+              style={{ opacity: rule.isActive ? 1 : 0.5 }}
+            >
               {isEditing ? (
                 <div className={s.c13}>
                   <div className={s.c4}>
@@ -316,7 +325,7 @@ const ClassificationRuleEditor: React.FC = () => {
                     {rule.typeLabel}
                   </span>
                   <span title={rule.name} className={s.c18}>
-                    {rule.name}
+                    {rule.displayName}
                   </span>
                   <code title={rule.pattern} className={s.c19}>
                     {rule.pattern}

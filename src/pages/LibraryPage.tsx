@@ -1115,14 +1115,8 @@ const LibraryPage: React.FC = () => {
               }}
               allowClear
               aria-label={t('a11y.searchSamples')}
-              className="ui-search-field"
-              style={{
-                borderRadius: 10, height: 40, width: '100%',
-                background: 'var(--bg-surface)',
-                borderColor: showSearchPanel ? 'var(--brand-primary)' : 'var(--border-default)',
-                color: 'var(--text-primary)',
-                fontSize: 13.5,
-              }}
+              className={`ui-search-field ${showSearchPanel ? 'ui-search-field--panel-open' : ''}`}
+              style={{ width: '100%' }}
             />
           </div>
           <button
@@ -1266,7 +1260,7 @@ const LibraryPage: React.FC = () => {
                 <div className={s.listHeader}>
                   <div className={s.colPlay} />
                   <div className={s.colName}><SortHeader field="fileName" label={t('library.sort.name')} /></div>
-                  <div className={s.colWave}>{t('library.waveformLabel', '波形 · 点击跳转')}</div>
+                  <div className={s.colWave}>{t('library.waveformLabel', '波形')}</div>
                   <div className={s.colCat} />
                   <div className={s.colBpm}><SortHeader field="bpm" label="BPM" /></div>
                   <div className={s.colKey}><SortHeader field="key" label="KEY" /></div>

@@ -5,13 +5,14 @@ import {
   HeartOutlined,
   HeartFilled,
   TagOutlined,
-  CustomerServiceOutlined,
 } from '@ant-design/icons';
+import { MidiShapeCanvas } from '../midi/MidiShapeCanvas';
 import { useTranslation } from 'react-i18next';
 import CategoryIcon from '../common/CategoryIcon';
 import TagManager from '../tags/TagManager';
 import { highlightText } from '../../utils/highlight';
 import { getCategoryColor } from '../../utils/categoryColors';
+import { formatDuration } from '../../utils/format';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/sample-card.module.css';
@@ -175,16 +176,26 @@ const SampleCard: React.FC<SampleCardProps> = ({
         </div>
         <div className={s.subRow}>
           <span className={s.catLabel}>{category || t('detail.uncategorized', 'Uncategorized')}</span>
-          <span className={s.fmtTag}>{isMidi ? 'MIDI' : (bitDepth && bitDepth.includes('16') ? ext : ext)}</span>
+          {(!isMidi || !(category || '').toLowerCase().includes('midi')) && (
+            <span className={s.fmtTag}>{ext}</span>
+          )}
         </div>
       </div>
 
       {/* Wide waveform */}
       <div className={s.waveWrap}>
         {isMidi ? (
-          <div className={s.midiWavePlaceholder}>
-            <CustomerServiceOutlined /> MIDI SEQUENCE
-          </div>
+          filePath ? (
+            <MidiShapeCanvas
+              filePath={filePath}
+              sampleId={id}
+              accentColor={catColor}
+              bpm={bpm}
+              onActivate={() => onPlay?.(id)}
+              drumHint={(category || '').toLowerCase().includes('drum') || (category || '').toLowerCase().includes('percussion')}
+              ariaLabel={`${displayName} MIDI 音符序列`}
+            />
+          ) : null
         ) : (
           <canvas
             ref={canvasRef}
@@ -203,9 +214,9 @@ const SampleCard: React.FC<SampleCardProps> = ({
       </div>
 
       {/* Metadata cells (aligned with listHeader) */}
-      <span className={`${s.metaNum} ${s.bpmCell}`}>{isMidi ? '—' : bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
+      <span className={`${s.metaNum} ${s.bpmCell}`}>{bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
       <span className={`${s.metaNum} ${s.keyCell}`}>{musicalKey || '—'}</span>
-      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null && duration > 0 ? `${duration < 10 ? duration.toFixed(1) : duration.toFixed(0)}s` : '—'}</span>
+      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null && duration > 0 ? formatDuration(duration) : '—'}</span>
 
       {/* Actions */}
       <div className={`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`} onClick={e => e.stopPropagation()}>

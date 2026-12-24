@@ -144,3 +144,17 @@
   .playerBar { gap: 12px; padding: 6px 12px; }
   .rateSelect { display: none; }
 }
+
+.idleTitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  letter-spacing: -0.01em;
+}
+.midiLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.waveformContainer { position: relative; }

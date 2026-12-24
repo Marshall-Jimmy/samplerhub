@@ -1,8 +1,12 @@
 /**
- * MIDI 钢琴卷帘组件
- * 使用 Canvas 渲染 MIDI 音符，纯可视化组件
+ * MIDI 钢琴卷帘组件（完整详情视图）
+ * 自适应宽度、深浅主题自适应、悬停音符详情气泡、播放进度光柱与实时琴键点亮。
  */
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
+import { buildMidiShape, useMidiShape, type MidiShapeModel } from '../../services/midiShapeCache';
+import { drawMidiShape, hitTestNote, noteName } from '../../utils/midiDraw';
+import { usePlayerStore } from '../../stores/playerStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import s from './MidiPianoRoll.module.css';
 
 interface NoteData {
@@ -21,163 +25,150 @@ interface TrackData {
 }
 
 interface MidiPianoRollProps {
-  tracks: TrackData[];
-  duration: number;
-  width?: number;
+  tracks?: TrackData[];
+  duration?: number;
+  filePath?: string;
+  sampleId?: number;
+  bpm?: number | null;
   height?: number;
+  visibleTracks?: Set<number> | null;
+  drumHint?: boolean;
+  onNoteHover?: (info: { name: string; time: number; dur: number; vel: number } | null) => void;
 }
-
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const BLACK_KEYS = new Set([1, 3, 6, 8, 10]);
-const PIANO_WIDTH = 48;
-const MIN_MIDI = 21;
-const MAX_MIDI = 108;
-
-// 音轨颜色
-const TRACK_COLORS = [
-  '#6366F1', '#EC4899', '#14B8A6', '#F59E0B', '#8B5CF6',
-  '#EF4444', '#06B6D4', '#84CC16', '#F97316', '#6366F1',
-];
 
 export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
   tracks,
   duration,
-  width = 600,
-  height = 300,
+  filePath,
+  sampleId,
+  bpm,
+  height = 216,
+  visibleTracks = null,
+  drumHint = false,
 }) => {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [width, setWidth] = useState(360);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null);
+  const currentTheme = useSettingsStore(st => st.theme);
 
-  // 收集所有音符并计算 MIDI 范围
-  const { allNotes, minNote, maxNote } = useMemo(() => {
-    const notes: (NoteData & { trackIndex: number })[] = [];
-    let min = MAX_MIDI;
-    let max = MIN_MIDI;
+  const isCurrent = usePlayerStore(st => sampleId != null && st.currentSampleId === sampleId);
+  const isPlayingCurrent = usePlayerStore(st => sampleId != null && st.currentSampleId === sampleId && st.isPlaying);
 
-    tracks.forEach((track, trackIdx) => {
-      track.notes.forEach(note => {
-        notes.push({ ...note, trackIndex: trackIdx });
-        if (note.midi < min) min = note.midi;
-        if (note.midi > max) max = note.midi;
-      });
-    });
+  const { shape: cachedShape } = useMidiShape(filePath, !!filePath && !tracks, bpm);
 
-    // 至少显示 2 个八度
-    if (max - min < 24) {
-      const center = Math.floor((min + max) / 2);
-      min = Math.max(MIN_MIDI, center - 12);
-      max = Math.min(MAX_MIDI, center + 12);
-    }
-
-    return { allNotes: notes, minNote: min, maxNote: max };
-  }, [tracks]);
+  const model: MidiShapeModel | null = useMemo(() => {
+    if (filePath) return cachedShape ?? (tracks ? buildMidiShape({ duration: duration || 0, tracks }, bpm) : null);
+    return tracks ? buildMidiShape({ duration: duration || 0, tracks }, bpm) : null;
+  }, [filePath, cachedShape, tracks, duration, bpm]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || allNotes.length === 0) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => setWidth(Math.max(120, Math.floor(el.clientWidth)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const rollWidth = width - PIANO_WIDTH;
-    const noteRange = maxNote - minNote + 1;
-    const rowHeight = height / noteRange;
-
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
-
-    // 清除
-    ctx.fillStyle = '#1a1a2e';
-    ctx.fillRect(0, 0, width, height);
-
-    // 绘制网格行（黑键/白键区分）
-    for (let midi = minNote; midi <= maxNote; midi++) {
-      const y = height - (midi - minNote + 1) * rowHeight;
-      const noteInOctave = midi % 12;
-      const isBlack = BLACK_KEYS.has(noteInOctave);
-
-      if (isBlack) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-        ctx.fillRect(PIANO_WIDTH, y, rollWidth, rowHeight);
-      }
-
-      // C 音标记线
-      if (noteInOctave === 0) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.beginPath();
-        ctx.moveTo(PIANO_WIDTH, y + rowHeight);
-        ctx.lineTo(width, y + rowHeight);
-        ctx.stroke();
-      }
+  const drawNow = useCallback(() => {
+    const cv = canvasRef.current;
+    if (!cv || !model) return;
+    let progress: number | null = null;
+    let playing = false;
+    if (isCurrent) {
+      const st = usePlayerStore.getState();
+      const dur = st.duration > 0 ? st.duration : model.duration;
+      progress = dur > 0 ? Math.min(1, Math.max(0, st.currentTime / dur)) : 0;
+      playing = st.isPlaying;
     }
+    drawMidiShape(cv, model, {
+      compact: false,
+      showKeyboard: true,
+      visibleTracks,
+      progress: playing || (progress !== null && progress > 0) ? progress : null,
+      isPlaying: playing,
+      hoverNoteIndex: hoverIdx,
+      forceDrumPalette: drumHint,
+    });
+  }, [model, isCurrent, visibleTracks, hoverIdx, drumHint]);
 
-    // 绘制钢琴键
-    ctx.fillStyle = '#2a2a3e';
-    ctx.fillRect(0, 0, PIANO_WIDTH, height);
+  useEffect(() => {
+    drawNow();
+  }, [drawNow, width, height, currentTheme]);
 
-    for (let midi = minNote; midi <= maxNote; midi++) {
-      const y = height - (midi - minNote + 1) * rowHeight;
-      const noteInOctave = midi % 12;
-      const octave = Math.floor(midi / 12) - 1;
-      const isBlack = BLACK_KEYS.has(noteInOctave);
+  useEffect(() => {
+    if (!isPlayingCurrent) return;
+    let raf = 0;
+    const loop = () => {
+      drawNow();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [isPlayingCurrent, drawNow]);
 
-      if (isBlack) {
-        ctx.fillStyle = '#111';
-        ctx.fillRect(0, y, PIANO_WIDTH, rowHeight);
-      } else {
-        ctx.fillStyle = '#ddd';
-        ctx.fillRect(0, y, PIANO_WIDTH - 1, rowHeight);
-      }
+  const handleMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!model || !canvasRef.current) return;
+    const idx = hitTestNote(canvasRef.current, model, {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      showKeyboard: true,
+      compact: false,
+      visibleTracks,
+    });
+    setHoverIdx(idx);
+    const rect = canvasRef.current.getBoundingClientRect();
+    setHoverPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+  };
 
-      // C 音标注
-      if (noteInOctave === 0) {
-        ctx.fillStyle = isBlack ? '#999' : '#333';
-        ctx.font = '9px monospace';
-        ctx.fillText(`C${octave}`, 4, y + rowHeight - 2);
-      }
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!model || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x < 38) return; // 键盘区域不触发跳转
+    const ratio = Math.max(0, Math.min(1, (x - 38) / Math.max(1, rect.width - 42)));
+    const time = ratio * model.duration;
+    const st = usePlayerStore.getState();
+    if (sampleId != null && st.currentSampleId === sampleId) {
+      st.seek(time);
     }
+  };
 
-    // 绘制音符
-    for (const note of allNotes) {
-      const x = PIANO_WIDTH + (note.time / duration) * rollWidth;
-      const y = height - (note.midi - minNote + 1) * rowHeight;
-      const w = Math.max(2, (note.duration / duration) * rollWidth);
-      const h = Math.max(1, rowHeight - 1);
-
-      const color = TRACK_COLORS[note.trackIndex % TRACK_COLORS.length];
-      const alpha = 0.5 + note.velocity * 0.5;
-
-      ctx.fillStyle = color;
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 2);
-      ctx.fill();
-
-      // 音符边框
-      ctx.globalAlpha = 0.8;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 0.5;
-      ctx.stroke();
-
-      ctx.globalAlpha = 1;
-    }
-  }, [allNotes, duration, minNote, maxNote, width, height]);
-
-  if (allNotes.length === 0) {
-    return (
-      <div className={s.p1} style={{ width, height }}>
-        No notes
-      </div>
-    );
-  }
+  const hoveredNote = hoverIdx !== null && model ? model.notes[hoverIdx] : null;
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={s.c1}
-    />
+    <div ref={wrapRef} className={s.wrapper} style={{ height }}>
+      {model && model.notes.length > 0 ? (
+        <canvas
+          ref={canvasRef}
+          className={s.canvas}
+          style={{ width, height }}
+          onMouseMove={handleMove}
+          onMouseLeave={() => { setHoverIdx(null); setHoverPos(null); }}
+          onClick={handleClick}
+        />
+      ) : (
+        <div className={s.empty}>{filePath ? '正在解析音符…' : '暂无音符数据'}</div>
+      )}
+      {hoveredNote && hoverPos && (
+        <div
+          className={s.tooltip}
+          style={{
+            left: Math.min(Math.max(42, hoverPos.x - 48), Math.max(46, width - 158)),
+            top: Math.max(4, hoverPos.y - 52),
+          }}
+        >
+          <span className={s.tipPitch}>{hoveredNote.name || noteName(hoveredNote.midi)}</span>
+          <span className={s.tipMeta}>
+            力度 {Math.round(hoveredNote.vel * 127)} · {hoveredNote.dur.toFixed(2)}s
+          </span>
+        </div>
+      )}
+    </div>
   );
 };
+
+export default MidiPianoRoll;

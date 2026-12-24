@@ -469,7 +469,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
       >
         <div className={sInline.c1}>
           <div>
-            <label className={sInline.c2}>{t('sidebar.smartFolderName')}</label>
+            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderName')}</label>
             <Input
               value={smartFolderForm.name}
               onChange={e => setSmartFolderForm(f => ({ ...f, name: e.target.value }))}
@@ -477,7 +477,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             />
           </div>
           <div>
-            <label className={sInline.c2}>{t('sidebar.smartFolderQuery')}</label>
+            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderQuery')}</label>
             <Input
               value={smartFolderForm.query}
               onChange={e => setSmartFolderForm(f => ({ ...f, query: e.target.value }))}
@@ -486,7 +486,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
           </div>
           <div className={sInline.c3}>
             <div className={sInline.c4}>
-              <label className={sInline.c2}>BPM Min</label>
+              <label className={`${sInline.c2} form-field-label`}>BPM Min</label>
               <InputNumber
                 value={smartFolderForm.bpmMin}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMin: v ?? undefined }))}
@@ -494,7 +494,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
               />
             </div>
             <div className={sInline.c4}>
-              <label className={sInline.c2}>BPM Max</label>
+              <label className={`${sInline.c2} form-field-label`}>BPM Max</label>
               <InputNumber
                 value={smartFolderForm.bpmMax}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMax: v ?? undefined }))}
@@ -503,7 +503,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             </div>
           </div>
           <div>
-            <label className={sInline.c2}>{t('sidebar.smartFolderKey')}</label>
+            <label className={`${sInline.c2} form-field-label`}>{t('sidebar.smartFolderKey')}</label>
             <Select
               value={smartFolderForm.key}
               onChange={v => setSmartFolderForm(f => ({ ...f, key: v || undefined }))}

@@ -5,7 +5,9 @@
 
 import React, { useState, useEffect } from 'react';
 import s from './AppLoader.module.css';
-import brandIconUrl from '../../assets/brand-icon.png';
+import brandIconDark from '../../assets/brand-icon.png';
+import brandIconLight from '../../assets/brand-icon-light.png';
+import { useSettingsStore } from '../../stores/settingsStore';
 
 interface AppLoaderProps {
   /** 是否可见 */
@@ -37,16 +39,21 @@ const AppLoader: React.FC<AppLoaderProps> = ({ visible, onFadeOut }) => {
   );
 };
 
-const LoaderContent: React.FC = () => (
+const LoaderContent: React.FC = () => {
+  const theme = useSettingsStore(st => st.theme);
+  const isDark = typeof document !== 'undefined'
+    ? document.documentElement.getAttribute('data-theme') === 'glass-dark'
+    : theme === 'glass-dark';
+  return (
   <>
-    {/* Logo 脉冲动画 */}
+    {/* Logo 脉冲动画（浅色瓷白图标 / 深色玻璃图标自适应） */}
     <div className={s.c1}>
-      <img src={brandIconUrl} width="64" height="64" alt="SamplerHub" draggable={false} />
+      <img src={isDark ? brandIconDark : brandIconLight} width="72" height="72" alt="SamplerHub" draggable={false} />
     </div>
 
     {/* 标题 */}
     <div className={s.c2}>
-      Sampler Hub
+      Jima's SamplerHub
     </div>
 
     {/* 加载指示器 */}
@@ -70,6 +77,7 @@ const LoaderContent: React.FC = () => (
       }
     `}</style>
   </>
-);
+  );
+};
 
 export default AppLoader;

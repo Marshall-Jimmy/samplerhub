@@ -87,11 +87,11 @@ const ShortcutsPanel: React.FC<{
         </div>
       </div>
 
-      <div className={s.c7}>
+      <div className={`${s.c7} shortcuts-list`}>
         {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key, label]) => (
           <div
             key={key}
-            className={s.p1} style={{ background: recordingKey === key ? 'var(--brand-soft)' : 'var(--bg-base)', border: recordingKey === key ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)' }}
+            className={`${s.p1} shortcut-row${recordingKey === key ? ' shortcut-row--recording' : ''}`}
             onClick={() => setRecordingKey(recordingKey === key ? null : key)}
           >
             <span className={s.c8}>{label}</span>

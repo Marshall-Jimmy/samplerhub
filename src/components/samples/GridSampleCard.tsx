@@ -2,6 +2,7 @@ import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, PlayCircleFilled, PauseCircleFilled } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
+import { MidiShapeCanvas } from '../midi/MidiShapeCanvas';
 import type { Sample } from '@shared/types/sample.types';
 import { getCategoryColor } from '../../utils/categoryColors';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -95,9 +96,21 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
         </button>
       </div>
 
-      {/* Waveform */}
+      {/* Waveform / MIDI Shape */}
       <div className={s.waveBox}>
-        <canvas ref={canvasRef} className={s.waveform} />
+        {sample.fileType === 'midi' ? (
+          <MidiShapeCanvas
+            filePath={sample.filePath}
+            sampleId={sample.id}
+            accentColor={accentColor}
+            bpm={sample.bpm}
+            onActivate={() => onPlay(sample.id)}
+            drumHint={catName.includes('drum') || catName.includes('percussion')}
+            ariaLabel={`${sample.fileName} MIDI 音符序列`}
+          />
+        ) : (
+          <canvas ref={canvasRef} className={s.waveform} />
+        )}
       </div>
 
       {/* Info */}

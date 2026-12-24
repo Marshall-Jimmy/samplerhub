@@ -162,15 +162,13 @@ export function listBackups(): Array<{ name: string; size: number; createdAt: st
     return files.map(name => {
       const filePath = path.join(backupDir, name)
       const stats = fs.statSync(filePath)
-      // 从文件名中提取时间戳: database_2026-06-06T12-00-00-000Z.db
-      const timeMatch = name.match(/database_(.+)\.db$/)
-      const createdAt = timeMatch ? timeMatch[1].replace(/-/g, (m, offset) => {
-        // 还原 ISO 时间戳格式
-        if (offset === 4 || offset === 7) return '-'
-        if (offset === 10) return 'T'
-        if (offset === 13 || offset === 16) return ':'
-        return m
-      }) : stats.birthtime.toISOString()
+      // 从文件名精确还原 ISO 时间戳（秒与毫秒之间的分隔符也是 '-'），失败时回退到文件修改时间
+      const fallbackIso = stats.mtime.toISOString()
+      const timeMatch = name.match(/database_(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})(?:-(\d{1,3}))?Z\.db$/)
+      const fromName = timeMatch
+        ? `${timeMatch[1]}-${timeMatch[2]}-${timeMatch[3]}T${timeMatch[4]}:${timeMatch[5]}:${timeMatch[6]}.${(timeMatch[7] || '0').padEnd(3, '0')}Z`
+        : fallbackIso
+      const createdAt = !Number.isNaN(new Date(fromName).getTime()) ? fromName : fallbackIso
 
       return {
         name,

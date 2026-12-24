@@ -115,7 +115,8 @@
       "deleteSamples": "删除 {{count}} 个采样",
       "undoSuccess": "已撤销",
       "redoSuccess": "已重做"
-    }
+    },
+    "waveformLabel": "波形"
   },
   "player": {
     "play": "播放",
@@ -250,7 +251,9 @@
     "databaseSize": "数据库大小",
     "sampleCount": "采样数量",
     "detailedMetrics": "详细指标",
-    "aiAssistant": "AI 助手"
+    "aiAssistant": "AI 助手",
+    "subtitle": "外观、音频与播放器偏好 · 所有更改自动保存",
+    "layoutTip": "想调整侧栏宽度、行高或缩放？"
   },
   "detail": {
     "title": "采样详情",
@@ -334,7 +337,10 @@
     "notes": "音符",
     "duration": "时长",
     "instruments": "乐器",
-    "noPreviewData": "无法加载预览数据"
+    "noPreviewData": "无法加载预览数据",
+    "pianoRoll": "钢琴卷帘",
+    "notesShort": "音符",
+    "rollHint": "悬停查看音符 · 点击卷帘跳转"
   },
   "empty": {
     "noSamples": {
@@ -413,7 +419,8 @@
     "targetCategory": "目标分类",
     "save": "保存",
     "cancel": "取消",
-    "edit": "编辑"
+    "edit": "编辑",
+    "resetDefaults": "恢复默认规则"
   },
   "search": {
     "all": "全部",

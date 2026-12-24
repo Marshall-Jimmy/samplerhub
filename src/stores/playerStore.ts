@@ -1,7 +1,17 @@
 import { create } from 'zustand';
 import Howl from 'howler';
 import { ipcClient } from '../services/ipcClient';
-import { midiPlay, midiStop, midiIsPlaying } from '../hooks/useMidiPreview';
+import {
+  midiPlay,
+  midiStop,
+  midiPause,
+  midiResume,
+  midiSeek,
+  midiSetVolume,
+  midiGetClock,
+  midiIsLoaded,
+  midiIsPlaying,
+} from '../hooks/useMidiPreview';
 import { usePitchStore } from './pitchStore';
 import { renderPitchedWav } from '../services/pitchService';
 import { useSettingsStore } from './settingsStore';
@@ -17,6 +27,7 @@ export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export type PlaybackRate = typeof PLAYBACK_RATES[number];
 
 // Howl 实例存于模块级变量，不进入 Zustand state
+let activeEngine: 'howl' | 'midi' | null = null;
 let currentHowl: Howl.Howl | null = null;
 let currentBlobUrl: string | null = null;
 let preloadedHowl: Howl.Howl | null = null;
@@ -159,12 +170,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     // --- MIDI 文件走 tinysynth 路径 ---
     const isMidi = fileName.toLowerCase().endsWith('.mid') || fileName.toLowerCase().endsWith('.midi');
     if (isMidi) {
-      // 同一首 MIDI 正在播 -> 停止
-      if (midiIsPlaying(filePath) && currentSampleId === sampleId && isPlaying) {
-        midiStop();
-        set({ isPlaying: false, currentTime: 0, progress: 0 });
-        if (typeof window !== 'undefined') {
-          (window as any).__modEventBus?.emit('player:stop', {});
+      // 同一首已加载的 MIDI：在播放中 -> 暂停；暂停中 -> 从暂停点继续（与音频体验一致）
+      if (currentSampleId === sampleId && activeEngine === 'midi' && midiIsLoaded(filePath)) {
+        if (isPlaying && midiIsPlaying(filePath)) {
+          midiPause();
+          set({ isPlaying: false });
+          if (typeof window !== 'undefined') {
+            (window as any).__modEventBus?.emit('player:stop', {});
+          }
+        } else {
+          midiSetVolume(get().volume);
+          midiResume();
+          set({ isPlaying: true });
+          if (typeof window !== 'undefined') {
+            (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
+          }
         }
         return;
       }
@@ -175,6 +195,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentBlobUrl = null;
       clearPreload();
       midiStop();
+      activeEngine = 'midi';
 
       // 清除 A-B 循环
       set({ loopStart: null, loopEnd: null, isABLooping: false });
@@ -199,6 +220,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         isPlaying: true,
         currentTime: 0,
         progress: 0,
+        duration: 0,
       });
 
       if (typeof window !== 'undefined') {
@@ -206,13 +228,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       }
 
       // 异步加载并播放 MIDI
-      midiPlay(filePath).catch((err) => {
+      midiPlay(filePath).then(() => {
+        if (activeEngine === 'midi' && get().currentSampleId === sampleId) {
+          midiSetVolume(get().volume);
+          const clk = midiGetClock();
+          set({ duration: clk.duration || 0, isPlaying: clk.playing });
+        }
+      }).catch((err) => {
         console.error('[Player] MIDI play failed:', err);
         set({ isPlaying: false, currentTime: 0, progress: 0 });
       });
       return;
     }
     // --- MIDI 路径结束 ---
+    activeEngine = 'howl';
 
     // 如果是同一个文件，切换播放/暂停
     if (currentHowl && get().currentSampleId === sampleId) {
@@ -376,6 +405,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const gen = ++playGeneration;
     lastTickStateUpdate = 0;
     midiStop();
+    activeEngine = 'howl';
     cleanupHowl(currentHowl, currentBlobUrl);
     currentHowl = null;
     currentBlobUrl = null;
@@ -553,6 +583,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   pause: () => {
+    if (activeEngine === 'midi') {
+      midiPause();
+      set({ isPlaying: false });
+      return;
+    }
     if (currentHowl) {
       currentHowl.pause();
       set({ isPlaying: false });
@@ -560,6 +595,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   resume: () => {
+    if (activeEngine === 'midi' || (!currentHowl && midiIsLoaded(get().currentSamplePath))) {
+      activeEngine = 'midi';
+      midiSetVolume(get().volume);
+      midiResume();
+      const clk = midiGetClock();
+      set({ isPlaying: true, duration: clk.duration || get().duration });
+      return;
+    }
     if (currentHowl) {
       currentHowl.play();
       set({ isPlaying: true });
@@ -569,6 +612,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   stop: () => {
     // 停止 MIDI
     midiStop();
+    activeEngine = null;
     // 停止普通音频
     cleanupHowl(currentHowl, currentBlobUrl);
     currentHowl = null;
@@ -582,6 +626,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   seek: (time: number) => {
     const { duration } = get();
+    if (activeEngine === 'midi') {
+      midiSeek(time);
+      set({
+        currentTime: time,
+        progress: duration > 0 ? time / duration : 0,
+      });
+      return;
+    }
     if (currentHowl) {
       currentHowl.seek(time);
       set({
@@ -596,6 +648,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (currentHowl) {
       currentHowl.volume(clamped);
     }
+    midiSetVolume(clamped);
     set({ volume: clamped });
     // 同步并持久化到 settingsStore，保证底部音量条、设置页与重启后音量一致
     if (useSettingsStore.getState().volume !== clamped) {
@@ -621,6 +674,40 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   tick: () => {
     const { duration, isABLooping, loopStart, loopEnd } = get();
+    if (activeEngine === 'midi') {
+      if (!get().isPlaying) return;
+      const now = nowMs();
+      const clk = midiGetClock();
+      const dur = clk.duration || duration;
+      const pos = clk.position;
+
+      if (isABLooping && loopStart !== null && loopEnd !== null && pos >= loopEnd) {
+        midiSeek(loopStart);
+        set({ currentTime: loopStart, progress: dur > 0 ? loopStart / dur : 0 });
+        return;
+      }
+
+      if (dur > 0 && pos >= dur) {
+        if (get().isLooping) {
+          midiSeek(0);
+          set({ currentTime: 0, progress: 0, duration: dur });
+        } else {
+          midiStop();
+          set({ isPlaying: false, currentTime: 0, progress: 0, duration: dur });
+        }
+        lastTickStateUpdate = now;
+        return;
+      }
+
+      if (now - lastTickStateUpdate < 50) return;
+      lastTickStateUpdate = now;
+      set({
+        currentTime: pos,
+        progress: dur > 0 ? pos / dur : 0,
+        ...(dur !== duration && dur > 0 ? { duration: dur } : {}),
+      });
+      return;
+    }
     if (currentHowl && get().isPlaying) {
       const currentTime = currentHowl.seek() as number;
 

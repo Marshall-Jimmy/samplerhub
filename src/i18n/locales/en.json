@@ -113,7 +113,8 @@
       "deleteSamples": "Delete {{count}} samples",
       "undoSuccess": "Undone",
       "redoSuccess": "Redone"
-    }
+    },
+    "waveformLabel": "Waveform"
   },
   "player": {
     "play": "Play",
@@ -248,7 +249,9 @@
     "databaseSize": "Database Size",
     "sampleCount": "Sample Count",
     "detailedMetrics": "Detailed Metrics",
-    "aiAssistant": "AI Assistant"
+    "aiAssistant": "AI Assistant",
+    "subtitle": "Appearance, audio & playback · Changes save automatically",
+    "layoutTip": "Adjust sidebar width or row height?"
   },
   "detail": {
     "title": "Sample Detail",
@@ -332,7 +335,10 @@
     "notes": "Notes",
     "duration": "Duration",
     "instruments": "Instruments",
-    "noPreviewData": "Unable to load preview data"
+    "noPreviewData": "Unable to load preview data",
+    "pianoRoll": "Piano Roll",
+    "notesShort": "notes",
+    "rollHint": "Hover for note info · Click roll to seek"
   },
   "empty": {
     "noSamples": {
@@ -411,7 +417,8 @@
     "targetCategory": "Target category",
     "save": "Save",
     "cancel": "Cancel",
-    "edit": "Edit"
+    "edit": "Edit",
+    "resetDefaults": "Reset to Default"
   },
   "search": {
     "all": "All",

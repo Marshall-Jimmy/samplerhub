@@ -306,10 +306,21 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {/* Hero title & badges */}
     <h2 className={s.heroTitle}>{sample.fileName}</h2>
     <div className={s.heroBadges}>
-      <span className={s.heroChip} style={{ color: getCategoryColor(getSampleCategoryName(sample.category, 'uncategorized')) }}>
-        {getSampleCategoryName(sample.category, t('detail.uncategorized'))}
-      </span>
-      <span className={s.heroChip}>{sample.fileName.split('.').pop()?.toUpperCase()}</span>
+      {(() => {
+        const catName = getSampleCategoryName(sample.category, t('detail.uncategorized'));
+        const ext = (sample.fileName.split('.').pop() || '').toUpperCase();
+        const sameAsExt = catName.trim().toLowerCase() === ext.trim().toLowerCase();
+        const catColor = getCategoryColor(catName);
+        return (
+          <>
+            <span className={s.heroChip} style={{ color: catColor }}>
+              <span className={sInline.catDot} style={{ background: catColor }} />
+              <span style={{ color: 'var(--text-primary)' }}>{catName}</span>
+            </span>
+            {!sameAsExt && ext && sample.fileType !== 'midi' && <span className={s.heroChip}>{ext}</span>}
+          </>
+        );
+      })()}
     </div>
 
     {/* Stat tiles */}
@@ -330,7 +341,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
 
     {/* MIDI 文件显示钢琴卷帘，音频文件显示波形 */}
     {sample.fileType === 'midi' ? (
-      <MidiPreview sample={sample} />
+      <MidiPreview sample={{ ...sample, categoryName: getSampleCategoryName(sample.category, '') }} />
     ) : (
       <div className={s.waveCard}>
       <div className={s.waveCardHead}>

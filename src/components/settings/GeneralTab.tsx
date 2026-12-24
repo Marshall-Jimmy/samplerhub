@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Slider, Switch, Button, Divider, Tag, Select, Input, Popconfirm, Modal } from 'antd';
+import { Switch, Button, Divider, Tag, Select, Input, Popconfirm, Modal } from 'antd';
+import VolumeControl from '../player/VolumeControl';
 import { useTranslation } from 'react-i18next';
 import { useProfileStore } from '../../stores/profileStore';
 import { PROFILE_CONFIGS, type AppMode } from '@shared/types/profile.types';
@@ -28,7 +29,6 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore, BuiltinThemeName, THEME_LABELS, THEME_COLORS, CustomTheme } from '../../stores/settingsStore';
-import { usePlayerStore } from '../../stores/playerStore';
 import { ipcClient } from '../../services/ipcClient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BackupList from './BackupList';
@@ -98,7 +98,6 @@ const ThemeSwatchCard: React.FC<{ bg: string; primary: string; accent: string; l
 const GeneralTab: React.FC = () => {
   const { appMode, setAppMode } = useProfileStore();
   const {
-    volume,
     autoPlayNext,
     waveformDataEnabled,
     theme: currentTheme,
@@ -106,7 +105,6 @@ const GeneralTab: React.FC = () => {
     onlineSampleEnabled,
     freesoundApiKey,
     pixabayApiKey,
-    setVolume,
     setAutoPlayNext,
     setWaveformDataEnabled,
     setTheme,
@@ -121,7 +119,6 @@ const GeneralTab: React.FC = () => {
 
   const [showCustomThemeEditor, setShowCustomThemeEditor] = useState(false);
 
-  const setPlayerVolume = usePlayerStore(s => s.setVolume);
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
 
@@ -130,10 +127,6 @@ const GeneralTab: React.FC = () => {
     queryFn: () => ipcClient.getWatchedFolders(),
   });
 
-  const handleVolumeChange = (value: number) => {
-    setVolume(value);
-    setPlayerVolume(value);
-  };
 
   const handleRemoveFolder = async (folderPath: string) => {
     try {
@@ -145,7 +138,7 @@ const GeneralTab: React.FC = () => {
   };
 
   return (
-    <div id="tabpanel-general" role="tabpanel" aria-labelledby="tab-general" className={s.c3}>
+    <div id="tabpanel-general" role="tabpanel" aria-labelledby="tab-general" className={`${s.c3} general-tab`}>
       {/* Playback Settings */}
       <section>
         <div className={s.c4}>
@@ -157,17 +150,7 @@ const GeneralTab: React.FC = () => {
           <div className={s.c8}>
             <span className={s.c9}>{t('settings.volume')}</span>
             <div className={s.c10}>
-              <Slider
-                min={0}
-                max={1}
-                step={0.01}
-                value={volume}
-                onChange={handleVolumeChange}
-                className={s.c11}
-              />
-              <span className={s.c12}>
-                {Math.round(volume * 100)}%
-              </span>
+              <VolumeControl />
             </div>
           </div>
 

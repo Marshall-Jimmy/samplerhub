@@ -68,7 +68,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
             {t('help.supportedFormats')}
           </h3>
           <div className={sInline.c9}>
-            {['WAV', 'MP3', 'FLAC', 'OGG', 'AAC', 'AIFF', 'M4A', 'WMA'].map(fmt => (
+            {['WAV', 'MP3', 'FLAC', 'OGG', 'AAC', 'AIFF', 'M4A', 'WMA', 'MIDI'].map(fmt => (
               <span key={fmt} className={sInline.c10}>{fmt}</span>
             ))}
           </div>

@@ -1,134 +1,193 @@
-/* ── MIDI Preview ────────────────────────────── */
+/* ── MIDI Preview — Apple HIG 风格内嵌预览卡 ────────────────────────────── */
 .container {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: var(--bg-secondary, #1e1e2e);
-  border-radius: var(--radius-lg, 12px);
-  border: 1px solid var(--border-primary, rgba(255, 255, 255, 0.06));
+  gap: 9px;
+  padding: 11px 11px 10px;
+  margin-bottom: 14px;
+  background: var(--glass-grouped-bg, var(--bg-surface));
+  border-radius: 12px;
+  border: 0.5px solid var(--glass-card-border, rgba(0, 0, 0, 0.08));
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.03);
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  padding: 0 1px;
 }
 
 .title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .midiBadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #12B5C4, #0A84FF);
   color: #fff;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  line-height: 15px;
   flex-shrink: 0;
 }
 
-.fileName {
-  font-size: 14px;
+.sectionTitle {
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 
-.closeBtn {
-  background: none;
-  border: none;
-  color: var(--text-tertiary);
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: all 0.15s;
+.inlineMeta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
-.closeBtn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-/* Meta bar */
-.metaBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.metaItem {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.metaLabel {
+.countSummary {
   font-size: 11px;
   color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.metaValue {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Piano roll container */
 .rollContainer {
-  border-radius: 8px;
+  position: relative;
+  border-radius: 9px;
   overflow: hidden;
-  background: #1a1a2e;
+  border: 0.5px solid var(--glass-hairline-soft, rgba(0, 0, 0, 0.08));
+  background: var(--bg-base);
 }
 
-.loading,
-.noData {
+.loadingOverlay {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 200px;
-  color: var(--text-tertiary);
-  font-size: 13px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--glass-regular, rgba(250, 250, 252, 0.6));
 }
 
-/* Instrument list */
-.instrumentList {
+/* Track filter chips */
+.trackFilterRow {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.trackFilterRow::-webkit-scrollbar { display: none; }
+
+.trackChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 0.5px solid var(--glass-hairline-soft, rgba(0, 0, 0, 0.08));
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 180px;
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+.trackChip:hover { background: var(--glass-hover-bg); }
+.trackChipActive {
+  background: var(--glass-card-bg, #fff);
+  color: var(--text-primary);
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.06);
+}
+.trackChipActive:hover { background: var(--glass-card-bg, #fff); }
+
+.trackDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+.trackChipActive .trackDot { opacity: 1; }
+
+.trackName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 112px;
 }
 
-.instrumentLabel {
-  font-size: 11px;
+.trackCount {
+  font-size: 10px;
   color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Footer: instruments & hints */
+.footerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .instrumentTags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
+  align-items: center;
 }
 
 .instrumentTag {
   display: inline-flex;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(99, 102, 241, 0.15);
-  color: #a5b4fc;
-  font-size: 12px;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--glass-fill-2, rgba(118, 118, 128, 0.085));
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 17px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+.legendItem i {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.hintText {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  margin-left: auto;
 }

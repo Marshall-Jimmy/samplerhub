@@ -1,28 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-    <defs>
-    <linearGradient id="aquaGrad" gradientUnits="userSpaceOnUse" x1="110" y1="36" x2="402" y2="482">
-      <stop offset="0%" stop-color="#8FFBF2"/>
-      <stop offset="52%" stop-color="#38E8E4"/>
-      <stop offset="100%" stop-color="#1CC3F2"/>
-    </linearGradient>
-    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#143C46"/>
-      <stop offset="48%" stop-color="#0B252E"/>
-      <stop offset="100%" stop-color="#06141A"/>
-    </linearGradient>
-    <radialGradient id="ambient" cx="50%" cy="44%" r="55%">
-      <stop offset="0%" stop-color="#3EF0E6" stop-opacity="0.26"/>
-      <stop offset="70%" stop-color="#22D3EE" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.26"/>
-      <stop offset="45%" stop-color="#8FFBF2" stop-opacity="0.07"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
-    </linearGradient>
-    <filter id="glyphShadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#001017" flood-opacity="0.42"/>
-    </filter>
-  </defs>
-    <path d="M 104 292 C 96 352, 114 424, 154 478 C 161 487, 175 484, 176 472 C 178 446, 192 420, 214 402 C 168 398, 126 366, 112 318 Z" fill="url(#aquaGrad)"/><circle cx="256" cy="222" r="176" fill="none" stroke="url(#aquaGrad)" stroke-width="34"/><line x1="148" y1="188" x2="148" y2="256" stroke="url(#aquaGrad)" stroke-width="22" stroke-linecap="round"/><line x1="202" y1="160" x2="202" y2="284" stroke="url(#aquaGrad)" stroke-width="22" stroke-linecap="round"/><line x1="256" y1="134" x2="256" y2="310" stroke="url(#aquaGrad)" stroke-width="22" stroke-linecap="round"/><line x1="310" y1="160" x2="310" y2="284" stroke="url(#aquaGrad)" stroke-width="22" stroke-linecap="round"/><line x1="364" y1="188" x2="364" y2="256" stroke="url(#aquaGrad)" stroke-width="22" stroke-linecap="round"/>
-  </svg>
+  <defs>
+  <linearGradient id="brandAqua" gradientUnits="userSpaceOnUse" x1="90" y1="30" x2="420" y2="485">
+    <stop offset="0%" stop-color="#14C8B8"/>
+    <stop offset="52%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0A84FF"/>
+  </linearGradient>
+  <linearGradient id="bubbleFillLight" gradientUnits="userSpaceOnUse" x1="100" y1="40" x2="420" y2="480">
+    <stop offset="0%" stop-color="#2DD4BF"/>
+    <stop offset="50%" stop-color="#06B6D4"/>
+    <stop offset="100%" stop-color="#0284C7"/>
+  </linearGradient>
+  <linearGradient id="porcelainBg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="52%" stop-color="#F4FCFD"/>
+    <stop offset="100%" stop-color="#E7F5F9"/>
+  </linearGradient>
+  <radialGradient id="porcelainGlow" cx="50%" cy="44%" r="52%">
+    <stop offset="0%" stop-color="#38E8E4" stop-opacity="0.22"/>
+    <stop offset="65%" stop-color="#38E8E4" stop-opacity="0.05"/>
+    <stop offset="100%" stop-color="#38E8E4" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="porcelainRim" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+    <stop offset="55%" stop-color="#2DD4BF" stop-opacity="0.22"/>
+    <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.2"/>
+  </linearGradient>
+  <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="150%">
+    <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#0E7490" flood-opacity="0.15"/>
+  </filter>
+  <filter id="glyphDrop" x="-20%" y="-20%" width="140%" height="145%">
+    <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0891B2" flood-opacity="0.2"/>
+  </filter>
+</defs>
+  <path d="M 104 292 C 96 352, 114 424, 154 478 C 161 487, 175 484, 176 472 C 178 446, 192 420, 214 402 C 168 398, 126 366, 112 318 Z" fill="url(#brandAqua)"/><circle cx="256" cy="222" r="176" fill="none" stroke="url(#brandAqua)" stroke-width="38"/><line x1="148" y1="188" x2="148" y2="256" stroke="url(#brandAqua)" stroke-width="26" stroke-linecap="round"/><line x1="202" y1="160" x2="202" y2="284" stroke="url(#brandAqua)" stroke-width="26" stroke-linecap="round"/><line x1="256" y1="134" x2="256" y2="310" stroke="url(#brandAqua)" stroke-width="26" stroke-linecap="round"/><line x1="310" y1="160" x2="310" y2="284" stroke="url(#brandAqua)" stroke-width="26" stroke-linecap="round"/><line x1="364" y1="188" x2="364" y2="256" stroke="url(#brandAqua)" stroke-width="26" stroke-linecap="round"/>
+</svg>

@@ -2,8 +2,10 @@ import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
+import { MidiShapeCanvas } from '../midi/MidiShapeCanvas';
 import type { Sample } from '@shared/types/sample.types';
 import { getCategoryColor } from '../../utils/categoryColors';
+import { formatDuration } from '../../utils/format';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/waveform-sample-row.module.css';
@@ -101,21 +103,35 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
         <div className={s.subInfo}>
           {sample.bpm != null && <span>{Math.round(sample.bpm)} BPM</span>}
           {sample.key && <span className={sInline.c2}>{sample.key}</span>}
-          <span className={sInline.c3}>{sample.fileName.split('.').pop()?.toUpperCase()}</span>
+          <span className={sInline.c3}>{sample.fileType === 'midi' ? 'MIDI' : sample.fileName.split('.').pop()?.toUpperCase()}</span>
         </div>
       </div>
 
       <div className={s.waveformCol}>
-        <canvas
-          ref={canvasRef}
-          onClick={handleCanvasClick}
-          onMouseMove={e => setHoverX(e.clientX - e.currentTarget.getBoundingClientRect().left)}
-          onMouseLeave={() => setHoverX(null)}
-          className={s.waveform}
-        />
+        {sample.fileType === 'midi' ? (
+          <MidiShapeCanvas
+            filePath={sample.filePath}
+            sampleId={sample.id}
+            accentColor={accentColor}
+            bpm={sample.bpm}
+            onActivate={() => onPlay(sample.id)}
+            onSeek={t => onSeek(sample.id, t)}
+            seekable
+            drumHint={catName.includes('drum') || catName.includes('percussion')}
+            ariaLabel={`${sample.fileName} MIDI 音符序列`}
+          />
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onClick={handleCanvasClick}
+            onMouseMove={e => setHoverX(e.clientX - e.currentTarget.getBoundingClientRect().left)}
+            onMouseLeave={() => setHoverX(null)}
+            className={s.waveform}
+          />
+        )}
       </div>
 
-      <span className={s.duration}>{sample.duration > 0 ? `${sample.duration.toFixed(1)}s` : '--'}</span>
+      <span className={s.duration}>{sample.duration > 0 ? formatDuration(sample.duration) : '--'}</span>
 
       <button
         type="button"

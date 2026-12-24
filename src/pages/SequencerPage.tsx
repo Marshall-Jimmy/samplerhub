@@ -634,16 +634,15 @@ const SequencerPage: React.FC = () => {
             <div className={s.trackInfo}>
               <button
                 type="button"
-                className={s.trackNameBtn}
+                className={`${s.trackNameBtn} track-sel-btn`}
                 onClick={() => setSelectingTrackId(track.id)}
                 title={`${track.sampleName || '点击选择音色'} · 点击更换音色`}
-                style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.2, overflow: 'hidden' }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, width: '100%' }}>
-                  <CustomerServiceOutlined />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.name}</span>
+                <span className="track-sel-title">
+                  <CustomerServiceOutlined className="track-sel-icon" />
+                  <span className="track-sel-name">{track.name}</span>
                 </span>
-                <span style={{ fontSize: 10.5, opacity: 0.68, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: 17 }}>
+                <span className={`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`}>
                   {track.sampleName || '点击选音色'}
                 </span>
               </button>

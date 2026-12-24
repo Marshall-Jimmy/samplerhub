@@ -314,7 +314,7 @@ export const Mixer: React.FC<MixerProps> = ({
                     />
                     <div className={s.reverbInfo}>
                       <span className={s.reverbInfoTitle}>大厅脉冲混响</span>
-                      <span className={s.reverbInfoSub}>1.8s · 各通道 REV 发送</span>
+                      <span className={s.reverbInfoSub}>1.8s 脉冲响应</span>
                     </div>
                   </div>
                 </div>
