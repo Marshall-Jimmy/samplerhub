@@ -86,7 +86,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
   return (
     <div
       ref={menuRef} data-context-menu
-      className={s.menu}
+      className={`${s.menu} ui-menu`}
       style={{ left: adjustedPos.x, top: adjustedPos.y }}
     >
       {items.map((item) => {
@@ -95,7 +95,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
         const isFocused = currentIdx === focusedIdx;
         return (
           <React.Fragment key={item.key}>
-            {isDivider && <div className={s.divider} />}
+            {isDivider && <div className={`${s.divider} ui-menu__divider`} />}
             {!isDivider && (
               <div
                 onClick={() => {
@@ -105,11 +105,11 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
                   }
                 }}
                 onMouseEnter={() => setFocusedIdx(currentIdx)}
-                className={`${s.item} ${item.danger ? s.itemDanger : ''} ${item.disabled ? s.itemDisabled : ''} ${isFocused ? s.itemFocused : ''}`}
+                className={`${s.item} ui-menu__item ${item.danger ? `${s.itemDanger} ui-menu__item--danger` : ''} ${item.disabled ? `${s.itemDisabled} ui-menu__item--disabled` : ''} ${isFocused ? `${s.itemFocused} ui-menu__item--focused` : ''}`}
               >
                 {item.icon && <span className={s.itemIcon}>{item.icon}</span>}
                 <span style={{ flex: 1 }}>{item.label}</span>
-                {item.shortcut && <kbd className={s.itemShortcut} style={{ background: "transparent", border: "none", boxShadow: "none", height: "auto", minWidth: 0, padding: 0 }}>{item.shortcut}</kbd>}
+                {item.shortcut && <kbd className={`${s.itemShortcut} ui-menu__shortcut`} style={{ background: "transparent", border: "none", boxShadow: "none", height: "auto", minWidth: 0, padding: 0 }}>{item.shortcut}</kbd>}
               </div>
             )}
           </React.Fragment>

@@ -1,0 +1,5 @@
+/* Glass adapter layer — settings
+   Settings sheet chrome is now defined as semantic primitives in ui/primitives.css (§8 Settings Sheet):
+   .ui-sheet__header, .ui-sheet__icon, .ui-sheet__title, .ui-sheet__pane,
+   .ui-rail, .ui-rail-item, .ui-rail-icon, .ui-swatch, [data-settings-close], .ui-btn.
+   This adapter file is intentionally empty. */

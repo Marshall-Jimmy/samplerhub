@@ -59,21 +59,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
         body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
-      <div className={s.customHeader} style={{ justifyContent: 'space-between' }}>
+      <div className={`${s.customHeader} ui-sheet__header`} style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className={s.headerIconBox}><LineIcon name="gearshape" size={16} /></div>
+          <div className={`${s.headerIconBox} ui-sheet__icon`}><LineIcon name="gearshape" size={16} /></div>
           <div>
-            <div className={s.title}>{t('settings.title')}</div>
+            <div className={`${s.title} ui-sheet__title`}>{t('settings.title')}</div>
             <div className={s.subtitle}>外观、音频与播放器偏好 · 所有更改自动保存</div>
           </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={s.railLayoutBtn} style={{ width: 32, height: 32, padding: 0, borderRadius: 8, background: 'transparent' }}>
+        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${s.railLayoutBtn} ui-btn`} style={{ width: 32, height: 32, padding: 0, borderRadius: 8, background: 'transparent' }}>
           <LineIcon name="xmark" size={13} />
         </button>
       </div>
 
       <div className={s.shell}>
-        <aside className={s.rail}>
+        <aside className={`${s.rail} ui-rail`}>
           <div className={s.railList} role="tablist" aria-label={t('settings.title')} style={{ flexDirection: 'column' }}>
             {TABS.map(tab => {
               const active = activeTab === tab.id;
@@ -86,9 +86,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
                   role="tab"
                   aria-selected={active}
                   aria-controls={`tabpanel-${tab.id}`}
-                  className={`${s.navItem} ${active ? s.navActive : ''}`}
+                  className={`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`}
                 >
-                  <span className={s.navIcon}>{tab.icon}</span>
+                  <span className={`${s.navIcon} ui-rail-icon`}>{tab.icon}</span>
                   <span>{t(tab.labelKey)}</span>
                 </button>
               );
@@ -99,7 +99,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
             <div>想调整侧栏宽度、行高或缩放比例？</div>
             <button
               type="button"
-              className={s.railLayoutBtn}
+              className={`${s.railLayoutBtn} ui-btn`}
               onClick={() => { onClose(); onOpenLayout?.(); }}
             >
               页面比例与布局定制
@@ -107,7 +107,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
           </div>
         </aside>
 
-        <div className={s.pane}>
+        <div className={`${s.pane} ui-sheet__pane`}>
           {activeTab === 'general' && <GeneralTab />}
 
           {activeTab === 'ai' && (

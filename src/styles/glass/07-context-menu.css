@@ -1,0 +1,4 @@
+/* Glass adapter layer — context-menu
+   Menu surface & items are now defined as semantic primitives in ui/primitives.css (§7 Context Menu):
+   .ui-menu, .ui-menu__item, .ui-menu__item--danger/--disabled/--focused, .ui-menu__shortcut, .ui-menu__divider.
+   This adapter file is intentionally empty. */

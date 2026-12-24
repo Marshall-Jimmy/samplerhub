@@ -1,0 +1,239 @@
+/* Glass adapter layer — refinements (post-domain precision passes: Pass 2 + Pass 3) */
+/* ── Pass 2: Precision refinements ───────────────────────────── */
+
+/* Sequencer inactive cells & beat numbers — legible neutral blocks */
+html[data-theme="glass-light"] {
+  --glass-step-inactive: rgba(118, 118, 128, 0.12);
+  --glass-step-beat: rgba(118, 118, 128, 0.18);
+}
+html[data-theme="glass-dark"] {
+  --glass-step-inactive: rgba(120, 120, 128, 0.22);
+  --glass-step-beat: rgba(120, 120, 128, 0.3);
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackStepsGrid_"],
+html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumbersGrid_"] {
+  background: transparent !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"] {
+  background: var(--glass-step-inactive) !important;
+  box-shadow: none !important;
+  border: 0 none !important;
+  border-left: 0 none !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButtonBeat_"] {
+  background: var(--glass-step-beat) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"]:hover {
+  background: rgba(118, 118, 128, 0.28) !important;
+  transform: scaleY(1.05) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButtonActive_"],
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButton_"][aria-pressed="true"] {
+  background: var(--track-color, var(--brand-primary)) !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_stepButtonActive_"]:hover {
+  background: var(--track-color, var(--brand-primary)) !important;
+  filter: brightness(1.05);
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumber_"] {
+  color: var(--text-tertiary) !important;
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumberBeat_"] {
+  color: var(--text-secondary) !important;
+  font-weight: 600 !important;
+  background: transparent !important;
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumberActive_"] {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  border-radius: 4px !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_trackNameBtn_"] {
+  background: var(--glass-fill-3) !important;
+  border: 0 none !important;
+  border-radius: 6px !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer button[class*="_trackNameBtn_"] .anticon {
+  color: var(--track-color, var(--brand-primary)) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer .trackStepSelect .ant-select-selector,
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackStepSelect_"] .ant-select-selector {
+  background: var(--glass-fill-2) !important;
+  box-shadow: none !important;
+  font-family: var(--font-sans) !important;
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackInfo_"] { background: transparent !important; }
+html[data-theme^="glass-"] .ui-sequencer [class*="_gridHeader_"] {
+  border-bottom: 0.5px solid var(--glass-separator) !important;
+  background: transparent !important;
+}
+
+/* Drum pad control labels & values — crisp alignment */
+html[data-theme^="glass-"] .ui-pad-page [class*="_controlValue_"] {
+  width: 26px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 10.5px !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ui-pad-page [class*="_panLabel_"] {
+  font-family: var(--font-sans) !important;
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] .ui-pad-page [class*="_padGlyph_"] { color: color-mix(in srgb, var(--pad-color) 85%, var(--text-primary)) !important; }
+html[data-theme^="glass-"] .ui-pad-page [class*="_padContainer_"] { padding: 11px !important; }
+html[data-theme^="glass-"] .ui-pad-page button[class*="_actionBtn_"] {
+  background: var(--glass-bezel-bg) !important;
+  border: 0 none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-secondary) !important;
+}
+
+/* Online search input (plain AntD input or affix wrapper) & compact channel tabs */
+html[data-theme^="glass-"] .ui-online input.ant-input[class*="_searchInput_"],
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] {
+  height: 32px !important;
+  background: var(--glass-fill-2) !important;
+  border: 0 none !important;
+  box-shadow: none !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+}
+html[data-theme^="glass-"] .ui-online input.ant-input[class*="_searchInput_"]:focus,
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"].ant-input-affix-wrapper-focused,
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"]:focus-within {
+  background: var(--bg-elevated) !important;
+  box-shadow: var(--glass-focus-ring) !important;
+}
+
+/* Layout customizer — clean Apple sheet, light preview stage, blue accents */
+html[data-theme^="glass-"] div:has(> [data-layout-customizer]) {
+  background: rgba(0, 0, 0, 0.26) !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] {
+  background: var(--glass-card-bg) !important;
+  border: 0 none !important;
+  border-radius: 16px !important;
+  box-shadow: var(--glass-shadow-modal) !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] div[class*="_header_"] {
+  border-bottom: 0.5px solid var(--glass-hairline-soft) !important;
+  background: transparent !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_headerIcon_"] {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(160deg, var(--brand-primary), color-mix(in srgb, var(--brand-primary) 75%, #1D4ED8)) !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] h2[class*="_title_"] { font-size: 15px !important; font-weight: 600 !important; }
+html[data-theme^="glass-"] [data-layout-customizer] p[class*="_subtitle_"] { font-size: 11.5px !important; color: var(--text-secondary) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] button[class*="_closeBtn_"] {
+  background: var(--glass-fill-1) !important;
+  border: 0 none !important;
+  border-radius: 50% !important;
+  width: 26px !important;
+  height: 26px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] button[class*="_presetBtn_"] {
+  background: var(--glass-bezel-bg) !important;
+  border: 0 none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  border-radius: 7px !important;
+  height: 28px !important;
+  font-weight: 500 !important;
+  transform: none !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] div[class*="_sliderItem_"] {
+  background: var(--glass-grouped-bg) !important;
+  border: 0 none !important;
+  border-radius: 8px !important;
+  padding: 7px 10px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_sliderValue_"] {
+  background: var(--glass-fill-2) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 11px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_previewOuter_"] {
+  background: var(--glass-grouped-bg) !important;
+  border: 0 none !important;
+  border-radius: 12px !important;
+  padding: 14px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_previewFrame_"] {
+  border: 0 none !important;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.1) !important;
+  background: var(--bg-base) !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniNavActive_"] { background: var(--brand-soft) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniNavDot_"] { background: var(--brand-primary) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniPlay_"] { border-color: var(--brand-primary) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniWave_"] span { background: color-mix(in srgb, var(--brand-primary) 45%, transparent) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniSubBar_"] { background: rgba(120, 120, 128, 0.24) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniPill_"] { color: var(--brand-primary) !important; background: var(--brand-soft) !important; }
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniRowSizeTag_"],
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_miniDimBadge_"] {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: var(--brand-primary) !important;
+  box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.14) !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] button[class*="_resetBtn_"],
+html[data-theme^="glass-"] [data-layout-customizer] button[class*="_cancelBtn_"] {
+  background: var(--glass-bezel-bg) !important;
+  border: 0 none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  border-radius: 7px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] button[class*="_saveBtn_"] {
+  background: var(--brand-primary) !important;
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.16) !important;
+  border-radius: 7px !important;
+}
+html[data-theme^="glass-"] [data-layout-customizer] [class*="_footer_"] {
+  border-top: 0.5px solid var(--glass-hairline-soft) !important;
+}
+
+/* ── Pass 3: Online inner input fill, sequencer exact grid lock ── */
+html[data-theme^="glass-"] .ui-online [class*="_searchInput_"] input,
+html[data-theme^="glass-"] .ui-online [class*="_searchInput_"] input:focus {
+  height: 30px !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  border: 0 none !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  padding: 0 !important;
+}
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] {
+  padding: 0 10px !important;
+}
+
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackLabelCell_"],
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackInfo_"] {
+  width: 240px !important;
+  flex: 0 0 240px !important;
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_stepNumbersGrid_"],
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackStepsGrid_"] {
+  flex: 1 1 0 !important;
+  width: auto !important;
+}
+html[data-theme^="glass-"] .ui-sequencer [class*="_gridHeader_"],
+html[data-theme^="glass-"] .ui-sequencer [class*="_trackRow_"] {
+  gap: 10px !important;
+}

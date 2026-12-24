@@ -800,7 +800,7 @@ const OnlineSampleBrowser: React.FC = () => {
       </div>
 
       {/* Source Tabs */}
-      <div className={s.sourceTabs} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter>
+      <div className={`${s.sourceTabs} ui-tabs`} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter>
         {SOURCE_CONFIG.map(src => {
           const isActive = activeSource === src.key;
           return (
@@ -809,7 +809,7 @@ const OnlineSampleBrowser: React.FC = () => {
               role="tab"
               aria-selected={isActive}
               onClick={() => handleSelectSource(src.key)}
-              className={`${s.sourceTab} ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? s.sourceTabActive : ''}`}
+              className={`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`}
               data-source-tab={src.key}
             >
               <span className={s.channelTabIcon} style={{ color: src.color }}>{src.icon}</span>

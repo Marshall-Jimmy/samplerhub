@@ -1,0 +1,180 @@
+/* Glass adapter layer — online (cascade order preserved; loaded by glass-theme.css) */
+/* ── Online Sample Browser (.ui-online) ──────────────────────── */
+html[data-theme^="glass-"] .ui-online { background: var(--bg-base) !important; }
+html[data-theme^="glass-"] .ui-online div[class*="_headerTitle_"] {
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.022em !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_headerIcon_"] { color: var(--brand-primary) !important; }
+html[data-theme^="glass-"] .ui-online [class*="_headerSub_"] {
+  background: var(--glass-fill-3) !important;
+  border: none !important;
+  border-radius: 999px !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_statusDot_"] {
+  background: #34C759 !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_spliceBadge_"],
+html[data-theme^="glass-"] .ui-online [class*="_keyBadge_"] { border-radius: 4px !important; font-size: 9px !important; }
+html[data-theme^="glass-"] .ui-online button[class*="_agreementLink_"] {
+  height: 28px !important;
+  border-radius: 7px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  font-weight: 500 !important;
+}
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] {
+  background: var(--glass-fill-2) !important;
+  border-radius: 8px !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] input { font-size: 13px !important; }
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"].ant-input-affix-wrapper-focused,
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"]:focus-within {
+  background: var(--bg-elevated) !important;
+  box-shadow: var(--glass-focus-ring) !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_searchBtn_"] {
+  height: 32px !important;
+  border-radius: 8px !important;
+  background: var(--brand-primary) !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 0.5px 1.5px rgba(0, 0, 0, 0.12) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_suggestDropdown_"] {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+  padding: 5px !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_suggestItem_"] { border-radius: 6px !important; font-size: 13px !important; }
+html[data-theme^="glass-"] .ui-online [class*="_suggestItem_"]:hover,
+html[data-theme^="glass-"] .ui-online [class*="_suggestItemActive_"] {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_chip_"],
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"] {
+  height: 26px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: var(--glass-fill-3) !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_chip_"]:hover { background: var(--glass-fill-2) !important; }
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"],
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"]:hover {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+}
+html[data-theme^="glass-"] .ui-online select[class*="_sortSelect_"],
+html[data-theme^="glass-"] .ui-online input[class*="_bpmInput_"] {
+  height: 26px !important;
+  border-radius: 7px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  font-size: 12px !important;
+}
+html[data-theme^="glass-"] .ui-online select[class*="_sortSelect_"] option { background: var(--bg-elevated); color: var(--text-primary); }
+html[data-theme^="glass-"] .ui-online input[class*="_bpmInput_"]:focus { box-shadow: var(--glass-focus-ring) !important; outline: none; }
+html[data-theme^="glass-"] .ui-online button[class*="_tagFilterChip_"],
+html[data-theme^="glass-"] .ui-online button[class*="_tagFilterChipActive_"] {
+  height: 24px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 11.5px !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_tagFilterChip_"]:hover { background: var(--glass-hover-bg) !important; color: var(--text-primary) !important; }
+html[data-theme^="glass-"] .ui-online button[class*="_tagFilterChipActive_"] {
+  background: var(--brand-soft) !important;
+  color: var(--brand-primary) !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme^="glass-"] [data-sample-card] {
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
+  border-radius: 12px !important;
+}
+html[data-theme^="glass-"] [data-sample-card]::before { display: none !important; }
+html[data-theme^="glass-"] [data-sample-card]:hover {
+  background: var(--glass-card-bg) !important;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 3px 12px rgba(0, 0, 0, 0.06) !important;
+}
+html[data-theme^="glass-"] [data-sample-card][data-playing="true"],
+html[data-theme^="glass-"] .ui-online div[data-sample-card][class*="_sampleItemPlaying_"],
+html[data-theme^="glass-"] .ui-online div[data-sample-card][class*="_sampleItemPlaying_"]:hover {
+  background: color-mix(in srgb, var(--brand-primary) 7%, var(--glass-card-bg)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand-primary) 34%, transparent) !important;
+}
+html[data-theme^="glass-"] [data-sample-card] [class*="_thumbnail_"] {
+  border-radius: 9px !important;
+  border: none !important;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.1) !important;
+}
+html[data-theme^="glass-"] [data-sample-card] span[class*="_sampleName_"] {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] [data-sample-card] span[class*="_pill_"] {
+  border-radius: 5px !important;
+  border: none !important;
+  font-family: var(--font-sans) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] [data-sample-card] [class*="_pillBpm_"] { background: var(--glass-fill-2) !important; color: var(--text-secondary) !important; }
+html[data-theme^="glass-"] [data-sample-card] [class*="_pillKey_"] { background: var(--brand-soft) !important; color: var(--brand-primary) !important; }
+html[data-theme^="glass-"] [data-sample-card] [class*="_pillLoop_"] { background: var(--brand-soft) !important; color: var(--brand-primary) !important; }
+html[data-theme^="glass-"] [data-sample-card] [class*="_pillOneshot_"] { background: rgba(52, 199, 89, 0.13) !important; color: #1E9E44 !important; }
+html[data-theme="glass-dark"] [data-sample-card] [class*="_pillOneshot_"] { color: #30D158 !important; }
+html[data-theme^="glass-"] [data-sample-card] button[class*="_downloadBtn_"] {
+  border-radius: 8px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] [data-sample-card] button[class*="_downloadBtn_"]:hover:not(:disabled) {
+  color: var(--brand-primary) !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_sampleTags_"] .ant-tag {
+  border-radius: 999px !important;
+  background: var(--glass-fill-2) !important;
+  border: none !important;
+  color: var(--text-secondary) !important;
+  font-size: 11px !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_loadMoreBtn_"] {
+  height: 30px !important;
+  border-radius: 7px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_downloadPathBar_"] {
+  background: var(--glass-fill-3) !important;
+  border: none !important;
+  border-radius: 8px !important;
+}

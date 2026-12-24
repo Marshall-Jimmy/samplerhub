@@ -1,0 +1,197 @@
+/* Glass adapter layer — library (cascade order preserved; loaded by glass-theme.css) */
+/* ── Library Page (.ui-library) ──────────────────────────────── */
+html[data-theme^="glass-"] .ui-library { background: var(--bg-base) !important; }
+html[data-theme^="glass-"] .ui-library h1[class*="_title_"] {
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.022em !important;
+  line-height: 1.2 !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ui-library p[class*="_subtitle_"] {
+  font-size: 12px !important;
+  color: var(--text-secondary) !important;
+  margin-top: 4px !important;
+}
+html[data-theme^="glass-"] .ui-library > div[class*="_mainColumn_"] > div[class*="_header_"]:first-child {
+  padding: 22px 22px 10px !important;
+  background: var(--bg-base) !important;
+}
+html[data-theme^="glass-"] .ui-library div[class*="_headerRow_"] { margin-bottom: 14px !important; }
+
+html[data-theme^="glass-"] .ui-library [class*="_searchBar_"] { gap: 8px !important; }
+html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"] {
+  height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: none !important;
+  background: var(--glass-bezel-bg) !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  transition: transform 120ms ease, background-color 140ms ease !important;
+}
+html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"]:hover {
+  background: var(--glass-card-bg) !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"]:active { transform: scale(0.97); }
+html[data-theme^="glass-"] .ui-library button[class*="_toolToggleBtn_"][class*="_filterToggleActive_"] {
+  background: var(--brand-soft) !important;
+  color: var(--brand-primary) !important;
+  box-shadow: inset 0 0 0 0.5px var(--brand-border) !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_breadcrumb_"] { padding-bottom: 8px !important; font-size: 12px !important; }
+html[data-theme^="glass-"] .ui-library [class*="_searchHistory_"] {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+  padding: 5px !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_searchHistoryItem_"] { border-radius: 6px !important; font-size: 13px !important; }
+html[data-theme^="glass-"] .ui-library [class*="_searchHistoryItem_"]:hover { background: var(--glass-hover-bg) !important; }
+
+/* Column header (keep exact horizontal geometry for column alignment) */
+html[data-theme^="glass-"] .ui-library div[class*="_listHeader_"] {
+  background: transparent !important;
+  border-bottom: 0.5px solid var(--glass-separator) !important;
+  margin-bottom: 4px !important;
+  padding-top: 4px !important;
+  padding-bottom: 8px !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_sortHeader_"] {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  color: var(--text-tertiary) !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_sortHeaderActive_"] { color: var(--brand-primary) !important; }
+
+/* SampleCard list rows — scoped strictly to role="list" rows */
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] {
+  background: transparent !important;
+  border-radius: 8px;
+}
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"] {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"]::before { display: none !important; }
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_card_"]:hover {
+  background: var(--glass-hover-bg) !important;
+  border-color: transparent !important;
+}
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardPlaying_"],
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardPlaying_"]:hover,
+html[data-theme^="glass-"] .ui-library [role="list"] [role="listitem"] div[class*="_cardSelected_"] {
+  background: var(--brand-soft) !important;
+  border-color: transparent !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_waveWrap_"] { background: transparent !important; }
+html[data-theme^="glass-"] .ui-library [class*="_name_"] { font-weight: 500 !important; letter-spacing: -0.01em !important; }
+html[data-theme^="glass-"] .ui-library [class*="_namePlaying_"] { color: var(--brand-primary) !important; }
+html[data-theme^="glass-"] .ui-library [class*="_keyCell_"] { color: var(--text-secondary) !important; font-weight: 500 !important; }
+html[data-theme^="glass-"] .ui-library [class*="_bpmCell_"],
+html[data-theme^="glass-"] .ui-library [class*="_metaNum_"] {
+  font-family: var(--font-sans) !important;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_durCell_"] {
+  font-family: var(--font-sans) !important;
+  font-size: 11.5px !important;
+  color: var(--text-tertiary) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme^="glass-"] .ui-library [class*="_catLabel_"] { color: var(--text-tertiary) !important; font-size: 11.5px !important; }
+html[data-theme^="glass-"] .ui-library [class*="_fmtTag_"] {
+  background: var(--glass-fill-2) !important;
+  border: none !important;
+  border-radius: 4px !important;
+  color: var(--text-tertiary) !important;
+  font-size: 9.5px !important;
+  padding: 1px 4px !important;
+}
+html[data-theme^="glass-"] .ui-library [class*="_catBadgeBox_"] { background: transparent !important; }
+
+/* SampleCard / WaveformRow play buttons (inline cards only) */
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtn_"] {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtn_"]:hover {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtnPlaying_"],
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_playBtnPlaying_"]:hover {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_actionBtn_"] {
+  border-radius: 6px !important;
+  color: var(--text-tertiary) !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] button[class*="_actionBtn_"]:hover {
+  background: var(--glass-hover-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Waveform view rows */
+html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_row_"] {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 8px !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_row_"]:hover {
+  background: var(--glass-hover-bg) !important;
+}
+html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_rowPlaying_"],
+html[data-theme^="glass-"] .ui-library [data-motion-row] div[class*="_rowSelected_"] {
+  background: var(--brand-soft) !important;
+}
+
+/* GridSampleCard — identified by inline --card-accent custom property */
+html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] {
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 0.5px var(--glass-card-border), var(--glass-card-shadow) !important;
+  transition: box-shadow 220ms var(--ease-fluid), transform 220ms var(--ease-fluid) !important;
+}
+html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_accentBar_"] { display: none !important; }
+html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_waveBox_"] {
+  background: var(--glass-grouped-bg) !important;
+  border-radius: 9px !important;
+}
+html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_catChip_"] {
+  background: var(--glass-fill-2) !important;
+  border: none !important;
+  border-radius: 999px !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ui-library div[style*="--card-accent"] [class*="_keyVal_"] { color: var(--text-secondary) !important; }
+
+/* Filter tags */
+html[data-theme^="glass-"] .ui-library [class*="_filterTag_"] {
+  border-radius: 999px !important;
+  background: var(--glass-fill-2) !important;
+  border: none !important;
+  color: var(--text-secondary) !important;
+}

@@ -87,7 +87,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
         <TrafficLights />
         <button
           onClick={onToggleSidebar}
-          className={s.btn}
+          className={`${s.btn} ui-icon-btn`}
           title={sidebarCollapsed ? t('toolbar.expandSidebar') : t('toolbar.collapseSidebar')}
           aria-label={sidebarCollapsed ? t('toolbar.expandSidebar') : t('toolbar.collapseSidebar')}
           aria-pressed={!sidebarCollapsed}
@@ -129,10 +129,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
       {/* Right Section */}
       <div className={s.right}>
-        <div className={s.studioGroup} role="group" aria-label="Studio tools">
+        <div className={`${s.studioGroup} ui-segment`} role="group" aria-label="Studio tools">
           <button
             onClick={() => window.electronAPI.createPadWindow()}
-            className={s.studioBtn}
+            className={`${s.studioBtn} ui-segment__item ui-segment__item--labeled`}
             title={t('pad.title')}
             aria-label={t('pad.title')}
           >
@@ -141,7 +141,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           </button>
           <button
             onClick={() => window.electronAPI.createSequencerWindow()}
-            className={s.studioBtn}
+            className={`${s.studioBtn} ui-segment__item ui-segment__item--labeled`}
             title={t('sequencer.title')}
             aria-label={t('sequencer.title')}
           >
@@ -157,7 +157,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <button
             key={btn.id}
             onClick={btn.onClick}
-            className={s.btn}
+            className={`${s.btn} ui-icon-btn`}
             title={btn.tooltip}
             aria-label={btn.tooltip}
           >
@@ -169,7 +169,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={onTogglePlayer}
-          className={`${s.btn} ${playerVisible ? s.btnActive : ''}`}
+          className={`${s.btn} ui-icon-btn ${playerVisible ? `${s.btnActive} ui-icon-btn--active` : ''}`}
           title={t('toolbar.togglePlayer')}
           aria-label={t('toolbar.togglePlayer')}
           aria-pressed={playerVisible}
@@ -179,7 +179,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={onOpenHelp}
-          className={s.btn}
+          className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.help')}
           aria-label={t('toolbar.help')}
         >
@@ -188,7 +188,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={() => onOpenDocs('tutorial')}
-          className={s.btn}
+          className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.docs')}
           aria-label={t('toolbar.docs')}
         >
@@ -198,7 +198,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
         {onOpenLayout && (
           <button
             onClick={onOpenLayout}
-            className={s.btn}
+            className={`${s.btn} ui-icon-btn`}
             title={t('layoutCustomizer.entry', '页面比例与布局定制')}
             aria-label={t('layoutCustomizer.entry', '页面比例与布局定制')}
             data-open-layout-customizer
@@ -212,7 +212,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <button
           onClick={onOpenSettings}
-          className={s.btn}
+          className={`${s.btn} ui-icon-btn`}
           title={t('toolbar.settings')}
           aria-label={t('toolbar.settings')}
         >

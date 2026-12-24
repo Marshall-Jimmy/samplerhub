@@ -1,0 +1,361 @@
+/* Glass adapter layer — polish (final element-level precision passes) */
+/* ── Final micro-polish: lock CTA & ruler legibility ─────────── */
+html[data-theme^="glass-"] .ui-online button[class*="_lockCta_"] {
+  height: 34px !important;
+  padding: 0 20px !important;
+  border-radius: 8px !important;
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25), 0 0.5px 2px rgba(0, 122, 255, 0.28) !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_lockCta_"]:hover {
+  background: var(--brand-primary-hover) !important;
+  transform: none !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_lockPanel_"] {
+  background: var(--glass-grouped-bg) !important;
+  border: 0 none !important;
+  box-shadow: inset 0 0 0 0.5px var(--glass-hairline-soft) !important;
+  border-radius: 14px !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_lockIcon_"] {
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 15px !important;
+  background: var(--brand-soft) !important;
+  border: 0 none !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_lockIcon_"] svg { width: 26px !important; height: 26px !important; }
+html[data-theme^="glass-"] .ui-detail-panel [class*="_waveRuler_"] {
+  color: var(--text-tertiary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 10.5px !important;
+}
+
+/* ── Precision Detail Pass: search single-layer, playerbar rhythm, online layout ── */
+
+/* 1) Affix-wrapper inner inputs NEVER draw their own box, border or focus halo */
+html[data-theme^="glass-"] .ant-input-affix-wrapper > input.ant-input,
+html[data-theme^="glass-"] .ant-input-affix-wrapper > input.ant-input:hover,
+html[data-theme^="glass-"] .ant-input-affix-wrapper > input.ant-input:focus,
+html[data-theme^="glass-"] .ant-input-affix-wrapper > input.ant-input:focus-visible {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Search outer shells — 32px height, 12px side inset, 8px icon-to-text gap */
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  background: var(--glass-fill-2) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] > input.ant-input {
+  height: 30px !important;
+  line-height: 30px !important;
+  font-size: 13px !important;
+  letter-spacing: -0.005em !important;
+  font-weight: 400 !important;
+}
+html[data-theme^="glass-"] .ant-input-affix-wrapper .ant-input-prefix {
+  margin-inline-end: 8px !important;
+  margin-right: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0;
+}
+html[data-theme^="glass-"] .ant-input-affix-wrapper .ant-input-prefix svg {
+  margin: 0 !important;
+  display: block !important;
+  color: var(--text-tertiary) !important;
+}
+html[data-theme^="glass-"] .ant-input-affix-wrapper .ant-input-suffix {
+  margin-inline-start: 8px !important;
+  margin-left: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ant-input-affix-wrapper .ant-input-clear-icon {
+  color: rgba(120, 120, 128, 0.55) !important;
+  font-size: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] input::placeholder {
+  color: rgba(0, 0, 0, 0.38) !important;
+  font-size: 13px !important;
+  opacity: 1 !important;
+}
+html[data-theme="glass-dark"] .ui-online .ant-input-affix-wrapper[class*="_searchInput_"] input::placeholder {
+  color: rgba(255, 255, 255, 0.32) !important;
+}
+
+/* 2) PlayerBar — exact 56px inner rhythm inside 72px bar (8px top/bottom air), aligned 28px right controls */
+html[data-theme^="glass-"] .ui-playerbar {
+  padding: 8px 24px !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_waveformArea_"] {
+  height: 56px !important;
+  justify-content: space-between !important;
+  gap: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_sampleNameRow_"] {
+  height: 18px !important;
+  min-height: 18px !important;
+  max-height: 18px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_equalizer_"] { height: 10px !important; }
+html[data-theme^="glass-"] .ui-playerbar div[class*="_sampleName_"] {
+  line-height: 18px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_waveformContainer_"] {
+  height: 22px !important;
+  flex: 0 0 22px !important;
+  min-height: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_waveformCanvas_"] {
+  height: 22px !important;
+  display: block !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_timeDisplay_"] {
+  height: 12px !important;
+  line-height: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_timeLabel_"] {
+  font-size: 10px !important;
+  line-height: 12px !important;
+  color: var(--text-tertiary) !important;
+  font-variant-numeric: tabular-nums !important;
+  font-family: var(--font-mono) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_rightControls_"] {
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_loopBtn_"] {
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_abLoop_"] {
+  height: 28px !important;
+  box-sizing: border-box !important;
+  padding: 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_abLoop_"] button[class*="_abBtn_"] {
+  width: 24px !important;
+  height: 22px !important;
+  line-height: 22px !important;
+  padding: 0 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar select[class*="_rateSelect_"] {
+  height: 28px !important;
+  min-width: 52px !important;
+  padding: 0 8px !important;
+  box-sizing: border-box !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_volumeControl_"] {
+  height: 28px !important;
+  padding: 0 2px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* 3) Online page — clean header, right-aligned count in filter bar, unified 28px filter controls */
+html[data-theme^="glass-"] .ui-online {
+  padding: 20px 22px 0 !important;
+  gap: 11px !important;
+}
+html[data-theme^="glass-"] .ui-online > div[class*="_header_"]:first-child {
+  margin: 0 !important;
+  padding: 0 0 2px !important;
+  min-height: 34px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_headerLeft_"] { gap: 10px !important; }
+html[data-theme^="glass-"] .ui-online [class*="_downloadPathBar_"] {
+  height: 28px !important;
+  padding: 0 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+html[data-theme^="glass-"] .ui-online [class*="_filterBar_"] { gap: 8px !important; }
+html[data-theme^="glass-"] .ui-online [class*="_filterBar_"] [class*="_resultInfo_"] {
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 16px !important;
+  color: var(--text-tertiary) !important;
+  font-variant-numeric: tabular-nums !important;
+  white-space: nowrap !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_filterBar_"] [class*="_resultInfo_"] span {
+  color: var(--text-tertiary) !important;
+  font-size: 11.5px !important;
+}
+
+html[data-theme^="glass-"] .ui-online div[class*="_chipGroup_"] {
+  background: var(--glass-fill-1) !important;
+  border: 0 none !important;
+  border-radius: 8px !important;
+  padding: 2px !important;
+  height: 28px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 1px !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_chip_"],
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"] {
+  height: 24px !important;
+  padding: 0 12px !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_chip_"]:hover { background: transparent !important; color: var(--text-primary) !important; }
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"],
+html[data-theme^="glass-"] .ui-online button[class*="_chipActive_"]:hover {
+  background: var(--glass-seg-active-bg) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--glass-seg-active-shadow) !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] .ui-online select[class*="_sortSelect_"],
+html[data-theme^="glass-"] .ui-online input[class*="_bpmInput_"] {
+  height: 28px !important;
+  box-sizing: border-box !important;
+  font-size: 12px !important;
+  padding: 0 10px !important;
+}
+html[data-theme^="glass-"] .ui-online button[class*="_iconChipBtn_"] {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 7px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: 0 none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-secondary) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+html[data-theme^="glass-"] .ui-online [class*="_tagFilterRow_"] { gap: 6px !important; }
+
+/* 4) Online card micro-spacing & right action alignment */
+html[data-theme^="glass-"] .ui-online [data-sample-card] {
+  padding: 12px 16px !important;
+  gap: 14px !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleInfo_"] {
+  gap: 5px !important;
+  justify-content: center !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleTitleRow_"] {
+  align-items: center !important;
+  gap: 6px !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleMeta_"] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 16px !important;
+  line-height: 16px !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleDuration_"] {
+  font-family: var(--font-sans) !important;
+  font-size: 11.5px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sourceBadge_"] {
+  display: inline-flex !important;
+  align-items: center !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_licenseTag_"] {
+  border: 0 none !important;
+  background: var(--glass-fill-2) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+  padding: 1px 5px !important;
+  line-height: 14px !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleTags_"] {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+html[data-theme^="glass-"] .ui-online [data-sample-card] [class*="_sampleTags_"]:empty { display: none !important; }
+html[data-theme^="glass-"] .ui-online [data-sample-card] button[class*="_downloadBtn_"] {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 7px !important;
+  font-size: 13px !important;
+  padding: 0 !important;
+}
+
+/* Mixer console layout adjustments */
+html[data-theme^="glass-"] .ui-pad-page [class*="_container_"] { overflow-y: auto !important; }
+html[data-theme^="glass-"] .ui-sequencer [class*="_container_"] { overflow-y: auto !important; }
+
+/* Guarantee docked mixer never pushes past viewport */
+html[data-theme^="glass-"] .ui-pad-page[class*="_pageShell_"],
+html[data-theme^="glass-"] .ui-sequencer[class*="_pageShell_"] {
+  height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+html[data-theme^="glass-"] .ui-pad-page > [class*="_container_"],
+html[data-theme^="glass-"] .ui-sequencer > [class*="_container_"] {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+}

@@ -1,0 +1,96 @@
+/* ==========================================================================
+   Design Tokens — 语义设计令牌（唯一取值来源）
+   组件与基元样式只消费 --ui-* 语义令牌；主题差异只在 themes/*.css 中定义底层
+   原始变量（--glass-* 等）。旧主题没有 --glass-* 时自动回退到 index.css 的
+   通用主题变量，因此同一套基元类可跨主题复用。
+   ========================================================================== */
+:root {
+  /* ── Surfaces & Materials ── */
+  --ui-surface-chrome: var(--glass-chrome, var(--bg-elevated));
+  --ui-surface-sidebar: var(--glass-sidebar, var(--bg-surface));
+  --ui-surface-regular: var(--glass-regular, var(--bg-surface));
+  --ui-surface-thick: var(--glass-thick, var(--bg-elevated));
+  --ui-surface-popup: var(--glass-popup, var(--bg-elevated));
+  --ui-surface-card: var(--glass-card-bg, var(--bg-surface));
+  --ui-surface-grouped: var(--glass-grouped-bg, var(--bg-surface));
+  --ui-surface-glass: var(--surface-glass, var(--bg-elevated));
+  --ui-material-filter: var(--glass-material-filter, none);
+  --ui-material-filter-thick: var(--glass-material-filter-thick, none);
+
+  /* ── Fills & Interaction States ── */
+  --ui-fill-hover: var(--glass-hover-bg, var(--bg-hover));
+  --ui-fill-selection: var(--glass-selection-bg, var(--bg-active));
+  --ui-fill-1: var(--glass-fill-1, rgba(118, 118, 128, 0.12));
+  --ui-fill-2: var(--glass-fill-2, rgba(118, 118, 128, 0.085));
+  --ui-fill-3: var(--glass-fill-3, rgba(118, 118, 128, 0.055));
+
+  /* ── Hairlines ── */
+  --ui-hairline: var(--glass-separator, var(--border-default));
+  --ui-hairline-soft: var(--glass-hairline-soft, var(--border-subtle));
+  --ui-card-border: var(--glass-card-border, var(--border-subtle));
+
+  /* ── Controls ── */
+  --ui-bezel-bg: var(--glass-bezel-bg, var(--bg-elevated));
+  --ui-bezel-shadow: var(--glass-bezel-shadow, var(--shadow-sm));
+  --ui-segment-active-bg: var(--glass-seg-active-bg, var(--bg-elevated));
+  --ui-segment-active-shadow: var(--glass-seg-active-shadow, var(--shadow-sm));
+  --ui-thumb-bg: var(--glass-thumb-bg, #FFFFFF);
+  --ui-thumb-shadow: var(--glass-thumb-shadow, var(--shadow-sm));
+  --ui-focus-ring: var(--glass-focus-ring, 0 0 0 3px rgba(0, 122, 255, 0.24));
+
+  /* ── Brand ── */
+  --ui-brand: var(--brand-primary);
+  --ui-brand-hover: var(--brand-primary-hover, var(--brand-primary));
+  --ui-brand-soft: var(--brand-soft, rgba(0, 122, 255, 0.1));
+  --ui-brand-soft-hover: var(--brand-soft-hover, rgba(0, 122, 255, 0.15));
+  --ui-brand-border: var(--brand-border, rgba(0, 122, 255, 0.26));
+  --ui-brand-ring: var(--brand-ring, 0 0 0 3.5px rgba(0, 122, 255, 0.24));
+
+  /* ── Typography ── */
+  --ui-text-primary: var(--text-primary);
+  --ui-text-secondary: var(--text-secondary);
+  --ui-text-tertiary: var(--text-tertiary);
+  --ui-text-disabled: var(--text-disabled);
+  --ui-font-sans: var(--font-sans);
+  --ui-font-mono: var(--font-mono);
+
+  /* ── Elevation ── */
+  --ui-shadow-card: var(--glass-card-shadow, var(--shadow-sm));
+  --ui-shadow-menu: var(--glass-shadow-menu, var(--shadow-md));
+  --ui-shadow-modal: var(--glass-shadow-modal, var(--shadow-lg));
+
+  /* ── Shape Scale ── */
+  --ui-radius-xs: 4px;
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 7px;
+  --ui-radius-lg: 8px;
+  --ui-radius-xl: 12px;
+  --ui-radius-2xl: 14px;
+  --ui-radius-3xl: 16px;
+
+  /* ── Control Height Scale ── */
+  --ui-control-sm: 24px;
+  --ui-control-md: 28px;
+  --ui-control-lg: 32px;
+  --ui-control-xl: 34px;
+
+  /* ── Spacing Scale ── */
+  --ui-space-0-5: 2px;
+  --ui-space-1: 4px;
+  --ui-space-1-5: 6px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+
+  /* ── Motion ── */
+  --ui-ease-fluid: var(--ease-fluid, cubic-bezier(0.22, 1, 0.36, 1));
+  --ui-spring-snappy: var(--spring-snappy, cubic-bezier(0.34, 1.4, 0.64, 1));
+  --ui-spring-smooth: var(--spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+
+  /* ── Z-Index Scale ── */
+  --ui-z-sticky: 50;
+  --ui-z-dropdown: 1000;
+  --ui-z-modal: 1100;
+  --ui-z-toast: 9999;
+}

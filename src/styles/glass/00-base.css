@@ -1,0 +1,33 @@
+/* Glass adapter layer — base (cascade order preserved; loaded by glass-theme.css) */
+/* ── Base & Typography ───────────────────────────────────────── */
+html[data-theme^="glass-"] body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: -0.008em;
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html[data-theme^="glass-"] button { font-family: inherit; }
+
+/* Window backdrop behind frosted layers; main content sheet stays opaque */
+html[data-theme^="glass-"] [class*="_layout_"] { background: var(--glass-ambient) !important; }
+html[data-theme^="glass-"] [class*="_aurora_"] { display: none !important; }
+html[data-theme^="glass-"] [class*="_contentArea_"] { background: var(--bg-base) !important; }
+html[data-theme^="glass-"] [class*="_mainArea_"] { z-index: 1; }
+
+html[data-theme^="glass-"] :focus-visible { outline: none; box-shadow: var(--glass-focus-ring); }
+html[data-theme^="glass-"] button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+
+html[data-theme^="glass-"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-theme^="glass-"] ::-webkit-scrollbar-thumb {
+  background: rgba(120, 120, 128, 0.3);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html[data-theme^="glass-"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 120, 128, 0.48);
+  background-clip: padding-box;
+}

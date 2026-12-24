@@ -290,13 +290,13 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             <button
               key={section.key}
               onClick={() => handleSectionChange(section.key)}
-              className={`${s.quickSectionItem} ${isActive ? s.quickSectionItemActive : ''}`}
+              className={`${s.quickSectionItem} ui-nav-item ${isActive ? `${s.quickSectionItemActive} ui-nav-item--active` : ''}`}
               type="button"
               aria-label={section.label}
               aria-pressed={isActive}
             >
-              <span className={s.quickSectionIcon} style={{ color: section.color }}>{section.icon}</span>
-              <span className={s.quickSectionLabel}>{section.label}</span>
+              <span className={`${s.quickSectionIcon} ui-nav-item__icon`} style={{ color: section.color }}>{section.icon}</span>
+              <span className={`${s.quickSectionLabel} ui-nav-item__label`}>{section.label}</span>
             </button>
           );
         })}

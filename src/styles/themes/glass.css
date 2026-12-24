@@ -1,0 +1,106 @@
+/* ==========================================================================
+   Glass Theme — 原生玻璃材质原始变量（浅色 / 深色）
+   仅定义底层材质变量（--glass-*）、弹簧曲线与 color-scheme；
+   语义令牌由 tokens.css 映射，元素适配规则在 glass/*.css 与 ui/primitives.css。
+   ========================================================================== */
+html[data-theme="glass-light"] {
+  --glass-chrome: rgba(248, 248, 250, 0.78);
+  --glass-sidebar: rgba(234, 234, 240, 0.74);
+  --glass-regular: rgba(250, 250, 252, 0.84);
+  --glass-thick: rgba(255, 255, 255, 0.88);
+  --glass-popup: rgba(248, 248, 250, 0.93);
+  --glass-material-filter: saturate(180%) blur(28px);
+  --glass-material-filter-thick: saturate(180%) blur(50px);
+
+  --glass-hover-bg: rgba(0, 0, 0, 0.04);
+  --glass-selection-bg: rgba(0, 0, 0, 0.066);
+  --glass-fill-1: rgba(118, 118, 128, 0.12);
+  --glass-fill-2: rgba(118, 118, 128, 0.085);
+  --glass-fill-3: rgba(118, 118, 128, 0.055);
+  --glass-separator: rgba(0, 0, 0, 0.085);
+  --glass-hairline-soft: rgba(0, 0, 0, 0.055);
+
+  --glass-bezel-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F7FA 100%);
+  --glass-bezel-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.15), 0 0.5px 1.5px rgba(0, 0, 0, 0.08), inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+  --glass-thumb-bg: #FFFFFF;
+  --glass-thumb-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  --glass-seg-active-bg: #FFFFFF;
+  --glass-seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0.5px 1px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --glass-focus-ring: 0 0 0 3.5px rgba(0, 122, 255, 0.24), 0 0 0 1px rgba(0, 122, 255, 0.42);
+
+  --glass-card-bg: #FFFFFF;
+  --glass-card-border: rgba(0, 0, 0, 0.08);
+  --glass-card-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.04);
+  --glass-grouped-bg: #F5F5F7;
+
+  --glass-shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.08), 0 20px 48px -8px rgba(0, 0, 0, 0.2);
+  --glass-shadow-modal: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 12px 32px rgba(0, 0, 0, 0.14), 0 32px 80px -12px rgba(0, 0, 0, 0.28);
+
+  --glass-ambient:
+    radial-gradient(720px 480px at 4% -4%, rgba(0, 122, 255, 0.13), transparent 68%),
+    radial-gradient(620px 520px at 38% 4%, rgba(120, 110, 235, 0.09), transparent 70%),
+    radial-gradient(520px 460px at 8% 90%, rgba(255, 140, 120, 0.09), transparent 72%),
+    linear-gradient(135deg, #ECECF2 0%, #E7ECF4 52%, #EFECEF 100%);
+  --glass-step-inactive: #FFFFFF;
+  --glass-step-lane: #EFEFF3;
+  --brand-soft: rgba(0, 122, 255, 0.1);
+  --brand-soft-hover: rgba(0, 122, 255, 0.15);
+  --brand-border: rgba(0, 122, 255, 0.26);
+  --brand-ring: 0 0 0 3.5px rgba(0, 122, 255, 0.24);
+  --surface-glass: rgba(255, 255, 255, 0.86);
+}
+
+html[data-theme="glass-dark"] {
+  --glass-chrome: rgba(40, 40, 43, 0.76);
+  --glass-sidebar: rgba(28, 28, 31, 0.72);
+  --glass-regular: rgba(32, 32, 35, 0.85);
+  --glass-thick: rgba(44, 44, 47, 0.88);
+  --glass-popup: rgba(40, 40, 44, 0.93);
+  --glass-material-filter: saturate(180%) blur(28px);
+  --glass-material-filter-thick: saturate(180%) blur(50px);
+
+  --glass-hover-bg: rgba(255, 255, 255, 0.052);
+  --glass-selection-bg: rgba(255, 255, 255, 0.095);
+  --glass-fill-1: rgba(120, 120, 128, 0.28);
+  --glass-fill-2: rgba(120, 120, 128, 0.2);
+  --glass-fill-3: rgba(120, 120, 128, 0.14);
+  --glass-separator: rgba(255, 255, 255, 0.09);
+  --glass-hairline-soft: rgba(255, 255, 255, 0.06);
+
+  --glass-bezel-bg: linear-gradient(180deg, #3A3A3E 0%, #323236 100%);
+  --glass-bezel-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 0.5px 1.5px rgba(0, 0, 0, 0.32), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  --glass-thumb-bg: #ECECEF;
+  --glass-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --glass-seg-active-bg: rgba(255, 255, 255, 0.22);
+  --glass-seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --glass-focus-ring: 0 0 0 3.5px rgba(10, 132, 255, 0.32), 0 0 0 1px rgba(10, 132, 255, 0.55);
+
+  --glass-card-bg: #28282B;
+  --glass-card-border: rgba(255, 255, 255, 0.09);
+  --glass-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --glass-grouped-bg: #262629;
+
+  --glass-shadow-menu: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.36), 0 24px 56px -8px rgba(0, 0, 0, 0.55);
+  --glass-shadow-modal: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 16px 48px rgba(0, 0, 0, 0.5), 0 32px 90px rgba(0, 0, 0, 0.55);
+
+  --glass-ambient:
+    radial-gradient(760px 520px at 4% -4%, rgba(10, 132, 255, 0.2), transparent 68%),
+    radial-gradient(640px 540px at 38% 4%, rgba(94, 92, 230, 0.14), transparent 70%),
+    radial-gradient(540px 480px at 8% 92%, rgba(80, 140, 220, 0.11), transparent 72%),
+    linear-gradient(135deg, #1E1F25 0%, #17181C 52%, #1E1B22 100%);
+  --glass-step-inactive: #323236;
+  --glass-step-lane: #1B1B1E;
+  --brand-soft: rgba(10, 132, 255, 0.16);
+  --brand-soft-hover: rgba(10, 132, 255, 0.24);
+  --brand-border: rgba(10, 132, 255, 0.36);
+  --brand-ring: 0 0 0 3.5px rgba(10, 132, 255, 0.3);
+  --surface-glass: rgba(38, 38, 41, 0.88);
+}
+
+html[data-theme^="glass-"] {
+  --spring-snappy: linear(0, 0.0996, 0.2867, 0.4724, 0.6261, 0.7427, 0.8266, 0.8851, 0.9248, 0.9513, 0.9687, 0.98, 0.9873, 0.992, 0.995, 0.9969, 0.998, 0.9988, 1);
+  --spring-smooth: linear(0, 0.0974, 0.2816, 0.4656, 0.6189, 0.7361, 0.821, 0.8806, 0.9213, 0.9487, 0.9668, 0.9787, 0.9864, 0.9914, 0.9945, 0.9966, 0.9978, 0.9987, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+html[data-theme="glass-dark"] { color-scheme: dark; }

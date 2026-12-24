@@ -968,13 +968,13 @@ const LibraryPage: React.FC = () => {
 
           <div className={s.headerActions}>
             {/* View switcher */}
-            <div className={s.viewSwitcher} role="group" aria-label={t('library.viewMode', '视图模式')}>
+            <div className={`${s.viewSwitcher} ui-segment ui-segment--flush`} role="group" aria-label={t('library.viewMode', '视图模式')}>
               {viewButtons.map(btn => (
                 <button
                   key={btn.mode}
                   onClick={() => setViewMode(btn.mode)}
                   title={btn.label}
-                  className={`${s.viewBtn} ${viewMode === btn.mode ? s.viewBtnActive : ''}`}
+                  className={`${s.viewBtn} ui-segment__item ui-segment__item--icon ${viewMode === btn.mode ? `${s.viewBtnActive} ui-segment__item--active` : ''}`}
                   aria-label={btn.label}
                   aria-pressed={viewMode === btn.mode}
                   role="button"

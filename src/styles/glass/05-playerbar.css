@@ -1,0 +1,146 @@
+/* Glass adapter layer — playerbar (cascade order preserved; loaded by glass-theme.css) */
+/* ── PlayerBar (.ui-playerbar & wrapper) ─────────────────────── */
+html[data-theme^="glass-"] [class*="_playerWrapper_"] {
+  background: var(--glass-thick) !important;
+  backdrop-filter: var(--glass-material-filter-thick) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter-thick) !important;
+  border-top: 0.5px solid var(--glass-separator) !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-playerbar {
+  background: transparent !important;
+  padding: 6px 22px !important;
+  gap: 24px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_transport_"] { gap: 4px !important; }
+
+/* Transport play button — monochrome borderless Apple transport */
+html[data-theme^="glass-"] .ui-playerbar button[class*="_playBtn_"] {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+  margin: 0 2px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar button[class*="_playBtn_"]:hover {
+  background: var(--glass-hover-bg) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_transport_"] button[class*="_controlBtn_"] {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 7px !important;
+  color: var(--text-primary) !important;
+  background: transparent !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_transport_"] button[class*="_controlBtn_"]:hover:not(:disabled) {
+  background: var(--glass-hover-bg) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_transport_"] button[class*="_controlBtn_"]:disabled { opacity: 0.25 !important; }
+
+html[data-theme^="glass-"] .ui-playerbar [class*="_waveformContainer_"] {
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_waveformCanvas_"] { height: 30px !important; }
+html[data-theme^="glass-"] .ui-playerbar div[class*="_sampleName_"] {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_onlineTag_"] {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  border-radius: 4px !important;
+  background: var(--brand-soft) !important;
+  color: var(--brand-primary) !important;
+  border: none !important;
+  padding: 0 6px !important;
+  line-height: 16px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_timeLabel_"] {
+  font-size: 11px !important;
+  color: var(--text-secondary) !important;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_hoverTooltip_"] {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 6px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+}
+
+html[data-theme^="glass-"] .ui-playerbar button[class*="_loopBtn_"],
+html[data-theme^="glass-"] .ui-playerbar button[class*="_controlSmall_"] {
+  border-radius: 7px !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar button[class*="_loopBtn_"]:hover { background: var(--glass-hover-bg) !important; }
+html[data-theme^="glass-"] .ui-playerbar button[class*="_loopBtnActive_"] {
+  background: var(--brand-soft) !important;
+  color: var(--brand-primary) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_abLoop_"] {
+  background: var(--glass-fill-1) !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 2px !important;
+  gap: 1px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_abLoop_"] button[class*="_abBtn_"] {
+  width: 25px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--text-secondary) !important;
+  background: transparent !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_abLoop_"] button[class*="_abBtnActive_"] {
+  background: var(--glass-seg-active-bg) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--glass-seg-active-shadow) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar select[class*="_rateSelect_"] {
+  height: 26px !important;
+  min-width: 50px !important;
+  border-radius: 7px !important;
+  border: none !important;
+  background: var(--glass-bezel-bg) !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+html[data-theme^="glass-"] .ui-playerbar select[class*="_rateSelectActive_"] {
+  color: var(--brand-primary) !important;
+  box-shadow: inset 0 0 0 0.5px var(--brand-border) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_volumeControl_"] {
+  background: transparent !important;
+  border: none !important;
+  padding: 4px 2px !important;
+  border-radius: 6px !important;
+  gap: 7px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_volumeIcon_"] { color: var(--text-secondary) !important; }
+html[data-theme^="glass-"] .ui-playerbar [class*="_dragToDawBtn_"] {
+  border-radius: 5px !important;
+  color: var(--text-tertiary) !important;
+}
+html[data-theme^="glass-"] .ui-playerbar [class*="_loopDropdown_"] {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 11px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+  padding: 5px !important;
+}
+html[data-theme^="glass-"] .ui-playerbar button[class*="_loopDropdownBtn_"] { border-radius: 6px !important; font-size: 12.5px !important; }
+html[data-theme^="glass-"] .ui-playerbar button[class*="_loopDropdownBtn_"]:hover { background: var(--glass-hover-bg) !important; }

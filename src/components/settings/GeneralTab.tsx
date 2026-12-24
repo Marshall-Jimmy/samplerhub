@@ -77,7 +77,7 @@ const ThemeSwatchCard: React.FC<{ bg: string; primary: string; accent: string; l
   return (
     <button
       type="button"
-      className={`glass-theme-swatch ${isActive ? 'glass-swatch-active' : ''}`}
+      className={`ui-swatch glass-theme-swatch ${isActive ? 'ui-swatch--active glass-swatch-active' : ''}`}
       onClick={onClick}
       style={{
         display: 'flex', flexDirection: 'column', gap: 7, padding: 6,

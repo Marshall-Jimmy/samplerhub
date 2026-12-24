@@ -1,0 +1,237 @@
+/* Glass adapter layer — antd (cascade order preserved; loaded by glass-theme.css) */
+/* ── Ant Design Native Control Reskin (glass themes only) ────── */
+html[data-theme^="glass-"] .ant-btn {
+  border-radius: 7px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.005em !important;
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 100ms ease, border-color 140ms ease !important;
+}
+html[data-theme^="glass-"] .ant-btn:active:not(:disabled) { transform: scale(0.98); }
+html[data-theme^="glass-"] .ant-btn-default {
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ant-btn-default:hover:not(:disabled) {
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ant-btn-sm { height: 24px !important; border-radius: 6px !important; font-size: 12px !important; }
+html[data-theme^="glass-"] .ant-btn-primary {
+  background: var(--brand-primary) !important;
+  border: none !important;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 0.5px 1.5px rgba(0, 0, 0, 0.16) !important;
+  color: #fff !important;
+}
+html[data-theme^="glass-"] .ant-btn-primary:hover:not(:disabled) {
+  background: var(--brand-primary-hover) !important;
+  border: none !important;
+  filter: none !important;
+  color: #fff !important;
+}
+html[data-theme^="glass-"] .ant-btn-text,
+html[data-theme^="glass-"] .ant-btn-link {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ant-btn-text:hover:not(:disabled) {
+  background: var(--glass-hover-bg) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ant-btn-dangerous,
+html[data-theme^="glass-"] .ant-btn-dangerous.ant-btn-default { color: #FF3B30 !important; }
+html[data-theme^="glass-"] .ant-btn:disabled { opacity: 0.45 !important; filter: none !important; }
+
+/* Inputs & Selects */
+html[data-theme^="glass-"] .ant-input,
+html[data-theme^="glass-"] .ant-input-affix-wrapper { border-radius: 7px !important; font-size: 13px !important; }
+html[data-theme^="glass-"] input.ant-input,
+html[data-theme^="glass-"] .ant-input-affix-wrapper:not([class*="_searchInputInner_"]):not([class*="_searchInput_"]) {
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  box-shadow: 0 0 0 0.5px rgba(120, 120, 128, 0.28) !important;
+}
+html[data-theme^="glass-"] input.ant-input:focus,
+html[data-theme^="glass-"] .ant-input-affix-wrapper.ant-input-affix-wrapper-focused {
+  box-shadow: var(--glass-focus-ring) !important;
+}
+html[data-theme^="glass-"] .ant-input-number {
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  border-radius: 7px !important;
+  box-shadow: 0 0 0 0.5px rgba(120, 120, 128, 0.28) !important;
+}
+html[data-theme^="glass-"] .ant-input-number-focused { box-shadow: var(--glass-focus-ring) !important; }
+
+html[data-theme^="glass-"] .ant-select-selector {
+  border-radius: 7px !important;
+  background: var(--glass-bezel-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  font-size: 12.5px !important;
+  color: var(--text-primary) !important;
+  min-height: 28px !important;
+}
+html[data-theme^="glass-"] .ant-select-focused .ant-select-selector { box-shadow: var(--glass-focus-ring) !important; }
+html[data-theme^="glass-"] .ant-select-dropdown {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 10px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+  padding: 5px !important;
+}
+html[data-theme^="glass-"] .ant-select-item {
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  min-height: 26px !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ant-select-item-option-active:not(.ant-select-item-option-disabled),
+html[data-theme^="glass-"] .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  font-weight: 500 !important;
+}
+
+/* Dropdowns & Menus */
+html[data-theme^="glass-"] .ant-dropdown-menu {
+  background: var(--glass-popup) !important;
+  backdrop-filter: var(--glass-material-filter) !important;
+  -webkit-backdrop-filter: var(--glass-material-filter) !important;
+  border: none !important;
+  border-radius: 11px !important;
+  box-shadow: var(--glass-shadow-menu) !important;
+  padding: 5px !important;
+}
+html[data-theme^="glass-"] .ant-dropdown-menu-item {
+  border-radius: 6px !important;
+  min-height: 26px !important;
+  padding: 4px 10px !important;
+  font-size: 13px !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme^="glass-"] .ant-dropdown-menu-item:hover { background: var(--brand-primary) !important; color: #fff !important; }
+html[data-theme^="glass-"] .ant-dropdown-menu-item-divider { background: var(--glass-separator) !important; margin: 4px 6px !important; }
+
+/* Modals */
+html[data-theme^="glass-"] .ant-modal-content {
+  border: none !important;
+  border-radius: 14px !important;
+  box-shadow: var(--glass-shadow-modal) !important;
+}
+html[data-theme^="glass-"] .ant-modal-mask {
+  background: rgba(0, 0, 0, 0.26) !important;
+  backdrop-filter: blur(5px) !important;
+  -webkit-backdrop-filter: blur(5px) !important;
+}
+html[data-theme^="glass-"] .ant-modal-header {
+  background: transparent !important;
+  border-bottom: 0.5px solid var(--glass-hairline-soft) !important;
+  padding: 16px 22px !important;
+  border-radius: 14px 14px 0 0 !important;
+}
+html[data-theme^="glass-"] .ant-modal-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.012em !important;
+}
+html[data-theme^="glass-"] .ant-modal-close {
+  border-radius: 50% !important;
+  width: 26px !important;
+  height: 26px !important;
+  top: 14px !important;
+  right: 16px !important;
+  background: var(--glass-fill-1) !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme^="glass-"] .ant-modal-close:hover { background: var(--glass-fill-1) !important; filter: brightness(0.94); }
+
+/* Switch — Apple toggle */
+html[data-theme^="glass-"] .ant-switch {
+  width: 38px !important;
+  min-width: 38px !important;
+  height: 22px !important;
+  border-radius: 999px !important;
+  background: rgba(120, 120, 128, 0.24) !important;
+  box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.06) !important;
+}
+html[data-theme^="glass-"] .ant-switch.ant-switch-checked { background: var(--brand-primary) !important; }
+html[data-theme^="glass-"] .ant-switch .ant-switch-handle {
+  width: 18px !important;
+  height: 18px !important;
+  top: 2px !important;
+  inset-inline-start: 2px !important;
+  transition: inset-inline-start 320ms var(--spring-snappy) !important;
+}
+html[data-theme^="glass-"] .ant-switch .ant-switch-handle::before {
+  background: #FFFFFF !important;
+  border-radius: 50% !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 2px 5px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04) !important;
+}
+html[data-theme^="glass-"] .ant-switch.ant-switch-checked .ant-switch-handle { inset-inline-start: calc(100% - 20px) !important; }
+
+/* Slider — white lens knob */
+html[data-theme^="glass-"] .ant-slider { height: 18px !important; }
+html[data-theme^="glass-"] .ant-slider-rail {
+  background: rgba(120, 120, 128, 0.2) !important;
+  height: 4px !important;
+  border-radius: 999px !important;
+}
+html[data-theme^="glass-"] .ant-slider-track {
+  background: var(--brand-primary) !important;
+  height: 4px !important;
+  border-radius: 999px !important;
+}
+html[data-theme^="glass-"] .ant-slider-handle { width: 14px !important; height: 14px !important; }
+html[data-theme^="glass-"] .ant-slider-handle::after {
+  width: 14px !important;
+  height: 14px !important;
+  inset-inline-start: 0 !important;
+  top: 0 !important;
+  background: var(--glass-thumb-bg) !important;
+  box-shadow: var(--glass-thumb-shadow) !important;
+}
+
+/* Checkbox */
+html[data-theme^="glass-"] .ant-checkbox-inner {
+  border-radius: 4px !important;
+  background: var(--glass-card-bg) !important;
+  border-color: rgba(120, 120, 128, 0.35) !important;
+}
+html[data-theme^="glass-"] .ant-checkbox-checked .ant-checkbox-inner {
+  background: var(--brand-primary) !important;
+  border-color: var(--brand-primary) !important;
+}
+html[data-theme^="glass-"] .ant-checkbox-wrapper { font-size: 13px !important; color: var(--text-primary) !important; }
+
+html[data-theme^="glass-"] .ant-tag {
+  border-radius: 999px !important;
+  background: var(--glass-fill-2) !important;
+  border: none !important;
+  color: var(--text-secondary) !important;
+  font-size: 11px !important;
+}
+html[data-theme^="glass-"] .ant-tabs-ink-bar { background: var(--brand-primary) !important; height: 2px !important; border-radius: 2px; }
+html[data-theme^="glass-"] .ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--brand-primary) !important; font-weight: 600 !important; }
+html[data-theme^="glass-"] .ant-tabs-nav::before { border-bottom: 0.5px solid var(--glass-separator) !important; }
+html[data-theme^="glass-"] .ant-divider { border-color: var(--glass-hairline-soft) !important; }
+html[data-theme^="glass-"] .ant-empty-description { color: var(--text-tertiary) !important; }
+
+html[data-theme^="glass-"] kbd,
+html[data-theme^="glass-"] .kbd {
+  border-radius: 5px !important;
+  background: var(--glass-card-bg) !important;
+  border: none !important;
+  box-shadow: var(--glass-bezel-shadow) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: var(--text-secondary) !important;
+}
