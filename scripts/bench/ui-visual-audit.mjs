@@ -112,29 +112,6 @@ try {
     await main.ev(`localStorage.setItem('ui-audit-skip-intro', '1'); true`);
   };
 
-  // Enable online samples + skip intro animations via localStorage theme
-  await main.ev(`(() => {
-    const raw = JSON.parse(localStorage.getItem('samplerhub-settings') || '{"state":{}}');
-    raw.state.onlineSampleEnabled = true;
-    raw.state.hasCompletedOnboarding = true;
-    raw.state.sidebarWidth = 256;
-    raw.state.detailPanelWidth = 320;
-    raw.state.listRowHeight = 52;
-    raw.state.uiScale = 1;
-    raw.state.theme = 'glass-light';
-    raw.state.theme = 'glass-light';
-    localStorage.setItem('samplerhub-settings', JSON.stringify(raw));
-    return true;
-  })()`);
-  await main.send('Page.reload');
-  // Wait until app ready (loader gone, rows rendered)
-  for (let i = 0; i < 80; i++) {
-    const ready = await main.ev(`document.querySelectorAll('[role="listitem"][data-motion-row]').length > 5 && !document.querySelector('[class*="loaderOverlay"], [class*="appLoader"]')`);
-    if (ready === true) break;
-    await sleep(300);
-  }
-  await sleep(2500);
-
   const waitReady = async () => {
     for (let i = 0; i < 100; i++) {
       await main.ev(`document.getElementById('app-loading-wrap')?.remove(); document.getElementById('app-loading-style')?.remove(); true`).catch(() => {});
@@ -145,7 +122,27 @@ try {
     return false;
   };
 
+  // Wait for first hydrate before writing localStorage: writing earlier gets
+  // overwritten by zustand persist's initial state on first render.
   await waitReady();
+
+  // Enable online samples + skip intro animations via localStorage theme
+  await main.ev(`(() => {
+    const raw = JSON.parse(localStorage.getItem('samplerhub-settings') || '{"state":{}}');
+    raw.state = raw.state || {};
+    raw.state.onlineSampleEnabled = true;
+    raw.state.hasCompletedOnboarding = true;
+    raw.state.sidebarWidth = 256;
+    raw.state.detailPanelWidth = 320;
+    raw.state.listRowHeight = 52;
+    raw.state.uiScale = 1;
+    raw.state.theme = 'glass-light';
+    localStorage.setItem('samplerhub-settings', JSON.stringify(raw));
+    return true;
+  })()`);
+  await main.send('Page.reload');
+  await waitReady();
+  await sleep(1200);
   await shot('01-library-list');
   if (wanted('library')) {
 

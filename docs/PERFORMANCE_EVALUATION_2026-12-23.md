@@ -1,5 +1,9 @@
 # SamplerHub 全面评估 · 性能实测 · Rust 加速改造报告
 
+> [!IMPORTANT]
+> **历史归档文档 · 口径已过时** — 本文为 2026 年撰写的历史评估 / 计划快照；文中出现的 Obsidian 黑曜石、赛博朋克、6/15/18 套主题、珊瑚橙等配色，以及测试通过数量（如 106 项）均为**当时数据**，不代表当前实现。
+> 当前软件仅保留 **浅色（glass-light）/ 深色（glass-dark）** 两套主题、单一系统蓝与中性表面 tint；判断视觉与主题口径请以 `src/styles/` 为准，测试数量与构建口径请以根目录 `README.md` 为准。
+
 - 日期：2026-12-23
 - 仓库：`https://github.com/Marshall-Jimmy/samplerhub`（commit `bf068bf`，浅克隆到 `samplerhub/`）
 - 机器：AMD Ryzen 5 5600G（6 核 12 线程）/ 13.9 GB RAM / Windows 11

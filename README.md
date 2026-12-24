@@ -139,7 +139,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (118 tests)
+pnpm test        # Vitest unit tests (142 tests)
 ```
 
 Real Electron CDP benchmark & end-to-end scripts live in `scripts/bench/`:
@@ -147,7 +147,7 @@ Real Electron CDP benchmark & end-to-end scripts live in `scripts/bench/`:
 - `electron-splicerr-check.mjs` — Splicerr direct channel agreement gate, search, preview, WAV export & revocation
 - `electron-playerbar-drag-check.mjs` — online playback in the global PlayerBar and native drag-to-DAW across all views
 
-See `docs/PERFORMANCE_EVALUATION_2026-12-23.md` for detailed measured benchmarks and regression logs.
+See `docs/PERFORMANCE_EVALUATION_2026-12-23.md` for historical measured benchmarks and regression logs (archived snapshot — test counts and theme descriptions there reflect that point in time, not the current codebase).
 
 ### Keyboard Shortcuts
 
@@ -283,10 +283,10 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（118 项）
+pnpm test        # Vitest 单元测试（142 项）
 ```
 
-`scripts/bench/` 内提供真实 Electron 基准与端到端回归脚本（导入速度、Splicerr 直连门禁与导出、全局播放栏与拖拽进 DAW），详细实测数据见 `docs/PERFORMANCE_EVALUATION_2026-12-23.md`。
+`scripts/bench/` 内提供真实 Electron 基准与端到端回归脚本（导入速度、Splicerr 直连门禁与导出、全局播放栏与拖拽进 DAW），历史实测数据见 `docs/PERFORMANCE_EVALUATION_2026-12-23.md`（归档快照，其中的测试数量与主题口径为当时数据，请以本文为准）。
 
 ### 技术栈
 
