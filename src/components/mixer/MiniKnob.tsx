@@ -1,4 +1,5 @@
 import React, { useRef, useId, useCallback } from 'react';
+import s from './MiniKnob.module.css';
 
 export interface MiniKnobProps {
   value: number;
@@ -74,11 +75,10 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
 
   return (
     <div
-      className="mixer-knob-cell"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, userSelect: 'none', minWidth: 0 }}
+      className={`mixer-knob-cell ${s.c1}`}
       title={`${label}: ${displayValue}（上下拖动调节，Shift 精调，双击复位）`}
     >
-      <span style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.02em', color: 'var(--text-tertiary)', lineHeight: '10px' }}>
+      <span className={s.c2}>
         {label}
       </span>
       <div
@@ -124,7 +124,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
           <line x1="18" y1="18" x2={px.toFixed(2)} y2={py.toFixed(2)} stroke="var(--text-primary)" strokeWidth="1.9" strokeLinecap="round" />
         </svg>
       </div>
-      <span style={{ fontSize: 9.5, fontWeight: 500, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', lineHeight: '11px', maxWidth: 46, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+      <span className={s.c3}>
         {displayValue}
       </span>
     </div>

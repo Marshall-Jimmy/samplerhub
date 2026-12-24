@@ -1,0 +1,31 @@
+/* lines: 62 */
+.c1 {
+  justify-content: space-between;
+}
+
+/* lines: 63 */
+.c2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* lines: 70 */
+.c3 {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+/* lines: 77 */
+.c4 {
+  flex-direction: column;
+}
+
+/* lines: 134 */
+.c5 {
+  padding: 24px;
+  color: var(--text-tertiary);
+}

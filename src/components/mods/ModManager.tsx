@@ -4,6 +4,7 @@ import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutline
 import { ModLoader } from '../../mods/ModLoader';
 import { ModInstance, isApiCompatible, CURRENT_API_VERSION } from '../../mods/types';
 import s from '../../styles/components/mods/mod-manager.module.css';
+import sInline from './ModManager.module.css';
 
 interface ModManagerProps {
   modLoader: ModLoader;
@@ -162,12 +163,12 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
                   {(() => {
                     const compat = isApiCompatible(mod.manifest.apiVersion);
                     if (!compat.compatible) {
-                      return <span className={s.apiBadge} style={{ background: '#ef4444', color: '#fff' }} title={compat.reason}>API 不兼容</span>;
+                      return <span className={`${s.apiBadge} ${sInline.c1}`}  title={compat.reason}>API 不兼容</span>;
                     }
                     if (mod.manifest.apiVersion) {
-                      return <span className={s.apiBadge} style={{ background: '#6366f1', color: '#fff' }} title={`API v${mod.manifest.apiVersion}`}>API {mod.manifest.apiVersion}</span>;
+                      return <span className={`${s.apiBadge} ${sInline.c2}`}  title={`API v${mod.manifest.apiVersion}`}>API {mod.manifest.apiVersion}</span>;
                     }
-                    return <span className={s.apiBadge} style={{ background: '#71717a', color: '#fff' }} title="Legacy mod (no apiVersion declared)">Legacy</span>;
+                    return <span className={`${s.apiBadge} ${sInline.c3}`}  title="Legacy mod (no apiVersion declared)">Legacy</span>;
                   })()}
                 </div>
                 <p className={s.modDescription}>{mod.manifest.description}</p>

@@ -13,6 +13,7 @@ import CategoryIcon from './common/CategoryIcon';
 import type { Category, FolderNode } from '@shared/types/sample.types';
 import s from '../styles/components/category-tree.module.css';
 import { gsap, motionEnabled } from '../utils/motion';
+import sInline from './CategoryTree.module.css';
 
 interface CategoryNode {
   id: string;
@@ -292,7 +293,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           }}
         >
           {isActive && (
-            <div className={s.activeIndicator} data-active-indicator style={{ background: '#F59E0B' }} />
+            <div className={`${s.activeIndicator} ${sInline.c1}`} data-active-indicator  />
           )}
 
           {hasChildren ? (
@@ -307,8 +308,8 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             <span className={s.expandSpacer} />
           )}
 
-          <span className={s.nodeIcon} style={{ color: '#F59E0B' }}>
-            {isExpanded && hasChildren ? <FolderOpenOutlined style={{ fontSize: 14 }} /> : <FolderOutlined style={{ fontSize: 14 }} />}
+          <span className={`${s.nodeIcon} ${sInline.c2}`} >
+            {isExpanded && hasChildren ? <FolderOpenOutlined className={sInline.c3} /> : <FolderOutlined className={sInline.c3} />}
           </span>
 
           <span className={s.nodeName}>
@@ -407,7 +408,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             {folderTree ? (
               folderTree.map(node => renderFolderNode(node))
             ) : (
-              <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-secondary)', opacity: 0.6 }}>
+              <div className={sInline.c4}>
                 {filesSectionExpanded ? t('common.loading', 'Loading...') : t('sidebar.clickToLoad', 'Click to load folders')}
               </div>
             )}

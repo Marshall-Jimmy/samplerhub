@@ -35,6 +35,7 @@ import { usePitchStore } from '../../stores/pitchStore';
 import { startSmartOnlineDrag, getOnlineSamplePitch, buildOnlinePitchDescriptor } from '../../utils/pitchedDrag';
 import { preparePitchedDragToken } from '../../services/pitchService';
 import { transposeMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
+import sInline from './OnlineSampleBrowser.module.css';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
 type SpliceType = '' | 'loop' | 'oneshot';
@@ -694,7 +695,7 @@ const OnlineSampleBrowser: React.FC = () => {
       toast.success(
         <div>
           <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}</div>
-          <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4 }}>保存到: {result.saveDir}</div>
+          <div className={sInline.c1}>保存到: {result.saveDir}</div>
         </div>,
       );
     } catch (err: any) {
@@ -845,7 +846,7 @@ const OnlineSampleBrowser: React.FC = () => {
               placeholder={isSplice
                 ? t('onlineSample.splicePlaceholder', '搜索 Splice 采样，例如 lofi drum / amen break…')
                 : t('onlineSample.searchPlaceholder', '搜索在线采样...')}
-              prefix={<LineIcon name="search" size={14} style={{ color: 'var(--text-tertiary)' }} />}
+              prefix={<LineIcon name="search" size={14} className={sInline.c2} />}
               allowClear
               className={`${s.searchInput} ui-search-field`}
               data-online-search
@@ -866,7 +867,7 @@ const OnlineSampleBrowser: React.FC = () => {
                   onMouseDown={(e) => { e.preventDefault(); applySuggestion(item.term); }}
                   onMouseEnter={() => setSuggestIndex(idx)}
                 >
-                  <SearchOutlined style={{ fontSize: 11, opacity: 0.6 }} />
+                  <SearchOutlined className={sInline.c3} />
                   <span>{item.term}</span>
                 </button>
               ))}
@@ -1010,7 +1011,7 @@ const OnlineSampleBrowser: React.FC = () => {
 
       {activeSource === 'snddev' && (
         <div className={s.snddevHint}>
-          <SoundOutlined style={{ marginRight: 6 }} />
+          <SoundOutlined className={sInline.c4} />
           {t('onlineSample.snddevHint')}
         </div>
       )}
@@ -1077,8 +1078,7 @@ const OnlineSampleBrowser: React.FC = () => {
                     onMouseEnter={() => handleCardMouseEnter(sample)}
                     onMouseLeave={() => handleCardMouseLeave(sample.id)}
                     title={t('onlineSample.cardDragTitle', '点击播放按钮试听 · 按住卡片拖到 DAW 直接导入')}
-                    className={`${s.sampleItem} ${playing || isCurrentOnlineTrack ? s.sampleItemPlaying : ''}`}
-                    style={{ cursor: 'grab' }}
+                    className={`${`${s.sampleItem} ${playing || isCurrentOnlineTrack ? s.sampleItemPlaying : ''}`} ${sInline.c5}`}
                   >
                     {/* Thumbnail */}
                     <div className={s.thumbnail}>
@@ -1123,7 +1123,7 @@ const OnlineSampleBrowser: React.FC = () => {
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
-                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} style={{ width: '100%' }} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'}>
+                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} className={sInline.c6} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'}>
                           <MiniWaveform values={waveforms[sample.id]} active={playing || isCurrentOnlineTrack} progressPct={progressPct} />
                         </div>
                       ) : null}
@@ -1233,7 +1233,7 @@ const OnlineKeyPitchTrigger: React.FC<{
   const displayBadge = transposedKey ? toCompactKey(transposedKey) : (hasKeyBadge && label ? label : '变调');
 
   const content = (
-    <div style={{ width: 292 }}>
+    <div className={sInline.c7}>
       <PitchTransposer
         pitchTargetKey={'online:' + sample.id}
         originalKey={sample.extras?.key || null}

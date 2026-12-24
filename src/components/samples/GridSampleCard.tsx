@@ -7,6 +7,7 @@ import { getCategoryColor } from '../../utils/categoryColors';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/grid-sample-card.module.css';
+import sInline from './GridSampleCard.module.css';
 
 interface GridSampleCardProps {
   sample: Sample;
@@ -82,7 +83,7 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
       <div className={s.topRow}>
         <span className={s.catChip} style={{ color: accentColor }}>
           <CategoryIcon name={catName} size={11} stroke={2} color={accentColor} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
+          <span className={sInline.c1}>{getSampleCategoryName(sample.category, 'Uncategorized')}</span>
         </span>
         <button
           type="button"

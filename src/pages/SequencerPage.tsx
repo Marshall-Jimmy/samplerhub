@@ -10,6 +10,7 @@ import { ipcClient } from '../services/ipcClient';
 import { getSamplesForPad, getAllAudioSamples } from '../utils/sampleFilter';
 import s from '../styles/pages/sequencer-page.module.css';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
+import sInline from './SequencerPage.module.css';
 
 const TRACK_PALETTE = ['#FF5A3C', '#FFB020', '#2DD4BF', '#38BDF8', '#818CF8', '#C084FC', '#F472B6', '#34D399', '#E5D549', '#FB7185'];
 
@@ -105,8 +106,7 @@ function LoopWaveform({ trackId, engineRef, isPlaying, accentColor }: {
   return (
     <canvas
       ref={canvasRef}
-      className={s.loopWaveformCanvas}
-      style={{ width: '100%', height: '40px' }}
+      className={`${s.loopWaveformCanvas} ${sInline.c1}`}
     />
   );
 }
@@ -465,7 +465,7 @@ const SequencerPage: React.FC = () => {
           onClick={handlePlay}
           className={`${s.playBtn} ${isPlaying ? s.playBtnActive : ''}`}
         >
-          {isPlaying ? <BorderOutlined /> : <CaretRightOutlined style={{ marginLeft: 2 }} />}
+          {isPlaying ? <BorderOutlined /> : <CaretRightOutlined className={sInline.c2} />}
           <span>{isPlaying ? t('sequencer.stop') : t('sequencer.play')}</span>
         </button>
 
@@ -567,7 +567,7 @@ const SequencerPage: React.FC = () => {
                 title={`${track.filePath ? track.name : t('sequencer.clickToSelect')} · ${t('sequencer.velocity')}: ${Math.round(track.velocity * 100)}%`}
               >
                 <CustomerServiceOutlined />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{track.name}</span>
+                <span className={sInline.c3}>{track.name}</span>
               </button>
               {track.type !== 'loop' ? (
                 <Select
@@ -606,7 +606,7 @@ const SequencerPage: React.FC = () => {
                   />
                 ) : (
                   <div className={s.loopEmpty}>
-                    <CustomerServiceOutlined style={{ fontSize: 20, opacity: 0.3 }} />
+                    <CustomerServiceOutlined className={sInline.c4} />
                     <span>{t('sequencer.clickToSelect')}</span>
                   </div>
                 )}

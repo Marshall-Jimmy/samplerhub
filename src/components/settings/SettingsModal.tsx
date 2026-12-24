@@ -10,6 +10,7 @@ import GeneralTab from './GeneralTab';
 import AiSettingsTab from './AiSettingsTab';
 import ShortcutsPanel from './ShortcutsTab';
 import s from '../../styles/components/settings-modal.module.css';
+import sInline from './SettingsModal.module.css';
 
 const ClassificationRuleEditor = lazy(() => import('./ClassificationRuleEditor'));
 
@@ -59,22 +60,22 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
         body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
-      <div className={`${s.customHeader} ui-sheet__header`} style={{ justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className={`${`${s.customHeader} ui-sheet__header`} ${sInline.c1}`} >
+        <div className={sInline.c2}>
           <div className={`${s.headerIconBox} ui-sheet__icon`}><LineIcon name="gearshape" size={16} /></div>
           <div>
             <div className={`${s.title} ui-sheet__title`}>{t('settings.title')}</div>
             <div className={s.subtitle}>外观、音频与播放器偏好 · 所有更改自动保存</div>
           </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${s.railLayoutBtn} ui-btn`} style={{ width: 32, height: 32, padding: 0, borderRadius: 8, background: 'transparent' }}>
+        <button type="button" onClick={onClose} aria-label="Close" data-settings-close className={`${`${s.railLayoutBtn} ui-btn`} ${sInline.c3}`} >
           <LineIcon name="xmark" size={13} />
         </button>
       </div>
 
       <div className={s.shell}>
         <aside className={`${s.rail} ui-rail`}>
-          <div className={s.railList} role="tablist" aria-label={t('settings.title')} style={{ flexDirection: 'column' }}>
+          <div className={`${s.railList} ${sInline.c4}`} role="tablist" aria-label={t('settings.title')} >
             {TABS.map(tab => {
               const active = activeTab === tab.id;
               return (
@@ -131,7 +132,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
           )}
 
           {activeTab === 'rules' && (
-            <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-tertiary)' }}>Loading...</div>}>
+            <Suspense fallback={<div className={sInline.c5}>Loading...</div>}>
               <ClassificationRuleEditor />
             </Suspense>
           )}

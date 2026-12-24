@@ -6,6 +6,7 @@ import { CloudDownloadOutlined } from '@ant-design/icons';
 import { handleIpcError } from '../../utils/ipcError';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ipcClient } from '../../services/ipcClient';
+import s from './BackupList.module.css';
 
 const BackupList: React.FC = () => {
   const { t } = useTranslation();
@@ -32,33 +33,25 @@ const BackupList: React.FC = () => {
   };
 
   if (isLoading) {
-    return <span style={{ fontSize: 12, color: 'var(--text-disabled)' }}>{t('settings.loading')}</span>;
+    return <span className={s.c1}>{t('settings.loading')}</span>;
   }
 
   if (backups.length === 0) {
-    return <span style={{ fontSize: 12, color: 'var(--text-disabled)' }}>{t('settings.noBackups')}</span>;
+    return <span className={s.c1}>{t('settings.noBackups')}</span>;
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div className={s.c2}>
       {backups.map((backup: { name: string; size: number; createdAt: string }) => (
         <div
           key={backup.name}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '6px 10px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-elevated)',
-            border: '1px solid var(--border-subtle)',
-          }}
+          className={s.c3}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div className={s.c4}>
+            <span className={s.c5}>
               {formatDate(backup.createdAt)}
             </span>
-            <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+            <span className={s.c6}>
               {formatSize(backup.size)}
             </span>
           </div>

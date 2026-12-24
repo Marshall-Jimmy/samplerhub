@@ -16,6 +16,7 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { toast } from 'sonner';
+import sInline from './PostSceneEditor.module.css';
 
 /* ──────────────────────────── Types ──────────────────────────── */
 
@@ -273,13 +274,13 @@ const PostSceneEditor: React.FC = () => {
   /* ──────────────────────── Render ──────────────────────── */
 
   return (
-    <div style={{ padding: '8px 12px', color: 'var(--text-secondary)', fontSize: 13 }}>
+    <div className={sInline.c1}>
       {/* ═══════════════════ Scenes ═══════════════════ */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <VideoCameraOutlined style={{ fontSize: 12, color: 'var(--brand-primary)' }} />
-            <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13 }}>
+      <div className={sInline.c2}>
+        <div className={sInline.c3}>
+          <div className={sInline.c4}>
+            <VideoCameraOutlined className={sInline.c5} />
+            <span className={sInline.c6}>
               {t('post.scenes', '场次')}
             </span>
           </div>
@@ -289,14 +290,14 @@ const PostSceneEditor: React.FC = () => {
               setSceneForm({ name: '', color: DEFAULT_SCENE_COLORS[scenes.length % DEFAULT_SCENE_COLORS.length] });
               setShowSceneModal(true);
             }}
-            style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', fontSize: 14, padding: '0 2px', lineHeight: 1 }}
+            className={sInline.c7}
             title={t('post.addScene', '添加场次')}
           >
             <PlusOutlined />
           </button>
         </div>
         {scenes.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'var(--text-disabled)', padding: '4px 0' }}>
+          <div className={sInline.c8}>
             {t('post.noScenes', '暂无场次')}
           </div>
         ) : (
@@ -319,7 +320,7 @@ const PostSceneEditor: React.FC = () => {
               }}
             >
               <span style={{ width: 8, height: 8, borderRadius: 2, background: scene.color, flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{scene.name}</span>
+              <span className={sInline.c9}>{scene.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteScene(scene.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
@@ -334,9 +335,9 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Characters ═══════════════════ */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13 }}>
+      <div className={sInline.c2}>
+        <div className={sInline.c3}>
+          <span className={sInline.c6}>
             {t('post.characters', '角色')}
           </span>
           <button
@@ -345,14 +346,14 @@ const PostSceneEditor: React.FC = () => {
               setCharForm({ name: '', color: DEFAULT_CHAR_COLORS[characters.length % DEFAULT_CHAR_COLORS.length] });
               setShowCharModal(true);
             }}
-            style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', fontSize: 14, padding: '0 2px', lineHeight: 1 }}
+            className={sInline.c7}
             title={t('post.addCharacter', '添加角色')}
           >
             <PlusOutlined />
           </button>
         </div>
         {characters.length === 0 ? (
-          <div style={{ fontSize: 12, color: 'var(--text-disabled)', padding: '4px 0' }}>
+          <div className={sInline.c8}>
             {t('post.noCharacters', '暂无角色')}
           </div>
         ) : (
@@ -375,7 +376,7 @@ const PostSceneEditor: React.FC = () => {
               }}
             >
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: char.color, flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{char.name}</span>
+              <span className={sInline.c9}>{char.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteChar(char.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
@@ -390,39 +391,30 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Divider ═══════════════════ */}
-      <div style={{ height: 1, background: 'var(--border-secondary, rgba(255,255,255,0.06))', margin: '12px 0 16px' }} />
+      <div className={sInline.c10} />
 
       {/* ═══════════════════ Audio Category Filter ═══════════════════ */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <SoundOutlined style={{ fontSize: 12, color: 'var(--brand-primary)' }} />
-            <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13 }}>
+      <div className={sInline.c2}>
+        <div className={sInline.c3}>
+          <div className={sInline.c4}>
+            <SoundOutlined className={sInline.c5} />
+            <span className={sInline.c6}>
               {t('post.audioCategories', '用途分类')}
             </span>
           </div>
           {activeCategories.length > 0 && (
             <button
               onClick={clearCategoryFilter}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-tertiary)',
-                cursor: 'pointer',
-                fontSize: 11,
-                padding: '2px 6px',
-                borderRadius: 4,
-                lineHeight: 1.4,
-              }}
+              className={sInline.c11}
               title={t('post.clearFilter', '清除筛选')}
             >
-              <DeleteOutlined style={{ fontSize: 10, marginRight: 3 }} />
+              <DeleteOutlined className={sInline.c12} />
               {t('post.clearFilter', '清除筛选')}
             </button>
           )}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div className={sInline.c13}>
           {AUDIO_CATEGORIES.map(cat => {
             const isActive = activeCategories.includes(cat.key);
             return (
@@ -449,7 +441,7 @@ const PostSceneEditor: React.FC = () => {
                     userSelect: 'none',
                   }}
                 >
-                  <span style={{ fontSize: 12, lineHeight: 1 }}>{cat.icon}</span>
+                  <span className={sInline.c14}>{cat.icon}</span>
                   <span>{t(cat.labelKey, cat.fallback)}</span>
                   {isActive && (
                     <span style={{
@@ -476,18 +468,8 @@ const PostSceneEditor: React.FC = () => {
 
         {/* Active filter summary */}
         {activeCategories.length > 0 && (
-          <div style={{
-            marginTop: 8,
-            padding: '6px 10px',
-            borderRadius: 6,
-            background: 'var(--bg-tertiary, rgba(255,255,255,0.03))',
-            fontSize: 11,
-            color: 'var(--text-tertiary)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-          }}>
-            <InfoCircleOutlined style={{ fontSize: 11 }} />
+          <div className={sInline.c15}>
+            <InfoCircleOutlined className={sInline.c16} />
             <span>
               {t('post.filterActive', '当前筛选')}: {activeCategories.join(' / ')}
               {selectedScene && ` | ${t('post.scenes', '场次')}: ${scenes.find(s => s.id === selectedScene)?.name ?? ''}`}
@@ -498,26 +480,26 @@ const PostSceneEditor: React.FC = () => {
       </div>
 
       {/* ═══════════════════ Divider ═══════════════════ */}
-      <div style={{ height: 1, background: 'var(--border-secondary, rgba(255,255,255,0.06))', margin: '12px 0 16px' }} />
+      <div className={sInline.c10} />
 
       {/* ═══════════════════ Project Info ═══════════════════ */}
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <SettingOutlined style={{ fontSize: 12, color: 'var(--brand-primary)' }} />
-            <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13 }}>
+      <div className={sInline.c2}>
+        <div className={sInline.c17}>
+          <div className={sInline.c4}>
+            <SettingOutlined className={sInline.c5} />
+            <span className={sInline.c6}>
               {t('post.projectInfo', '项目信息')}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: 'var(--text-disabled)' }}>
-            <SaveOutlined style={{ fontSize: 10 }} />
+          <div className={sInline.c18}>
+            <SaveOutlined className={sInline.c19} />
             <span>{t('post.autoSaved', '自动保存')}</span>
           </div>
         </div>
 
         {/* Project Name */}
-        <div style={{ marginBottom: 10 }}>
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 4, fontWeight: 500 }}>
+        <div className={sInline.c20}>
+          <label className={sInline.c21}>
             {t('post.projectName', '项目名称')}
           </label>
           <Input
@@ -530,8 +512,8 @@ const PostSceneEditor: React.FC = () => {
         </div>
 
         {/* Frame Rate */}
-        <div style={{ marginBottom: 10 }}>
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 4, fontWeight: 500 }}>
+        <div className={sInline.c20}>
+          <label className={sInline.c21}>
             {t('post.frameRate', '帧率')}
           </label>
           <Select
@@ -545,8 +527,8 @@ const PostSceneEditor: React.FC = () => {
         </div>
 
         {/* Loudness Standard */}
-        <div style={{ marginBottom: 6 }}>
-          <label style={{ display: 'block', fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 4, fontWeight: 500 }}>
+        <div className={sInline.c22}>
+          <label className={sInline.c21}>
             {t('post.loudnessStandard', '交付响度标准')}
           </label>
           <Select
@@ -561,8 +543,8 @@ const PostSceneEditor: React.FC = () => {
 
         {/* Custom Loudness (conditional) */}
         {projectInfo.loudnessStandard === 'custom' && (
-          <div style={{ marginBottom: 10 }}>
-            <label style={{ display: 'block', fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 4, fontWeight: 500 }}>
+          <div className={sInline.c20}>
+            <label className={sInline.c21}>
               {t('post.customLoudness', '自定义响度 (LUFS)')}
             </label>
             <Input
@@ -578,44 +560,24 @@ const PostSceneEditor: React.FC = () => {
         )}
 
         {/* Loudness summary badge */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '8px 10px',
-          borderRadius: 6,
-          background: 'var(--bg-tertiary, rgba(255,255,255,0.03))',
-          border: '1px solid var(--border-secondary, rgba(255,255,255,0.06))',
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 32,
-            height: 32,
-            borderRadius: 6,
-            background: 'rgba(99,102,241,0.12)',
-            color: '#6366F1',
-            fontSize: 14,
-            fontWeight: 800,
-            flexShrink: 0,
-          }}>
+        <div className={sInline.c23}>
+          <div className={sInline.c24}>
             LU
           </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 1 }}>
+          <div className={sInline.c9}>
+            <div className={sInline.c25}>
               {t('post.targetLoudness', '目标响度')}
             </div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 0.5 }}>
+            <div className={sInline.c26}>
               {resolvedLoudness} LUFS
             </div>
           </div>
           {projectInfo.frameRate && (
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginBottom: 1 }}>
+            <div className={sInline.c27}>
+              <div className={sInline.c25}>
                 {t('post.frameRate', '帧率')}
               </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+              <div className={sInline.c28}>
                 {projectInfo.frameRate} fps
               </div>
             </div>
@@ -633,7 +595,7 @@ const PostSceneEditor: React.FC = () => {
         cancelText={t('common.cancel', '取消')}
         width={360}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className={sInline.c29}>
           <Input
             value={sceneForm.name}
             onChange={e => setSceneForm(f => ({ ...f, name: e.target.value }))}
@@ -641,7 +603,7 @@ const PostSceneEditor: React.FC = () => {
             autoFocus
             onPressEnter={handleAddScene}
           />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className={sInline.c30}>
             {DEFAULT_SCENE_COLORS.map(c => (
               <button
                 key={c}
@@ -666,7 +628,7 @@ const PostSceneEditor: React.FC = () => {
         cancelText={t('common.cancel', '取消')}
         width={360}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className={sInline.c29}>
           <Input
             value={charForm.name}
             onChange={e => setCharForm(f => ({ ...f, name: e.target.value }))}
@@ -674,7 +636,7 @@ const PostSceneEditor: React.FC = () => {
             autoFocus
             onPressEnter={handleAddChar}
           />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className={sInline.c30}>
             {DEFAULT_CHAR_COLORS.map(c => (
               <button
                 key={c}

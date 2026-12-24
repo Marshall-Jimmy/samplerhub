@@ -1,0 +1,25 @@
+/* lines: 469 */
+.c1 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* lines: 471, 479, 488, 496, 505 */
+.c2 {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+  display: block;
+}
+
+/* lines: 486 */
+.c3 {
+  display: flex;
+  gap: 12px;
+}
+
+/* lines: 487, 495 */
+.c4 {
+  flex: 1;
+}

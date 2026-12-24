@@ -3,6 +3,7 @@
  * 使用 Canvas 渲染 MIDI 音符，纯可视化组件
  */
 import React, { useRef, useEffect, useMemo } from 'react';
+import s from './MidiPianoRoll.module.css';
 
 interface NoteData {
   midi: number;
@@ -176,7 +177,7 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      style={{ borderRadius: 6, display: 'block' }}
+      className={s.c1}
     />
   );
 };

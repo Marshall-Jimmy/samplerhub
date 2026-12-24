@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useSettingsStore, type AiConfig } from '../../stores/settingsStore';
 import { ipcClient } from '../../services/ipcClient';
 import { LineIcon } from '../common/LineIcon';
+import sInline from './AiSettingsTab.module.css';
 
 interface ProviderPreset {
   id: string;
@@ -70,28 +71,25 @@ export const AiSettingsTab: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '4px 2px 12px', display: 'flex', flexDirection: 'column', gap: 13 }} data-ai-settings>
+    <div className={sInline.c1} data-ai-settings>
       {/* Intro card */}
-      <div style={{
-        padding: '11px 14px', borderRadius: 12, background: 'var(--brand-soft)',
-        border: '0.5px solid rgba(0,122,255,0.16)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-          <LineIcon name="sparkles" size={16} style={{ color: 'var(--brand-primary)' }} />
+      <div className={sInline.c2}>
+        <div className={sInline.c3}>
+          <LineIcon name="sparkles" size={16} className={sInline.c4} />
           AI 风格分析与智能选样
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+        <div className={sInline.c5}>
           接入大模型后，告诉它你想做的音乐（例如「我想做个 afrobeat」「雨夜开车感觉的暗黑 synth」），它会分析曲风、BPM、调性搭配与配器结构，再从你的<strong>本地真实曲库</strong>里自动挑出能直接搭在一起的采样，支持一键试听和直接拖进 DAW。
-          <div style={{ marginTop: 4, color: 'var(--text-tertiary)', fontSize: 11.5 }}>
+          <div className={sInline.c6}>
             未配置 API Key 时也能正常使用内置的 22 种主流曲风知识库进行推荐。
           </div>
         </div>
       </div>
 
       {/* Preset selector */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>服务商预设</label>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div className={sInline.c7}>
+        <label className={sInline.c8}>服务商预设</label>
+        <div className={sInline.c9}>
           {PRESETS.map(p => {
             const active = (aiConfig.provider === p.id) || (!PRESETS.some(x => x.id === aiConfig.provider) && p.id === 'custom');
             return (
@@ -112,76 +110,61 @@ export const AiSettingsTab: React.FC = () => {
             );
           })}
         </div>
-        <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', marginTop: 2 }}>{activePreset.hint}</div>
+        <div className={sInline.c10}>{activePreset.hint}</div>
       </div>
 
       {/* Base URL */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>接口地址（Base URL）</label>
+      <div className={sInline.c7}>
+        <label className={sInline.c8}>接口地址（Base URL）</label>
         <input
           type="text"
           value={aiConfig.baseUrl}
           onChange={(e) => updateField('baseUrl', e.target.value)}
           placeholder="https://api.openai.com/v1 或 http://localhost:11434/v1"
           aria-label="AI Base URL"
-          className="ant-input"
-          style={{
-            height: 32, borderRadius: 8, fontSize: 13, padding: '0 12px',
-            background: 'var(--glass-fill-2, rgba(120,120,128,0.1))', border: 'none', boxShadow: 'none',
-          }}
+          className={`ant-input ${sInline.c11}`}
         />
       </div>
 
       {/* API Key & Model */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 14 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>API Key（本地 Ollama 可留空）</label>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+      <div className={sInline.c12}>
+        <div className={sInline.c7}>
+          <label className={sInline.c8}>API Key（本地 Ollama 可留空）</label>
+          <div className={sInline.c13}>
             <input
               type={showKey ? 'text' : 'password'}
               value={aiConfig.apiKey}
               onChange={(e) => updateField('apiKey', e.target.value)}
               placeholder="sk-..."
               aria-label="AI API Key"
-              className="ant-input"
-              style={{
-                width: '100%', height: 32, borderRadius: 8, fontSize: 13, padding: '0 54px 0 12px',
-                background: 'var(--glass-fill-2, rgba(120,120,128,0.1))', border: 'none', boxShadow: 'none',
-              }}
+              className={`ant-input ${sInline.c14}`}
             />
             <button
               type="button"
               onClick={() => setShowKey(v => !v)}
-              style={{
-                position: 'absolute', right: 6, height: 22, padding: '0 7px', borderRadius: 5,
-                border: 'none', background: 'transparent', color: 'var(--text-tertiary)', fontSize: 11, cursor: 'pointer',
-              }}
+              className={sInline.c15}
             >
               {showKey ? '隐藏' : '显示'}
             </button>
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>模型名称（Model）</label>
+        <div className={sInline.c7}>
+          <label className={sInline.c8}>模型名称（Model）</label>
           <input
             type="text"
             value={aiConfig.model}
             onChange={(e) => updateField('model', e.target.value)}
             placeholder="gpt-4o-mini / deepseek-chat"
             aria-label="AI Model"
-            className="ant-input"
-            style={{
-              width: '100%', height: 32, borderRadius: 8, fontSize: 13, padding: '0 12px',
-              background: 'var(--glass-fill-2, rgba(120,120,128,0.1))', border: 'none', boxShadow: 'none',
-            }}
+            className={`ant-input ${sInline.c16}`}
           />
         </div>
       </div>
 
       {/* Test connection row */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div className={sInline.c17}>
+        <div className={sInline.c18}>
           <button
             type="button"
             onClick={handleTestConnection}
@@ -195,7 +178,7 @@ export const AiSettingsTab: React.FC = () => {
           >
             {testing ? '正在连接测试…' : '测试连接'}
           </button>
-          <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>所有更改即时自动保存</span>
+          <span className={sInline.c19}>所有更改即时自动保存</span>
         </div>
 
         {testResult && (
@@ -214,10 +197,7 @@ export const AiSettingsTab: React.FC = () => {
       </div>
 
       {/* Privacy note */}
-      <div style={{
-        fontSize: 11.5, color: 'var(--text-tertiary)', lineHeight: 1.65,
-        paddingTop: 8, borderTop: '0.5px solid var(--glass-separator, rgba(0,0,0,0.08))',
-      }}>
+      <div className={sInline.c20}>
         隐私与安全说明：API Key 仅保存在本机软件配置中，不会上传到任何第三方服务器。分析请求由软件后端直接发送到你配置的接口地址（只发送你的风格描述与曲风需求，不上传你的音频文件或完整曲库）。点击「测试连接」会向该接口发送一条极短的测试消息。
       </div>
     </div>

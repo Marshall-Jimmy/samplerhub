@@ -14,6 +14,7 @@ import {
   BulbOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import sInline from './DocsModal.module.css';
 
 interface DocsModalProps {
   open: boolean;
@@ -60,37 +61,37 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   };
 
   const renderTutorial = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0' }}>
+    <div className={sInline.c1}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.gettingStarted')}</h3>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 16, marginTop: 2 }}><SoundOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c3}><SoundOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutAddFolder')}</p>
+          <p className={sInline.c4}>{t('docs.tutAddFolder')}</p>
           <p style={descStyle}>{t('docs.tutAddFolderDesc')}</p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 16, marginTop: 2 }}><AppstoreOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c3}><AppstoreOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutPadWindow')}</p>
+          <p className={sInline.c4}>{t('docs.tutPadWindow')}</p>
           <p style={descStyle}>{t('docs.tutPadWindowDesc')}</p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 16, marginTop: 2 }}><CustomerServiceOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c3}><CustomerServiceOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutSequencer')}</p>
+          <p className={sInline.c4}>{t('docs.tutSequencer')}</p>
           <p style={descStyle}>{t('docs.tutSequencerDesc')}</p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 16, marginTop: 2 }}><ControlOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c3}><ControlOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutMixer')}</p>
+          <p className={sInline.c4}>{t('docs.tutMixer')}</p>
           <p style={descStyle}>{t('docs.tutMixerDesc')}</p>
         </div>
       </div>
@@ -100,18 +101,18 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
       <h3 style={headingStyle}>{t('docs.tutEffects')}</h3>
       <p style={descStyle}>{t('docs.tutEffectsDesc')}</p>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}><SoundOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c5}><SoundOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutDelay')}</p>
+          <p className={sInline.c4}>{t('docs.tutDelay')}</p>
           <p style={descStyle}>{t('docs.tutDelayDesc')}</p>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-        <span style={{ color: 'var(--brand-primary)', fontSize: 14, marginTop: 2 }}><SoundOutlined /></span>
+      <div className={sInline.c2}>
+        <span className={sInline.c5}><SoundOutlined /></span>
         <div>
-          <p style={{ fontSize: 13, color: 'var(--text-primary)', margin: 0, fontWeight: 500 }}>{t('docs.tutReverb')}</p>
+          <p className={sInline.c4}>{t('docs.tutReverb')}</p>
           <p style={descStyle}>{t('docs.tutReverbDesc')}</p>
         </div>
       </div>
@@ -124,7 +125,7 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   );
 
   const renderModApi = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0' }}>
+    <div className={sInline.c1}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.apiLifecycle')}</h3>
       <div style={codeStyle}>{`export default {
   id: 'com.example.mymod',
@@ -236,7 +237,7 @@ api.ui.theme.register({
       <h3 style={headingStyle}>{t('docs.apiHooksList')}</h3>
       <table style={apiTableStyle}>
         <thead>
-          <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+          <tr className={sInline.c6}>
             <th style={{ ...{ textAlign: 'left', padding: '4px 8px', color: 'var(--text-tertiary)', fontWeight: 600 } }}>{t('docs.hookName')}</th>
             <th style={{ ...{ textAlign: 'left', padding: '4px 8px', color: 'var(--text-tertiary)', fontWeight: 600 } }}>{t('docs.hookParams')}</th>
           </tr>
@@ -247,9 +248,9 @@ api.ui.theme.register({
             ['library:afterScan', 'result'],
             ['player:beforePlay', 'sampleId'],
           ].map(([name, params]) => (
-            <tr key={name} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-              <td style={{ padding: '4px 8px', fontFamily: 'monospace', color: 'var(--brand-primary)', fontSize: 11 }}>{name}</td>
-              <td style={{ padding: '4px 8px', fontFamily: 'monospace', color: 'var(--text-secondary)', fontSize: 11 }}>{params}</td>
+            <tr key={name} className={sInline.c6}>
+              <td className={sInline.c7}>{name}</td>
+              <td className={sInline.c8}>{params}</td>
             </tr>
           ))}
         </tbody>
@@ -258,7 +259,7 @@ api.ui.theme.register({
   );
 
   const renderModExamples = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0' }}>
+    <div className={sInline.c1}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.exampleHelloWorld')}</h3>
       <div style={codeStyle}>{`export default {
   id: 'com.example.hello',
@@ -347,13 +348,13 @@ api.ui.theme.register({
   );
 
   const renderModPermissions = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0' }}>
+    <div className={sInline.c1}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.permissionsList')}</h3>
       <table style={apiTableStyle}>
         <thead>
-          <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-            <th style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--text-tertiary)', fontWeight: 600, width: '30%' }}>{t('docs.permName')}</th>
-            <th style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--text-tertiary)', fontWeight: 600 }}>{t('docs.permDesc')}</th>
+          <tr className={sInline.c6}>
+            <th className={sInline.c9}>{t('docs.permName')}</th>
+            <th className={sInline.c10}>{t('docs.permDesc')}</th>
           </tr>
         </thead>
         <tbody>
@@ -369,14 +370,14 @@ api.ui.theme.register({
             ['library:write', t('docs.permLibraryWrite'), <GlobalOutlined />],
             ['network', t('docs.permNetwork'), <GlobalOutlined />],
           ].map(([name, desc, icon]) => (
-            <tr key={name as string} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-              <td style={{ padding: '6px 8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: 'var(--brand-primary)', fontSize: 13 }}>{icon}</span>
-                  <code style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--brand-primary)', background: 'var(--bg-elevated)', padding: '1px 6px', borderRadius: 3 }}>{name as string}</code>
+            <tr key={name as string} className={sInline.c6}>
+              <td className={sInline.c11}>
+                <div className={sInline.c12}>
+                  <span className={sInline.c13}>{icon}</span>
+                  <code className={sInline.c14}>{name as string}</code>
                 </div>
               </td>
-              <td style={{ padding: '6px 8px', color: 'var(--text-secondary)', fontSize: 12 }}>{desc}</td>
+              <td className={sInline.c15}>{desc}</td>
             </tr>
           ))}
         </tbody>
@@ -429,18 +430,18 @@ api.ui.theme.register({
         body: { padding: 0, background: 'var(--bg-surface)' },
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--brand-soft)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BookOutlined /></div>
-          <span style={{ fontSize: 15, fontWeight: 650, color: 'var(--text-primary)' }}>{t('docs.title')}</span>
+      <div className={sInline.c16}>
+        <div className={sInline.c17}>
+          <div className={sInline.c18}><BookOutlined /></div>
+          <span className={sInline.c19}>{t('docs.title')}</span>
         </div>
-        <button onClick={onClose} aria-label="Close" style={{ width: 28, height: 28, borderRadius: 7, border: 'none', background: 'transparent', color: 'var(--text-tertiary)', cursor: 'pointer' }}>
+        <button onClick={onClose} aria-label="Close" className={sInline.c20}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div style={{ display: 'flex', height: 'min(72vh, 640px)' }}>
-        <div style={{ width: 204, flexShrink: 0, background: 'var(--bg-base)', borderRight: '1px solid var(--border-subtle)', padding: '14px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div className={sInline.c21}>
+        <div className={sInline.c22}>
           {sections.map((section) => {
             const active = activeSection === section.key;
             return (
@@ -456,13 +457,13 @@ api.ui.theme.register({
                   transition: 'all 0.14s ease',
                 }}
               >
-                <span style={{ fontSize: 14 }}>{section.icon}</span>
+                <span className={sInline.c23}>{section.icon}</span>
                 <span>{section.label}</span>
               </button>
             );
           })}
         </div>
-        <div style={{ flex: 1, minWidth: 0, padding: '18px 26px', overflowY: 'auto', background: 'var(--bg-surface)' }}>
+        <div className={sInline.c24}>
           {renderContent()}
         </div>
       </div>

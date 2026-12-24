@@ -13,6 +13,7 @@ import { ClockCircleOutlined, ThunderboltOutlined, ExperimentOutlined, SettingOu
 import { ipcClient } from '../../services/ipcClient';
 import type { AnalysisConfig } from '../../services/ipcClient';
 import s from '../../styles/components/analysis-plan-dialog.module.css';
+import sInline from './AnalysisPlanDialog.module.css';
 
 const { Text } = Typography;
 
@@ -215,7 +216,7 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
       <Radio.Group
         value={selectedPreset}
         onChange={(e) => handlePresetChange(e.target.value)}
-        style={{ width: '100%' }}
+        className={sInline.c1}
       >
         <div className={s.presetGrid}>
           {presetKeys.map((key, index) => (
@@ -261,7 +262,7 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
             initial="hidden"
             animate="visible"
             exit="exit"
-            style={{ overflow: 'hidden' }}
+            className={sInline.c2}
           >
             <div className={s.customPanel}>
               <div className={s.customPanelTitle}>{t('presetCustom')}</div>
@@ -336,9 +337,8 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
       {/* 底部操作按钮 */}
       <div className={s.footerActions}>
         <button
-          className="ant-btn"
+          className={`ant-btn ${sInline.c3}`}
           onClick={onSkip}
-          style={{ marginRight: 'auto' }}
         >
           {t('skip')}
         </button>

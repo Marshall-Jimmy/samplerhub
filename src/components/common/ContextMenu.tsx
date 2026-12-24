@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import s from '../../styles/components/context-menu.module.css';
+import sInline from './ContextMenu.module.css';
 
 export interface ContextMenuItem {
   key: string;
@@ -108,8 +109,8 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
                 className={`${s.item} ui-menu__item ${item.danger ? `${s.itemDanger} ui-menu__item--danger` : ''} ${item.disabled ? `${s.itemDisabled} ui-menu__item--disabled` : ''} ${isFocused ? `${s.itemFocused} ui-menu__item--focused` : ''}`}
               >
                 {item.icon && <span className={s.itemIcon}>{item.icon}</span>}
-                <span style={{ flex: 1 }}>{item.label}</span>
-                {item.shortcut && <kbd className={`${s.itemShortcut} ui-menu__shortcut`} style={{ background: "transparent", border: "none", boxShadow: "none", height: "auto", minWidth: 0, padding: 0 }}>{item.shortcut}</kbd>}
+                <span className={sInline.c1}>{item.label}</span>
+                {item.shortcut && <kbd className={`${`${s.itemShortcut} ui-menu__shortcut`} ${sInline.c2}`} >{item.shortcut}</kbd>}
               </div>
             )}
           </React.Fragment>

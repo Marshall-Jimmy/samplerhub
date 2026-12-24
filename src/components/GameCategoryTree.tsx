@@ -19,24 +19,11 @@ interface UcsSubcategory {
 }
 
 import { AuditOutlined, ExportOutlined, EditOutlined } from '@ant-design/icons';
+import s from './GameCategoryTree.module.css';
 const ToolButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
   <button
     onClick={onClick}
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8,
-      padding: '6px 10px',
-      borderRadius: 6,
-      border: 'none',
-      background: 'transparent',
-      color: 'var(--text-secondary)',
-      cursor: 'pointer',
-      fontSize: 12,
-      transition: 'background 0.15s, color 0.15s',
-      width: '100%',
-      textAlign: 'left',
-    }}
+    className={s.c1}
     onMouseEnter={e => {
       (e.target as HTMLElement).style.background = 'var(--bg-active, rgba(99,102,241,0.08))';
       (e.target as HTMLElement).style.color = 'var(--text-primary)';
@@ -46,7 +33,7 @@ const ToolButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () =
       (e.target as HTMLElement).style.color = 'var(--text-secondary)';
     }}
   >
-    <span style={{ fontSize: 14 }}>{icon}</span>
+    <span className={s.c2}>{icon}</span>
     <span>{label}</span>
   </button>
 );
@@ -104,12 +91,12 @@ const GameCategoryTree: React.FC = () => {
   if (loading) return <InlineLoader />;
 
   return (
-    <div style={{ padding: '8px 12px', color: 'var(--text-secondary)', fontSize: 13 }}>
-      <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8, fontSize: 13 }}>
+    <div className={s.c3}>
+      <div className={s.c4}>
         {t('game.ucsCategories', 'UCS 分类')}
       </div>
       {categories.length === 0 ? (
-        <div style={{ fontSize: 12, color: 'var(--text-disabled)', padding: '8px 0' }}>
+        <div className={s.c5}>
           {t('game.noCategories', '暂无分类数据')}
         </div>
       ) : (
@@ -119,7 +106,7 @@ const GameCategoryTree: React.FC = () => {
           const isSelected = selectedCat === cat.id && !selectedSub;
 
           return (
-            <div key={cat.id} style={{ marginBottom: 1 }}>
+            <div key={cat.id} className={s.c6}>
               <div
                 onClick={() => { toggleExpand(cat.id); handleSelectCat(cat.id); }}
                 style={{
@@ -145,13 +132,13 @@ const GameCategoryTree: React.FC = () => {
                 }}>
                   {'\u25B6'}
                 </span>
-                <span style={{ flex: 1 }}>{isZh ? cat.cat_name_zh : cat.cat_name_en}</span>
+                <span className={s.c7}>{isZh ? cat.cat_name_zh : cat.cat_name_en}</span>
                 {cat.subCount > 0 && (
-                  <span style={{ fontSize: 10, color: 'var(--text-tertiary)' }}>{cat.subCount}</span>
+                  <span className={s.c8}>{cat.subCount}</span>
                 )}
               </div>
               {isExpanded && subs.length > 0 && (
-                <div style={{ paddingLeft: 18 }}>
+                <div className={s.c9}>
                   {subs.map(sub => {
                     const isSubSelected = selectedSub === sub.id;
                     return (
@@ -179,11 +166,11 @@ const GameCategoryTree: React.FC = () => {
         })
       )}
       {/* Game Mode Tools */}
-      <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.06))' }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-tertiary)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+      <div className={s.c10}>
+        <div className={s.c11}>
           {t('game.tools', '工具')}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className={s.c12}>
           <ToolButton
             icon={<AuditOutlined />}
             label={t('game.qaCheck', '交付质检')}

@@ -1,0 +1,139 @@
+/* lines: 26 */
+.c1 {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 8px 0;
+}
+
+/* lines: 28 */
+.c2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* lines: 29 */
+.c3 {
+  color: var(--brand-primary);
+  font-size: 14px;
+}
+
+/* lines: 30 */
+.c4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* lines: 33 */
+.c5 {
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* lines: 35, 68, 76 */
+.c6 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* lines: 36, 46, 69, 77 */
+.c7 {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* lines: 37, 47, 70, 78 */
+.c8 {
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* lines: 44 */
+.c9 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* lines: 45 */
+.c10 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* lines: 49 */
+.c11 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* lines: 50 */
+.c12 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* lines: 54 */
+.c13 {
+  width: 100%;
+  height: 4px;
+  background: var(--bg-active);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* lines: 87 */
+.c14 {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+/* lines: 88 */
+.c15 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* lines: 90 */
+.c16 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-active);
+}
+
+/* lines: 91 */
+.c17 {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* lines: 92 */
+.c18 {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: monospace;
+}

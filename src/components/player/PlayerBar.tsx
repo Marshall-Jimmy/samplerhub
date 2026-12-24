@@ -14,6 +14,7 @@ import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas 
 import { LineIcon } from '../common/LineIcon';
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
+import sInline from './PlayerBar.module.css';
 
 // 使用 Web Audio API 解码音频获取真实波形
 async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
@@ -484,7 +485,7 @@ const PlayerBar: React.FC = () => {
                   className={s.loopDropdownBtn}
                   title={t('player.exportSelection')}
                 >
-                  <ExportOutlined style={{ fontSize: 11 }} />
+                  <ExportOutlined className={sInline.c1} />
                 </button>
               )}
             </div>
@@ -523,7 +524,7 @@ const PlayerBar: React.FC = () => {
               title={t('player.exportSelection')}
               aria-label={t('player.exportSelection')}
             >
-              <ExportOutlined style={{ fontSize: 11 }} />
+              <ExportOutlined className={sInline.c1} />
             </button>
           )}
         </div>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import s from './CollapsibleSection.module.css';
 
 interface CollapsibleSectionProps {
   title: string;
@@ -25,7 +26,7 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon, ch
         }}
       >
         {icon}
-        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', flex: 1 }}>{title}</span>
+        <span className={s.c1}>{title}</span>
         <span style={{
           fontSize: 10,
           color: 'var(--text-tertiary)',

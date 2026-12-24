@@ -22,6 +22,7 @@ import { useLibraryStore } from '../stores/libraryStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { usePlaylistStore } from '../stores/playlistStore';
 import s from '../styles/components/sidebar.module.css';
+import sInline from './Sidebar.module.css';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -466,9 +467,9 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
         cancelText={t('common.cancel')}
         width={480}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className={sInline.c1}>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>{t('sidebar.smartFolderName')}</label>
+            <label className={sInline.c2}>{t('sidebar.smartFolderName')}</label>
             <Input
               value={smartFolderForm.name}
               onChange={e => setSmartFolderForm(f => ({ ...f, name: e.target.value }))}
@@ -476,24 +477,24 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             />
           </div>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>{t('sidebar.smartFolderQuery')}</label>
+            <label className={sInline.c2}>{t('sidebar.smartFolderQuery')}</label>
             <Input
               value={smartFolderForm.query}
               onChange={e => setSmartFolderForm(f => ({ ...f, query: e.target.value }))}
               placeholder={t('sidebar.smartFolderQueryPlaceholder')}
             />
           </div>
-          <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>BPM Min</label>
+          <div className={sInline.c3}>
+            <div className={sInline.c4}>
+              <label className={sInline.c2}>BPM Min</label>
               <InputNumber
                 value={smartFolderForm.bpmMin}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMin: v ?? undefined }))}
                 min={0} max={300} style={{ width: '100%' }}
               />
             </div>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>BPM Max</label>
+            <div className={sInline.c4}>
+              <label className={sInline.c2}>BPM Max</label>
               <InputNumber
                 value={smartFolderForm.bpmMax}
                 onChange={v => setSmartFolderForm(f => ({ ...f, bpmMax: v ?? undefined }))}
@@ -502,7 +503,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
             </div>
           </div>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>{t('sidebar.smartFolderKey')}</label>
+            <label className={sInline.c2}>{t('sidebar.smartFolderKey')}</label>
             <Select
               value={smartFolderForm.key}
               onChange={v => setSmartFolderForm(f => ({ ...f, key: v || undefined }))}

@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ipcClient } from '../../services/ipcClient';
 import type { Tag } from '@shared/types/sample.types';
 import s from '../../styles/components/tag-manager.module.css';
+import sInline from './TagManager.module.css';
 
 interface TagManagerProps {
   sampleId: number;
@@ -102,11 +103,11 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
       {/* Header */}
       <div className={s.header}>
         <span className={s.headerTitle}>
-          <TagOutlined style={{ fontSize: 12 }} />
+          <TagOutlined className={sInline.c1} />
           {t('tagManager.title')}
         </span>
         <button onClick={onClose} className={s.closeBtn}>
-          <CloseOutlined style={{ fontSize: 12 }} />
+          <CloseOutlined className={sInline.c1} />
         </button>
       </div>
 
@@ -128,7 +129,7 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
                 className={`${s.tagCheck} ${isSelected ? s.tagCheckSelected : ''}`}
                 style={isSelected ? { background: tag.color } : { borderColor: `${tag.color}40` }}
               >
-                {isSelected && <CheckOutlined style={{ fontSize: 8, color: '#fff' }} />}
+                {isSelected && <CheckOutlined className={sInline.c2} />}
               </div>
               <span className={s.tagName} style={{ color: isSelected ? tag.color : undefined }}>
                 {tag.name}
@@ -137,7 +138,7 @@ const TagManager: React.FC<TagManagerProps> = ({ sampleId, sampleTags, onClose }
                 onClick={e => { e.stopPropagation(); handleDeleteTag(tag.id); }}
                 className={s.deleteBtn}
               >
-                <DeleteOutlined style={{ fontSize: 10 }} />
+                <DeleteOutlined className={sInline.c3} />
               </button>
             </div>
           );

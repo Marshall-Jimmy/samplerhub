@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Input, ColorPicker } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { CustomTheme } from '../../stores/settingsStore';
+import s from './CustomThemeEditor.module.css';
 
 export const CUSTOM_THEME_DEFAULTS: CustomTheme['colors'] = {
   bgBase: '#1E1E1E',
@@ -54,14 +55,8 @@ const CustomThemeEditor: React.FC<{
   const groups = [...new Set(COLOR_FIELD_KEYS.map(f => f.groupKey))];
 
   return (
-    <div style={{
-      marginTop: 12,
-      padding: 16,
-      borderRadius: 'var(--radius-lg)',
-      background: 'var(--bg-elevated)',
-      border: '1px solid var(--border-default)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+    <div className={s.c1}>
+      <div className={s.c2}>
         <Input
           value={name}
           onChange={e => setName(e.target.value)}
@@ -69,7 +64,7 @@ const CustomThemeEditor: React.FC<{
           size="small"
           style={{ width: 160, background: 'var(--bg-base)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
         />
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className={s.c3}>
           <Button size="small" onClick={onCancel}>{t('common.cancel')}</Button>
           <Button size="small" type="primary" onClick={() => onSave({ id: Date.now().toString(), name, colors })}>{t('common.save')}</Button>
         </div>
@@ -85,14 +80,14 @@ const CustomThemeEditor: React.FC<{
         background: colors.bgBase,
         border: `1px solid ${colors.borderDefault}`,
       }}>
-        <span style={{ display: 'flex', gap: 3 }}>
+        <span className={s.c4}>
           <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgBase, border: `1px solid ${colors.borderSubtle}` }} />
           <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgSurface, border: `1px solid ${colors.borderSubtle}` }} />
           <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgElevated, border: `1px solid ${colors.borderDefault}` }} />
           <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.brandPrimary }} />
           <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.brandAccent }} />
         </span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div className={s.c5}>
           <span style={{ fontSize: 11, color: colors.textPrimary, fontWeight: 600 }}>Aa {t('settings.themePreviewTextPrimary')}</span>
           <span style={{ fontSize: 10, color: colors.textSecondary }}>Aa {t('settings.themePreviewTextSecondary')}</span>
           <span style={{ fontSize: 9, color: colors.textTertiary }}>Aa {t('settings.themePreviewTextTertiary')}</span>
@@ -100,19 +95,19 @@ const CustomThemeEditor: React.FC<{
       </div>
 
       {/* 颜色编辑 */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className={s.c6}>
         {groups.map(group => (
           <div key={group}>
-            <div style={{ fontSize: 11, color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t(group)}</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <div className={s.c7}>{t(group)}</div>
+            <div className={s.c8}>
               {COLOR_FIELD_KEYS.filter(f => f.groupKey === group).map(field => (
-                <div key={field.key} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div key={field.key} className={s.c9}>
                   <ColorPicker
                     size="small"
                     value={colors[field.key]}
                     onChange={(_, hex) => updateColor(field.key, hex)}
                   />
-                  <span style={{ fontSize: 10, color: 'var(--text-tertiary)', minWidth: 52 }}>{t(field.labelKey)}</span>
+                  <span className={s.c10}>{t(field.labelKey)}</span>
                 </div>
               ))}
             </div>

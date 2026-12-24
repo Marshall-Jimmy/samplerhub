@@ -7,6 +7,7 @@ import { getCategoryColor } from '../../utils/categoryColors';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/waveform-sample-row.module.css';
+import sInline from './WaveformSampleRow.module.css';
 
 interface WaveformSampleRowProps {
   sample: Sample;
@@ -88,7 +89,7 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
         className={`${s.playBtn} ${isPlaying ? s.playBtnPlaying : ''}`}
         aria-label={isPlaying ? 'Pause' : 'Play'}
       >
-        {isPlaying ? <PauseOutlined /> : <CaretRightOutlined style={{ marginLeft: 1 }} />}
+        {isPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} />}
       </button>
 
       <span className={s.catIcon} style={{ color: accentColor }}>
@@ -99,8 +100,8 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
         <div className={`${s.name} ${isPlaying ? s.namePlaying : ''}`}>{sample.fileName.replace(/\.[^/.]+$/, '')}</div>
         <div className={s.subInfo}>
           {sample.bpm != null && <span>{Math.round(sample.bpm)} BPM</span>}
-          {sample.key && <span style={{ color: 'var(--brand-accent)' }}>{sample.key}</span>}
-          <span style={{ color: 'var(--text-disabled)' }}>{sample.fileName.split('.').pop()?.toUpperCase()}</span>
+          {sample.key && <span className={sInline.c2}>{sample.key}</span>}
+          <span className={sInline.c3}>{sample.fileName.split('.').pop()?.toUpperCase()}</span>
         </div>
       </div>
 

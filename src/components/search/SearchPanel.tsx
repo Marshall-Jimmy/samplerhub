@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ipcClient } from '../../services/ipcClient';
 import type { SearchFilters, Category, Tag } from '@shared/types/sample.types';
 import s from '../../styles/components/search-panel.module.css';
+import sInline from './SearchPanel.module.css';
 
 interface SearchPanelProps {
   isOpen: boolean;
@@ -99,7 +100,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {/* Category */}
       <div className={s.section}>
         <div className={s.sectionLabel}>
-          <FolderOutlined style={{ fontSize: 12 }} />
+          <FolderOutlined className={sInline.c1} />
           {t('search.category')}
         </div>
         <div className={s.chips}>
@@ -124,7 +125,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {/* Duration */}
       <div className={s.section}>
         <div className={s.sectionLabel}>
-          <ClockCircleOutlined style={{ fontSize: 12 }} />
+          <ClockCircleOutlined className={sInline.c1} />
           {t('search.duration')}
         </div>
         <div className={s.chips}>
@@ -143,7 +144,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {/* BPM */}
       <div className={s.section}>
         <div className={s.sectionLabel}>
-          <PlayCircleOutlined style={{ fontSize: 12 }} />
+          <PlayCircleOutlined className={sInline.c1} />
           BPM
         </div>
         <div className={s.chips}>
@@ -162,7 +163,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {/* Key */}
       <div className={s.section}>
         <div className={s.sectionLabel}>
-          <TagOutlined style={{ fontSize: 12 }} />
+          <TagOutlined className={sInline.c1} />
           {t('search.key')}
         </div>
         <div className={s.chips}>
@@ -182,7 +183,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {tags && tags.length > 0 && (
         <div className={s.section}>
           <div className={s.sectionLabel}>
-            <TagOutlined style={{ fontSize: 12 }} />
+            <TagOutlined className={sInline.c1} />
             {t('search.tags')}
           </div>
           <div className={s.chips}>
@@ -212,7 +213,7 @@ const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onF
       {/* Divider + Result Count */}
       <div className={s.footer}>
         <span className={s.resultCount}>
-          <Trans i18nKey="search.resultCount" values={{ count: resultCount.toLocaleString() }} components={{ strong: <strong style={{ color: 'var(--text-primary)' }} /> }} />
+          <Trans i18nKey="search.resultCount" values={{ count: resultCount.toLocaleString() }} components={{ strong: <strong className={sInline.c2} /> }} />
         </span>
         <div className={s.footerActions}>
           {hasActiveFilters && (

@@ -12,6 +12,7 @@ import { ipcClient } from '../services/ipcClient';
 import { getSamplesForPad } from '../utils/sampleFilter';
 import s from '../styles/pages/pad-page.module.css';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
+import sInline from './PadPage.module.css';
 
 // 通过 Electron 读取本地音频文件为 ArrayBuffer
 async function readLocalAudioFile(filePath: string): Promise<ArrayBuffer | null> {
@@ -384,7 +385,7 @@ const PadPage: React.FC = () => {
           className={s.sectionToggle}
           onClick={() => setSequencerVisible(!sequencerVisible)}
         >
-          <span style={{ display: 'inline-flex', color: 'var(--brand-primary)', fontSize: 12 }}>{sequencerVisible ? <DownOutlined /> : <RightOutlined />}</span>
+          <span className={sInline.c1}>{sequencerVisible ? <DownOutlined /> : <RightOutlined />}</span>
           <span>{t('sequencer.title')}</span>
         </button>
         {sequencerVisible && (

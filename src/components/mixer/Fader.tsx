@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import s from './Fader.module.css';
 
 export interface FaderProps {
   value: number;
@@ -68,7 +69,7 @@ export const Fader: React.FC<FaderProps> = ({
 
   return (
     <div
-      style={{ display: 'flex', alignItems: 'stretch', justifyContent: 'center', gap: 5, height: 98, userSelect: 'none' }}
+      className={s.c1}
       title={`${ariaLabel}：拖动调节，Shift+滚轮精调，双击复位`}
     >
       {/* Fader track + cap */}
@@ -90,29 +91,11 @@ export const Fader: React.FC<FaderProps> = ({
           if (e.key === 'ArrowUp') { e.preventDefault(); onChange(clamp(Math.round((value + 0.02) * 100) / 100)); }
           if (e.key === 'ArrowDown') { e.preventDefault(); onChange(clamp(Math.round((value - 0.02) * 100) / 100)); }
         }}
-        style={{
-          position: 'relative',
-          width: 28,
-          height: 98,
-          cursor: 'ns-resize',
-          touchAction: 'none',
-          outline: 'none',
-          flexShrink: 0,
-        }}
+        className={s.c2}
       >
         {/* Track groove */}
         <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            top: 6,
-            bottom: 6,
-            width: 4,
-            transform: 'translateX(-50%)',
-            borderRadius: 2,
-            background: 'rgba(120, 120, 128, 0.18)',
-            boxShadow: 'inset 0 0.5px 1px rgba(0,0,0,0.12)',
-          }}
+          className={s.c3}
         />
         {/* Active fill below cap */}
         <div
@@ -146,33 +129,17 @@ export const Fader: React.FC<FaderProps> = ({
             pointerEvents: 'none',
           }}
         >
-          <div style={{ width: '72%', height: 1.5, borderRadius: 1, background: 'var(--brand-primary)' }} />
+          <div className={s.c4} />
         </div>
       </div>
 
       {/* Segmented LED meter — driven directly via meterRef.clipPath by parent rAF */}
       <div
-        style={{
-          width: 6,
-          height: 98,
-          borderRadius: 2,
-          background: 'rgba(120, 120, 128, 0.13)',
-          position: 'relative',
-          overflow: 'hidden',
-          flexShrink: 0,
-        }}
+        className={s.c5}
       >
         <div
           ref={meterRef}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(to top, #30d158 0%, #30d158 60%, #ffd60a 60%, #ffd60a 84%, #ff453a 84%, #ff453a 100%)',
-            clipPath: 'inset(100% 0 0 0)',
-            WebkitMaskImage: 'repeating-linear-gradient(to top, #000 0px, #000 5px, transparent 5px, transparent 7.4px)',
-            maskImage: 'repeating-linear-gradient(to top, #000 0px, #000 5px, transparent 5px, transparent 7.4px)',
-            willChange: 'clip-path',
-          }}
+          className={s.c6}
         />
       </div>
     </div>

@@ -1,0 +1,73 @@
+/* lines: 57 */
+.c1 {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+}
+
+/* lines: 64 */
+.c2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+/* lines: 72 */
+.c3 {
+  display: flex;
+  gap: 8px;
+}
+
+/* lines: 88 */
+.c4 {
+  display: flex;
+  gap: 3px;
+}
+
+/* lines: 95 */
+.c5 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* lines: 103 */
+.c6 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* lines: 106 */
+.c7 {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-weight: 600;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* lines: 107 */
+.c8 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* lines: 109 */
+.c9 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* lines: 115 */
+.c10 {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  min-width: 52px;
+}

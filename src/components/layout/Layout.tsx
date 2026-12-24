@@ -13,9 +13,9 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Er
   render() {
     if (this.state.error) {
       return (
-        <div style={{ padding: 16, color: '#e94560', fontSize: 12 }}>
-          <div style={{ fontWeight: 600, marginBottom: 8 }}>Mod Panel Error</div>
-          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 11, color: '#ccc' }}>
+        <div className={sInline.c1}>
+          <div className={sInline.c2}>Mod Panel Error</div>
+          <pre className={sInline.c3}>
             {this.state.error?.message}
           </pre>
         </div>
@@ -37,6 +37,7 @@ import DeliveryQAPanel from '../game/DeliveryQAPanel';
 import { modUIRegistry } from '../../mods/modUIRegistry';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import s from '../../styles/components/layout.module.css';
+import sInline from './Layout.module.css';
 
 type SidebarMode = 'expanded' | 'collapsed' | 'overlay';
 
@@ -288,16 +289,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 10000,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'rgba(0,0,0,0.5)',
-              backdropFilter: 'blur(4px)',
-            }}
+            className={sInline.c4}
             onClick={() => setCloseDialogVisible(false)}
           >
             <motion.div
@@ -306,47 +298,21 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               exit={{ scale: 0.95, opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={e => e.stopPropagation()}
-              style={{
-                background: 'var(--bg-elevated, #1C1C21)',
-                border: '1px solid var(--border-default, #2A2A32)',
-                borderRadius: 12,
-                padding: 24,
-                width: 360,
-                boxShadow: '0 16px 48px rgba(0,0,0,0.4)',
-              }}
+              className={sInline.c5}
             >
-              <div style={{
-                fontSize: 16,
-                fontWeight: 600,
-                color: 'var(--text-primary, #F0F0F3)',
-                marginBottom: 8,
-              }}>
+              <div className={sInline.c6}>
                 {t('app.closeTitle', '关闭窗口')}
               </div>
-              <div style={{
-                fontSize: 13,
-                color: 'var(--text-secondary, #A0A0AB)',
-                marginBottom: 20,
-                lineHeight: 1.5,
-              }}>
+              <div className={sInline.c7}>
                 {t('app.closeMessage', '缩小到托盘后可通过托盘图标重新打开。')}
               </div>
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <div className={sInline.c8}>
                 <button
                   onClick={() => {
                     setCloseDialogVisible(false);
                     window.electronAPI.send('window:minimize-to-tray');
                   }}
-                  style={{
-                    padding: '8px 20px',
-                    borderRadius: 8,
-                    border: '1px solid var(--border-default, #2A2A32)',
-                    background: 'var(--bg-surface, #141417)',
-                    color: 'var(--text-primary, #F0F0F3)',
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    transition: 'background 0.15s',
-                  }}
+                  className={sInline.c9}
                 >
                   {t('app.minimizeToTray', '缩小到托盘')}
                 </button>
@@ -355,16 +321,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                     setCloseDialogVisible(false);
                     window.electronAPI.send('window:force-quit');
                   }}
-                  style={{
-                    padding: '8px 20px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: '#EF4444',
-                    color: '#fff',
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    transition: 'background 0.15s',
-                  }}
+                  className={sInline.c10}
                 >
                   {t('app.forceQuit', '直接退出')}
                 </button>
@@ -382,46 +339,16 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         return (
           <div
             key={panelId}
-            style={{
-              position: 'fixed',
-              top: 60,
-              right: 16,
-              width: 420,
-              height: 520,
-              zIndex: 1000,
-              background: 'var(--bg-surface, #1a1a2e)',
-              border: '1px solid var(--border-default, rgba(255,255,255,0.1))',
-              borderRadius: 12,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-            }}
+            className={sInline.c11}
           >
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 12px',
-              borderBottom: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
-              background: 'var(--bg-elevated, #16213e)',
-              flexShrink: 0,
-            }}>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{panel.title}</span>
+            <div className={sInline.c12}>
+              <span className={sInline.c13}>{panel.title}</span>
               <button
                 onClick={() => modUIRegistry.closePanel(panelId)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-secondary, #888)',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  padding: '0 4px',
-                  lineHeight: 1,
-                }}
+                className={sInline.c14}
               ><CloseOutlined /></button>
             </div>
-            <div style={{ flex: 1, overflow: 'auto' }}>
+            <div className={sInline.c15}>
               <ErrorBoundary>
                 <PanelComponent />
               </ErrorBoundary>

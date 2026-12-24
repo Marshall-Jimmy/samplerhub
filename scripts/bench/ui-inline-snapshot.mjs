@@ -115,7 +115,13 @@ async function waitReady(page) {
   return false;
 }
 
+const moveAway = async (page) => {
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none', buttons: 0 });
+  await sleep(220);
+};
+
 async function capture(page, scope) {
+  await moveAway(page);
   await sleep(250);
   const r = await page.ev(`window.__inlineSnap()`);
   snapshot.scopes[scope] = (r && !r.__error) ? r : { __error: r };

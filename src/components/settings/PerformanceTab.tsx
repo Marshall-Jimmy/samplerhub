@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { DashboardOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { ipcClient } from '../../services/ipcClient';
+import s from './PerformanceTab.module.css';
 
 const PerformancePanel: React.FC = () => {
   const { t } = useTranslation();
@@ -23,35 +24,35 @@ const PerformancePanel: React.FC = () => {
   const memory = perfData?.memory;
 
   return (
-    <div id="tabpanel-performance" role="tabpanel" aria-labelledby="tab-performance" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0' }}>
+    <div id="tabpanel-performance" role="tabpanel" aria-labelledby="tab-performance" className={s.c1}>
       <section>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <DashboardOutlined style={{ color: 'var(--brand-primary)', fontSize: 14 }} />
-          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.performance')}</span>
+        <div className={s.c2}>
+          <DashboardOutlined className={s.c3} />
+          <span className={s.c4}>{t('settings.performance')}</span>
         </div>
 
-        <div style={{ paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className={s.c5}>
           {/* 启动时间 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.startupTime')}</span>
-            <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>
+          <div className={s.c6}>
+            <span className={s.c7}>{t('settings.startupTime')}</span>
+            <span className={s.c8}>
               {isLoading ? t('common.loading') : `${perfData?.startupTime || 0}ms`}
             </span>
           </div>
 
           {/* 内存占用 */}
           {memory && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.memoryUsage')}</span>
-                <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>{memory.rss} MB (RSS)</span>
+            <div className={s.c9}>
+              <div className={s.c10}>
+                <span className={s.c7}>{t('settings.memoryUsage')}</span>
+                <span className={s.c8}>{memory.rss} MB (RSS)</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-tertiary)' }}>
+              <div className={s.c11}>
+                <div className={s.c12}>
                   <span>Heap Used: {memory.heapUsed} MB</span>
                   <span>Heap Total: {memory.heapTotal} MB</span>
                 </div>
-                <div style={{ width: '100%', height: 4, background: 'var(--bg-active)', borderRadius: 2, overflow: 'hidden' }}>
+                <div className={s.c13}>
                   <div style={{
                     width: `${Math.min((memory.heapUsed / memory.heapTotal) * 100, 100)}%`,
                     height: '100%',
@@ -65,17 +66,17 @@ const PerformancePanel: React.FC = () => {
           )}
 
           {/* 数据库大小 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.databaseSize')}</span>
-            <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>
+          <div className={s.c6}>
+            <span className={s.c7}>{t('settings.databaseSize')}</span>
+            <span className={s.c8}>
               {isLoading ? t('common.loading') : formatBytes(perfData?.databaseSize || 0)}
             </span>
           </div>
 
           {/* 采样数量 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('settings.sampleCount')}</span>
-            <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>
+          <div className={s.c6}>
+            <span className={s.c7}>{t('settings.sampleCount')}</span>
+            <span className={s.c8}>
               {isLoading ? t('common.loading') : (perfData?.sampleCount || 0).toLocaleString()}
             </span>
           </div>
@@ -84,12 +85,12 @@ const PerformancePanel: React.FC = () => {
           {Object.keys(metrics).length > 0 && (
             <>
               <Divider style={{ margin: '8px 0', borderColor: 'var(--border-subtle)' }} />
-              <span style={{ fontSize: 12, color: 'var(--text-tertiary)', fontWeight: 600 }}>{t('settings.detailedMetrics')}</span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span className={s.c14}>{t('settings.detailedMetrics')}</span>
+              <div className={s.c15}>
                 {Object.entries(metrics).map(([key, value]) => (
-                  <div key={key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-active)' }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-tertiary)' }}>{key}</span>
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: 'monospace' }}>{value as number}ms</span>
+                  <div key={key} className={s.c16}>
+                    <span className={s.c17}>{key}</span>
+                    <span className={s.c18}>{value as number}ms</span>
                   </div>
                 ))}
               </div>

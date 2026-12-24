@@ -9,6 +9,7 @@ import {
   SoundOutlined, AppstoreOutlined, VideoCameraOutlined,
   FolderOpenOutlined, FolderOutlined, CheckOutlined, LeftOutlined,
 } from '@ant-design/icons';
+import sInline from './Onboarding.module.css';
 
 const WaveformHeroMark = () => (
   <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
@@ -130,68 +131,25 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.4 }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 10000,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--bg-base)',
-        overflow: 'hidden',
-      }}
+      className={sInline.c1}
     >
       {/* Animated background gradient */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'radial-gradient(ellipse at 25% 12%, color-mix(in srgb, var(--brand-primary) 12%, transparent) 0%, transparent 55%), radial-gradient(ellipse at 80% 88%, color-mix(in srgb, var(--brand-accent) 8%, transparent) 0%, transparent 55%)',
-        pointerEvents: 'none',
-      }} />
+      <div className={sInline.c2} />
 
       {/* Content container */}
-      <div style={{
-        position: 'relative',
-        width: 'calc(100% - 48px)',
-        maxWidth: 600,
-        padding: '34px 38px 30px',
-        background: 'var(--bg-surface)',
-        border: '1px solid var(--border-default)',
-        borderRadius: 22,
-        boxShadow: '0 32px 90px rgba(0, 0, 0, 0.45)',
-        overflow: 'hidden',
-      }}>
+      <div className={sInline.c3}>
         {/* Progress bar */}
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 3,
-          background: 'var(--border-subtle)',
-          borderRadius: 2,
-          overflow: 'hidden',
-        }}>
+        <div className={sInline.c4}>
           <motion.div
             initial={{ width: '25%' }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4, ease: 'easeInOut' }}
-            style={{
-              height: '100%',
-              background: 'linear-gradient(90deg, var(--brand-primary), var(--brand-accent))',
-              borderRadius: 2,
-            }}
+            className={sInline.c5}
           />
         </div>
 
         {/* Step indicator dots */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          gap: 8,
-          marginBottom: 28,
-          marginTop: 8,
-        }}>
+        <div className={sInline.c6}>
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
             <motion.div
               key={i}
@@ -200,10 +158,7 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
                 background: i <= step ? 'var(--brand-primary)' : 'var(--border-default)',
               }}
               transition={{ duration: 0.3 }}
-              style={{
-                height: 8,
-                borderRadius: 4,
-              }}
+              className={sInline.c7}
             />
           ))}
         </div>
@@ -259,24 +214,13 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
 const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
   const { t } = useTranslation();
   return (
-    <div style={{ textAlign: 'center' }}>
+    <div className={sInline.c8}>
       {/* Logo / Icon */}
       <motion.div
         initial={{ scale: 0.5, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: 0.6, ease: 'backOut', delay: 0.1 }}
-        style={{
-          width: 100,
-          height: 100,
-          margin: '0 auto 28px',
-          borderRadius: 24,
-          background: 'var(--brand-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 48,
-          boxShadow: '0 20px 50px color-mix(in srgb, var(--brand-primary) 28%, transparent)',
-        }}
+        className={sInline.c9}
       >
         <WaveformHeroMark />
       </motion.div>
@@ -285,13 +229,7 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.2 }}
-        style={{
-          fontSize: 28,
-          fontWeight: 700,
-          color: 'var(--text-primary)',
-          margin: '0 0 12px',
-          letterSpacing: '-0.5px',
-        }}
+        className={sInline.c10}
       >
         {t('onboarding.welcome.title', "Jima's SamplerHub")}
       </motion.h1>
@@ -300,12 +238,7 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.3 }}
-        style={{
-          fontSize: 15,
-          color: 'var(--text-secondary)',
-          margin: '0 0 8px',
-          lineHeight: 1.6,
-        }}
+        className={sInline.c11}
       >
         {t('onboarding.welcome.subtitle', 'Your intelligent sample management workstation')}
       </motion.p>
@@ -314,12 +247,7 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.4 }}
-        style={{
-          fontSize: 13,
-          color: 'var(--text-tertiary)',
-          margin: '0 0 36px',
-          lineHeight: 1.5,
-        }}
+        className={sInline.c12}
       >
         {t('onboarding.welcome.description', 'Scan, classify, search, and play your samples with AI-powered tools. Let\'s get you set up.')}
       </motion.p>
@@ -331,18 +259,7 @@ const WelcomeStep: React.FC<{ onNext: () => void }> = ({ onNext }) => {
       >
         <button
           onClick={onNext}
-          style={{
-            padding: '12px 40px',
-            fontSize: 15,
-            fontWeight: 600,
-            color: '#fff',
-            background: 'var(--brand-primary)',
-            border: 'none',
-            borderRadius: 12,
-            cursor: 'pointer',
-            boxShadow: '0 4px 20px color-mix(in srgb, var(--brand-primary) 26%, transparent)',
-            transition: 'transform 0.2s, box-shadow 0.2s',
-          }}
+          className={sInline.c13}
           onMouseEnter={(e) => {
             (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)';
             (e.currentTarget as HTMLElement).style.boxShadow = '0 8px 30px color-mix(in srgb, var(--brand-primary) 36%, transparent)';
@@ -368,31 +285,14 @@ const LanguageStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 style={{
-        fontSize: 22,
-        fontWeight: 600,
-        color: 'var(--text-primary)',
-        margin: '0 0 6px',
-      }}>
+      <h2 className={sInline.c14}>
         {t('onboarding.language.title', 'Choose Your Language')}
       </h2>
-      <p style={{
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        margin: '0 0 24px',
-      }}>
+      <p className={sInline.c15}>
         {t('onboarding.language.subtitle', 'Select your preferred language. You can change it later in settings.')}
       </p>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(2, 1fr)',
-        gap: 8,
-        marginBottom: 32,
-        maxHeight: 320,
-        overflowY: 'auto',
-        paddingRight: 4,
-      }}>
+      <div className={sInline.c16}>
         {LANGUAGES.map((lang) => {
           const isSelected = selectedLang === lang.code;
           return (
@@ -416,7 +316,7 @@ const LanguageStep: React.FC<{
                 textAlign: 'left',
               }}
             >
-              <span style={{ minWidth: 28, height: 24, padding: '0 6px', borderRadius: 6, background: 'var(--brand-soft)', color: 'var(--brand-primary)', fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{lang.short}</span>
+              <span className={sInline.c17}>{lang.short}</span>
               <span style={{ fontWeight: isSelected ? 600 : 400 }}>{lang.label}</span>
             </motion.button>
           );
@@ -437,23 +337,14 @@ const ModeStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 style={{
-        fontSize: 22,
-        fontWeight: 600,
-        color: 'var(--text-primary)',
-        margin: '0 0 6px',
-      }}>
+      <h2 className={sInline.c14}>
         {t('onboarding.mode.title', 'Select Your Mode')}
       </h2>
-      <p style={{
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        margin: '0 0 24px',
-      }}>
+      <p className={sInline.c15}>
         {t('onboarding.mode.subtitle', 'Choose the workflow that fits your needs. You can switch later.')}
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 32 }}>
+      <div className={sInline.c18}>
         {MODES.map((mode) => {
           const isSelected = selectedMode === mode.id;
           return (
@@ -488,21 +379,13 @@ const ModeStep: React.FC<{
                 flexShrink: 0,
                 transition: 'all 0.3s',
               }}>
-                <span style={{ fontSize: 24, color: 'var(--brand-primary)', display: 'inline-flex' }}>{mode.icon}</span>
+                <span className={sInline.c19}>{mode.icon}</span>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{
-                  fontSize: 15,
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  marginBottom: 2,
-                }}>
+              <div className={sInline.c20}>
+                <div className={sInline.c21}>
                   {t(`onboarding.mode.${mode.id}.label`, mode.id === 'music' ? 'Music Production' : mode.id === 'game' ? 'Game Audio' : 'Post Production')}
                 </div>
-                <div style={{
-                  fontSize: 13,
-                  color: 'var(--text-secondary)',
-                }}>
+                <div className={sInline.c22}>
                   {t(`onboarding.mode.${mode.id}.desc`, mode.id === 'music' ? 'Manage samples for music production' : mode.id === 'game' ? 'Organize game sound effects & SFX' : 'Handle post-production audio')}
                 </div>
               </div>
@@ -510,18 +393,7 @@ const ModeStep: React.FC<{
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '50%',
-                    background: 'var(--brand-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    fontSize: 12,
-                    flexShrink: 0,
-                  }}
+                  className={sInline.c23}
                 >
                   ✓
                 </motion.div>
@@ -546,19 +418,10 @@ const FolderStep: React.FC<{
   const { t } = useTranslation();
   return (
     <div>
-      <h2 style={{
-        fontSize: 22,
-        fontWeight: 600,
-        color: 'var(--text-primary)',
-        margin: '0 0 6px',
-      }}>
+      <h2 className={sInline.c14}>
         {t('onboarding.folder.title', 'Add Your Sample Library')}
       </h2>
-      <p style={{
-        fontSize: 14,
-        color: 'var(--text-secondary)',
-        margin: '0 0 24px',
-      }}>
+      <p className={sInline.c15}>
         {t('onboarding.folder.subtitle', 'Select folders containing your audio samples. You can add more later.')}
       </p>
 
@@ -585,7 +448,7 @@ const FolderStep: React.FC<{
           transition: 'all 0.2s',
         }}
       >
-        <span style={{ fontSize: 30, color: 'var(--brand-primary)' }}><FolderOpenOutlined /></span>
+        <span className={sInline.c24}><FolderOpenOutlined /></span>
         <span>
           {isAdding
             ? t('onboarding.folder.adding', 'Adding...')
@@ -596,41 +459,20 @@ const FolderStep: React.FC<{
 
       {/* Added folders list */}
       {addedFolders.length > 0 && (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-          marginBottom: 24,
-          maxHeight: 120,
-          overflowY: 'auto',
-        }}>
+        <div className={sInline.c25}>
           {addedFolders.map((folder) => (
             <div
               key={folder}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 12px',
-                background: 'var(--bg-surface)',
-                borderRadius: 8,
-                fontSize: 13,
-                color: 'var(--text-primary)',
-              }}
+              className={sInline.c26}
             >
-              <span style={{ color: 'var(--brand-primary)', display: 'inline-flex' }}><FolderOutlined /></span>
-              <span style={{
-                flex: 1,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}>
+              <span className={sInline.c27}><FolderOutlined /></span>
+              <span className={sInline.c28}>
                 {folder}
               </span>
               <motion.span
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
-                style={{ color: 'var(--brand-primary)', fontSize: 14, display: 'inline-flex' }}><CheckOutlined /></motion.span>
+                className={sInline.c29}><CheckOutlined /></motion.span>
             </div>
           ))}
         </div>
@@ -654,42 +496,17 @@ const StepButtons: React.FC<{
 }> = ({ onNext, onBack, nextLabel, showSkip = true }) => {
   const { t } = useTranslation();
   return (
-  <div style={{
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  }}>
+  <div className={sInline.c30}>
     <button
       type="button"
       onClick={onBack}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: '10px 18px',
-        fontSize: 13,
-        fontWeight: 500,
-        color: 'var(--text-secondary)',
-        background: 'transparent',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 10,
-        cursor: 'pointer',
-      }}
+      className={sInline.c31}
     >
-      <LeftOutlined style={{ fontSize: 11 }} /> {t('onboarding.common.back', '上一步')}
+      <LeftOutlined className={sInline.c32} /> {t('onboarding.common.back', '上一步')}
     </button>
     <button
       onClick={onNext}
-      style={{
-        padding: '10px 28px',
-        fontSize: 14,
-        fontWeight: 600,
-        color: '#fff',
-        background: 'var(--brand-primary)',
-        border: 'none',
-        borderRadius: 10,
-        cursor: 'pointer',
-        boxShadow: '0 4px 16px color-mix(in srgb, var(--brand-primary) 28%, transparent)',
-        transition: 'transform 0.2s',
-      }}
+      className={sInline.c33}
       onMouseEnter={(e) => {
         (e.currentTarget as HTMLElement).style.transform = 'translateY(-1px)';
       }}

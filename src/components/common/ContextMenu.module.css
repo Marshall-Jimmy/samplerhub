@@ -1,0 +1,14 @@
+/* lines: 111 */
+.c1 {
+  flex: 1;
+}
+
+/* lines: 112 */
+.c2 {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+}

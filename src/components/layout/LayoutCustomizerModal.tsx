@@ -5,6 +5,7 @@ import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined, ColumnWidthOu
 import { useSettingsStore, DEFAULT_LAYOUT_PREFS, type LayoutPrefs } from '../../stores/settingsStore';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import s from '../../styles/components/layout-customizer.module.css';
+import sInline from './LayoutCustomizerModal.module.css';
 
 interface LayoutCustomizerModalProps {
   open: boolean;
@@ -227,7 +228,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
               ))}
             </div>
 
-            <div className={s.sectionLabel} style={{ marginTop: 14 }}>{t('layoutCustomizer.fineTune', '精细比例调节')}</div>
+            <div className={`${s.sectionLabel} ${sInline.c1}`} >{t('layoutCustomizer.fineTune', '精细比例调节')}</div>
             <div className={s.sliderList}>
               {sliders.map(item => (
                 <div className={s.sliderItem} key={item.key}>
@@ -258,7 +259,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
           <div className={s.previewColumn}>
             <div className={s.previewToolbar}>
               <span className={s.previewHint}>
-                <DragOutlined style={{ marginRight: 6 }} />
+                <DragOutlined className={sInline.c2} />
                 {t('layoutCustomizer.dragHint', '可直接拖动预览中的彩色手柄')}
               </span>
               <label className={s.toggleLabel}>
@@ -280,7 +281,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                 {/* Mini top toolbar */}
                 <div className={s.miniTopbar} style={{ height: Math.max(18, 36 * scale) }}>
                   <div className={s.miniLogo} />
-                  <div className={s.miniBar} style={{ width: 64 }} />
+                  <div className={`${s.miniBar} ${sInline.c3}`}  />
                   <div className={s.miniSpacer} />
                   <div className={s.miniDotBtn} />
                   <div className={s.miniDotBtn} />
@@ -290,14 +291,14 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                 <div className={s.miniBody}>
                   {/* Mini sidebar */}
                   <div className={s.miniSidebar} style={{ width: sidePx }}>
-                    <div className={s.miniSideTitle} style={{ marginBottom: 6 }}>LIBRARY</div>
+                    <div className={`${s.miniSideTitle} ${sInline.c4}`} >LIBRARY</div>
                     {[48, 36, 44, 56, 40, 52].map((w, i) => (
                       <div key={i} className={`${s.miniNavItem} ${i === 0 ? s.miniNavActive : ''}`} style={{ height: Math.max(10, 26 * scale) }}>
                         <span className={s.miniNavDot} />
                         <span className={s.miniNavBar} style={{ width: `${w}%` }} />
                       </div>
                     ))}
-                    <div className={s.miniDimBadge} style={{ bottom: 6 }}>{sidebarWidth}px</div>
+                    <div className={`${s.miniDimBadge} ${sInline.c5}`} >{sidebarWidth}px</div>
                   </div>
 
                   {/* Sidebar drag handle */}
@@ -326,7 +327,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                           </div>
                           <div className={s.miniMeta}>
                             <div className={s.miniNameBar} style={{ width: `${62 + (i % 3) * 14}%` }} />
-                            <div className={s.miniSubBar} style={{ width: '34%' }} />
+                            <div className={`${s.miniSubBar} ${sInline.c6}`}  />
                           </div>
                           <span className={s.miniPill}>{120 + i * 2}</span>
                           {i === 0 && (
@@ -365,7 +366,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                         {[85, 70, 78, 60].map((w, i) => (
                           <div key={i} className={s.miniDetailLine} style={{ width: `${w}%` }} />
                         ))}
-                        <div className={s.miniDimBadge} style={{ bottom: 6, right: 6, left: 'auto' }}>{detailPanelWidth}px</div>
+                        <div className={`${s.miniDimBadge} ${sInline.c7}`} >{detailPanelWidth}px</div>
                       </div>
                     </>
                   )}
@@ -384,7 +385,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                   <span className={s.miniPlayCircle}>
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8V4z" /></svg>
                   </span>
-                  <div className={s.miniProgress}><div style={{ width: '36%' }} /></div>
+                  <div className={s.miniProgress}><div className={sInline.c8} /></div>
                   <span className={s.miniPlayerTag}>{playerBarHeight}px</span>
                 </div>
               </div>
@@ -404,7 +405,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
 
         <div className={s.footer}>
           <button type="button" className={s.resetBtn} onClick={resetLayoutPrefs}>
-            <UndoOutlined style={{ marginRight: 6 }} />
+            <UndoOutlined className={sInline.c2} />
             {t('layoutCustomizer.reset', '恢复默认')}
           </button>
           <div className={s.footerRight}>
@@ -412,7 +413,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
               {t('layoutCustomizer.cancel', '取消')}
             </button>
             <button type="button" className={s.saveBtn} onClick={() => { dragRef.current = null; setActiveDrag(null); onClose(); }} data-layout-save>
-              <CheckOutlined style={{ marginRight: 6 }} />
+              <CheckOutlined className={sInline.c2} />
               {t('layoutCustomizer.save', '保存并应用')}
             </button>
           </div>

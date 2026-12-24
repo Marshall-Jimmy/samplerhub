@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { KeyOutlined, ExportOutlined, ImportOutlined } from '@ant-design/icons';
 import { useShortcutStore, SHORTCUT_LABELS, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
+import s from './ShortcutsTab.module.css';
 
 const ShortcutsPanel: React.FC<{
   shortcuts: typeof DEFAULT_SHORTCUTS;
@@ -38,13 +39,13 @@ const ShortcutsPanel: React.FC<{
   }, [updateShortcut, setRecordingKey, t]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '8px 0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <KeyOutlined style={{ color: 'var(--brand-primary)', fontSize: 14 }} />
-          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('settings.shortcuts')}</span>
+    <div className={s.c1}>
+      <div className={s.c2}>
+        <div className={s.c3}>
+          <KeyOutlined className={s.c4} />
+          <span className={s.c5}>{t('settings.shortcuts')}</span>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className={s.c6}>
           <Button size="small" icon={<ExportOutlined />} onClick={() => {
             const json = exportShortcuts();
             const blob = new Blob([json], { type: 'application/json' });
@@ -86,7 +87,7 @@ const ShortcutsPanel: React.FC<{
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className={s.c7}>
         {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key, label]) => (
           <div
             key={key}
@@ -103,7 +104,7 @@ const ShortcutsPanel: React.FC<{
             }}
             onClick={() => setRecordingKey(recordingKey === key ? null : key)}
           >
-            <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{label}</span>
+            <span className={s.c8}>{label}</span>
             <span style={{
               fontSize: 12,
               fontFamily: 'monospace',

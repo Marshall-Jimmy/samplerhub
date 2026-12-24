@@ -1,0 +1,22 @@
+/* lines: 295 */
+.c1 {
+  background: #F59E0B;
+}
+
+/* lines: 310 */
+.c2 {
+  color: #F59E0B;
+}
+
+/* lines: 311, 311 */
+.c3 {
+  font-size: 14px;
+}
+
+/* lines: 410 */
+.c4 {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0.6;
+}

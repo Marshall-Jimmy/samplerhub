@@ -1,0 +1,53 @@
+/* lines: 41 */
+.c1 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+/* lines: 42 */
+.c2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* lines: 43 */
+.c3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* lines: 44 */
+.c4 {
+  color: var(--brand-primary);
+  font-size: 14px;
+}
+
+/* lines: 45 */
+.c5 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* lines: 47 */
+.c6 {
+  display: flex;
+  gap: 8px;
+}
+
+/* lines: 89 */
+.c7 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* lines: 106 */
+.c8 {
+  font-size: 13px;
+  color: var(--text-secondary);
+}

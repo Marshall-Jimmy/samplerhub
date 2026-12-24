@@ -54,6 +54,7 @@ import { getNativeDragSampleIds } from '../utils/nativeDrag';
 import { LineIcon } from '../components/common/LineIcon';
 import { startSmartLocalDrag } from '../utils/pitchedDrag';
 import s from '../styles/components/library-page.module.css';
+import sInline from './LibraryPage.module.css';
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -714,7 +715,7 @@ const LibraryPage: React.FC = () => {
   const handleSampleContextMenu = useCallback((e: React.MouseEvent, sample: Sample) => {
     const items: ContextMenuItem[] = [
       { key: 'play', label: t('contextMenu.play'), icon: <PlayCircleOutlined />, shortcut: 'Enter', onClick: () => handlePlay(sample.id) },
-      { key: 'favorite', label: sample.isFavorite ? t('contextMenu.unfavorite') : t('contextMenu.favorite'), icon: sample.isFavorite ? <HeartFilled style={{ color: '#FB7185' }} /> : <HeartOutlined />, shortcut: 'Ctrl+Shift+F', onClick: () => handleFavorite(sample.id) },
+      { key: 'favorite', label: sample.isFavorite ? t('contextMenu.unfavorite') : t('contextMenu.favorite'), icon: sample.isFavorite ? <HeartFilled className={sInline.c1} /> : <HeartOutlined />, shortcut: 'Ctrl+Shift+F', onClick: () => handleFavorite(sample.id) },
       { key: 'divider1', label: '', divider: true, onClick: () => {} },
       { key: 'open-folder', label: t('contextMenu.openInExplorer'), icon: <FolderOpenOutlined />, onClick: () => { ipcClient.showItemInFolder(sample.filePath); } },
       { key: 'copy-path', label: t('contextMenu.copyPath'), icon: <CopyOutlined />, shortcut: 'Ctrl+Shift+C', onClick: () => { navigator.clipboard.writeText(sample.filePath); } },
@@ -815,12 +816,12 @@ const LibraryPage: React.FC = () => {
               handlePlaylistDragStart(index);
             }}
             onDragEnd={handlePlaylistDragEnd}
-            style={{ width: 18, flexShrink: 0, cursor: 'grab', userSelect: 'none', opacity: 0.55, textAlign: 'center' }}
+            className={sInline.c2}
           >
             ⋮⋮
           </div>
         )}
-        <div style={{ flex: 1, minWidth: 0, height: '100%' }}>
+        <div className={sInline.c3}>
           <SampleCard
             id={sample.id}
             name={sample.fileName}
@@ -947,7 +948,7 @@ const LibraryPage: React.FC = () => {
             exit={{ opacity: 0 }}
           >
             <div className={s.dropOverlayContent}>
-              <span style={{ fontSize: 48, display: "inline-flex", color: "var(--text-tertiary)" }}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+              <span className={sInline.c4}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
               <span>{t('library.dropToImport')}</span>
             </div>
           </motion.div>
@@ -1069,7 +1070,7 @@ const LibraryPage: React.FC = () => {
           <div className={s.searchField}>
             <Input
               ref={searchInputRef}
-              prefix={<LineIcon name="search" size={14} style={{ color: 'var(--text-tertiary)', marginRight: 4 }} />}
+              prefix={<LineIcon name="search" size={14} className={sInline.c5} />}
               placeholder={t('library.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1121,12 +1122,12 @@ const LibraryPage: React.FC = () => {
                   onClick={() => { setSearchQuery(sug.value); addSearchQuery(sug.value); }}
                   className={s.searchHistoryItem}
                 >
-                  {sug.type === 'category' && <FolderOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)' }} />}
-                  {sug.type === 'tag' && <TagOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)' }} />}
-                  {sug.type === 'bpm' && <SoundOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)' }} />}
-                  {sug.type === 'key' && <PlayCircleOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)' }} />}
-                  <span style={{ flex: 1 }}>{sug.label}</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{sug.type}</span>
+                  {sug.type === 'category' && <FolderOutlined className={sInline.c6} />}
+                  {sug.type === 'tag' && <TagOutlined className={sInline.c6} />}
+                  {sug.type === 'bpm' && <SoundOutlined className={sInline.c6} />}
+                  {sug.type === 'key' && <PlayCircleOutlined className={sInline.c6} />}
+                  <span className={sInline.c7}>{sug.label}</span>
+                  <span className={sInline.c8}>{sug.type}</span>
                 </div>
               ))}
             </div>
@@ -1145,10 +1146,10 @@ const LibraryPage: React.FC = () => {
                   onClick={() => { setSearchQuery(q); setShowSearchHistory(false); addSearchQuery(q); }}
                   className={s.searchHistoryItem}
                 >
-                  <ClockCircleOutlined style={{ fontSize: 12, color: 'var(--text-tertiary)' }} />
-                  <span style={{ flex: 1 }}>{q}</span>
-                  <button onClick={(e) => { e.stopPropagation(); removeSearchQuery(q); }} style={{ border: 'none', background: 'transparent', color: 'var(--text-tertiary)', cursor: 'pointer', padding: 2 }}>
-                    <CloseCircleOutlined style={{ fontSize: 11 }} />
+                  <ClockCircleOutlined className={sInline.c6} />
+                  <span className={sInline.c7}>{q}</span>
+                  <button onClick={(e) => { e.stopPropagation(); removeSearchQuery(q); }} className={sInline.c9}>
+                    <CloseCircleOutlined className={sInline.c10} />
                   </button>
                 </div>
               ))}
@@ -1157,7 +1158,7 @@ const LibraryPage: React.FC = () => {
 
           <AnimatePresence>
             {showSearchPanel && (
-              <div style={{ position: 'absolute', top: 48, left: 0, right: 0, zIndex: 120 }}>
+              <div className={sInline.c11}>
                 <SearchPanel
                   isOpen={showSearchPanel}
                   onClose={() => setShowSearchPanel(false)}
@@ -1217,14 +1218,14 @@ const LibraryPage: React.FC = () => {
       </div>
 
       {/* Content */}
-      <div ref={contentRef} style={{ flex: 1, overflow: 'hidden', padding: '0 20px 20px' }} tabIndex={0} onKeyDown={handleListKeyDown} className={s.contentArea}>
+      <div ref={contentRef}  tabIndex={0} onKeyDown={handleListKeyDown} className={`${s.contentArea} ${sInline.c12}`}>
         {isLoading ? (
           <SampleListSkeleton count={12} viewMode={viewMode} />
         ) : displaySamples && displaySamples.length > 0 ? (
           <>
             {/* List view */}
             {viewMode === 'list' && (
-              <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+              <div className={sInline.c13}>
                 <div className={s.listHeader}>
                   <div className={s.colPlay} />
                   <div className={s.colName}><SortHeader field="fileName" label={t('library.sort.name')} /></div>
@@ -1236,10 +1237,10 @@ const LibraryPage: React.FC = () => {
                   <div className={s.colActions} />
                 </div>
 
-                <div style={{ flex: 1 }} role="list" aria-label={t('a11y.sampleList')}>
+                <div className={sInline.c7} role="list" aria-label={t('a11y.sampleList')}>
                   <AutoSizer disableWidth>
                     {({ height }) => (
-                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} style={{ outline: 'none' }}>
+                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} className={sInline.c14}>
                         {Row}
                       </List>
                     )}
@@ -1269,7 +1270,7 @@ const LibraryPage: React.FC = () => {
                   };
 
                   return (
-                    <Grid columnCount={columnCount} columnWidth={COLUMN_WIDTH} height={height} rowCount={rowCount} rowHeight={ROW_HEIGHT_GRID} width={width} overscanRowCount={5} style={{ outline: 'none' }}>
+                    <Grid columnCount={columnCount} columnWidth={COLUMN_WIDTH} height={height} rowCount={rowCount} rowHeight={ROW_HEIGHT_GRID} width={width} overscanRowCount={5} className={sInline.c14}>
                       {GridCell}
                     </Grid>
                   );
@@ -1281,7 +1282,7 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'waveform' && (
               <AutoSizer disableWidth>
                 {({ height }) => (
-                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} style={{ outline: 'none' }}>
+                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} className={sInline.c14}>
                     {({ index, style }) => {
                       const sample = displaySamples[index];
                       return (
@@ -1322,7 +1323,7 @@ const LibraryPage: React.FC = () => {
             <span className={s.batchInfo}>
               {t('library.batch.selected')} <span className={s.batchCount}>{selectedIds.size}</span> {t('library.batch.items')}
             </span>
-            <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
+            <div className={sInline.c15} />
             <div className={s.batchActions}>
               {/* 全选 */}
               <Button size="small" icon={<CheckOutlined />} onClick={() => selectAll(displaySamples?.map(s => s.id) || [])}>{t('library.batch.selectAll', '全选')}</Button>
@@ -1332,7 +1333,7 @@ const LibraryPage: React.FC = () => {
                 items: (tags || []).map(tag => ({
                   key: String(tag.id),
                   label: (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span className={sInline.c16}>
                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: tag.color || '#6366F1', display: 'inline-block' }} />
                       {tag.name}
                     </span>
@@ -1346,7 +1347,7 @@ const LibraryPage: React.FC = () => {
                   },
                 })),
               }} trigger={['click']}>
-                <Button size="small" icon={<TagOutlined />}>{t('library.batch.addTag')} <DownOutlined style={{ fontSize: 10 }} /></Button>
+                <Button size="small" icon={<TagOutlined />}>{t('library.batch.addTag')} <DownOutlined className={sInline.c17} /></Button>
               </Dropdown>
 
               {/* 分类 - 下拉选择 */}
@@ -1363,7 +1364,7 @@ const LibraryPage: React.FC = () => {
                   },
                 })),
               }} trigger={['click']}>
-                <Button size="small" icon={<FolderOutlined />}>{t('library.batch.moveCategory')} <DownOutlined style={{ fontSize: 10 }} /></Button>
+                <Button size="small" icon={<FolderOutlined />}>{t('library.batch.moveCategory')} <DownOutlined className={sInline.c17} /></Button>
               </Dropdown>
 
               {/* 播放列表 - 下拉选择 */}
@@ -1379,7 +1380,7 @@ const LibraryPage: React.FC = () => {
                   }},
                 ],
               }} trigger={['click']}>
-                <Button size="small" icon={<UnorderedListOutlined />}>{t('library.batch.addToList')} <DownOutlined style={{ fontSize: 10 }} /></Button>
+                <Button size="small" icon={<UnorderedListOutlined />}>{t('library.batch.addToList')} <DownOutlined className={sInline.c17} /></Button>
               </Dropdown>
 
               {/* 导出 ZIP */}
@@ -1401,7 +1402,7 @@ const LibraryPage: React.FC = () => {
               {/* 删除 */}
               <Button size="small" danger icon={<DeleteOutlined />} onClick={() => { handleBatchDelete(); }}>{t('library.delete')}</Button>
 
-              <div style={{ width: 1, height: 20, background: 'var(--border-subtle)' }} />
+              <div className={sInline.c15} />
               <Button size="small" type="text" onClick={clearSelection}>{t('library.batch.deselect')}</Button>
             </div>
           </motion.div>

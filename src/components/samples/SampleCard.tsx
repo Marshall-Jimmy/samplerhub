@@ -15,6 +15,7 @@ import { getCategoryColor } from '../../utils/categoryColors';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSampleWaveform } from '../../hooks/useSampleWaveform';
 import s from '../../styles/components/sample-card.module.css';
+import sInline from './SampleCard.module.css';
 
 interface SampleCardProps {
   id: number;
@@ -161,7 +162,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
         aria-pressed={isCurrentlyPlaying}
         type="button"
       >
-        {isCurrentlyPlaying ? <PauseOutlined /> : <CaretRightOutlined style={{ marginLeft: 1 }} />}
+        {isCurrentlyPlaying ? <PauseOutlined /> : <CaretRightOutlined className={sInline.c1} />}
       </button>
 
       {/* Name + sub info */}

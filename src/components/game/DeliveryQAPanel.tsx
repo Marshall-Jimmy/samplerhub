@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ipcClient } from '../../services/ipcClient';
+import s from './DeliveryQAPanel.module.css';
 
 interface QAIssue {
   ruleId: string;
@@ -41,9 +42,9 @@ const DeliveryQAPanel: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: 16, color: 'var(--text-primary)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>交付质检</h3>
+    <div className={s.c1}>
+      <div className={s.c2}>
+        <h3 className={s.c3}>交付质检</h3>
         <button
           onClick={runCheck}
           disabled={running}
@@ -64,34 +65,26 @@ const DeliveryQAPanel: React.FC = () => {
 
       {issues.length > 0 && (
         <>
-          <div style={{
-            display: 'flex', gap: 16, marginBottom: 16,
-            padding: '12px 16px', borderRadius: 8,
-            background: 'var(--bg-active)',
-          }}>
-            <span style={{ color: '#ef4444', display: 'inline-flex', alignItems: 'center', gap: 5 }}><CloseCircleFilled /> {errors.length}</span>
-            <span style={{ color: '#f59e0b', display: 'inline-flex', alignItems: 'center', gap: 5 }}><WarningFilled /> {warnings.length}</span>
-            <span style={{ color: '#3b82f6', display: 'inline-flex', alignItems: 'center', gap: 5 }}><InfoCircleFilled /> {infos.length}</span>
-            <span style={{ color: 'var(--text-tertiary)', marginLeft: 'auto' }}>
+          <div className={s.c4}>
+            <span className={s.c5}><CloseCircleFilled /> {errors.length}</span>
+            <span className={s.c6}><WarningFilled /> {warnings.length}</span>
+            <span className={s.c7}><InfoCircleFilled /> {infos.length}</span>
+            <span className={s.c8}>
               共 {issues.length} 项 / 8 规则
             </span>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto' }}>
+          <div className={s.c9}>
             {issues.map((issue, idx) => (
               <div
                 key={`${issue.ruleId}-${issue.sampleId}-${idx}`}
-                style={{
-                  display: 'flex', gap: 8, padding: '8px 12px',
-                  borderBottom: '1px solid var(--border-subtle)',
-                  fontSize: 12, lineHeight: 1.5,
-                }}
+                className={s.c10}
               >
                 <span style={{ color: severityColors[issue.severity], flexShrink: 0 }}>
                   {issue.severity === 'error' ? <CloseCircleFilled /> : issue.severity === 'warning' ? <WarningFilled /> : <InfoCircleFilled />}
                 </span>
-                <span style={{ flex: 1, minWidth: 0 }}>{issue.message}</span>
-                <span style={{ color: 'var(--text-tertiary)', flexShrink: 0, maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className={s.c11}>{issue.message}</span>
+                <span className={s.c12}>
                   {issue.fileName}
                 </span>
               </div>
@@ -101,10 +94,7 @@ const DeliveryQAPanel: React.FC = () => {
       )}
 
       {!running && issues.length === 0 && (
-        <div style={{
-          flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: 'var(--text-tertiary)', fontSize: 13,
-        }}>
+        <div className={s.c13}>
           点击"运行质检"检查选中采样的交付规范
         </div>
       )}

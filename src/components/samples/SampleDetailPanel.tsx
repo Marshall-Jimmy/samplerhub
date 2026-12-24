@@ -27,6 +27,7 @@ import PitchTransposer from '../pitch/PitchTransposer';
 import { startSmartLocalDrag } from '../../utils/pitchedDrag';
 import s from '../../styles/components/sample-detail-panel.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
+import sInline from './SampleDetailPanel.module.css';
 
 interface SampleDetailPanelProps {
   sample: Sample | null;
@@ -323,7 +324,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
       </div>
       <div className={s.statTile}>
         <span className={s.statLabel}>{t('detail.duration')}</span>
-        <span className={s.statValue} style={{ fontSize: 15 }}>{sample.duration != null ? `${sample.duration.toFixed(2)}s` : '—'}</span>
+        <span className={`${s.statValue} ${sInline.c1}`} >{sample.duration != null ? `${sample.duration.toFixed(2)}s` : '—'}</span>
       </div>
     </div>
 
@@ -363,7 +364,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
     )}
 
     {sample.fileType !== 'midi' && (
-      <div style={{ marginBottom: 12 }}>
+      <div className={sInline.c2}>
         <DetailPitchSection sample={sample} onPlay={onPlay} />
       </div>
     )}
@@ -380,10 +381,10 @@ const DetailContent: React.FC<DetailContentProps> = ({
 
     <div className={s.quickActions}>
       <button onClick={() => ipcClient.showItemInFolder(sample.filePath)} className={s.quickBtn}>
-        <FolderOpenOutlined style={{ fontSize: 12 }} /> {t('detail.openFolder')}
+        <FolderOpenOutlined className={sInline.c3} /> {t('detail.openFolder')}
       </button>
       <button onClick={() => { navigator.clipboard.writeText(sample.filePath); }} className={s.quickBtn}>
-        <CopyOutlined style={{ fontSize: 12 }} /> {t('detail.copyPath')}
+        <CopyOutlined className={sInline.c3} /> {t('detail.copyPath')}
       </button>
       <button
         type="button"
@@ -396,7 +397,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
         }}
         className={s.quickBtn}
       >
-        <DesktopOutlined style={{ fontSize: 12 }} /> {t('detail.dragToDAW')}
+        <DesktopOutlined className={sInline.c3} /> {t('detail.dragToDAW')}
       </button>
     </div>
 
@@ -428,7 +429,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
         <span className={s.tagsTitle}>{t('detail.inferredTags') || '音频特征'}</span>
         <div className={s.tagsList}>
           {inferredTags.split(',').filter(Boolean).map(tag => (
-            <span key={tag} className={s.tag} style={{ background: 'var(--bg-secondary)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }}>
+            <span key={tag} className={`${s.tag} ${sInline.c4}`} >
               {t(`inferredTags.${tag.trim()}`, tag.trim())}
             </span>
           ))}
@@ -440,7 +441,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {groupedSegments.length > 0 && (
       <div className={s.segmentsSection}>
         <div className={s.segmentsHeader}>
-          <SoundOutlined style={{ fontSize: 12, color: 'var(--brand-primary)' }} />
+          <SoundOutlined className={sInline.c5} />
           <span className={s.segmentsTitle}>{t('detail.audioSegments')}</span>
         </div>
         <div className={s.segmentsList}>
@@ -473,7 +474,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {similarSamples && similarSamples.length > 0 && (
       <div className={s.similarSection}>
         <div className={s.similarHeader}>
-          <ThunderboltOutlined style={{ fontSize: 12, color: 'var(--brand-primary)' }} />
+          <ThunderboltOutlined className={sInline.c5} />
           <span className={s.similarTitle}>{t('detail.similar')}</span>
         </div>
         {similarSamples.length > 0 && (
@@ -489,7 +490,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
               onClick={() => onPlaySample?.(sim)}
               className={s.similarItem}
             >
-              <PlayCircleOutlined style={{ fontSize: 12, color: 'var(--brand-primary)', flexShrink: 0 }} />
+              <PlayCircleOutlined className={sInline.c6} />
               <span className={s.similarName}>{sim.fileName}</span>
               {sim.bpm != null && (
                 <span className={s.similarBpm}>{Math.round(sim.bpm)} BPM</span>

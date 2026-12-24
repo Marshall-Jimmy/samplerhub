@@ -1,0 +1,30 @@
+/* lines: 78 */
+.c1 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  user-select: none;
+  min-width: 0;
+}
+
+/* lines: 81 */
+.c2 {
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
+  line-height: 10px;
+}
+
+/* lines: 127 */
+.c3 {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 11px;
+  max-width: 46px;
+  overflow: hidden;
+  white-space: nowrap;
+}

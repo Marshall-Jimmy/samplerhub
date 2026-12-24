@@ -1,0 +1,140 @@
+/* lines: 16 */
+.c1 {
+  padding: 16px;
+  color: #e94560;
+  font-size: 12px;
+}
+
+/* lines: 17 */
+.c2 {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* lines: 18 */
+.c3 {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 11px;
+  color: #ccc;
+}
+
+/* lines: 291 */
+.c4 {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(4px);
+}
+
+/* lines: 309 */
+.c5 {
+  background: var(--bg-elevated, #1C1C21);
+  border: 1px solid var(--border-default, #2A2A32);
+  border-radius: 12px;
+  padding: 24px;
+  width: 360px;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+}
+
+/* lines: 318 */
+.c6 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary, #F0F0F3);
+  margin-bottom: 8px;
+}
+
+/* lines: 326 */
+.c7 {
+  font-size: 13px;
+  color: var(--text-secondary, #A0A0AB);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+/* lines: 334 */
+.c8 {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+/* lines: 340 */
+.c9 {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default, #2A2A32);
+  background: var(--bg-surface, #141417);
+  color: var(--text-primary, #F0F0F3);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+/* lines: 358 */
+.c10 {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: none;
+  background: #EF4444;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+/* lines: 385 */
+.c11 {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  width: 420px;
+  height: 520px;
+  z-index: 1000;
+  background: var(--bg-surface, #1a1a2e);
+  border: 1px solid var(--border-default, rgba(255,255,255,0.1));
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+/* lines: 401 */
+.c12 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,0.1));
+  background: var(--bg-elevated, #16213e);
+  flex-shrink: 0;
+}
+
+/* lines: 410 */
+.c13 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* lines: 413 */
+.c14 {
+  background: none;
+  border: none;
+  color: var(--text-secondary, #888);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+/* lines: 424 */
+.c15 {
+  flex: 1;
+  overflow: auto;
+}

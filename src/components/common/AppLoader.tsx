@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import s from './AppLoader.module.css';
 
 interface AppLoaderProps {
   /** 是否可见 */
@@ -50,18 +51,7 @@ const AppLoader: React.FC<AppLoaderProps> = ({ visible, onFadeOut }) => {
 const LoaderContent: React.FC = () => (
   <>
     {/* Logo 脉冲动画 */}
-    <div style={{
-      width: 64,
-      height: 64,
-      borderRadius: 16,
-      background: 'linear-gradient(135deg, #6366F1, #8B5CF6)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 24,
-      animation: 'apploader-pulse 2s ease-in-out infinite',
-      boxShadow: '0 0 32px rgba(99, 102, 241, 0.3)',
-    }}>
+    <div className={s.c1}>
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M9 18V5l12-2v13" />
         <circle cx="6" cy="18" r="3" />
@@ -70,23 +60,12 @@ const LoaderContent: React.FC = () => (
     </div>
 
     {/* 标题 */}
-    <div style={{
-      fontSize: 20,
-      fontWeight: 700,
-      color: 'var(--text-primary, #F0F0F3)',
-      marginBottom: 8,
-      letterSpacing: '-0.02em',
-    }}>
+    <div className={s.c2}>
       Sampler Hub
     </div>
 
     {/* 加载指示器 */}
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: 6,
-      marginTop: 8,
-    }}>
+    <div className={s.c3}>
       {[0, 1, 2].map(i => (
         <div
           key={i}

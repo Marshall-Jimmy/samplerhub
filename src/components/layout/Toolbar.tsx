@@ -6,6 +6,7 @@ import { usePlayerStore } from '../../stores/playerStore';
 import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
 import s from '../../styles/components/toolbar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
+import sInline from './Toolbar.module.css';
 
 interface ToolbarProps {
   sidebarCollapsed: boolean;
@@ -161,7 +162,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             title={btn.tooltip}
             aria-label={btn.tooltip}
           >
-            <span style={{ fontSize: 16 }}>{btn.icon}</span>
+            <span className={sInline.c1}>{btn.icon}</span>
           </button>
         ))}
 
