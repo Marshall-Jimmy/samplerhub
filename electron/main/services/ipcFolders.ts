@@ -49,83 +49,109 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
   // 获取文件夹树结构（按采样所在目录构建）
   // O(n)：旧实现每个节点都要遍历全部路径做前缀匹配，且每次调用都重建整棵树，
   // 万级采样库上会阻塞主进程。这里一次遍历建索引，再按父路径直接挂载。
+  // 文件夹树缓存：按样本总数 / 最大 id / 监听目录签名失效，重复调用 O(1)
+  let folderTreeCache: { sig: string; data: unknown } | null = null;
+  const treeCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
   ipcMain.handle(IPC_CHANNELS.GET_FOLDER_TREE, async () => {
     try {
-      const rows = sqlite.prepare(
-        `SELECT file_path FROM samples`
-      ).all() as { file_path: string }[];
+      const countRow = sqlite.prepare('SELECT COUNT(*) AS c, COALESCE(MAX(id), 0) AS m FROM samples').get() as { c: number; m: number };
+      const watchedRows = sqlite.prepare('SELECT path, is_active FROM watched_folders ORDER BY path').all() as Array<{ path: string; is_active: number }>;
+      const watchedPaths = watchedRows.filter((w) => w.is_active !== 0).map((w) => String(w.path).replace(/\\/g, '/').replace(/\/+$/, ''));
+      const sig = `${countRow.c}:${countRow.m}:${watchedPaths.join('|')}`;
+      if (folderTreeCache && folderTreeCache.sig === sig) {
+        return { success: true, data: folderTreeCache.data };
+      }
 
       type FolderNode = { path: string; name: string; sampleCount: number; children: FolderNode[] };
+      const rows = sqlite.prepare('SELECT file_path FROM samples').all() as Array<{ file_path: string }>;
+
+      // 1. Count direct samples per parent directory (forward-slash normalized keys).
+      const directCount = new Map<string, number>();
+      for (const r of rows) {
+        const p = r.file_path.includes('\\') ? r.file_path.replace(/\\/g, '/') : r.file_path;
+        const slash = p.lastIndexOf('/');
+        if (slash <= 0) continue;
+        const dir = p.slice(0, slash);
+        directCount.set(dir, (directCount.get(dir) || 0) + 1);
+      }
+
+      // 2. Build nodes only for directories that contain samples or their ancestors.
       const nodes = new Map<string, FolderNode>();
-      const ensureNode = (folderPath: string): FolderNode => {
-        let node = nodes.get(folderPath);
-        if (!node) {
-          const slash = folderPath.lastIndexOf('/');
-          node = {
-            path: folderPath,
-            name: slash >= 0 ? folderPath.slice(slash + 1) : folderPath,
-            sampleCount: 0,
-            children: [],
-          };
-          nodes.set(folderPath, node);
-        }
+      const ensureNode = (dirPath: string): FolderNode => {
+        const existing = nodes.get(dirPath);
+        if (existing) return existing;
+        const slash = dirPath.lastIndexOf('/');
+        const node: FolderNode = {
+          path: dirPath,
+          name: slash >= 0 ? (dirPath.slice(slash + 1) || dirPath) : dirPath,
+          sampleCount: 0,
+          children: [],
+        };
+        nodes.set(dirPath, node);
         return node;
       };
+      // Pre-create nodes for all dirs with samples, then link to parent chain.
+      for (const dirPath of directCount.keys()) ensureNode(dirPath);
 
-      for (const row of rows) {
-        const parts = row.file_path.replace(/\\/g, '/').split('/');
-        for (let i = 1; i < parts.length; i++) {
-          ensureNode(parts.slice(0, i).join('/')).sampleCount++;
-        }
-      }
-
-      const childrenByParent = new Map<string, FolderNode[]>();
-      for (const folderPath of nodes.keys()) {
-        const slash = folderPath.lastIndexOf('/');
+      // Link children bottom-up: walk unique sorted dir paths (longest first).
+      const sortedDirs = Array.from(nodes.keys()).sort((a, b) => b.length - a.length);
+      for (const dirPath of sortedDirs) {
+        const slash = dirPath.lastIndexOf('/');
         if (slash <= 0) continue;
-        const parent = folderPath.slice(0, slash);
-        if (!nodes.has(parent)) continue;
-        const list = childrenByParent.get(parent);
-        if (list) list.push(nodes.get(folderPath)!);
-        else childrenByParent.set(parent, [nodes.get(folderPath)!]);
-      }
-      for (const [parent, children] of childrenByParent) {
-        children.sort((a, b) => a.path.localeCompare(b.path));
-        nodes.get(parent)!.children = children;
+        const parentPath = dirPath.slice(0, slash);
+        const parentNode = ensureNode(parentPath);
+        parentNode.children.push(nodes.get(dirPath)!);
       }
 
-      const watchedResult = await db.select().from(watchedFolders);
-      const watchedPaths = watchedResult.map((w: { path: string }) => w.path.replace(/\\/g, '/'));
+      // 3. Bottom-up sampleCount = direct samples + sum of children sampleCount.
+      const computeCounts = (node: FolderNode): number => {
+        let total = directCount.get(node.path) || 0;
+        for (const child of node.children) total += computeCounts(child);
+        node.sampleCount = total;
+        return total;
+      };
+      const rootsFromNodes: FolderNode[] = [];
+      for (const dirPath of sortedDirs) {
+        const slash = dirPath.lastIndexOf('/');
+        const parentPath = slash > 0 ? dirPath.slice(0, slash) : '';
+        if (!parentPath || !nodes.has(parentPath)) rootsFromNodes.push(nodes.get(dirPath)!);
+      }
+      for (const r of rootsFromNodes) computeCounts(r);
 
+      for (const node of nodes.values()) {
+        if (node.children.length > 1) node.children.sort((a, b) => treeCollator.compare(a.name, b.name));
+      }
+
+      // 4. Assemble top-level nodes under watched roots (same behavior as before).
       const tree: FolderNode[] = [];
       if (watchedPaths.length > 0) {
+        const childMap = new Map<string, FolderNode[]>();
+        for (const node of nodes.values()) {
+          const slash = node.path.lastIndexOf('/');
+          if (slash <= 0) continue;
+          const parent = node.path.slice(0, slash);
+          const list = childMap.get(parent);
+          if (list) list.push(node);
+          else childMap.set(parent, [node]);
+        }
         for (const wp of watchedPaths) {
           const existing = nodes.get(wp);
           if (existing) {
             tree.push(existing);
           } else {
-            const children = childrenByParent.get(wp) ?? [];
+            const children = childMap.get(wp) ?? [];
             if (children.length > 0) {
-              tree.push({
-                path: wp,
-                name: wp.split('/').pop() || wp,
-                sampleCount: 0,
-                children,
-              });
+              tree.push({ path: wp, name: wp.split('/').pop() || wp, sampleCount: 0, children });
             }
           }
         }
       } else {
-        const topNodes: FolderNode[] = [];
-        for (const [folderPath, node] of nodes) {
-          const slash = folderPath.lastIndexOf('/');
-          const parent = slash > 0 ? folderPath.slice(0, slash) : '';
-          if (!parent || !nodes.has(parent)) topNodes.push(node);
-        }
-        topNodes.sort((a, b) => a.path.localeCompare(b.path));
-        tree.push(...topNodes);
+        rootsFromNodes.sort((a, b) => treeCollator.compare(a.name, b.name));
+        tree.push(...rootsFromNodes);
       }
 
+      folderTreeCache = { sig, data: tree };
       return { success: true, data: tree };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -161,10 +187,9 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
     }
   });
 
-  // 开始扫描（打开文件夹对话框）
+  // 开始扫描（打开文件夹对话框 / 指定目录，支持多目录并发扫描）
   ipcMain.handle(IPC_CHANNELS.START_SCAN, async (_event, data?: { folderPath?: string | null }) => {
     try {
-      // 如果传入了 folderPath，直接使用；否则打开对话框
       let filePaths: string[];
       if (data?.folderPath) {
         filePaths = [data.folderPath];
@@ -180,23 +205,33 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
         filePaths = result.filePaths;
       }
 
-      let totalAdded = 0, totalUpdated = 0, totalDeleted = 0;
+      // Register watched folders up-front and start native watchers (1 handle each).
       for (const folderPath of filePaths) {
         await db.insert(watchedFolders).values({ path: folderPath }).onConflictDoNothing();
-        const scanResult = await scanFolder(folderPath, (progress) => {
-          const windows = BrowserWindow.getAllWindows();
-          windows.forEach((w: Electron.BrowserWindow) => {
-            if (!w.isDestroyed()) {
-              w.webContents.send(IPC_CHANNELS.SCAN_PROGRESS, {
-                ...progress,
-                folderPath,
-              });
-            }
+        startWatching(folderPath);
+      }
+
+      const results = await Promise.all(filePaths.map(async (folderPath) => {
+        try {
+          return await scanFolder(folderPath, (progress) => {
+            const windows = BrowserWindow.getAllWindows();
+            windows.forEach((w: Electron.BrowserWindow) => {
+              if (!w.isDestroyed()) {
+                w.webContents.send(IPC_CHANNELS.SCAN_PROGRESS, { ...progress, folderPath });
+              }
+            });
           });
-        });
-        totalAdded += scanResult.added;
-        totalUpdated += scanResult.updated;
-        totalDeleted += scanResult.deleted;
+        } catch (err) {
+          console.warn(`[Scan] Scan failed for ${folderPath}:`, (err as Error).message);
+          return { added: 0, updated: 0, deleted: 0 };
+        }
+      }));
+
+      let totalAdded = 0, totalUpdated = 0, totalDeleted = 0;
+      for (const r of results) {
+        totalAdded += r.added;
+        totalUpdated += r.updated;
+        totalDeleted += r.deleted;
       }
       return { success: true, data: { folderPath: filePaths.join('; '), added: totalAdded, updated: totalUpdated, deleted: totalDeleted } };
     } catch (error) {

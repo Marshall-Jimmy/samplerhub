@@ -9,7 +9,7 @@ import { spawn, ChildProcess } from 'child_process';
 import { app } from 'electron';
 import path from 'path';
 import fs from 'fs';
-import { getPythonPath } from './pythonSetup';
+import { getPythonPath, getCleanPythonEnv } from './pythonSetup';
 
 const SIDECAR_PORT = 7890;
 const SIDECAR_HOST = '127.0.0.1';
@@ -104,7 +104,7 @@ class AnalyzerSidecarManager {
           return false;
         }
 
-        const env = { ...process.env };
+        const env = getCleanPythonEnv();
         if (config.enableFusion) env.CLAP_FUSION = 'true';
         if (config.useCuda) env.CLAP_CUDA = 'true';
 
@@ -133,6 +133,10 @@ class AnalyzerSidecarManager {
         console.log(`[Sidecar] 进程退出，代码: ${code}`);
         this.process = null;
         this.isAvailable = false;
+        if (this.healthCheckTimer) {
+          clearInterval(this.healthCheckTimer);
+          this.healthCheckTimer = null;
+        }
       });
 
       // 等待 sidecar 启动完成
@@ -319,6 +323,7 @@ class AnalyzerSidecarManager {
         this.isAvailable = true;
       }
     }, HEALTH_CHECK_INTERVAL);
+    this.healthCheckTimer.unref?.();
   }
 }
 

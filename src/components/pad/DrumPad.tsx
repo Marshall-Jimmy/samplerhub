@@ -103,7 +103,15 @@ const DrumPad: React.FC<DrumPadProps> = ({
         <div className={s.padGlyph} aria-hidden="true">
           <SoundOutlined />
         </div>
-        <span className={s.padName}>{pad.filePath ? (pad.name.length > 14 ? pad.name.slice(0, 14) + '…' : pad.name) : pad.name}</span>
+        <span className={s.padName}>{pad.name}</span>
+        {pad.sampleName && (
+          <span
+            title={pad.sampleName}
+            style={{ display: 'block', maxWidth: '100%', fontSize: 10, lineHeight: 1.2, opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
+            {pad.sampleName}
+          </span>
+        )}
       </div>
 
       {/* Compact core controls */}

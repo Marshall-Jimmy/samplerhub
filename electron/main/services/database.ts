@@ -37,6 +37,8 @@ export function getDatabase() {
     sqlite = new Database(dbPath);
     sqlite.pragma('journal_mode = WAL');
     sqlite.pragma('synchronous = NORMAL');
+    sqlite.pragma('cache_size = -32768'); // 32MB page cache for large libraries
+    sqlite.pragma('temp_store = MEMORY');
     sqlite.pragma('foreign_keys = ON');
     db = drizzle(sqlite, { schema });
   }
@@ -251,6 +253,59 @@ function getMigrationsDir(): string {
   return path.join(appRoot, 'drizzle', 'migrations');
 }
 
+/**
+ * Migrate `samples_fts` from fragile external-content FTS5 (`content='samples'`) to a
+ * self-contained FTS5 table and make sure it is actually populated.
+ *
+ * Why: with external content tables, `SELECT COUNT(*) FROM samples_fts` reads the
+ * content table (`samples`) rather than the index — hiding an empty index. The legacy
+ * scanner only rebuilt FTS after its multi-hour metadata job, leaving existing users
+ * with thousands of rows and an EMPTY index (every search returned 0). Standalone
+ * FTS5 stores file_name/tags directly so `INSERT OR REPLACE` and `DELETE` work as
+ * normal SQL and can never silently drift from the content table.
+ */
+export function ensureStandaloneFtsIndex(s: any): void {
+  try {
+    const t = Date.now();
+    const row = s.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='samples_fts'").get() as { sql?: string } | undefined;
+    const createSql = (row?.sql || '').toLowerCase().replace(/\s+/g, '');
+    const isExternalContent = createSql.includes("content='samples'") || createSql.includes('content=samples');
+    // `tags` is added by later column migrations on very old DBs — never assume it exists yet.
+    const hasTagsCol = (s.prepare('PRAGMA table_info(samples)').all() as Array<{ name: string }>).some((c) => c.name === 'tags');
+    const tagsExpr = hasTagsCol ? "COALESCE(tags, '')" : "''";
+    const countIndexed = () => (s.prepare('SELECT COUNT(*) AS c FROM samples_fts_docsize').get() as { c: number }).c;
+    const fillMissing = () => {
+      s.exec(`INSERT OR REPLACE INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, ${tagsExpr} FROM samples WHERE id NOT IN (SELECT id FROM samples_fts_docsize)`);
+    };
+
+    s.transaction(() => {
+      if (!row || isExternalContent) {
+        s.exec('DROP TABLE IF EXISTS samples_fts');
+        s.exec('CREATE VIRTUAL TABLE samples_fts USING fts5(file_name, tags)');
+        s.exec(`INSERT INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, ${tagsExpr} FROM samples`);
+        console.log(`[DB] FTS5 migrated to standalone index (${countIndexed()} rows) in ${Date.now() - t}ms`);
+        return;
+      }
+      // Self-heal empty or partially-populated index (compared via docsize, never
+      // SELECT COUNT(*) FROM samples_fts which reads the FTS table itself).
+      const sampleCount = (s.prepare('SELECT COUNT(*) AS c FROM samples').get() as { c: number }).c;
+      let indexedCount: number | null = null;
+      try { indexedCount = countIndexed(); } catch { /* fall through to full rebuild */ }
+      if (indexedCount === null) {
+        s.exec('DELETE FROM samples_fts');
+        s.exec(`INSERT INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, ${tagsExpr} FROM samples`);
+        console.log(`[DB] FTS5 self-healed via full repopulate in ${Date.now() - t}ms`);
+      } else if (indexedCount !== sampleCount) {
+        s.exec('DELETE FROM samples_fts WHERE rowid NOT IN (SELECT id FROM samples)');
+        fillMissing();
+        console.log(`[DB] FTS5 self-healed ${sampleCount} rows (was ${indexedCount}) in ${Date.now() - t}ms`);
+      }
+    })();
+  } catch (err) {
+    console.error('[FTS] ensureStandaloneFtsIndex failed:', err);
+  }
+}
+
 export async function initDatabase(): Promise<void> {
   if (isDatabaseInitialized) return;
   if (databaseInitPromise) return databaseInitPromise;
@@ -278,6 +333,7 @@ async function initializeDatabase(): Promise<void> {
   const currentVersion = getDbVersion(s);
   if (currentVersion >= DB_SCHEMA_VERSION) {
     const applied = applyPendingSqlMigrations(s, getMigrationsDir());
+    ensureStandaloneFtsIndex(s);
     console.log(`[DB] Schema v${currentVersion} already up to date; applied ${applied.length} pending migration(s) (${Date.now() - startTime}ms)`);
     isDatabaseInitialized = true;
     return;
@@ -781,20 +837,7 @@ async function initializeDatabase(): Promise<void> {
 
   // --- c. FTS5 virtual table creation (separate to identify bottleneck) ---
   stepStart = Date.now();
-  const fts5Exists = s.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='samples_fts'").get();
-  if (!fts5Exists) {
-    s.exec(`
-      CREATE VIRTUAL TABLE samples_fts USING fts5(
-        file_name,
-        tags,
-        content='samples',
-        content_rowid='id'
-      );
-    `);
-    console.log(`[DB] FTS5 virtual table created`);
-  } else {
-    console.log(`[DB] FTS5 virtual table already exists, skipped`);
-  }
+  ensureStandaloneFtsIndex(s);
   console.log(`[DB] Step c (FTS5) took ${Date.now() - stepStart}ms`);
 
   // --- d. Column migrations (loop through ALTER TABLEs) ---
@@ -917,6 +960,8 @@ async function initializeDatabase(): Promise<void> {
 
   // --- i. 标记 schema 已初始化完成 ---
   setDbVersion(s, DB_SCHEMA_VERSION);
+  // Re-verify FTS AFTER all column migrations (e.g. `tags`) have completed.
+  ensureStandaloneFtsIndex(s);
   isDatabaseInitialized = true;
   console.log(`[DB] Init completed in ${Date.now() - startTime}ms`);
 }
@@ -962,9 +1007,15 @@ export function rebuildFtsIndex(): void {
   try {
     const s = getSqlite();
     const start = Date.now();
-    s.exec(`
-      INSERT INTO samples_fts(samples_fts) VALUES ('rebuild');
-    `);
+    s.exec('BEGIN IMMEDIATE');
+    try {
+      s.exec('DELETE FROM samples_fts');
+      s.exec("INSERT INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, COALESCE(tags, '') FROM samples");
+      s.exec('COMMIT');
+    } catch (e) {
+      try { s.exec('ROLLBACK'); } catch { /* ignore */ }
+      throw e;
+    }
     console.log(`[Perf] FTS rebuild took ${Date.now() - start}ms`);
   } catch (err) {
     console.error('[FTS] Rebuild failed:', err);

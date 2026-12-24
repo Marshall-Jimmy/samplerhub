@@ -14,6 +14,8 @@ export interface PadConfig {
   pitch: number; // -12 ~ +12 semitones
   mode: 'oneshot' | 'loop';
   searchKeywords?: string[];
+  /** 已加载音色文件名（不含扩展名），不覆盖打击垫自身的乐器名 name */
+  sampleName?: string;
   // Effect sends
   delaySend: number; // 0~1
   reverbSend: number; // 0~1
@@ -76,6 +78,7 @@ interface PadState {
   setCurrentPattern: (index: number) => void;
   updatePattern: (index: number, updates: Partial<SequencerPattern>) => void;
   toggleStep: (patternIndex: number, padId: string, stepIndex: number) => void;
+  setStepActive: (patternIndex: number, padId: string, stepIndex: number, active: boolean) => void;
   setStepVelocity: (patternIndex: number, padId: string, stepIndex: number, velocity: number) => void;
   setIsPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number) => void;
@@ -157,8 +160,10 @@ export const usePadStore = create<PadState>((set, get) => ({
 
   setPadSample: (id, sampleId, filePath, name) =>
     set((state) => ({
+      // Keep p.name as the pad's instrument label (Kick, Snare...) so sample picker
+      // filtering still works on subsequent opens; store sample name separately.
       pads: state.pads.map((p) =>
-        p.id === id ? { ...p, sampleId, filePath, name: name || p.name } : p
+        p.id === id ? { ...p, sampleId, filePath, sampleName: name || p.sampleName } : p
       ),
     })),
 
@@ -204,36 +209,63 @@ export const usePadStore = create<PadState>((set, get) => ({
   // Sequencer actions
   setPatterns: (patterns) => set({ patterns }),
 
-  setCurrentPattern: (currentPatternIndex) => set({ currentPatternIndex }),
+  setCurrentPattern: (currentPatternIndex) =>
+    set((state) => ({
+      currentPatternIndex: Math.max(0, Math.min(Math.max(0, state.patterns.length - 1), Math.trunc(currentPatternIndex) || 0)),
+    })),
 
   updatePattern: (index, updates) =>
     set((state) => ({
-      patterns: state.patterns.map((p, i) => (i === index ? { ...p, ...updates } : p)),
+      patterns: state.patterns.map((p, i) => {
+        if (i !== index) return p;
+        const next = { ...p, ...updates };
+        if (updates.steps && updates.steps !== p.steps) {
+          // Resizing step count must resize every track's step array to match.
+          next.tracks = Object.fromEntries(Object.entries(p.tracks).map(([padId, track]) => {
+            const resized = Array.from({ length: next.steps }, (_, j) => track[j] ? { ...track[j] } : { active: false, velocity: 0.8 });
+            return [padId, resized];
+          }));
+        }
+        return next;
+      }),
     })),
 
   toggleStep: (patternIndex, padId, stepIndex) =>
     set((state) => {
+      const current = state.patterns[patternIndex];
+      if (!current || stepIndex < 0 || stepIndex >= current.steps) return state;
       const patterns = [...state.patterns];
-      const pattern = { ...patterns[patternIndex] };
-      const tracks = { ...pattern.tracks };
-      const track = [...(tracks[padId] || Array(pattern.steps).fill(null).map(() => ({ active: false, velocity: 0.8 })))];
-      track[stepIndex] = { ...track[stepIndex], active: !track[stepIndex]?.active };
+      const tracks = { ...current.tracks };
+      const base = tracks[padId] || [];
+      const track = Array.from({ length: current.steps }, (_, j) => ({ ...(base[j] || { active: false, velocity: 0.8 }) }));
+      track[stepIndex] = { ...track[stepIndex], active: !track[stepIndex].active };
       tracks[padId] = track;
-      pattern.tracks = tracks;
-      patterns[patternIndex] = pattern;
+      patterns[patternIndex] = { ...current, tracks };
+      return { patterns };
+    }),
+
+  setStepActive: (patternIndex, padId, stepIndex, active) =>
+    set((state) => {
+      const current = state.patterns[patternIndex];
+      if (!current || stepIndex < 0 || stepIndex >= current.steps) return state;
+      const base = current.tracks[padId] || [];
+      if (base[stepIndex]?.active === active) return state;
+      const patterns = [...state.patterns];
+      const track = Array.from({ length: current.steps }, (_, j) => ({ ...(base[j] || { active: false, velocity: 0.8 }) }));
+      track[stepIndex] = { ...track[stepIndex], active };
+      patterns[patternIndex] = { ...current, tracks: { ...current.tracks, [padId]: track } };
       return { patterns };
     }),
 
   setStepVelocity: (patternIndex, padId, stepIndex, velocity) =>
     set((state) => {
+      const current = state.patterns[patternIndex];
+      if (!current || stepIndex < 0 || stepIndex >= current.steps) return state;
       const patterns = [...state.patterns];
-      const pattern = { ...patterns[patternIndex] };
-      const tracks = { ...pattern.tracks };
-      const track = [...(tracks[padId] || Array(pattern.steps).fill(null).map(() => ({ active: false, velocity: 0.8 })))];
-      track[stepIndex] = { ...track[stepIndex], velocity };
-      tracks[padId] = track;
-      pattern.tracks = tracks;
-      patterns[patternIndex] = pattern;
+      const base = current.tracks[padId] || [];
+      const track = Array.from({ length: current.steps }, (_, j) => ({ ...(base[j] || { active: false, velocity: 0.8 }) }));
+      track[stepIndex] = { ...track[stepIndex], velocity: Math.min(1, Math.max(0.05, velocity)) };
+      patterns[patternIndex] = { ...current, tracks: { ...current.tracks, [padId]: track } };
       return { patterns };
     }),
 
@@ -245,10 +277,17 @@ export const usePadStore = create<PadState>((set, get) => ({
     set((state) => ({ patterns: [...state.patterns, pattern] })),
 
   deletePattern: (index) =>
-    set((state) => ({
-      patterns: state.patterns.filter((_, i) => i !== index),
-      currentPatternIndex: Math.min(state.currentPatternIndex, state.patterns.length - 2),
-    })),
+    set((state) => {
+      // Never leave zero patterns (index 0 would point at undefined and crash playback).
+      if (state.patterns.length <= 1) {
+        return { patterns: [createEmptyPattern(0)], currentPatternIndex: 0, isPlaying: false };
+      }
+      const patterns = state.patterns.filter((_, i) => i !== index);
+      return {
+        patterns,
+        currentPatternIndex: Math.max(0, Math.min(state.currentPatternIndex, patterns.length - 1)),
+      };
+    }),
 
   // Effect actions
   setDelayTime: (delayTime) => set({ delayTime }),

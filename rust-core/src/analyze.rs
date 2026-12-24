@@ -1,13 +1,71 @@
 use crate::decode::decode_via_symphonia;
-use crate::dsp::{fft, hann, magnitude_spectrum};
+use crate::dsp::{fft, hann, magnitude_spectrum_into};
 use crate::wav::decode_wav;
 use serde::{Deserialize, Serialize};
-use std::io::Read;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::{BufRead, BufWriter, Read, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 const WAVEFORM_POINTS: usize = 200;
 const PEAK_POINTS: usize = 2000;
 const MAX_ANALYSIS_SECONDS: f64 = 30.0;
+
+/// Per-run analysis tuning. Defaults preserve the original full-precision settings.
+#[derive(Clone, Debug)]
+pub struct AnalyzeConfig {
+    pub max_seconds: f64,
+    pub feature_seconds: f64,
+    pub max_key_frames: usize,
+    pub with_peaks: bool,
+    pub threads: usize,
+}
+
+impl Default for AnalyzeConfig {
+    fn default() -> Self {
+        Self {
+            max_seconds: MAX_ANALYSIS_SECONDS,
+            feature_seconds: MAX_ANALYSIS_SECONDS,
+            max_key_frames: 400,
+            with_peaks: true,
+            threads: 0,
+        }
+    }
+}
+
+/// Precomputed FFT-bin -> pitch-class table. Computing log2(freq/440) for every
+/// spectral bin of every frame was the hottest loop in key estimation (~1.2M
+/// log2 calls per file). Doing it once per (sample_rate, fft_size) yields the
+/// exact same chroma sums with zero trig/log work per frame.
+thread_local! {
+    static CHROMA_BIN_MAP: RefCell<HashMap<(u32, usize), Rc<Vec<i16>>>> = RefCell::new(HashMap::new());
+}
+
+fn chroma_bin_map(sample_rate: u32, fft_size: usize) -> Rc<Vec<i16>> {
+    CHROMA_BIN_MAP.with(|cache| {
+        let mut c = cache.borrow_mut();
+        if let Some(m) = c.get(&(sample_rate, fft_size)) {
+            return Rc::clone(m);
+        }
+        let bin_freq = sample_rate as f32 / fft_size as f32;
+        let mut map = vec![-1i16; fft_size / 2 + 1];
+        for i in 0..map.len() {
+            let freq = i as f32 * bin_freq;
+            if freq < 65.0 || freq > 2093.0 {
+                continue;
+            }
+            let midi = 69.0f32 + 12.0f32 * (freq / 440.0f32).log2();
+            let pc = ((midi.round() as i32 % 12) + 12) % 12;
+            map[i] = pc as i16;
+        }
+        let rc = Rc::new(map);
+        c.insert((sample_rate, fft_size), Rc::clone(&rc));
+        rc
+    })
+}
 
 #[derive(Deserialize)]
 pub struct Manifest {
@@ -208,10 +266,12 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
 
     let mut re: Vec<f32> = Vec::with_capacity(buffer_size);
     let mut im: Vec<f32> = Vec::with_capacity(buffer_size);
+    let mut mag: Vec<f32> = Vec::with_capacity(buffer_size / 2 + 1);
 
     for f in 0..frame_count {
         let frame = &samples[f * hop_size..f * hop_size + buffer_size];
-        let mag = magnitude_spectrum(frame, &window, &mut re, &mut im);
+        magnitude_spectrum_into(frame, &window, &mut re, &mut im, &mut mag);
+        let mag = &mag;
         let bins = mag.len();
 
         let mut mag_sum = 0.0f32;
@@ -349,11 +409,12 @@ pub fn estimate_bpm(samples: &[f32], sample_rate: u32) -> Option<f64> {
     let fps = sr / hop as f32;
     let mut re: Vec<f32> = Vec::with_capacity(n);
     let mut im: Vec<f32> = Vec::with_capacity(n);
+    let mut mag: Vec<f32> = Vec::with_capacity(n / 2 + 1);
     let mut prev_mag = vec![0.0f32; n / 2 + 1];
     let mut flux = Vec::with_capacity(frame_count);
     for f in 0..frame_count {
         let frame = &samples[f * hop..f * hop + n];
-        let mag = magnitude_spectrum(frame, &window, &mut re, &mut im);
+        magnitude_spectrum_into(frame, &window, &mut re, &mut im, &mut mag);
         let mut diff = 0.0f32;
         for i in 0..mag.len() {
             let d = mag[i] - prev_mag[i];
@@ -438,26 +499,33 @@ const MINOR_PROFILE: [f32; 12] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75
 const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 pub fn estimate_key(samples: &[f32], sample_rate: u32) -> Option<String> {
+    estimate_key_with_frames(samples, sample_rate, 400)
+}
+
+pub fn estimate_key_with_frames(samples: &[f32], sample_rate: u32, max_frames: usize) -> Option<String> {
     let n = 4096usize;
     let hop = 2048usize;
     if samples.len() < n {
         return None;
     }
-    let sr = sample_rate as f32;
     let window = hann(n);
-    // Zero-pad to a 16384-point FFT for chroma analysis. With a bare 4096 FFT
-    // the bin spacing at 48 kHz is 11.7 Hz, so notes like C4 (261.6 Hz) fall
-    // between bins and leak into neighbouring semitones (A minor was detected
-    // as C# minor on 48 kHz files while 44.1 kHz was correct).
+    // Keep the zero-padded 16384-point FFT so frequency resolution (and therefore
+    // key accuracy on 48 kHz material) is unchanged; only the per-bin log2 mapping
+    // is precomputed and the frame count is bounded.
     let fft_size = 16384usize;
-    let frame_count = ((samples.len() - n) / hop + 1).min(400);
+    let avail_frames = (samples.len() - n) / hop + 1;
+    let frame_count = avail_frames.min(max_frames.max(1));
+    // Spread frames evenly across the available audio when subsampling so long
+    // loops aren't judged solely by their first few seconds; identity when fitting.
+    let even_spread = frame_count < avail_frames;
+    let bin_map = chroma_bin_map(sample_rate, fft_size);
     let mut re: Vec<f32> = vec![0.0; fft_size];
     let mut im: Vec<f32> = vec![0.0; fft_size];
     let mut chroma = [0.0f32; 12];
-    let bin_freq = sr / fft_size as f32;
-    let half_bins = fft_size / 2 + 1;
     for f in 0..frame_count {
-        let frame = &samples[f * hop..f * hop + n];
+        let frame_idx = if even_spread { (f * avail_frames) / frame_count } else { f };
+        let base = frame_idx * hop;
+        let frame = &samples[base..base + n];
         for i in 0..n {
             re[i] = frame[i] * window[i];
             im[i] = 0.0;
@@ -467,17 +535,14 @@ pub fn estimate_key(samples: &[f32], sample_rate: u32) -> Option<String> {
             im[i] = 0.0;
         }
         fft(&mut re, &mut im);
-        for i in 0..half_bins {
-            let freq = i as f32 * bin_freq;
-            if freq < 65.0 || freq > 2093.0 {
+        for (i, &pc) in bin_map.iter().enumerate() {
+            if pc < 0 {
                 continue;
             }
             let m2 = re[i] * re[i] + im[i] * im[i];
             if m2 <= 0.0 {
                 continue;
             }
-            let midi = 69.0 + 12.0 * (freq / 440.0).log2();
-            let pc = ((midi.round() as i32) % 12 + 12) % 12;
             chroma[pc as usize] += m2;
         }
     }
@@ -507,7 +572,7 @@ pub fn estimate_key(samples: &[f32], sample_rate: u32) -> Option<String> {
     Some(format!("{}{}", NOTE_NAMES[best_root], if best_minor { "min" } else { "maj" }))
 }
 
-fn analyze_one(file: &ManifestFile) -> AnalyzeResult {
+fn analyze_one_inner(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult {
     let started = Instant::now();
     let mut result = AnalyzeResult {
         path: file.path.clone(),
@@ -538,7 +603,7 @@ fn analyze_one(file: &ManifestFile) -> AnalyzeResult {
     let mut samples: Option<(Vec<f32>, u32)> = None;
 
     if ext == "wav" {
-        match decode_wav(&file.path, MAX_ANALYSIS_SECONDS) {
+        match decode_wav(&file.path, cfg.max_seconds) {
             Ok(wav) => {
                 result.duration = wav.duration;
                 result.sample_rate = wav.sample_rate;
@@ -584,7 +649,7 @@ fn analyze_one(file: &ManifestFile) -> AnalyzeResult {
             }
         }
         if result.ok {
-            if let Ok((mono, sr, ch)) = decode_via_symphonia(&file.path, MAX_ANALYSIS_SECONDS) {
+            if let Ok((mono, sr, ch)) = decode_via_symphonia(&file.path, cfg.max_seconds) {
                 if result.sample_rate == 0 {
                     result.sample_rate = sr;
                 }
@@ -602,20 +667,31 @@ fn analyze_one(file: &ManifestFile) -> AnalyzeResult {
 
     if result.ok {
         if let Some((mono, sr)) = samples.as_ref() {
-            // 截断/损坏的压缩文件常能被解出头部元数据（lofty 报告完整时长），
-            // 但实际只解出极少量 PCM。解码时长不足声明时长 25% 时标记为损坏。
-            if *sr > 0 && result.duration > 0.5 {
+            // Truncated/corrupted compressed files often probe a full header duration
+            // via lofty while decoding only a tiny amount of PCM. Compare decoded
+            // length against min(declared_duration, decode_window) so long files
+            // intentionally decoded with a shorter window are NOT marked corrupt.
+            let expected = result.duration.min(cfg.max_seconds);
+            if *sr > 0 && expected > 0.5 {
                 let decoded_seconds = mono.len() as f64 / *sr as f64;
-                if decoded_seconds < result.duration * 0.25 {
+                if decoded_seconds < expected * 0.25 {
                     result.corrupted = true;
                 }
             }
+            let feature_cap = (*sr as f64 * cfg.feature_seconds) as usize;
+            let feature_samples: &[f32] = if feature_cap > 0 && mono.len() > feature_cap {
+                &mono[..feature_cap]
+            } else {
+                mono.as_slice()
+            };
             if *sr > 0 && mono.len() >= 4096 {
                 result.waveform = compute_waveform(mono);
-                result.peaks = compute_peaks(mono);
-                let features = compute_features(mono, *sr);
-                result.bpm = estimate_bpm(mono, *sr);
-                result.key = estimate_key(mono, *sr);
+                if cfg.with_peaks {
+                    result.peaks = compute_peaks(mono);
+                }
+                let features = compute_features(feature_samples, *sr);
+                result.bpm = estimate_bpm(feature_samples, *sr);
+                result.key = estimate_key_with_frames(feature_samples, *sr, cfg.max_key_frames);
                 result.features = Some(features);
             }
         }
@@ -624,13 +700,62 @@ fn analyze_one(file: &ManifestFile) -> AnalyzeResult {
     result
 }
 
-pub fn run_analyze() -> Result<(), String> {
+fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic".into()
+    }
+}
+
+/// Analyze one file with panic isolation: a malformed file that triggers a decoder
+/// or DSP panic is reported as corrupted instead of killing the whole batch.
+pub fn analyze_one_safe(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult {
+    let started = Instant::now();
+    match catch_unwind(AssertUnwindSafe(|| analyze_one_inner(file, cfg))) {
+        Ok(r) => r,
+        Err(payload) => AnalyzeResult {
+            path: file.path.clone(),
+            name: file.name.clone(),
+            ok: false,
+            error: Some(format!("analysis panicked: {}", panic_message(payload)).chars().take(200).collect()),
+            duration: 0.0,
+            sample_rate: 0,
+            bit_rate: 0,
+            channels: 0,
+            tag_bpm: None,
+            tag_key: None,
+            bpm: None,
+            key: None,
+            corrupted: true,
+            waveform: None,
+            peaks: None,
+            features: None,
+            elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+        },
+    }
+}
+
+fn build_pool(threads: usize) -> Result<rayon::ThreadPool, String> {
+    let mut b = rayon::ThreadPoolBuilder::new();
+    if threads > 0 {
+        b = b.num_threads(threads);
+    }
+    b.build().map_err(|e| format!("cannot build thread pool: {e}"))
+}
+
+pub fn run_analyze(cfg: &AnalyzeConfig) -> Result<(), String> {
     let started = Instant::now();
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input).map_err(|e| e.to_string())?;
     let manifest: Manifest = serde_json::from_str(&input).map_err(|e| format!("invalid manifest: {e}"))?;
     use rayon::prelude::*;
-    let results: Vec<AnalyzeResult> = manifest.files.par_iter().map(analyze_one).collect();
+    let pool = build_pool(cfg.threads)?;
+    let results: Vec<AnalyzeResult> = pool.install(|| {
+        manifest.files.par_iter().map(|f| analyze_one_safe(f, cfg)).collect()
+    });
     let out = serde_json::json!({
         "version": 1,
         "count": results.len(),
@@ -638,5 +763,90 @@ pub fn run_analyze() -> Result<(), String> {
         "results": results,
     });
     println!("{}", serde_json::to_string(&out).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+/// Streaming NDJSON mode:
+///   stdin  : one JSON object `{"path":"...","name":"..."}` per line
+///   stdout : `{"type":"result","result":{...}}` lines as items finish + final `{"type":"done",...}`
+/// Uses a bounded channel from a stdin reader thread so producer/consumer stay in
+/// sync (backpressure) and memory never grows with library size. Writes each result
+/// as soon as it completes for low-latency incremental ingestion.
+pub fn run_analyze_stream(cfg: &AnalyzeConfig) -> Result<(), String> {
+    use rayon::prelude::*;
+    let started = Instant::now();
+    let pool = build_pool(cfg.threads)?;
+    let stdin = std::io::stdin();
+    let (tx, rx) = std::sync::mpsc::sync_channel::<ManifestFile>(512);
+    let (out_tx, out_rx) = std::sync::mpsc::channel::<String>();
+
+    let reader = std::thread::spawn(move || {
+        let lock = stdin.lock();
+        for line in std::io::BufReader::new(lock).lines() {
+            let Ok(line) = line else { break };
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Ok(f) = serde_json::from_str::<ManifestFile>(trimmed) {
+                if tx.send(f).is_err() {
+                    break;
+                }
+            }
+        }
+        // tx dropped here → workers finish remaining queued items and exit
+    });
+
+    let writer = std::thread::spawn(move || {
+        let stdout = std::io::stdout();
+        let mut w = BufWriter::new(stdout.lock());
+        let mut count = 0u64;
+        let mut ok_count = 0u64;
+        let mut last_flush = Instant::now();
+        let mut downstream_closed = false;
+        for line in out_rx {
+            if line.contains("\"ok\":true") {
+                ok_count += 1;
+            }
+            let raw = format!("{{\"type\":\"result\",\"result\":{}}}\n", line);
+            if !downstream_closed {
+                if w.write_all(raw.as_bytes()).is_err() {
+                    downstream_closed = true;
+                }
+            }
+            count += 1;
+            if !downstream_closed && (count % 64 == 0 || last_flush.elapsed().as_millis() >= 100) {
+                if w.flush().is_err() {
+                    downstream_closed = true;
+                }
+                last_flush = Instant::now();
+            }
+        }
+        if !downstream_closed {
+            let done = serde_json::json!({
+                "type": "done",
+                "count": count,
+                "okCount": ok_count,
+                "elapsedMs": started.elapsed().as_secs_f64() * 1000.0,
+            });
+            if let Ok(s) = serde_json::to_string(&done) {
+                let _ = writeln!(w, "{}", s);
+            }
+        }
+        let _ = w.flush();
+        (count, ok_count)
+    });
+
+    pool.install(|| {
+        rx.into_iter().par_bridge().for_each(|file| {
+            let r = analyze_one_safe(&file, cfg);
+            if let Ok(s) = serde_json::to_string(&r) {
+                let _ = out_tx.send(s);
+            }
+        });
+    });
+    drop(out_tx);
+    let _ = reader.join();
+    let _ = writer.join();
     Ok(())
 }

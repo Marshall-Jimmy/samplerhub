@@ -23,19 +23,34 @@ export default defineConfig({
         },
       },
       preload: {
-        // Shortcut of `build.rollupOptions.input`
-        // Preload scripts may contain Web assets, so use the `build.rollupOptions.input` instead `build.lib.entry`
         input: path.join(__dirname, 'electron/preload/index.ts'),
       },
-      // Ployfill the Electron and Node.js API for Renderer process
-      // If you want use Node.js in Renderer process, the `nodeIntegration` needs to be enabled in the Main process
-      // See 👉 https://github.com/electron-vite/vite-plugin-electron-renderer
+      // Polyfill Electron and Node.js API for Renderer process
       renderer: process.env.NODE_ENV === 'test'
-        // https://github.com/electron-vite/vite-plugin-electron-renderer/issues/78#issuecomment-2053600808
         ? undefined
         : {},
     }),
   ],
+  // Pre-bundle barrel-heavy packages in dev so Vite does NOT transform thousands
+  // of individual @ant-design/icons / antd ESM files on first load.
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react/jsx-runtime',
+      'react-dom/client',
+      'antd',
+      '@ant-design/icons',
+      'framer-motion',
+      'gsap',
+      'zustand',
+      '@tanstack/react-query',
+      'howler',
+      'sonner',
+      'i18next',
+      'react-i18next',
+    ],
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -46,11 +61,17 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // Keep Node/Electron-only packages out of the bundle: bundling
-      // electron-log resolves its `browser` (renderer) entry and crashes the
-      // main process at startup (`log.transports.file` is undefined there).
+      // Keep Node/Electron-only packages out of the bundle.
       external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater'],
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'react-vendor'
+          if (id.includes('framer-motion') || id.includes('gsap') || id.includes('popmotion') || id.includes('motion-dom')) return 'motion-vendor'
+          return undefined
+        },
+      },
     },
-    chunkSizeWarningLimit: 500,
+    chunkSizeWarningLimit: 900,
   },
 })

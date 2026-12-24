@@ -4,13 +4,29 @@
  */
 
 import { app } from 'electron';
-import { spawn, exec } from 'child_process';
+import { spawn, execFile } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+/**
+ * Clean environment for child Python processes.
+ * Host shells (IDEs, agent runtimes, Conda wrappers) often inject PYTHONPATH or
+ * PYTHONHOME pointing at their own shim/stdlib. Passing those through to an
+ * unrelated interpreter causes fatal `No module named 'encodings'` crashes.
+ */
+export function getCleanPythonEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.PYTHONPATH;
+  delete env.PYTHONHOME;
+  delete env.PYTHONSTARTUP;
+  env.PYTHONIOENCODING = 'utf-8';
+  env.PYTHONUTF8 = '1';
+  return env;
+}
 
 interface PythonCheckResult {
   available: boolean;
@@ -23,6 +39,7 @@ interface SetupStatus {
   pythonChecked: boolean;
   pythonAvailable: boolean;
   dependenciesInstalled: boolean;
+  pythonExecutable?: string;
   lastError?: string;
 }
 
@@ -80,43 +97,61 @@ function logSetup(message: string): void {
  * 检测 Python 是否可用
  */
 export async function checkPython(): Promise<PythonCheckResult> {
-  const candidates = os.platform() === 'win32'
-    ? ['python', 'python3', 'py']
-    : ['python3', 'python'];
+  // Resolve each candidate by EXECUTING it (broken installs missing python3xx.dll
+  // fail immediately and are skipped) and reading its real sys.executable.
+  // Python 3.9–3.12 only: laion-clap/torch wheels do not support 3.13+ yet.
+  const localPy = (ver: string) => path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'Python', ver, 'python.exe');
+  const candidates: Array<{ cmd: string; args: string[] }> = [];
+  if (process.env.SAMPLERHUB_PYTHON) candidates.push({ cmd: process.env.SAMPLERHUB_PYTHON, args: [] });
+  if (os.platform() === 'win32') {
+    candidates.push(
+      { cmd: 'py', args: ['-3.12'] },
+      { cmd: 'py', args: ['-3.11'] },
+      { cmd: 'C:\\Python312\\python.exe', args: [] },
+      { cmd: 'C:\\Python311\\python.exe', args: [] },
+      { cmd: localPy('Python312'), args: [] },
+      { cmd: localPy('Python311'), args: [] },
+      { cmd: 'python', args: [] },
+      { cmd: 'python3', args: [] },
+    );
+  } else {
+    candidates.push({ cmd: 'python3', args: [] }, { cmd: 'python', args: [] });
+  }
 
-  for (const cmd of candidates) {
+  const seenExe = new Set<string>();
+  let lastErr = 'Python 3.9–3.12 not found. Please install Python 3.12 (64-bit) from https://python.org';
+  for (const cand of candidates) {
+    if (cand.cmd.includes('\\') || cand.cmd.includes('/')) {
+      if (!fs.existsSync(cand.cmd)) continue;
+    }
     try {
-      const { stdout } = await execAsync(`${cmd} --version`, { timeout: 5000 });
-      const version = stdout.trim();
-      // 检查版本是否 >= 3.9
-      const match = version.match(/Python (\d+)\.(\d+)/);
-      if (match) {
-        const major = parseInt(match[1]);
-        const minor = parseInt(match[2]);
-        if (major > 3 || (major === 3 && minor >= 9)) {
-          // 获取 Python 可执行文件完整路径
-          const { stdout: pathStdout } = await execAsync(
-            os.platform() === 'win32'
-              ? `where ${cmd}`
-              : `which ${cmd}`,
-            { timeout: 5000 }
-          );
-          return {
-            available: true,
-            version,
-            path: pathStdout.trim().split('\n')[0].trim(),
-          };
-        }
+      const { stdout } = await execFileAsync(
+        cand.cmd,
+        [...cand.args, '-c', 'import sys, json; print(json.dumps({"major": sys.version_info[0], "minor": sys.version_info[1], "exe": sys.executable}))'],
+        { timeout: 4000, env: getCleanPythonEnv(), windowsHide: true, maxBuffer: 64 * 1024 },
+      );
+      const line = String(stdout).trim().split(/\r?\n/).pop() || '';
+      const info = JSON.parse(line) as { major: number; minor: number; exe: string };
+      const key = (info.exe || '').toLowerCase();
+      if (!info.exe || seenExe.has(key)) continue;
+      seenExe.add(key);
+      if (info.major !== 3 || info.minor < 9 || info.minor > 12) {
+        lastErr = `Found Python ${info.major}.${info.minor} at ${info.exe}, but AI sidecar requires Python 3.9–3.12`;
+        continue;
       }
-    } catch {
-      // 继续尝试下一个候选
+      // Quick sanity check that stdlib codecs actually import cleanly.
+      await execFileAsync(info.exe, ['-c', 'import encodings'], { timeout: 3000, env: getCleanPythonEnv(), windowsHide: true });
+      return {
+        available: true,
+        version: `Python ${info.major}.${info.minor}`,
+        path: info.exe,
+      };
+    } catch (err) {
+      lastErr = `${cand.cmd}: ${(err as Error)?.message?.slice(0, 120) || 'unavailable'}`;
     }
   }
 
-  return {
-    available: false,
-    error: 'Python 3.9+ not found. Please install Python from https://python.org',
-  };
+  return { available: false, error: lastErr };
 }
 
 /**
@@ -165,8 +200,9 @@ export async function installPythonDependencies(
 
     const child = spawn(spawnCmd, pipArgs, {
       cwd: sidecarPath,
+      windowsHide: true,
       env: {
-        ...process.env,
+        ...getCleanPythonEnv(),
         PYTHONIOENCODING: 'utf-8',
         PYTHONUTF8: '1',
       },
@@ -213,13 +249,16 @@ export async function installPythonDependencies(
  * 验证关键依赖是否已安装
  */
 export async function verifyDependencies(pythonPath: string): Promise<boolean> {
-  const packages = ['fastapi', 'uvicorn', 'torch', 'numpy', 'librosa'];
   try {
-    const { stdout } = await execAsync(
-      `"${pythonPath}" -c "${packages.map(p => `import ${p.replace('-', '_')}`).join('; ')}; print('OK')"`,
-      { timeout: 30000 }
-    );
-    return stdout.trim() === 'OK';
+    // Probe with find_spec instead of importing torch/librosa: importing torch
+    // cold-loads hundreds of MB of DLLs and costs 5-20s of CPU/disk per check.
+    const code = "import importlib.util as u, sys; sys.exit(0 if all(u.find_spec(m) is not None for m in ('fastapi','uvicorn','torch','numpy','librosa')) else 1)";
+    await execFileAsync(pythonPath, ['-c', code], {
+      timeout: 10000,
+      env: getCleanPythonEnv(),
+      windowsHide: true,
+    });
+    return true;
   } catch {
     return false;
   }
@@ -228,14 +267,27 @@ export async function verifyDependencies(pythonPath: string): Promise<boolean> {
 /**
  * 主入口：运行完整的 Python 环境设置流程
  */
-export async function runPythonSetup(
-  onProgress?: (message: string) => void
-): Promise<{
+interface SetupRunResult {
   success: boolean;
   pythonAvailable: boolean;
   dependenciesInstalled: boolean;
+  pythonPath?: string;
   error?: string;
-}> {
+}
+
+let setupInFlight: Promise<SetupRunResult> | null = null;
+
+export function runPythonSetup(
+  onProgress?: (message: string) => void
+): Promise<SetupRunResult> {
+  if (setupInFlight) return setupInFlight;
+  setupInFlight = doRunPythonSetup(onProgress).finally(() => { setupInFlight = null; });
+  return setupInFlight;
+}
+
+async function doRunPythonSetup(
+  onProgress?: (message: string) => void
+): Promise<SetupRunResult> {
   const status = readSetupStatus();
 
   // 如果已经检查过且都成功，直接返回
@@ -296,15 +348,18 @@ export async function runPythonSetup(
   // 2. 验证依赖
   onProgress?.('正在验证依赖...');
   const depsOk = await verifyDependencies(pythonCheck.path!);
+  status.dependenciesInstalled = depsOk;
 
   if (depsOk) {
     logSetup('Dependencies already installed');
     status.dependenciesInstalled = true;
+    status.pythonExecutable = pythonCheck.path!;
     saveSetupStatus(status);
     return {
       success: true,
       pythonAvailable: true,
       dependenciesInstalled: true,
+      pythonPath: pythonCheck.path!,
     };
   }
 
@@ -338,10 +393,13 @@ export async function runPythonSetup(
 
     if (verifyOk) {
       logSetup('Setup completed successfully');
+      status.pythonExecutable = pythonCheck.path!;
+      saveSetupStatus(status);
       return {
         success: true,
         pythonAvailable: true,
         dependenciesInstalled: true,
+        pythonPath: pythonCheck.path!,
       };
     } else {
       const error = 'Dependencies installed but verification failed';
@@ -372,11 +430,15 @@ export async function runPythonSetup(
  */
 export async function getPythonPath(): Promise<string | null> {
   const status = readSetupStatus();
-  if (status.pythonAvailable && status.dependenciesInstalled) {
-    const check = await checkPython();
-    return check.available ? check.path || 'python' : null;
+  // Never trust a stale `dependenciesInstalled: true` flag blindly: the cached
+  // interpreter may have been uninstalled, broken, or changed. Verify on that
+  // exact executable (fast find_spec probe, clean env) before spawning sidecar.
+  if (status.dependenciesInstalled && status.pythonExecutable && fs.existsSync(status.pythonExecutable)) {
+    if (await verifyDependencies(status.pythonExecutable)) return status.pythonExecutable;
   }
-  return null;
+  // Cached flag is stale/invalid → run full verification (updates status file).
+  const result = await runPythonSetup();
+  return result.dependenciesInstalled && result.pythonPath ? result.pythonPath : null;
 }
 
 /**

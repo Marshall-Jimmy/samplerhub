@@ -36,6 +36,12 @@ pub fn decode_via_symphonia(path: &str, max_seconds: f64) -> Result<(Vec<f32>, u
     let mut out_channels: u16 = 1;
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
 
+    // Bound packet iterations and consecutive decode failures so a corrupt or
+    // hostile compressed stream can never spin forever on one file.
+    let mut packets_seen: usize = 0;
+    let max_packets = ((max_seconds * 200.0) as usize).max(20_000);
+    let mut consecutive_errors: usize = 0;
+
     loop {
         let packet = match format.next_packet() {
             Ok(p) => p,
@@ -43,11 +49,16 @@ pub fn decode_via_symphonia(path: &str, max_seconds: f64) -> Result<(Vec<f32>, u
             Err(SymError::ResetRequired) => break,
             Err(_) => break,
         };
+        packets_seen += 1;
+        if packets_seen > max_packets {
+            break;
+        }
         if packet.track_id() != track_id {
             continue;
         }
         match decoder.decode(&packet) {
             Ok(decoded) => {
+                consecutive_errors = 0;
                 let spec = *decoded.spec();
                 out_rate = spec.rate;
                 out_channels = spec.channels.count() as u16;
@@ -72,7 +83,13 @@ pub fn decode_via_symphonia(path: &str, max_seconds: f64) -> Result<(Vec<f32>, u
                     break;
                 }
             }
-            Err(SymError::DecodeError(_)) => continue,
+            Err(SymError::DecodeError(_)) => {
+                consecutive_errors += 1;
+                if consecutive_errors > 1024 {
+                    break;
+                }
+                continue;
+            }
             Err(_) => break,
         }
     }

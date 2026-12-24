@@ -66,6 +66,7 @@ export interface WatchedFolder {
 export interface SearchFilters {
   query?: string;
   categoryId?: number;
+  categoryIds?: number[];
   folderPath?: string;
   fileType?: 'audio' | 'midi';
   tagIds?: number[];

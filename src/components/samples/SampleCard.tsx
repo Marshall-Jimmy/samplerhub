@@ -205,7 +205,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
       {/* Metadata cells (aligned with listHeader) */}
       <span className={`${s.metaNum} ${s.bpmCell}`}>{isMidi ? '—' : bpm ? (Math.round(bpm * 10) / 10).toString().replace(/\.0$/, '') : '—'}</span>
       <span className={`${s.metaNum} ${s.keyCell}`}>{musicalKey || '—'}</span>
-      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null ? `${duration < 10 ? duration.toFixed(1) : duration.toFixed(0)}s` : '—'}</span>
+      <span className={`${s.metaNum} ${s.durCell}`}>{duration != null && duration > 0 ? `${duration < 10 ? duration.toFixed(1) : duration.toFixed(0)}s` : '—'}</span>
 
       {/* Actions */}
       <div className={`${s.actions} ${isHovered || isFavorite ? s.actionsVisible : ''}`} onClick={e => e.stopPropagation()}>

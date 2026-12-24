@@ -53,8 +53,15 @@ pub fn hann(n: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Magnitude spectrum of a windowed frame (length must be a power of two).
-pub fn magnitude_spectrum(frame: &[f32], window: &[f32], re: &mut Vec<f32>, im: &mut Vec<f32>) -> Vec<f32> {
+/// Allocation-free magnitude spectrum: reuses `mag` across frames so callers
+/// processing thousands of frames per file do not heap-allocate per frame.
+pub fn magnitude_spectrum_into(
+    frame: &[f32],
+    window: &[f32],
+    re: &mut Vec<f32>,
+    im: &mut Vec<f32>,
+    mag: &mut Vec<f32>,
+) {
     let n = frame.len();
     re.resize(n, 0.0);
     im.resize(n, 0.0);
@@ -64,5 +71,9 @@ pub fn magnitude_spectrum(frame: &[f32], window: &[f32], re: &mut Vec<f32>, im: 
     }
     fft(re, im);
     let half = n / 2 + 1;
-    (0..half).map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt()).collect()
+    mag.clear();
+    mag.reserve(half);
+    for i in 0..half {
+        mag.push((re[i] * re[i] + im[i] * im[i]).sqrt());
+    }
 }

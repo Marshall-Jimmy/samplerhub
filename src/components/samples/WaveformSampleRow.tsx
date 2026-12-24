@@ -115,7 +115,7 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
         />
       </div>
 
-      <span className={s.duration}>{sample.duration != null ? `${sample.duration.toFixed(1)}s` : '--'}</span>
+      <span className={s.duration}>{sample.duration > 0 ? `${sample.duration.toFixed(1)}s` : '--'}</span>
 
       <button
         type="button"

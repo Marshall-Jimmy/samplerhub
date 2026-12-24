@@ -1,7 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
-import { motion, AnimatePresence } from 'framer-motion';
 import DrumPad from '../components/pad/DrumPad';
 import { StepSequencer } from '../components/sequencer/StepSequencer';
 import { PadSequencerEngine } from '../components/sequencer/PadSequencerEngine';
@@ -9,7 +8,7 @@ import { Mixer } from '../components/mixer/Mixer';
 import { PadEngine } from '../components/pad/PadEngine';
 import { usePadStore } from '../stores/padStore';
 import { ipcClient } from '../services/ipcClient';
-import { getSamplesForPad } from '../utils/sampleFilter';
+import { SamplePickerModal, type PickedSample } from '../components/common/SamplePickerModal';
 import s from '../styles/pages/pad-page.module.css';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
 import sInline from './PadPage.module.css';
@@ -54,6 +53,7 @@ const PadPage: React.FC = () => {
     setIsPlaying,
     setCurrentStep,
     toggleStep,
+    setStepActive,
     setStepVelocity,
     updatePattern,
     setCurrentPattern,
@@ -71,9 +71,7 @@ const PadPage: React.FC = () => {
     setSequencerVisible,
   } = usePadStore();
 
-  const [showSamplePicker, setShowSamplePicker] = useState(false);
   const [selectingPadId, setSelectingPadId] = useState<string | null>(null);
-  const [librarySamples, setLibrarySamples] = useState<Array<{ id: number; fileName: string; filePath: string }>>([]);
 
   // 初始化音频引擎
   useEffect(() => {
@@ -162,7 +160,7 @@ const PadPage: React.FC = () => {
 
   // 音序器播放控制
   useEffect(() => {
-    const pattern = patterns[currentPatternIndex];
+    const pattern = patterns[currentPatternIndex] ?? patterns[0];
     seqEngineRef.current.setPattern(pattern);
     if (isPlaying) {
       seqEngineRef.current.play();
@@ -295,38 +293,23 @@ const PadPage: React.FC = () => {
     [setPadSample]
   );
 
-  const handleSelectSample = useCallback(async (padId: string) => {
+  const handleSelectSample = useCallback((padId: string) => {
     setSelectingPadId(padId);
+  }, []);
+
+  const handlePickSample = useCallback(async (sample: PickedSample): Promise<boolean> => {
+    if (!selectingPadId || !engineRef.current) return false;
     try {
-      const pad = pads.find((p) => p.id === padId);
-      if (!pad) return;
-
-      // 使用分类系统筛选采样
-      const samples = await getSamplesForPad(pad.name);
-      setLibrarySamples(samples);
-      setShowSamplePicker(true);
+      const buffer = await readLocalAudioFile(sample.filePath);
+      if (!buffer) return false;
+      await engineRef.current.loadSampleFromArrayBuffer(buffer, selectingPadId);
+      setPadSample(selectingPadId, sample.id, sample.filePath, sample.fileName.replace(/\.[^.]+$/, ''));
+      return true;
     } catch (err) {
-      console.error('[PadPage] Failed to load library samples:', err);
+      console.error('[PadPage] Failed to load sample:', err);
+      return false;
     }
-  }, [pads]);
-
-  const handlePickSample = useCallback(
-    async (sampleId: number, filePath: string, fileName: string) => {
-      if (!selectingPadId) return;
-      try {
-        const buffer = await readLocalAudioFile(filePath);
-        if (buffer) {
-          await engineRef.current.loadSampleFromArrayBuffer(buffer, selectingPadId);
-          setPadSample(selectingPadId, sampleId, filePath, fileName.replace(/\.[^.]+$/, ''));
-        }
-      } catch (err) {
-        console.error('[PadPage] Failed to load sample:', err);
-      }
-      setShowSamplePicker(false);
-      setSelectingPadId(null);
-    },
-    [selectingPadId, setPadSample]
-  );
+  }, [selectingPadId, setPadSample]);
 
   // 拖放加载采样到 Pad
   const handleDropSample = useCallback(
@@ -391,11 +374,13 @@ const PadPage: React.FC = () => {
         {sequencerVisible && (
           <StepSequencer
             pads={pads}
-            pattern={patterns[currentPatternIndex]}
+            pattern={patterns[currentPatternIndex] ?? patterns[0]}
             currentPatternIndex={currentPatternIndex}
+            patternCount={patterns.length}
             isPlaying={isPlaying}
             currentStep={currentStep}
             onToggleStep={toggleStep}
+            onSetStep={setStepActive}
             onSetStepVelocity={setStepVelocity}
             onPlay={() => setIsPlaying(true)}
             onStop={() => setIsPlaying(false)}
@@ -432,54 +417,14 @@ const PadPage: React.FC = () => {
         {t('pad.keyboardHint')}
       </div>
 
-      {/* Sample Picker Modal */}
-      <AnimatePresence>
-        {showSamplePicker && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className={s.modalOverlay}
-            onClick={() => setShowSamplePicker(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className={s.modalContent}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className={s.modalHeader}>
-                <h3 className={s.modalTitle}>{t('pad.selectSample')}</h3>
-                {selectingPadId && pads.find(p => p.id === selectingPadId)?.searchKeywords && (
-                  <span className={s.filterHint}>
-                    {t('pad.filteredBy')}: {pads.find(p => p.id === selectingPadId)?.searchKeywords?.join(', ')}
-                  </span>
-                )}
-              </div>
-              <div className={s.sampleList}>
-                {librarySamples.length === 0 ? (
-                  <div className={s.emptyState}>{t('pad.noSamplesFound')}</div>
-                ) : (
-                  librarySamples.map((sample) => (
-                    <button
-                      key={sample.id}
-                      className={s.sampleItem}
-                      onClick={() => handlePickSample(sample.id, sample.filePath, sample.fileName)}
-                      title={sample.fileName}
-                    >
-                      {sample.fileName.replace(/\.[^.]+$/, '')}
-                    </button>
-                  ))
-                )}
-              </div>
-              <button className={s.modalClose} onClick={() => setShowSamplePicker(false)}>
-                {t('common.cancel')}
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <SamplePickerModal
+        open={selectingPadId !== null}
+        targetLabel={pads.find((p) => p.id === selectingPadId)?.name ?? ''}
+        trackType="drum"
+        currentFilePath={pads.find((p) => p.id === selectingPadId)?.filePath}
+        onClose={() => setSelectingPadId(null)}
+        onSelect={handlePickSample}
+      />
 
     </div>
       {/* Mixer — docked to window bottom, outside scroll container */}

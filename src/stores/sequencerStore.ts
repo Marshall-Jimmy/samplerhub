@@ -10,7 +10,10 @@ export type StepCount = 8 | 16 | 32;
 
 export interface Track {
   id: string;
+  /** 轨道名称（Kick / Snare / 自定义轨道名），不随所选音色文件名被覆盖 */
   name: string;
+  /** 已绑定音色的显示名（不含扩展名） */
+  sampleName?: string;
   type: TrackType;
   stepCount: StepCount;
   steps: boolean[];
@@ -28,6 +31,7 @@ export interface Track {
 interface SequencerState {
   tracks: Track[];
   bpm: number;
+  /** Swing 百分比 0~100（0 为直拍，100 为经典三连音摆幅） */
   swing: number;
   masterVolume: number;
   isPlaying: boolean;
@@ -43,8 +47,10 @@ interface SequencerState {
   // Actions
   setTracks: (tracks: Track[]) => void;
   toggleStep: (trackId: string, stepIndex: number) => void;
+  /** Idempotent step setter for drag-painting (unlike toggleStep). */
+  setStep: (trackId: string, stepIndex: number, active: boolean) => void;
   setTrackVelocity: (trackId: string, velocity: number) => void;
-  setTrackSample: (trackId: string, sampleId: number, filePath: string, name: string) => void;
+  setTrackSample: (trackId: string, sampleId: number, filePath: string, sampleName: string) => void;
   setTrackPan: (trackId: string, pan: number) => void;
   setTrackPitch: (trackId: string, pitch: number) => void;
   setTrackDelaySend: (trackId: string, send: number) => void;
@@ -84,7 +90,14 @@ const DEFAULT_TRACKS: Track[] = [
 
 let nextTrackIndex = 1;
 
-export const useSequencerStore = create<SequencerState>((set) => ({
+function resizeSteps(steps: boolean[], length: number): boolean[] {
+  const out = Array(length).fill(false) as boolean[];
+  const minLen = Math.min(steps.length, length);
+  for (let i = 0; i < minLen; i++) out[i] = Boolean(steps[i]);
+  return out;
+}
+
+export const useSequencerStore = create<SequencerState>((set, get) => ({
   tracks: DEFAULT_TRACKS.map((t) => ({ ...t, steps: [...t.steps] })),
   bpm: 120,
   swing: 0,
@@ -114,6 +127,15 @@ export const useSequencerStore = create<SequencerState>((set) => ({
       ),
     })),
 
+  setStep: (trackId, stepIndex, active) =>
+    set((state) => ({
+      tracks: state.tracks.map((t) =>
+        t.id === trackId && stepIndex >= 0 && stepIndex < t.steps.length && t.steps[stepIndex] !== active
+          ? { ...t, steps: t.steps.map((s, i) => (i === stepIndex ? active : s)) }
+          : t
+      ),
+    })),
+
   setTrackVelocity: (trackId, velocity) =>
     set((state) => ({
       tracks: state.tracks.map((t) =>
@@ -121,10 +143,12 @@ export const useSequencerStore = create<SequencerState>((set) => ({
       ),
     })),
 
-  setTrackSample: (trackId, sampleId, filePath, name) =>
+  setTrackSample: (trackId, sampleId, filePath, sampleName) =>
     set((state) => ({
       tracks: state.tracks.map((t) =>
-        t.id === trackId ? { ...t, sampleId, filePath, name } : t
+        // 保留轨道名 t.name（Kick/Snare...），这样下次打开选音色仍按乐器类型筛选；
+        // 音色文件名单独放在 sampleName 展示。
+        t.id === trackId ? { ...t, sampleId, filePath, sampleName: sampleName || t.sampleName } : t
       ),
     })),
 
@@ -166,15 +190,8 @@ export const useSequencerStore = create<SequencerState>((set) => ({
   setTrackStepCount: (trackId, stepCount) =>
     set((state) => ({
       tracks: state.tracks.map((t) => {
-        if (t.id !== trackId) return t;
-        if (t.stepCount === stepCount) return t;
-        // Resize steps array, preserving existing steps where possible
-        const newSteps = Array(stepCount).fill(false);
-        const minLen = Math.min(t.steps.length, stepCount);
-        for (let i = 0; i < minLen; i++) {
-          newSteps[i] = t.steps[i];
-        }
-        return { ...t, stepCount, steps: newSteps };
+        if (t.id !== trackId || t.stepCount === stepCount) return t;
+        return { ...t, stepCount, steps: resizeSteps(t.steps, stepCount) };
       }),
     })),
 
@@ -204,8 +221,8 @@ export const useSequencerStore = create<SequencerState>((set) => ({
       tracks: state.tracks.filter((t) => t.id !== trackId),
     })),
 
-  setBpm: (bpm) => set({ bpm }),
-  setSwing: (swing) => set({ swing }),
+  setBpm: (bpm) => set({ bpm: Number.isFinite(bpm) && bpm >= 20 ? Math.min(300, bpm) : 120 }),
+  setSwing: (swing) => set({ swing: Number.isFinite(swing) ? Math.min(100, Math.max(0, swing)) : 0 }),
   setMasterVolume: (masterVolume) => set({ masterVolume }),
   setIsPlaying: (isPlaying) => set({ isPlaying }),
   setCurrentStep: (currentStep) => set({ currentStep }),
@@ -233,56 +250,69 @@ export const useSequencerStore = create<SequencerState>((set) => ({
       };
     }),
 
-  // Pattern save/load
+  // Pattern save/load — includes sample bindings so loading a pattern restores audio.
   exportPattern: () => {
-    // 使用 set 回调获取当前状态，避免循环引用
-    let result = '';
-    useSequencerStore.setState((state) => {
-      result = JSON.stringify({
-        version: 1,
-        bpm: state.bpm,
-        swing: state.swing,
-        timeSignature: state.timeSignature,
-        tracks: state.tracks.map((t) => ({
-          id: t.id,
-          name: t.name,
-          type: t.type,
-          stepCount: t.stepCount,
-          steps: t.steps,
-          velocity: t.velocity,
-          pan: t.pan,
-          pitch: t.pitch,
-          delaySend: t.delaySend,
-          reverbSend: t.reverbSend,
-        })),
-      });
-      return {};
+    const state = get();
+    return JSON.stringify({
+      version: 2,
+      bpm: state.bpm,
+      swing: state.swing,
+      timeSignature: state.timeSignature,
+      tracks: state.tracks.map((t) => ({
+        id: t.id,
+        name: t.name,
+        sampleName: t.sampleName,
+        type: t.type,
+        stepCount: t.stepCount,
+        steps: t.steps,
+        velocity: t.velocity,
+        pan: t.pan,
+        pitch: t.pitch,
+        delaySend: t.delaySend,
+        reverbSend: t.reverbSend,
+        muted: Boolean(t.muted),
+        solo: Boolean(t.solo),
+        sampleId: t.sampleId ?? null,
+        filePath: t.filePath ?? null,
+      })),
     });
-    return result;
   },
 
   importPattern: (json: string) => {
     try {
       const data = JSON.parse(json);
-      if (!data.tracks || !Array.isArray(data.tracks)) {
+      if (!data || !Array.isArray(data.tracks) || data.tracks.length === 0) {
         throw new Error('Invalid pattern data');
       }
+      const validTs = (ts: string): TimeSignature => (ts === '3/4' || ts === '4/4' || ts === '6/8' ? ts : '4/4');
+      const validStepCount = (n: unknown): StepCount => (n === 8 || n === 32 ? n : 16);
+      const rawSwing = Number(data.swing) || 0;
+      const importedTracks: Track[] = data.tracks.slice(0, 10).map((t: any, idx: number) => {
+        const stepCount = validStepCount(t.stepCount);
+        return {
+          id: String(t.id || `track-${Date.now()}-${idx}`),
+          name: String(t.name || `Track ${idx + 1}`),
+          sampleName: t.sampleName ? String(t.sampleName) : undefined,
+          type: (t.type === 'loop' ? 'loop' : 'drum') as TrackType,
+          stepCount,
+          steps: resizeSteps(Array.isArray(t.steps) ? t.steps : [], stepCount),
+          velocity: typeof t.velocity === 'number' ? Math.min(1, Math.max(0, t.velocity)) : 0.8,
+          pan: typeof t.pan === 'number' ? t.pan : 0,
+          pitch: typeof t.pitch === 'number' ? t.pitch : 0,
+          delaySend: typeof t.delaySend === 'number' ? t.delaySend : 0,
+          reverbSend: typeof t.reverbSend === 'number' ? t.reverbSend : 0,
+          muted: Boolean(t.muted),
+          solo: Boolean(t.solo),
+          sampleId: typeof t.sampleId === 'number' ? t.sampleId : undefined,
+          filePath: typeof t.filePath === 'string' && t.filePath ? t.filePath : undefined,
+        };
+      });
       set({
-        bpm: data.bpm || 120,
-        swing: data.swing || 0,
-        timeSignature: data.timeSignature || '4/4',
-        tracks: data.tracks.map((t: any) => ({
-          id: t.id || `track-${Date.now()}-${Math.random()}`,
-          name: t.name || 'Track',
-          type: t.type || 'drum',
-          stepCount: t.stepCount || 16,
-          steps: t.steps || Array(t.stepCount || 16).fill(false),
-          velocity: t.velocity ?? 0.8,
-          pan: t.pan ?? 0,
-          pitch: t.pitch ?? 0,
-          delaySend: t.delaySend ?? 0,
-          reverbSend: t.reverbSend ?? 0,
-        })),
+        bpm: Number.isFinite(Number(data.bpm)) ? Math.min(300, Math.max(20, Number(data.bpm))) : 120,
+        // Migrate legacy swing ratio (0..1) to percentage 0..100.
+        swing: rawSwing > 0 && rawSwing <= 1 ? Math.round(rawSwing * 100) : Math.min(100, Math.max(0, rawSwing)),
+        timeSignature: validTs(String(data.timeSignature || '4/4')),
+        tracks: importedTracks,
         currentStep: -1,
         isPlaying: false,
       });

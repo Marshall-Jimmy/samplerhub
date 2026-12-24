@@ -5,15 +5,23 @@ mod mp3_wav;
 mod scan;
 mod wav;
 
+use analyze::AnalyzeConfig;
+use std::io::BufWriter;
+use std::sync::{Arc, Mutex};
+
 fn run_scan(args: &[String]) -> Result<(), String> {
-    let mut root: Option<String> = None;
+    let mut roots: Vec<String> = Vec::new();
     let mut exts = String::from("wav,mp3,flac,ogg,aiff,aif,m4a,aac,wma,mid,midi");
+    let mut ndjson = false;
+    let mut batch_size = 2000usize;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--root" => {
                 i += 1;
-                root = args.get(i).cloned();
+                if let Some(v) = args.get(i) {
+                    roots.push(v.clone());
+                }
             }
             "--exts" => {
                 i += 1;
@@ -21,13 +29,27 @@ fn run_scan(args: &[String]) -> Result<(), String> {
                     exts = v.clone();
                 }
             }
+            "--ndjson" => ndjson = true,
+            "--batch-size" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<usize>().ok()) {
+                    batch_size = v;
+                }
+            }
             other => return Err(format!("unknown argument: {other}")),
         }
         i += 1;
     }
-    let root = root.ok_or_else(|| "--root is required".to_string())?;
+    if roots.is_empty() {
+        return Err("--root is required".to_string());
+    }
+    if ndjson {
+        let stdout = std::io::stdout();
+        let out = Arc::new(Mutex::new(BufWriter::new(stdout)));
+        return scan::run_scan_stream(&roots, &exts, batch_size, out);
+    }
     let started = std::time::Instant::now();
-    let files = scan::scan(&root, &exts)?;
+    let (files, _, _) = scan::scan_multi(&roots, &exts)?;
     let out = serde_json::json!({
         "version": 1,
         "count": files.len(),
@@ -38,18 +60,67 @@ fn run_scan(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn run_analyze_cmd(args: &[String]) -> Result<(), String> {
+    let mut cfg = AnalyzeConfig::default();
+    let mut stream = false;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--stream" => stream = true,
+            "--no-peaks" => cfg.with_peaks = false,
+            "--max-seconds" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    if v.is_finite() && v >= 0.2 {
+                        cfg.max_seconds = v;
+                    }
+                }
+            }
+            "--feature-seconds" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok()) {
+                    if v.is_finite() && v >= 0.2 {
+                        cfg.feature_seconds = v;
+                    }
+                }
+            }
+            "--key-frames" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<usize>().ok()) {
+                    cfg.max_key_frames = v.max(1);
+                }
+            }
+            "--threads" => {
+                i += 1;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<usize>().ok()) {
+                    cfg.threads = v;
+                }
+            }
+            other => return Err(format!("unknown argument: {other}")),
+        }
+        i += 1;
+    }
+    if stream {
+        analyze::run_analyze_stream(&cfg)
+    } else {
+        analyze::run_analyze(&cfg)
+    }
+}
+
 fn main() {
+    // Keep panics isolated per file via catch_unwind without dumping backtraces to stderr.
+    std::panic::set_hook(Box::new(|_| {}));
     let args: Vec<String> = std::env::args().collect();
     let sub = args.get(1).map(|s| s.as_str()).unwrap_or("");
     let result = match sub {
         "scan" => run_scan(&args[2..]),
-        "analyze" => analyze::run_analyze(),
+        "analyze" => run_analyze_cmd(&args[2..]),
         "mp3-wav" => mp3_wav::run_mp3_wav(&args[2..]),
         "version" | "--version" => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-        _ => Err("usage: samplerhub-core <scan --root DIR [--exts wav,mp3] | analyze>".to_string()),
+        _ => Err("usage: samplerhub-core <scan --root DIR [--exts wav,mp3] [--ndjson] | analyze [--stream] [--max-seconds N] [--no-peaks]>".to_string()),
     };
     if let Err(err) = result {
         eprintln!("error: {err}");

@@ -18,7 +18,47 @@ export const PAD_TYPE_TO_CATEGORY: Record<string, string> = {
   'Tom Hi': 'Tom',
   'Tom Mid': 'Tom',
   'Tom Lo': 'Tom',
+  // Sequencer default track names (previously missing -> fell back to random 500 library rows!)
+  'Hi-Hat': 'Hi-Hat',
+  'Clap': 'Clap',
+  'Tom': 'Tom',
 };
+
+export interface SampleSearchHints {
+  /** Category names to match in the library's categories table (case-insensitive). */
+  categoryNames: string[];
+  /** Filename keywords used as fallback when category has few/no samples. */
+  keywords: string[];
+  /** Short human-readable label for the recommendation tab. */
+  label: string;
+}
+
+/**
+ * Resolve search hints for a track/pad name. Understands both default names
+ * (Kick, Hi-Hat, Clap, Tom, Crash...) and returns sensible keyword fallbacks so
+ * the picker never dumps 500 unrelated samples.
+ */
+export function getSampleSearchHints(targetName: string, trackType?: 'drum' | 'loop'): SampleSearchHints {
+  const n = targetName.trim().toLowerCase();
+  if (trackType === 'loop') return { categoryNames: ['Drum Loop', 'Loop', 'Instrument Loop'], keywords: ['loop'], label: 'Loops' };
+  if (/kick|bass drum|^bd$/.test(n)) return { categoryNames: ['Kick'], keywords: ['kick', 'bd'], label: 'Kick' };
+  if (/snare|^sd$/.test(n)) return { categoryNames: ['Snare'], keywords: ['snare'], label: 'Snare' };
+  if (/clap/.test(n)) return { categoryNames: ['Clap', 'Snare'], keywords: ['clap'], label: 'Clap' };
+  if (/hi-?hat|open hat|closed/.test(n)) return { categoryNames: ['Hi-Hat', 'Open Hat'], keywords: ['hihat', 'hat'], label: 'Hi-Hat' };
+  if (/crash/.test(n)) return { categoryNames: ['Crash', 'Cymbal'], keywords: ['crash', 'cymbal'], label: 'Crash' };
+  if (/ride/.test(n)) return { categoryNames: ['Ride', 'Cymbal'], keywords: ['ride'], label: 'Ride' };
+  if (/cymbal/.test(n)) return { categoryNames: ['Cymbal', 'Crash', 'Ride'], keywords: ['cymbal'], label: 'Cymbal' };
+  if (/tom/.test(n)) return { categoryNames: ['Tom', 'Percussion'], keywords: ['tom'], label: 'Tom' };
+  if (/808/.test(n)) return { categoryNames: ['808 Bass', 'Sub Bass'], keywords: ['808'], label: '808 / Bass' };
+  if (/perc|shaker/.test(n)) return { categoryNames: ['Percussion', 'Shaker'], keywords: ['perc', 'shaker'], label: 'Percussion' };
+  if (/rim/.test(n)) return { categoryNames: ['Rim', 'Percussion'], keywords: ['rim'], label: 'Rim' };
+  // Custom track names: try matching a category of that name first, then filename keyword.
+  const clean = targetName.trim();
+  const short = clean.slice(0, 12);
+  const catMap = PAD_TYPE_TO_CATEGORY[ clean ];
+  if (catMap) return { categoryNames: [catMap], keywords: [clean.toLowerCase()], label: catMap };
+  return { categoryNames: short ? [clean] : [], keywords: n ? [n] : [], label: short || '推荐' };
+}
 
 /** 分类名称缓存 */
 let categoryCache: Map<string, number> | null = null;

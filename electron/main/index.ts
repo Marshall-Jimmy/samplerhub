@@ -43,9 +43,8 @@ import { seedUcsTaxonomy } from './services/ucsTaxonomy'
 import { initAutoUpdater, stopAutoUpdater } from './services/updater'
 import { perfMonitor } from './services/performanceMonitor'
 import { initSentry } from './services/sentry'
-import { initEssentia, shutdownEssentia } from './services/audioAnalyzer'
-import { runPythonSetup } from './services/pythonSetup'
-import { abortScan, abortMetadataJob } from './services/fileScanner'
+import { shutdownEssentia } from './services/audioAnalyzer'
+import { abortScan, abortMetadataJob, enqueuePendingMetadata } from './services/fileScanner'
 import { analysisQueueManager } from './services/analysisQueue'
 import { analyzerSidecar } from './services/analyzerSidecar'
 
@@ -335,21 +334,12 @@ function createWindow() {
       })
     }
 
-    // 主窗口加载完成，关闭 splash 显示主窗口
+    // 主窗口首屏加载完成立即显示，不等人为延时或 splash 内脚本往返
     if (splash && !splash.isDestroyed()) {
-      splash.webContents.executeJavaScript(`
-        document.getElementById('bar').style.width = '100%';
-        document.getElementById('status').textContent = 'Ready!';
-      `).then(() => {
-        setTimeout(() => {
-          splash?.close()
-          splash = null
-          win?.show()
-        }, 300)
-      })
-    } else {
-      win?.show()
+      splash.close()
+      splash = null
     }
+    if (win && !win.isDestroyed() && !win.isVisible()) win.show()
   })
 
   if (VITE_DEV_SERVER_URL) {
@@ -641,53 +631,47 @@ app.whenReady().then(async () => {
     })
     startAutoBackup()
 
-    // 延迟 15 秒再启动文件监控，让窗口先完成加载、UI 先响应
+    // Native recursive watchers use 1 OS handle per root with zero initial scan,
+    // so starting them 3s after launch is cheap and responsive.
     setTimeout(() => {
       startWatchingAllFolders().catch(err => {
         console.warn('[Watcher] Failed to start file watchers:', err)
       })
-    }, 15000)
+    }, 3000)
+    // essentia.js WASM is initialized lazily only if the Rust engine is missing.
 
-    // 异步初始化 essentia.js WASM（不阻塞其他初始化）
-    initEssentia().catch(err => {
-      log.warn('[AudioAnalyzer] essentia.js init failed, audio analysis will be unavailable:', err)
-    })
+    // Backfill legacy rows that never received metadata (duration=0/sample_rate=0
+    // from the old multi-hour pipeline) via the Rust streaming analyzer, AFTER
+    // first paint and watcher init. Runs at BelowNormal priority and leaves 8 CPU
+    // threads free for the UI. Disable via SAMPLERHUB_DISABLE_STARTUP_BACKFILL=1.
+    if (process.env.SAMPLERHUB_DISABLE_STARTUP_BACKFILL !== '1') {
+      const backfillTimer = setTimeout(() => {
+        try {
+          const queued = enqueuePendingMetadata()
+          if (queued > 0) log.info(`[MetadataJob] Startup backfill queued ${queued} unanalyzed samples`)
+        } catch (err) {
+          log.warn('[MetadataJob] Startup backfill skipped:', err)
+        }
+      }, 6000)
+      backfillTimer.unref?.()
+    }
 
-    // 延迟 5 秒再启动 Python 相关后台任务，避免与 UI 初始化抢资源
-    setTimeout(() => {
-      // 异步检测 Python 环境并安装依赖（不阻塞）
-      import('./services/pythonSetup').then(({ runPythonSetup }) => {
-        runPythonSetup((msg) => {
-          log.info(`[PythonSetup] ${msg}`)
-        }).then(result => {
-          if (result.success) {
-            log.info('[PythonSetup] Python environment ready')
-          } else {
-            log.warn('[PythonSetup] Python setup failed:', result.error)
-          }
-
-          // 依赖未安装时不要拉起 sidecar：过去会在每次启动都启动一个必然
-          // 崩溃的 Python 进程（日志里反复出现 Traceback）。
-          if (!result.dependenciesInstalled) {
-            log.info('[Sidecar] Skipped: Python dependencies are not installed')
-            return
-          }
-
-          // Python 环境准备好后，启动 sidecar
-          import('./services/analyzerSidecar').then(({ analyzerSidecar }) => {
-            analyzerSidecar.start().then(ok => {
-              if (ok) {
-                log.info('[Sidecar] Analyzer sidecar started successfully')
-              } else {
-                log.warn('[Sidecar] Analyzer sidecar not available, semantic search will be disabled')
-              }
-            }).catch(err => {
-              log.warn('[Sidecar] Failed to start analyzer sidecar:', err)
-            })
-          })
-        })
-      })
-    }, 5000)
+    // Python sidecar is strictly ON-DEMAND (started only when the user invokes
+    // CLAP semantic search / PANNs / AI analysis sessions, which already call
+    // analyzerSidecar.start()). Previously every boot spawned `python -c "import
+    // torch; ..."` and a sidecar 5s in — competing with UI paint and looping on
+    // broken interpreters. Only run full setup at boot if explicitly opted in.
+    if (process.env.SAMPLERHUB_AUTO_INSTALL_PYTHON === '1') {
+      const pyTimer = setTimeout(() => {
+        import('./services/pythonSetup').then(({ runPythonSetup }) =>
+          runPythonSetup((msg) => log.info(`[PythonSetup] ${msg}`))
+        ).then(result => {
+          if (!result.dependenciesInstalled) return
+          import('./services/analyzerSidecar').then(({ analyzerSidecar }) => analyzerSidecar.start())
+        }).catch(err => log.warn('[PythonSetup] Boot opt-in setup failed:', err))
+      }, 8000)
+      pyTimer.unref?.()
+    }
 
     perfMonitor.recordMetric('dbWatcherBackupInit', Date.now() - initStart)
     perfMonitor.recordMetric('appStartup', Date.now() - startTime)

@@ -78,46 +78,21 @@ export function registerAudioHandlers(ctx: IpcContext): void {
   });
 
   // 获取波形数据：优先从数据库读取，回退到实时生成
+  // 获取波形数据：仅读取预计算好的 .wf / DB BLOB（列表虚拟滚动每行都会调用）。
+  // 绝不在这里整文件读取音频或生成伪波形——那曾导致每行一次全文件 IO + base64
+  // AudioContext 解码风暴。未生成时返回 data:null，由后台 Rust 分析器补齐后推送刷新。
   ipcMain.handle(IPC_CHANNELS.GET_WAVEFORM, async (_event, data: { filePath: string }) => {
     try {
       const filePath = validatePath(data?.filePath, 'filePath');
-
-      // 1. 优先从独立波形文件读取
-      const sampleRow = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?').get(filePath) as { id: number } | undefined;
-      if (sampleRow) {
-        const fileWaveform = readWaveformFile(sampleRow.id);
-        if (fileWaveform) {
-          return { success: true, data: fileWaveform };
-        }
+      const row = sqlite.prepare('SELECT id, waveform_data FROM samples WHERE file_path = ?').get(filePath) as { id: number; waveform_data: Buffer | null } | undefined;
+      if (!row) return { success: true, data: null };
+      const fileWaveform = readWaveformFile(row.id);
+      if (fileWaveform && fileWaveform.length > 0) return { success: true, data: fileWaveform };
+      if (row.waveform_data) {
+        const wf = decodeWaveform(row.waveform_data);
+        if (wf && wf.length > 0) return { success: true, data: wf };
       }
-
-      // 2. 回退：从数据库 BLOB 读取（兼容旧数据）
-      const result = await db.select({ waveformData: samples.waveformData })
-        .from(samples)
-        .where(eq(samples.filePath, filePath))
-        .limit(1);
-
-      if (result.length > 0 && result[0].waveformData) {
-        const waveform = decodeWaveform(result[0].waveformData as Buffer);
-        return { success: true, data: waveform };
-      }
-
-      // 3. 数据库无波形数据，实时生成
-      if (!fs.existsSync(filePath)) {
-        return { success: false, error: 'File not found' };
-      }
-
-      const fileBuffer = await getFileIOService().readFile(filePath);
-
-      if (filePath.toLowerCase().endsWith('.wav')) {
-        const waveform = extractWavWaveform(fileBuffer);
-        if (waveform) {
-          return { success: true, data: waveform };
-        }
-      }
-
-      const waveform = generatePseudoWaveform(filePath);
-      return { success: true, data: waveform };
+      return { success: true, data: null };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

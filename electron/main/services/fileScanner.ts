@@ -1,13 +1,15 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import { ALL_SUPPORTED_EXTENSIONS } from '../../../shared/constants/audioFormats';
-import { getDatabase, getSqlite, rebuildFtsIndex } from './database';
+import { getDatabase, getSqlite } from './database';
 import { parseAudioFile } from './audioParser';
 import { parseMidiFile, isMidiFile } from './midiParser';
 import { classifySample } from './classifier';
 import { extractBPMAndKey, normalizeKeyName } from './bpmKeyParser';
-import { generateWaveform, writeWaveformFile, writePeakEnvelopeFile, writePeakEnvelopeFlatFile, deleteWaveformFiles } from './waveformGenerator';
-import { extractAudioFeatures, inferTagsFromFeatures, hasFfmpeg } from './audioFeatureExtractor';
+import { writeWaveformFile, deleteWaveformFiles } from './waveformGenerator';
+import { extractAudioFeatures, hasFfmpeg } from './audioFeatureExtractor';
 import { samples, watchedFolders, classificationRules } from '../../../drizzle/schema';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { ClassificationRule, ScanProgress } from '../../../shared/types/sample.types';
 import { analyzeAudioFile } from './audioAnalyzer';
 import { getFileIOService } from './fileIOService';
@@ -20,10 +22,13 @@ import {
   dateToDatabaseTimestamp,
   diffScannedFiles,
   getDescendantPathRange,
+  libraryPathKey,
+  type ScannedFileInfo,
 } from './scanFileSystem';
 import { runChunkedTransaction } from './scanTransactions';
-import { rustAnalyze, type RustAnalyzeResult } from './rustCore';
-import { deleteSampleRows } from './sampleDeletion';
+import { rustAnalyzeStream, rustAnalyze, rustScanStream, type RustAnalyzeResult } from './rustCore';
+import { deleteSampleRowsInTransaction } from './sampleDeletion';
+import { ftsInsertNew } from './ftsSync';
 
 export interface FileInfo {
   path: string;
@@ -33,137 +38,183 @@ export interface FileInfo {
   hash: string;
 }
 
+// ── Tuning constants for large libraries ───────────────────────────────────
+const INSERT_BATCH_SIZE = 1000;
+const METADATA_DB_BATCH = 120;
+const WAVEFORM_WRITE_CONCURRENCY = 12;
+const PROGRESS_THROTTLE_MS = 200;
+
+/**
+ * Classify a set of files inside chunked transactions using numeric sample ids
+ * (no per-file `WHERE file_path = ?` subqueries). An optional id map avoids
+ * redundant lookups when the caller already has one for the scanned root.
+ */
 function classifyFilesInTransactions(
   files: readonly FileInfo[],
   rules: ClassificationRule[],
   sqlite: any,
   signal: AbortSignal,
+  idByPath?: Map<string, number>,
 ): number {
-  const updateStmt = sqlite.prepare('UPDATE samples SET category_id = ? WHERE file_path = ?');
-  const deleteTagsStmt = sqlite.prepare('DELETE FROM sample_categories WHERE sample_id = (SELECT id FROM samples WHERE file_path = ?)');
-  const insertTagStmt = sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES ((SELECT id FROM samples WHERE file_path = ?), ?, ?)');
+  const updateStmt = sqlite.prepare('UPDATE samples SET category_id = ? WHERE id = ?');
+  const deleteTagsStmt = sqlite.prepare('DELETE FROM sample_categories WHERE sample_id = ?');
+  const insertTagStmt = sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES (?, ?, ?)');
+  const lookupStmt = idByPath ? null : sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
 
   return runChunkedTransaction(sqlite, files, (file) => {
+    const id = idByPath?.get(file.path) ?? lookupStmt?.get(file.path)?.id;
+    if (!id) return;
     const result = classifySample(file.name, file.path, rules);
-    updateStmt.run(result.primary, file.path);
-    deleteTagsStmt.run(file.path);
-    insertTagStmt.run(file.path, result.primary, 1);
+    updateStmt.run(result.primary, id);
+    deleteTagsStmt.run(id);
+    insertTagStmt.run(id, result.primary, 1);
     for (const categoryId of result.secondary) {
-      insertTagStmt.run(file.path, categoryId, 0);
+      insertTagStmt.run(id, categoryId, 0);
     }
   }, { batchSize: 500, signal });
 }
 
-// ============ 后台元数据/波形/分类处理队列 ============
+// ============ 后台元数据/波形队列（音频走 Rust 流式，MIDI 走轻量 JS） ============
 
-// 后台队列状态
 let metadataJobRunning = false;
 let metadataJobQueue: FileInfo[] = [];
+// Keys of items in the currently executing snapshot (already spliced out of
+// metadataJobQueue) so concurrent scans/watchers cannot enqueue them twice.
+const inFlightMetadataKeys = new Set<string>();
 let metadataJobAbortController: AbortController | null = null;
 let metadataJobProgress = { current: 0, total: 0, currentFile: '' };
-// 已完成（含波形写入）的文件数；progress.current 始终等于它。
 let metadataJobProcessed = 0;
+let lastMetaEmitAt = 0;
 
-/**
- * 获取后台元数据处理进度（供 UI 查询）
- */
 export function getMetadataJobProgress(): { running: boolean; current: number; total: number; currentFile: string } {
   return { running: metadataJobRunning, ...metadataJobProgress };
 }
 
-/**
- * 取消后台元数据处理
- */
 export function abortMetadataJob(): void {
   metadataJobAbortController?.abort();
 }
 
+export function enqueueMetadataJob(files: FileInfo[], signal?: AbortSignal): number {
+  if (!files.length || signal?.aborted) return 0;
+  const queuedKeys = new Set(metadataJobQueue.map((f) => libraryPathKey(f.path)));
+  let added = 0;
+  for (const f of files) {
+    const k = libraryPathKey(f.path);
+    if (queuedKeys.has(k) || inFlightMetadataKeys.has(k)) continue;
+    queuedKeys.add(k);
+    metadataJobQueue.push(f);
+    added++;
+  }
+  if (!metadataJobRunning && metadataJobQueue.length > 0) {
+    void processMetadataQueue();
+  }
+  return added;
+}
+
 /**
- * 将文件列表加入后台元数据处理队列
- * 如果当前没有任务在运行，自动启动
+ * Enqueue rows that were imported previously but never got metadata
+ * (e.g. legacy rows with duration=0 / sample_rate=0 from the old multi-hour JS
+ * pipeline, or transient failures). Only rows that have NEVER been analyzed are
+ * selected (`sample_rate = 0` for audio, `midi_track_count IS NULL` for MIDI,
+ * `is_corrupted = 0`) so already-analyzed rows and known-corrupt files are skipped.
+ * Missing root directories (offline drives) are ignored safely.
  */
-export function enqueueMetadataJob(files: FileInfo[], signal?: AbortSignal): void {
-  metadataJobQueue.push(...files);
-  if (!metadataJobRunning) {
-    processMetadataQueue(signal);
+export function enqueuePendingMetadata(roots?: string[]): number {
+  const PAGE = 4000;
+  let enqueued = 0;
+  const toInfos = (rows: Array<{ file_path: string; file_name: string; file_size: number | null; modified_at: number | null }>) =>
+    rows.map((r) => ({
+      path: r.file_path,
+      name: r.file_name,
+      size: Number(r.file_size) || 0,
+      modifiedAt: r.modified_at ? new Date(Number(r.modified_at)) : new Date(),
+      hash: '',
+    }));
+
+  const sqlite = getSqlite();
+  if (!roots || roots.length === 0) {
+    // Startup backfill: cover ALL unanalyzed rows currently in the user's library,
+    // including rows imported from folders later removed from watched_folders.
+    // Offline drives are skipped in O(1) via a drive-root existence cache.
+    const driveOk = new Map<string, boolean>();
+    const stmt = sqlite.prepare(
+      "SELECT file_path, file_name, file_size, modified_at FROM samples " +
+      "WHERE file_path > ? AND is_corrupted = 0 " +
+      "AND ((file_type = 'audio' AND sample_rate = 0) OR (file_type = 'midi' AND midi_track_count IS NULL)) " +
+      "ORDER BY file_path ASC LIMIT ?",
+    );
+    let lastPath = '';
+    while (true) {
+      const rows = stmt.all(lastPath, PAGE) as Array<{ file_path: string; file_name: string; file_size: number | null; modified_at: number | null }>;
+      if (rows.length === 0) break;
+      const onlineRows = rows.filter((r) => {
+        const fp = r.file_path;
+        const drive = /^[A-Za-z]:[\\/]/.test(fp) ? fp.slice(0, 3) : '';
+        if (!drive) return true;
+        let ok = driveOk.get(drive);
+        if (ok === undefined) {
+          try { ok = fs.statSync(drive).isDirectory(); } catch { ok = false; }
+          driveOk.set(drive, ok);
+        }
+        return ok;
+      });
+      enqueued += enqueueMetadataJob(toInfos(onlineRows));
+      lastPath = rows[rows.length - 1].file_path;
+      if (rows.length < PAGE) break;
+    }
+    return enqueued;
+  }
+
+  for (const rawRoot of roots) {
+    let canonical: string;
+    try {
+      canonical = canonicalizeLibraryPath(rawRoot);
+      if (!fs.statSync(canonical).isDirectory()) continue;
+    } catch {
+      continue; // offline/unplugged/missing drive — never touch or stall
+    }
+    const pathRange = getDescendantPathRange(canonical);
+    let lastPath = '';
+    const stmt = sqlite.prepare(
+      "SELECT file_path, file_name, file_size, modified_at FROM samples " +
+      "WHERE file_path >= ? AND file_path < ? AND file_path > ? AND is_corrupted = 0 " +
+      "AND ((file_type = 'audio' AND sample_rate = 0) OR (file_type = 'midi' AND midi_track_count IS NULL)) " +
+      "ORDER BY file_path ASC LIMIT ?",
+    );
+    while (true) {
+      const rows = stmt.all(pathRange.start, pathRange.end, lastPath, PAGE) as Array<{
+        file_path: string; file_name: string; file_size: number | null; modified_at: number | null;
+      }>;
+      if (rows.length === 0) break;
+      enqueued += enqueueMetadataJob(toInfos(rows));
+      lastPath = rows[rows.length - 1].file_path;
+      if (rows.length < PAGE) break;
+    }
+  }
+  return enqueued;
+}
+
+function broadcast(channel: string, payload: unknown): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(channel, payload);
+    }
   }
 }
 
-function emitMetadataProgress(phase: string, currentFile = '', ffmpegMissing?: boolean): void {
-  const payload: Record<string, unknown> = {
+function emitMetadataProgress(phase: string, currentFile = '', force = false): void {
+  const now = Date.now();
+  if (!force && now - lastMetaEmitAt < PROGRESS_THROTTLE_MS) return;
+  lastMetaEmitAt = now;
+  broadcast('metadata-job:progress', {
     current: metadataJobProgress.current,
     total: metadataJobProgress.total,
     currentFile,
     phase,
-  };
-  if (ffmpegMissing !== undefined) payload.ffmpegMissing = ffmpegMissing;
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send('metadata-job:progress', payload);
-    }
-  }
-}
-
-/**
- * 后台处理元数据队列：解析元数据、生成波形、提取特征、自动分类
- * 与扫描流程解耦，用户感知"导入完成"时文件已入库，分析在后台进行
- */
-async function processMetadataQueue(parentSignal?: AbortSignal): Promise<void> {
-  if (metadataJobQueue.length === 0) return;
-
-  metadataJobRunning = true;
-  metadataJobAbortController = new AbortController();
-  const signal = metadataJobAbortController.signal;
-  metadataJobProcessed = 0;
-  metadataJobProgress = { current: 0, total: 0, currentFile: '' };
-
-  // 合并 parent signal
-  if (parentSignal?.aborted) {
-    metadataJobRunning = false;
-    return;
-  }
-  const onParentAbort = () => metadataJobAbortController?.abort();
-  parentSignal?.addEventListener('abort', onParentAbort);
-
-  try {
-    while (metadataJobQueue.length > 0 && !signal.aborted) {
-      // 取出一批（最多 100 个）
-      const batch = metadataJobQueue.splice(0, 100);
-      metadataJobProgress.total += batch.length;
-      await processMetadataBatch(batch, signal);
-    }
-
-    // 所有任务完成后重建 FTS 索引
-    if (!signal.aborted) {
-      rebuildFtsIndex();
-      scheduleEmbeddingsInBackground();
-    }
-  } catch (err) {
-    console.error('[MetadataJob] 队列处理错误:', err);
-  } finally {
-    parentSignal?.removeEventListener('abort', onParentAbort);
-    metadataJobRunning = false;
-    metadataJobAbortController = null;
-    metadataJobProgress = { current: 0, total: 0, currentFile: '' };
-    metadataJobProcessed = 0;
-
-    // 通知渲染进程后台任务完成
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('metadata-job:complete', {});
-      }
-    }
-  }
+  });
 }
 
 let embeddingScheduleTimer: ReturnType<typeof setTimeout> | null = null;
-
-/**
- * 空闲时增量生成文本 Embedding。
- * 只有模型曾经成功加载过（userData/models 下存在 ready 标记）才自动运行，
- * 避免每次导入完成后在后台静默下载 ~50MB 模型并做全量推理。
- * 第一次使用语义搜索时会按需下载模型并写标记，之后的导入才会自动补齐。
- */
 function scheduleEmbeddingsInBackground(): void {
   if (process.env.SAMPLERHUB_DISABLE_AUTO_EMBEDDING === '1') return;
   void import('./embeddingModel').then(({ isEmbeddingModelCached }) => {
@@ -171,322 +222,435 @@ function scheduleEmbeddingsInBackground(): void {
     if (embeddingScheduleTimer) clearTimeout(embeddingScheduleTimer);
     embeddingScheduleTimer = setTimeout(() => {
       embeddingScheduleTimer = null;
-      if (metadataJobRunning) return; // 新任务进行中，等它结束时再调度
-      generateEmbeddingsInBackground().catch(err => {
+      if (metadataJobRunning) return;
+      generateEmbeddingsInBackground().catch((err) => {
         console.error('[MetadataJob] Embedding 生成失败:', err);
       });
     }, 3000);
     embeddingScheduleTimer.unref?.();
-  }).catch(() => { /* embedding 模块不可用时静默跳过 */ });
+  }).catch(() => { /* optional */ });
 }
 
-/**
- * 后台生成文本 Embedding（fire-and-forget）
- * 在元数据处理完成后自动触发，为所有缺少 embedding 的采样生成向量
- */
 async function generateEmbeddingsInBackground(): Promise<void> {
   try {
     const { getTextEmbeddingSearcher } = await import('./textEmbeddingSearch');
     const searcher = getTextEmbeddingSearcher();
-
-    // 如果模型还没加载，先初始化
-    if (!searcher.ready) {
-      await searcher.initialize();
-    }
-
+    if (!searcher.ready) await searcher.initialize();
     const count = await searcher.generateForAllSamples((current, total) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        if (!win.isDestroyed()) {
-          win.webContents.send('metadata-job:progress', {
-            current,
-            total,
-            currentFile: '',
-            phase: 'embedding',
-          });
-        }
-      }
+      emitMetadataProgress('embedding');
+      metadataJobProgress.current = current;
+      metadataJobProgress.total = total;
+      broadcast('metadata-job:progress', { current, total, currentFile: '', phase: 'embedding' });
     });
-
-    if (count > 0) {
-      console.log(`[TextEmbedding] 为 ${count} 个采样生成了 embedding`);
-    }
+    if (count > 0) console.log(`[TextEmbedding] 为 ${count} 个采样生成了 embedding`);
   } catch (err) {
-    // embedding 生成失败不影响主流程
-    console.warn('[TextEmbedding] 后台生成跳过:', err);
+    console.warn('[TextEmbedding] 后台生成跳过:', (err as Error)?.message ?? err);
   }
 }
 
-/**
- * 处理一批文件的元数据。
- * 优先走 Rust 原生分析器（一次进程调用并行完成 元数据/波形/特征/BPM/Key），
- * 不可用或批次含 MIDI 时回退到原来的 JS 串行管线。
- */
-async function processMetadataBatch(files: FileInfo[], signal: AbortSignal): Promise<void> {
-  const baseProcessed = metadataJobProcessed;
-  const containsMidi = files.some(f => isMidiFile(f.path));
-
-  if (!containsMidi && process.env.SAMPLERHUB_DISABLE_RUST !== '1') {
-    try {
-      const results = await rustAnalyze(files.map(f => ({ path: f.path, name: f.name })), signal);
-      if (results) {
-        await applyRustMetadata(files, results, signal, baseProcessed);
-        return;
-      }
-    } catch (err) {
-      if (signal.aborted || (err as Error)?.name === 'AbortError') return;
-      console.warn('[MetadataJob] Rust analyzer failed, falling back to JS pipeline:', (err as Error).message);
-    }
-  }
-
-  await processMetadataBatchLegacy(files, signal, baseProcessed);
+function yieldEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
 }
 
 /**
- * Rust 分析结果落库：单事务批量 UPDATE + 受限并发写入波形文件 + 分类。
+ * Apply one batch of Rust audio analysis results in a single transaction with
+ * pre-prepared statements. Also syncs the FTS `tags` column incrementally and
+ * returns the waveform jobs to write asynchronously outside the transaction.
  */
-async function applyRustMetadata(
-  files: FileInfo[],
+function applyAudioResultsInTransaction(
   results: RustAnalyzeResult[],
   signal: AbortSignal,
-  baseProcessed: number,
-): Promise<void> {
-  const db = getDatabase();
+): { written: number; waveformJobs: Array<{ id: number; waveform: number[] }> } {
   const sqlite = getSqlite();
-  const resultByPath = new Map(results.map(r => [r.path, r]));
+  const rowStmt = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
+  // Deliberately do NOT overwrite `tags` with coarse spectral heuristic strings
+  // (e.g. "kick-like" on bass loops, "snare-like" on mid-heavy bells): those
+  // polluted FTS search results and drowned out real filename matches. Acoustic
+  // descriptors live in `feature_vector`; `tags` stays reserved for real tags.
+  // Leaving file_name/tags unchanged also avoids FTS index rewrites per batch.
   const updateStmt = sqlite.prepare(
-    'UPDATE samples SET duration = ?, sample_rate = ?, bit_rate = ?, channels = ?, bpm = ?, key = ?, is_corrupted = ?, tags = ?, feature_vector = ? WHERE file_path = ?'
+    'UPDATE samples SET duration = ?, sample_rate = ?, bit_rate = ?, channels = ?, bpm = ?, key = ?, is_corrupted = ?, feature_vector = COALESCE(?, feature_vector) WHERE id = ?',
   );
-  const idStmt = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
-  const waveformJobs: Array<{ id: number; waveform: number[]; peaks?: number[] }> = [];
+  const waveformJobs: Array<{ id: number; waveform: number[] }> = [];
 
-  const writtenCount = runChunkedTransaction(sqlite, files, (file) => {
-    const analysis = resultByPath.get(file.path);
-    const parsed = extractBPMAndKey(file.name);
-    if (!analysis || !analysis.ok) {
-      // 无法解析的文件也要落库状态，否则永远停留在 duration=0 / is_corrupted=0。
-      updateStmt.run(0, 0, 0, 0, parsed.bpm, parsed.key, analysis?.corrupted ? 1 : 1, null, null, file.path);
+  let written = 0;
+  runChunkedTransaction(sqlite, results, (analysis) => {
+    if (signal.aborted) return;
+    const row = rowStmt.get(analysis.path) as { id: number } | undefined;
+    if (!row) return;
+
+    if (!analysis.ok) {
+      // Only mark is_corrupted when the file is CURRENTLY readable on disk yet
+      // undecodable. Offline/unplugged drives, deleted-mid-scan paths, or locked
+      // files still being written by a downloader are NEVER marked corrupt.
+      let readable = false;
+      try {
+        fs.accessSync(analysis.path, fs.constants.R_OK);
+        readable = true;
+      } catch { readable = false; }
+      if (readable) {
+        updateStmt.run(0, 0, 0, 0, null, null, 1, null, row.id);
+        written++;
+      }
       return;
     }
 
+    const parsed = extractBPMAndKey(analysis.name);
     const finalBpm = analysis.tagBpm ?? parsed.bpm ?? analysis.bpm ?? null;
-    // 标签里的调性写法五花八门（Am / A minor / C），统一归一化成 Amin / Cmaj。
     const finalKey = normalizeKeyName(analysis.tagKey) ?? parsed.key ?? analysis.key ?? null;
-
-    let inferredTags: string | null = null;
-    let featureVectorJson: string | null = null;
-    if (analysis.features) {
-      const tags = inferTagsFromFeatures(analysis.features as any);
-      if (tags.length > 0) inferredTags = tags.join(',');
-      featureVectorJson = JSON.stringify(analysis.features.featureVector);
-    }
+    const featureVectorJson = analysis.features?.featureVector ? JSON.stringify(analysis.features.featureVector) : null;
 
     updateStmt.run(
-      analysis.duration,
-      analysis.sampleRate,
-      analysis.bitRate,
-      analysis.channels,
+      Number(analysis.duration) || 0,
+      Number(analysis.sampleRate) || 0,
+      Number(analysis.bitRate) || 0,
+      Number(analysis.channels) || 0,
       finalBpm,
       finalKey,
       analysis.corrupted ? 1 : 0,
-      inferredTags,
       featureVectorJson,
-      file.path,
+      row.id,
     );
 
     if (analysis.waveform && analysis.waveform.length > 0) {
-      const row = idStmt.get(file.path) as { id: number } | undefined;
-      if (row) {
-        waveformJobs.push({ id: row.id, waveform: analysis.waveform, peaks: analysis.peaks });
-      }
+      waveformJobs.push({ id: row.id, waveform: analysis.waveform });
     }
-  }, { batchSize: 200, signal });
+    written++;
+  }, { batchSize: METADATA_DB_BATCH, signal });
 
-  // 波形文件写入：16 并发，避免 100 个文件串行 await。
-  const WRITE_CONCURRENCY = 16;
-  for (let i = 0; i < waveformJobs.length; i += WRITE_CONCURRENCY) {
+  return { written, waveformJobs };
+}
+
+async function writeWaveformBatch(jobs: Array<{ id: number; waveform: number[] }>, signal: AbortSignal): Promise<number[]> {
+  const writtenIds: number[] = [];
+  for (let i = 0; i < jobs.length; i += WAVEFORM_WRITE_CONCURRENCY) {
     if (signal.aborted) break;
-    await Promise.all(waveformJobs.slice(i, i + WRITE_CONCURRENCY).map(async (job) => {
+    const part = jobs.slice(i, i + WAVEFORM_WRITE_CONCURRENCY);
+    const ids = await Promise.all(part.map(async (job) => {
       try {
         await writeWaveformFile(job.id, job.waveform);
-        if (job.peaks && job.peaks.length > 0) {
-          await writePeakEnvelopeFlatFile(job.id, job.peaks);
-        }
-      } catch (err) {
-        console.warn(`[MetadataJob] Failed to write waveform for sample ${job.id}:`, err);
+        return job.id;
+      } catch {
+        return null;
       }
     }));
+    for (const id of ids) if (id !== null) writtenIds.push(id);
   }
-
-  metadataJobProcessed = baseProcessed + (signal.aborted ? writtenCount : files.length);
-  metadataJobProgress.current = metadataJobProcessed;
-  metadataJobProgress.currentFile = '';
-  emitMetadataProgress('classifying');
-
-  if (!signal.aborted) {
-    const rules = await db.select().from(classificationRules) as ClassificationRule[];
-    classifyFilesInTransactions(files, rules, sqlite, signal);
-  }
+  return writtenIds;
 }
 
 /**
- * 旧 JS 管线（回退路径）：预读 → 解析元数据 → essentia/波形/特征 → 逐条更新。
+ * Stream audio analysis through a single long-lived Rust process. Files are fed
+ * continuously via stdin and results arrive as they finish — a corrupt file never
+ * blocks or fails the rest of the queue.
  */
-async function processMetadataBatchLegacy(
-  files: FileInfo[],
-  signal: AbortSignal,
-  baseProcessed: number,
-): Promise<void> {
-  const db = getDatabase();
-  const sqlite = getSqlite();
-  const fileIO = getFileIOService();
+async function processAudioWithRust(files: FileInfo[], signal: AbortSignal, baseProcessed: number, totalTarget: number): Promise<boolean> {
+  if (files.length === 0) return true;
+  const cpuCount = os.cpus()?.length || 4;
+  const threads = Math.max(4, Math.min(20, cpuCount - 8)); // leave ~8 logical cores for Electron UI
+  let pending: RustAnalyzeResult[] = [];
+  let processedInRun = 0;
 
-  // 检测 ffmpeg 可用性
-  let ffmpegMissing = false;
-  try {
-    if (!hasFfmpeg()) ffmpegMissing = true;
-  } catch {}
+  const flushPending = async (force: boolean): Promise<void> => {
+    while (pending.length >= METADATA_DB_BATCH || (force && pending.length > 0)) {
+      if (signal.aborted) { pending = []; return; }
+      const batch = pending.splice(0, METADATA_DB_BATCH);
+      const { waveformJobs } = applyAudioResultsInTransaction(batch, signal);
+      processedInRun += batch.length;
+      const wfIds = await writeWaveformBatch(waveformJobs, signal);
+      if (wfIds.length > 0 && !signal.aborted) {
+        // Notify the UI which rows have fresh waveforms (no full reload needed).
+        broadcast('waveforms:updated', { sampleIds: wfIds.slice(0, 500) });
+      }
+      metadataJobProcessed = baseProcessed + processedInRun;
+      metadataJobProgress.current = metadataJobProcessed;
+      metadataJobProgress.total = totalTarget;
+      emitMetadataProgress('classifying');
+      await yieldEventLoop();
+    }
+  };
 
-  // 1. 批量预读所有文件到缓存（并发 8）
-  const filePaths = files.map(f => f.path);
-  await fileIO.preloadFiles(filePaths);
-
-  // 2. 并行解析元数据（传入 Buffer）
-  const metadataMap = await parseMetadataParallel(files, 8, signal, (cur, _tot, fileName) => {
-    metadataJobProgress.current = baseProcessed + cur;
-    metadataJobProgress.currentFile = fileName;
-    emitMetadataProgress('parsing', fileName, ffmpegMissing);
+  await rustAnalyzeStream(files.map((f) => ({ path: f.path, name: f.name })), {
+    signal,
+    maxSeconds: 10,
+    featureSeconds: 8,
+    keyFrames: 120,
+    withPeaks: false,
+    threads,
+    onResult: async (result) => {
+      if (signal.aborted) return;
+      pending.push(result);
+      if (pending.length >= METADATA_DB_BATCH) {
+        await flushPending(false);
+      } else if (Date.now() - lastMetaEmitAt > 800) {
+        metadataJobProcessed = baseProcessed + processedInRun + pending.length;
+        metadataJobProgress.current = metadataJobProcessed;
+        metadataJobProgress.total = totalTarget;
+        emitMetadataProgress('classifying');
+      }
+    },
   });
+  await flushPending(true);
+  return true;
+}
 
-  // 构建 Map 用于 O(1) 查找
-  const fileMap = new Map(files.map(f => [f.path, f]));
-
-  // 逐个处理：更新元数据 + 波形 + 特征 + 分类
-  let processedInBatch = 0;
-  for (const [filePath, metadata] of metadataMap) {
+/**
+ * MIDI metadata extraction is cheap and needs neither Rust audio decoding nor
+ * waveform files nor essentia. Process MIDI files separately with small timeouts
+ * so a single corrupt .mid file never stalls or poisons an audio batch.
+ */
+async function processMidiBatch(files: FileInfo[], signal: AbortSignal): Promise<number> {
+  if (files.length === 0) return 0;
+  const sqlite = getSqlite();
+  const updateStmt = sqlite.prepare(
+    'UPDATE samples SET file_type = ?, duration = ?, sample_rate = 0, bit_rate = 0, channels = 0, bpm = COALESCE(?, bpm), key = COALESCE(?, key), is_corrupted = ?, midi_track_count = ?, midi_note_count = ?, midi_instruments = ?, midi_time_signature = ? WHERE file_path = ?',
+  );
+  const rows: Array<{ file: FileInfo; bpm: number | null; key: string | null; duration: number; midiMeta: any }> = [];
+  const CONCURRENCY = 8;
+  for (let i = 0; i < files.length; i += CONCURRENCY) {
     if (signal.aborted) break;
-
-    const fileInfo = fileMap.get(filePath);
-    const fileNameParsed = fileInfo ? extractBPMAndKey(fileInfo.name) : { bpm: null, key: null };
-
-    let finalBpm = metadata.bpm ?? fileNameParsed.bpm;
-    let finalKey = normalizeKeyName(metadata.key) ?? fileNameParsed.key;
-
-    // 从缓存获取 Buffer（已经预读了）
-    const buffer = await fileIO.readFile(filePath);
-
-    // essentia fallback（10秒超时）
-    if ((!finalBpm || !finalKey) && !metadata.isMidi) {
+    const part = files.slice(i, i + CONCURRENCY);
+    const settled = await Promise.all(part.map(async (file) => {
       try {
-        const analysis = await Promise.race([
-          analyzeAudioFile(buffer, metadata.sampleRate || undefined),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('essentia timeout')), 10_000)
-          ),
+        const parsed = await Promise.race([
+          parseMidiFile(file.path),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('MIDI timeout')), 4000)),
         ]);
-        if (!finalBpm && analysis.bpm !== null) finalBpm = analysis.bpm;
-        if (!finalKey && analysis.key !== null) finalKey = analysis.key;
-      } catch { /* skip */ }
-    }
-
-    if (metadata.isMidi) {
-      const midiMeta = metadata.midiMeta;
-      await db.update(samples)
-        .set({
-          fileType: 'midi',
-          duration: metadata.duration,
-          sampleRate: 0,
-          bitRate: 0,
-          channels: 0,
-          bpm: finalBpm,
-          key: finalKey,
-          isCorrupted: metadata.duration === 0,
-          midiTrackCount: midiMeta?.trackCount ?? null,
-          midiNoteCount: midiMeta?.noteCount ?? null,
-          midiInstruments: midiMeta?.instruments?.length ? JSON.stringify(midiMeta.instruments) : null,
-          midiTimeSignature: midiMeta?.timeSignature ?? null,
-        })
-        .where(eq(samples.filePath, filePath));
-    } else {
-      const isCorrupted = metadata.duration === 0 && metadata.sampleRate === 0;
-
-      // 波形生成（15秒超时）
-      try {
-        const result = await Promise.race([
-          generateWaveform(buffer),
-          new Promise<null>((_, reject) =>
-            setTimeout(() => reject(new Error('waveform timeout')), 15_000)
-          ),
-        ]);
-        if (result) {
-          const row = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?').get(filePath) as { id: number } | undefined;
-          if (row) {
-            await writeWaveformFile(row.id, result.waveform);
-            if (result.peaks.length > 0) {
-              await writePeakEnvelopeFile(row.id, result.peaks);
-            }
-          }
-        }
-      } catch { /* skip */ }
-
-      // 频谱特征提取（15秒超时）
-      let inferredTags: string | null = null;
-      let featureVectorJson: string | null = null;
-      try {
-        const features = await Promise.race([
-          Promise.resolve(extractAudioFeatures(buffer)),
-          new Promise<null>((_, reject) =>
-            setTimeout(() => reject(new Error('feature extraction timeout')), 15_000)
-          ),
-        ]);
-        if (features) {
-          const tags = inferTagsFromFeatures(features);
-          if (tags.length > 0) inferredTags = tags.join(',');
-          featureVectorJson = JSON.stringify(features.featureVector);
-        }
-      } catch { /* skip */ }
-
-      await db.update(samples)
-        .set({
-          duration: metadata.duration,
-          sampleRate: metadata.sampleRate,
-          bitRate: metadata.bitRate,
-          channels: metadata.channels,
-          bpm: finalBpm,
-          key: finalKey,
-          isCorrupted,
-          tags: inferredTags,
-          featureVector: featureVectorJson,
-        })
-        .where(eq(samples.filePath, filePath));
-    }
-
-    // 通知 UI 单个文件分析完成
-    processedInBatch++;
-    metadataJobProcessed = baseProcessed + processedInBatch;
-    metadataJobProgress.current = metadataJobProcessed;
-    emitMetadataProgress('classifying');
+        const nameParsed = extractBPMAndKey(file.name);
+        return {
+          file,
+          bpm: parsed.bpm ?? nameParsed.bpm,
+          key: normalizeKeyName(parsed.key) ?? nameParsed.key,
+          duration: Number(parsed.duration) || 0,
+          midiMeta: parsed,
+        };
+      } catch {
+        const nameParsed = extractBPMAndKey(file.name);
+        return { file, bpm: nameParsed.bpm, key: nameParsed.key, duration: 0, midiMeta: null };
+      }
+    }));
+    rows.push(...settled);
+    await yieldEventLoop();
   }
 
-  metadataJobProcessed = baseProcessed + files.length;
-  metadataJobProgress.current = metadataJobProcessed;
-  metadataJobProgress.currentFile = '';
+  if (rows.length > 0) {
+    runChunkedTransaction(sqlite, rows, (r) => {
+      const m = r.midiMeta;
+      const isCorrupted = !m || r.duration === 0;
+      updateStmt.run(
+        'midi',
+        r.duration,
+        r.bpm,
+        r.key,
+        isCorrupted ? 1 : 0,
+        m?.trackCount ?? null,
+        m?.noteCount ?? null,
+        m?.instruments?.length ? JSON.stringify(m.instruments) : null,
+        m?.timeSignature ?? null,
+        r.file.path,
+      );
+    }, { batchSize: 200, signal });
+  }
+  return rows.length;
+}
 
-  // 自动分类（支持多标签）
-  if (!signal.aborted) {
-    const rules = await db.select().from(classificationRules) as ClassificationRule[];
-    classifyFilesInTransactions(files, rules, sqlite, signal);
+/**
+ * Legacy JS fallback — ONLY used when the Rust binary is missing or fails to run.
+ * Kept lean and resilient (no essentia WASM per file, short timeouts, per-file
+ * error isolation) so even a fallback run completes promptly.
+ */
+async function processAudioLegacyFallback(files: FileInfo[], signal: AbortSignal): Promise<void> {
+  const sqlite = getSqlite();
+  const updateStmt = sqlite.prepare(
+    'UPDATE samples SET duration = ?, sample_rate = ?, bit_rate = ?, channels = ?, bpm = COALESCE(?, bpm), key = COALESCE(?, key), is_corrupted = ?, feature_vector = COALESCE(?, feature_vector) WHERE file_path = ?',
+  );
+  const rules = await getDatabase().select().from(classificationRules) as ClassificationRule[];
+  const CONCURRENCY = 8;
+
+  for (let i = 0; i < files.length && !signal.aborted; i += 50) {
+    const chunk = files.slice(i, i + 50);
+    const results = await Promise.all(chunk.map(async (file) => {
+      try {
+        const meta = await Promise.race([
+          parseAudioFile(file.path),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
+        ]);
+        const nameParsed = extractBPMAndKey(file.name);
+        let bpm = meta.bpm ?? nameParsed.bpm;
+        let key = normalizeKeyName(meta.key) ?? nameParsed.key;
+        // Essentia only used as a tiny capped helper, never blocking more than 2s.
+        if (!bpm || !key) {
+          try {
+            const a = await Promise.race([
+              analyzeAudioFile(file.path),
+              new Promise<null>((r) => setTimeout(() => r(null), 2000)),
+            ]);
+            if (a) {
+              if (!bpm) bpm = a.bpm;
+              if (!key) key = normalizeKeyName(a.key) ?? a.key;
+            }
+          } catch { /* skip */ }
+        }
+        let features: any = null;
+        try {
+          const buf = await getFileIOService().readFile(file.path);
+          features = extractAudioFeatures(buf);
+        } catch { /* optional */ }
+        return { file, meta, bpm, key, featureJson: features ? JSON.stringify(features.featureVector) : null };
+      } catch {
+        const nameParsed = extractBPMAndKey(file.name);
+        return {
+          file,
+          meta: { duration: 0, sampleRate: 0, bitRate: 0, channels: 0 },
+          bpm: nameParsed.bpm,
+          key: nameParsed.key,
+          featureJson: null,
+        };
+      }
+    }));
+
+    runChunkedTransaction(sqlite, results, (r) => {
+      const isCorrupted = r.meta.duration === 0 && r.meta.sampleRate === 0;
+      updateStmt.run(r.meta.duration, r.meta.sampleRate, r.meta.bitRate, r.meta.channels, r.bpm, r.key, isCorrupted ? 1 : 0, r.featureJson, r.file.path);
+    }, { batchSize: 50, signal });
+
+    classifyFilesInTransactions(chunk, rules, sqlite, signal);
+    emitMetadataProgress('classifying', '', true);
+    metadataJobProcessed += results.length;
+    metadataJobProgress.current = metadataJobProcessed;
+    await yieldEventLoop();
+  }
+}
+
+async function processMetadataQueue(): Promise<void> {
+  if (metadataJobRunning) return;
+  if (metadataJobQueue.length === 0) return;
+
+  metadataJobRunning = true;
+  metadataJobAbortController = new AbortController();
+  const signal = metadataJobAbortController.signal;
+  metadataJobProcessed = 0;
+  metadataJobProgress = { current: 0, total: metadataJobQueue.length, currentFile: '' };
+  lastMetaEmitAt = 0;
+
+  try {
+    while (!signal.aborted) {
+      // Drain a snapshot per iteration so items added mid-flight go in the next pass.
+      const snapshot = metadataJobQueue.splice(0);
+      if (snapshot.length === 0) break;
+      for (const f of snapshot) inFlightMetadataKeys.add(libraryPathKey(f.path));
+
+      try {
+        const audio: FileInfo[] = [];
+        const midi: FileInfo[] = [];
+        for (const f of snapshot) {
+          if (isMidiFile(f.path)) midi.push(f);
+          else audio.push(f);
+        }
+
+        metadataJobProgress = { current: metadataJobProcessed, total: metadataJobProcessed + snapshot.length, currentFile: '' };
+        emitMetadataProgress('classifying', '', true);
+
+        // 1. MIDI via lightweight parser (never touches Rust audio or essentia).
+        try {
+          const n = await processMidiBatch(midi, signal);
+          metadataJobProcessed += n;
+          metadataJobProgress.current = metadataJobProcessed;
+        } catch (err) {
+          if (!signal.aborted) console.warn('[MetadataJob] MIDI batch error (continuing):', (err as Error).message);
+        }
+
+        // 2. Audio via streaming Rust analyzer.
+        if (audio.length > 0 && !signal.aborted) {
+          const baseProcessed = metadataJobProcessed;
+          if (process.env.SAMPLERHUB_DISABLE_RUST !== '1') {
+            try {
+              await processAudioWithRust(audio, signal, baseProcessed, metadataJobProgress.total);
+            } catch (err) {
+              if (signal.aborted || (err as Error)?.name === 'AbortError') {
+                // Aborted: keep DB consistent and stop cleanly.
+              } else {
+                console.warn('[MetadataJob] Rust stream failed, running lean JS fallback:', (err as Error).message);
+                try {
+                  await processAudioLegacyFallback(audio, signal);
+                } catch (fallbackErr) {
+                  console.error('[MetadataJob] Fallback error:', (fallbackErr as Error).message);
+                }
+              }
+            }
+          } else {
+            await processAudioLegacyFallback(audio, signal);
+          }
+          // Count any remaining unprocessed items toward progress so bar reaches 100%.
+          metadataJobProcessed = Math.max(metadataJobProcessed, baseProcessed + audio.length);
+          metadataJobProgress.current = metadataJobProcessed;
+        }
+
+        // Queue items that arrived while we were working → continue loop with them.
+        if (metadataJobQueue.length > 0) {
+          metadataJobProgress.total = metadataJobProcessed + metadataJobQueue.length;
+        }
+      } finally {
+        for (const f of snapshot) inFlightMetadataKeys.delete(libraryPathKey(f.path));
+      }
+      await yieldEventLoop();
+    }
+  } finally {
+    metadataJobRunning = false;
+    metadataJobAbortController = null;
+    const processed = metadataJobProgress.current;
+    metadataJobProgress = { current: 0, total: 0, currentFile: '' };
+    metadataJobProcessed = 0;
+    if (!signal.aborted) {
+      broadcast('metadata-job:complete', { processed });
+      scheduleEmbeddingsInBackground();
+    } else {
+      broadcast('metadata-job:complete', { processed, aborted: true });
+    }
   }
 }
 
 // ============ 扫描器 ============
 
-var scanQueue: Promise<void> = Promise.resolve();
+const activeScans = new Map<string, { controller: AbortController; promise: Promise<{ added: number; updated: number; deleted: number }> }>();
+let runningScanCount = 0;
+const scanWaiters: Array<() => void> = [];
+const MAX_CONCURRENT_SCANS = 2;
 
-// 当前正在扫描的 AbortController
-var currentAbortController: AbortController | null = null;
+function acquireScanSlot(signal: AbortSignal): Promise<void> {
+  if (runningScanCount < MAX_CONCURRENT_SCANS) {
+    runningScanCount++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const entry = () => {
+      signal.removeEventListener('abort', onAbort);
+      if (signal.aborted) { reject(Object.assign(new Error('Scan aborted'), { name: 'AbortError' })); return; }
+      runningScanCount++;
+      resolve();
+    };
+    const onAbort = () => {
+      const idx = scanWaiters.indexOf(entry);
+      if (idx >= 0) scanWaiters.splice(idx, 1);
+      reject(Object.assign(new Error('Scan aborted'), { name: 'AbortError' }));
+    };
+    scanWaiters.push(entry);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
-export function abortScan(): void {
-  currentAbortController?.abort();
+function releaseScanSlot(): void {
+  runningScanCount = Math.max(0, runningScanCount - 1);
+  const next = scanWaiters.shift();
+  if (next) next();
+}
+
+export function abortScan(folderPath?: string): void {
+  if (folderPath) {
+    activeScans.get(libraryPathKey(folderPath))?.controller.abort();
+    return;
+  }
+  for (const entry of activeScans.values()) entry.controller.abort();
 }
 
 export function computeFileHash(filePath: string, fileSize: number, mtimeMs: number): string {
@@ -507,100 +671,114 @@ export async function collectAudioFiles(dir: string, signal?: AbortSignal): Prom
   }
 }
 
-// 并行解析元数据（限制并发数）
-async function parseMetadataParallel(
-  files: FileInfo[],
-  concurrency: number,
-  signal: AbortSignal,
-  onProgress?: (current: number, total: number, fileName: string) => void
-): Promise<Map<string, { duration: number; sampleRate: number; bitRate: number; channels: number; bpm: number | null; key: string | null; isMidi?: boolean; midiMeta?: any }>> {
-  const results = new Map<string, { duration: number; sampleRate: number; bitRate: number; channels: number; bpm: number | null; key: string | null; isMidi?: boolean; midiMeta?: any }>();
-  const fileIO = getFileIOService();
-  let completed = 0;
+function toFileInfo(f: ScannedFileInfo): FileInfo {
+  return f as FileInfo;
+}
 
-  // 分批处理
-  for (let i = 0; i < files.length; i += concurrency) {
-    if (signal.aborted) break;
-    const batch = files.slice(i, i + concurrency);
-    const parsed = await Promise.all(
-      batch.map(async (file) => {
-        try {
-          // 从缓存获取 Buffer（已预读）
-          const buffer = await fileIO.readFile(file.path);
+function toScanned(f: { path: string; name: string; size: number; modifiedAtMs: number; hash: string }): ScannedFileInfo {
+  return {
+    path: canonicalizeLibraryPath(f.path),
+    name: f.name,
+    size: f.size,
+    modifiedAt: new Date(f.modifiedAtMs),
+    hash: f.hash,
+  };
+}
 
-          if (isMidiFile(file.path)) {
-            const midiMeta = await Promise.race([
-              parseMidiFile(buffer),
-              new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Parse timeout')), 15000) // 15秒超时
-              )
-            ]);
-            return {
-              path: file.path,
-              name: file.name,
-              metadata: {
-                duration: midiMeta.duration,
-                sampleRate: 0,
-                bitRate: 0,
-                channels: 0,
-                bpm: midiMeta.bpm,
-                key: midiMeta.key,
-              },
-              isMidi: true,
-              midiMeta,
-            };
-          }
-          const metadata = await Promise.race([
-            parseAudioFile(buffer),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Parse timeout')), 15000) // 15秒超时
-            )
-          ]);
-          return { path: file.path, name: file.name, metadata, isMidi: false, midiMeta: null };
-        } catch {
-          return { path: file.path, name: file.name, metadata: { duration: 0, sampleRate: 0, bitRate: 0, channels: 0, bpm: null, key: null }, isMidi: false, midiMeta: null };
-        }
-      })
-    );
+/** Convert ScannedFileInfo[] to FileInfo[] (identical shape, typed boundary). */
+function toFileInfos(files: ScannedFileInfo[]): FileInfo[] {
+  return files.map(toFileInfo);
+}
 
-    for (const { path, name, metadata, isMidi, midiMeta } of parsed) {
-      // Keep zero-duration entries too: processMetadataBatch needs them to
-      // mark corrupt files (is_corrupted = 1). Dropping them silently left
-      // unreadable files stuck at duration=0/is_corrupted=0 forever.
-      results.set(path, { ...metadata, isMidi, midiMeta });
-      completed++;
-      onProgress?.(completed, files.length, name);
-    }
+async function deleteWaveformFilesBatched(ids: number[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 64) {
+    await Promise.all(ids.slice(i, i + 64).map((id) => deleteWaveformFiles(id)));
   }
-
-  return results;
 }
 
 async function doScanFolder(
   folderPath: string,
   signal: AbortSignal,
-  onProgress?: (progress: ScanProgress) => void
+  onProgress?: (progress: ScanProgress) => void,
 ): Promise<{ added: number; updated: number; deleted: number }> {
   const db = getDatabase();
   const sqlite = getSqlite();
-  sqlite.exec('PRAGMA busy_timeout = 5000'); // 5秒超时，避免永久阻塞
+  sqlite.exec('PRAGMA busy_timeout = 10000');
   const canonicalFolderPath = canonicalizeLibraryPath(folderPath);
+  const emitProgress = (p: ScanProgress) => {
+    try { onProgress?.(p); } catch { /* listener errors must never break scan */ }
+  };
 
-  onProgress?.({ current: 0, total: 0, currentFile: '', phase: 'scanning' });
-
-  // 1. Collect files
-  const files = await collectAudioFiles(canonicalFolderPath, signal);
-  if (signal.aborted) {
-    onProgress?.({ current: 0, total: 0, currentFile: '', phase: 'complete' });
+  // Root must exist & be a readable directory — otherwise NEVER touch existing
+  // rows (protects unplugged drives, unmounted network shares, renamed folders).
+  let rootReadable = false;
+  try {
+    rootReadable = (await fs.promises.stat(canonicalFolderPath)).isDirectory();
+    await fs.promises.access(canonicalFolderPath, fs.constants.R_OK);
+  } catch {
+    rootReadable = false;
+  }
+  if (!rootReadable) {
+    console.warn(`[Scan] Root not readable, skipping scan without deleting existing rows: ${canonicalFolderPath}`);
+    emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
     return { added: 0, updated: 0, deleted: 0 };
   }
 
-  // 2. Get existing records for descendants of this exact root. Including
-  // the native path separator in the range prevents `Samples-Backup` from
-  // being mistaken for a child of `Samples`.
+  emitProgress({ current: 0, total: 0, currentFile: '', phase: 'scanning' });
+
+  // 1. Collect files (streaming Rust walker when available).
+  let scannedFiles: ScannedFileInfo[] = [];
+  let walkFailedDirs = 0;
+  let usedRust = false;
+  if (process.env.SAMPLERHUB_DISABLE_RUST !== '1') {
+    try {
+      let collected: ScannedFileInfo[] = [];
+      let lastEmit = 0;
+      const summary = await rustScanStream(canonicalFolderPath, Array.from(ALL_SUPPORTED_EXTENSIONS), {
+        signal,
+        batchSize: 2000,
+        onBatch: (batch) => {
+          const mapped = batch.map(toScanned);
+          for (const m of mapped) collected.push(m);
+          const now = Date.now();
+          if (now - lastEmit > 150) {
+            lastEmit = now;
+            emitProgress({ current: collected.length, total: 0, currentFile: '', phase: 'scanning' });
+          }
+        },
+      });
+      if (summary) {
+        scannedFiles = collected;
+        walkFailedDirs = summary.failedDirs;
+        usedRust = true;
+      }
+    } catch (err) {
+      if (signal.aborted || (err as Error)?.name === 'AbortError') {
+        emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
+        return { added: 0, updated: 0, deleted: 0 };
+      }
+      console.warn('[Scan] Rust stream scan failed, falling back to JS pools:', (err as Error).message);
+    }
+  }
+  if (!usedRust && !signal.aborted) {
+    try {
+      scannedFiles = await collectAudioFiles(canonicalFolderPath, signal);
+    } catch (err) {
+      console.warn('[Scan] Directory walk failed, preserving existing library rows:', (err as Error).message);
+      emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
+      return { added: 0, updated: 0, deleted: 0 };
+    }
+  }
+
+  if (signal.aborted) {
+    emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
+    return { added: 0, updated: 0, deleted: 0 };
+  }
+
+  // 2. Existing rows under this root (range query uses idx_samples_file_path).
   const pathRange = getDescendantPathRange(canonicalFolderPath);
   const existingRows = sqlite.prepare(
-    'SELECT id, file_path, file_hash, file_size, modified_at FROM samples WHERE file_path >= ? AND file_path < ?'
+    'SELECT id, file_path, file_hash, file_size, modified_at FROM samples WHERE file_path >= ? AND file_path < ?',
   ).all(pathRange.start, pathRange.end) as Array<{
     id: number;
     file_path: string;
@@ -609,12 +787,9 @@ async function doScanFolder(
     modified_at: number | null;
   }>;
 
-  // 3. Compute diff using canonical, platform-aware comparison keys. The
-  // root check inside diffScannedFiles is a second guard against sibling
-  // deletion if a future query accidentally widens this result set.
   const { toAdd, toUpdate, toDelete } = diffScannedFiles(
     canonicalFolderPath,
-    files,
+    scannedFiles,
     existingRows.map((row) => ({
       id: row.id,
       filePath: row.file_path,
@@ -624,154 +799,198 @@ async function doScanFolder(
     })),
   );
 
-  const total = toAdd.length + toUpdate.length + toDelete.length;
+  // Dedupe toAdd by canonical case-insensitive path key (defends against case
+  // aliases on Windows failing UNIQUE(file_path) mid-transaction).
+  const seenAddKeys = new Set<string>();
+  const uniqueToAdd = toAdd.filter((f) => {
+    const k = libraryPathKey(f.path);
+    if (seenAddKeys.has(k)) return false;
+    seenAddKeys.add(k);
+    return true;
+  });
+
+  const total = uniqueToAdd.length + toUpdate.length;
   let current = 0;
+  emitProgress({ current, total, currentFile: '', phase: 'parsing' });
 
-  // 4. 批量插入新文件（使用事务 + 更大批次提升性能）
-  onProgress?.({ current, total, currentFile: '', phase: 'parsing' });
+  const insertStmt = sqlite.prepare(
+    'INSERT INTO samples (file_path, file_name, file_size, file_hash, file_type, created_at, modified_at, duration, sample_rate, bit_rate, channels, bpm, key) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?) ON CONFLICT(file_path) DO NOTHING',
+  );
+  const updateFileStmt = sqlite.prepare('UPDATE samples SET file_size = ?, file_hash = ?, modified_at = ? WHERE file_path = ?');
 
-  if (toAdd.length > 0) {
-    const BATCH_SIZE = 500;
-    for (let i = 0; i < toAdd.length; i += BATCH_SIZE) {
-      if (signal.aborted) break;
-      const batch = toAdd.slice(i, i + BATCH_SIZE);
-
-      sqlite.exec('BEGIN TRANSACTION');
-      try {
-        const stmt = sqlite.prepare(
-          'INSERT INTO samples (file_path, file_name, file_size, file_hash, file_type, created_at, modified_at, duration, sample_rate, bit_rate, channels) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  // 3. Batch INSERT — file-level yield + immediate filename BPM/Key.
+  for (let i = 0; i < uniqueToAdd.length; i += INSERT_BATCH_SIZE) {
+    if (signal.aborted) break;
+    const batch = uniqueToAdd.slice(i, i + INSERT_BATCH_SIZE);
+    try {
+      sqlite.exec('BEGIN');
+      for (const f of batch) {
+        const isMidi = isMidiFile(f.name);
+        const parsed = extractBPMAndKey(f.name);
+        const keyName = normalizeKeyName(parsed.key) ?? parsed.key ?? null;
+        const ts = dateToDatabaseTimestamp(f.modifiedAt);
+        const info = insertStmt.run(
+          f.path, f.name, f.size, f.hash,
+          isMidi ? 'midi' : 'audio',
+          ts, ts, parsed.bpm ?? null, keyName,
         );
-        for (const f of batch) {
-          const isMidi = f.name.toLowerCase().endsWith('.mid') || f.name.toLowerCase().endsWith('.midi');
-          stmt.run(
-            f.path,
-            f.name,
-            f.size,
-            f.hash,
-            isMidi ? 'midi' : 'audio',
-            dateToDatabaseTimestamp(f.modifiedAt),
-            dateToDatabaseTimestamp(f.modifiedAt),
-            0,  // duration
-            0,  // sample_rate
-            0,  // bit_rate
-            0   // channels
-          );
+        if (info.changes > 0) {
+          ftsInsertNew(sqlite, Number(info.lastInsertRowid), f.name, null);
         }
-        sqlite.exec('COMMIT');
-      } catch (err) {
-        sqlite.exec('ROLLBACK');
-        console.error('[Scan] Insert transaction failed:', err);
-        throw err;
       }
-
-      current += batch.length;
-      onProgress?.({ current, total, currentFile: batch[batch.length - 1].name, phase: 'parsing' });
+      sqlite.exec('COMMIT');
+    } catch (err) {
+      try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
+      console.error('[Scan] Insert batch failed:', (err as Error).message);
+      throw err;
     }
+    current += batch.length;
+    emitProgress({ current, total, currentFile: batch[batch.length - 1].name, phase: 'parsing' });
+    await yieldEventLoop();
   }
 
-  // 5. 批量更新（分批处理，避免单个超大事务）
-  if (toUpdate.length > 0) {
-    const UPDATE_BATCH_SIZE = 500;
-    for (let i = 0; i < toUpdate.length; i += UPDATE_BATCH_SIZE) {
-      if (signal.aborted) break;
-      const batch = toUpdate.slice(i, i + UPDATE_BATCH_SIZE);
-
-      sqlite.exec('BEGIN TRANSACTION');
-      try {
-        const stmt = sqlite.prepare(
-          'UPDATE samples SET file_size = ?, file_hash = ?, modified_at = ? WHERE file_path = ?'
-        );
-        for (const file of batch) {
-          stmt.run(file.size, file.hash, dateToDatabaseTimestamp(file.modifiedAt), file.path);
-        }
-        sqlite.exec('COMMIT');
-      } catch (err) {
-        sqlite.exec('ROLLBACK');
-        console.error('[Scan] Update transaction failed:', err);
-        throw err;
+  // 4. Batch UPDATE of changed files.
+  for (let i = 0; i < toUpdate.length; i += INSERT_BATCH_SIZE) {
+    if (signal.aborted) break;
+    const batch = toUpdate.slice(i, i + INSERT_BATCH_SIZE);
+    sqlite.exec('BEGIN');
+    try {
+      for (const file of batch) {
+        updateFileStmt.run(file.size, file.hash, dateToDatabaseTimestamp(file.modifiedAt), file.path);
       }
-
-      current += batch.length;
-      // 每100个文件或最后一个批次时发送进度
-      if (current % 100 < UPDATE_BATCH_SIZE || i + UPDATE_BATCH_SIZE >= toUpdate.length) {
-        onProgress?.({ current, total, currentFile: batch[batch.length - 1].name, phase: 'parsing' });
-      }
+      sqlite.exec('COMMIT');
+    } catch (err) {
+      sqlite.exec('ROLLBACK');
+      throw err;
     }
+    current += batch.length;
+    emitProgress({ current, total, currentFile: batch[batch.length - 1].name, phase: 'parsing' });
+    await yieldEventLoop();
   }
 
-  // 6. 批量删除（统一删除所有关联表 + 分块避免 SQLite 变量上限，并清理波形缓存文件）
-  if (toDelete.length > 0 && !signal.aborted) {
-    deleteSampleRows(sqlite, toDelete);
-    await Promise.all(toDelete.map((id) => deleteWaveformFiles(id)));
-    current += toDelete.length;
-  }
-
-  // 7. Update scan time
-  await db.update(watchedFolders)
-    .set({ lastScanAt: new Date() })
-    .where(eq(watchedFolders.path, folderPath));
-
-  // 8. 将新增文件加入后台元数据处理队列（fire-and-forget）
-  // 用户感知"导入完成"= 文件已入库，元数据/波形/BPM/分类在后台异步处理
-  if ((toAdd.length > 0 || toUpdate.length > 0) && !signal.aborted) {
-    // The directory scan is already durable at this point. Metadata has its
-    // own cancellation lifecycle and must not be aborted when the scan
-    // controller is released or reused. Updated files are re-analysed as well:
-    // their content changed (size/mtime), so stale duration/BPM/waveform must
-    // not survive an in-place edit.
-    enqueueMetadataJob([...toAdd, ...toUpdate]);
-  }
-
-  // 8b. 对更新的文件也重新执行分类（支持多标签）
-  if (toUpdate.length > 0 && !signal.aborted) {
+  // 5. Immediate filename/folder classification so new samples are categorized
+  // right after scan (previously stuck in "Uncategorized" until slow metadata ran).
+  if (!signal.aborted) {
     try {
       const rules = await db.select().from(classificationRules) as ClassificationRule[];
-      classifyFilesInTransactions(toUpdate, rules, sqlite, signal);
+      if (rules.length > 0) {
+        // Build id map for the root once (fast indexed range scan) and classify:
+        // - all newly added/updated files
+        // - any rows in this root that still have NULL category_id
+        const rowsInRoot = sqlite.prepare('SELECT id, file_path, file_name, category_id FROM samples WHERE file_path >= ? AND file_path < ?')
+          .all(pathRange.start, pathRange.end) as Array<{ id: number; file_path: string; file_name: string; category_id: number | null }>;
+        const idMap = new Map<string, number>();
+        for (const r of rowsInRoot) idMap.set(r.file_path, r.id);
+        // Only classify newly added files and rows still missing a category —
+        // indexed by O(1) maps, no linear `.find()` per row.
+        const uniqueInfoByKey = new Map(uniqueToAdd.map((f) => [libraryPathKey(f.path), f]));
+        const scannedByPath = new Map(scannedFiles.map((sc) => [sc.path, sc]));
+        const targets: FileInfo[] = [];
+        for (const r of rowsInRoot) {
+          const f = uniqueInfoByKey.get(libraryPathKey(r.file_path));
+          if (f) { targets.push(f); continue; }
+          if (r.category_id === null) {
+            const matching = scannedByPath.get(r.file_path);
+            targets.push(matching ? toFileInfo(matching) : { path: r.file_path, name: r.file_name, size: 0, modifiedAt: new Date(), hash: '' });
+          }
+        }
+        emitProgress({ current: total, total, currentFile: '', phase: 'classifying' });
+        classifyFilesInTransactions(targets, rules, sqlite, signal, idMap);
+      }
     } catch (classifyErr) {
-      console.error('[Scan] Re-classify updated files failed:', classifyErr);
+      console.warn('[Scan] Inline classification failed (metadata will not block on it):', (classifyErr as Error).message);
     }
   }
 
-  // 删除的文件也需要重建 FTS（如果没有新增文件的话）
-  if (toDelete.length > 0 && toAdd.length === 0 && !signal.aborted) {
-    rebuildFtsIndex();
+  // 6. Deletions — ONLY on a complete, non-aborted walk with no failed directories.
+  // Skips deletions if a huge share vanished unexpectedly (drive hiccup safety net).
+  let deletedCount = 0;
+  const suspiciousDrop = existingRows.length >= 100 && scannedFiles.length < existingRows.length * 0.2;
+  const canDelete = !signal.aborted && walkFailedDirs === 0 && !suspiciousDrop;
+  if (!canDelete && toDelete.length > 0) {
+    console.warn(`[Scan] Skipped ${toDelete.length} deletions (aborted=${signal.aborted}, failedDirs=${walkFailedDirs}, suspiciousDrop=${suspiciousDrop})`);
   }
-
-  onProgress?.({ current: total, total, currentFile: '', phase: 'complete' });
-
-  // 通知模组系统扫描完成
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send('mod:scan:complete', {
-        folderPath,
-        added: toAdd.length,
-        updated: toUpdate.length,
-        deleted: toDelete.length,
-      });
+  if (canDelete && toDelete.length > 0) {
+    for (let i = 0; i < toDelete.length; i += 500) {
+      if (signal.aborted) break;
+      const part = toDelete.slice(i, i + 500);
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        deleteSampleRowsInTransaction(sqlite, part);
+        sqlite.exec('COMMIT');
+      } catch (err) {
+        try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
+        console.warn('[Scan] Delete batch failed:', (err as Error).message);
+      }
+      await deleteWaveformFilesBatched(part);
+      deletedCount += part.length;
+      await yieldEventLoop();
     }
   }
 
-  return { added: toAdd.length, updated: toUpdate.length, deleted: toDelete.length };
+  // 7. Update scan timestamp on watched_folders rows matching this root.
+  try {
+    await db.update(watchedFolders)
+      .set({ lastScanAt: new Date() })
+      .where(inArray(watchedFolders.path, Array.from(new Set([folderPath, canonicalFolderPath]))));
+  } catch { /* not a watched folder */ }
+
+  // 8. Enqueue audio/MIDI metadata analysis in the background (independent lifecycle).
+  // Also sweep rows already in this root that never got metadata (legacy rows
+  // with duration=0/sample_rate=0 are NOT in toAdd/toUpdate when mtime/size unchanged).
+  if (!signal.aborted) {
+    const newInfoFiles = toFileInfos(uniqueToAdd);
+    const updatedInfoFiles = toFileInfos(toUpdate);
+    if (newInfoFiles.length > 0 || updatedInfoFiles.length > 0) {
+      enqueueMetadataJob([...newInfoFiles, ...updatedInfoFiles]);
+    }
+    enqueuePendingMetadata([canonicalFolderPath]);
+  }
+
+  onProgressSafeComplete(emitProgress, total);
+  broadcast('mod:scan:complete', {
+    folderPath,
+    added: uniqueToAdd.length,
+    updated: toUpdate.length,
+    deleted: deletedCount,
+  });
+
+  return { added: uniqueToAdd.length, updated: toUpdate.length, deleted: deletedCount };
+}
+
+function onProgressSafeComplete(emitProgress: (p: ScanProgress) => void, total: number): void {
+  emitProgress({ current: total, total, currentFile: '', phase: 'complete' });
 }
 
 export async function scanFolder(
   folderPath: string,
-  onProgress?: (progress: ScanProgress) => void
+  onProgress?: (progress: ScanProgress) => void,
 ): Promise<{ added: number; updated: number; deleted: number }> {
+  const canonical = canonicalizeLibraryPath(folderPath);
+  const key = libraryPathKey(canonical);
+  const existing = activeScans.get(key);
+  if (existing) return existing.promise;
+
+  const controller = new AbortController();
   const scanStart = Date.now();
-  const currentScan = scanQueue.then(async () => {
-    const abortController = new AbortController();
-    currentAbortController = abortController;
+  const promise = (async () => {
+    await acquireScanSlot(controller.signal);
     try {
-      const result = await doScanFolder(folderPath, abortController.signal, onProgress);
-      perfMonitor.recordMetric('firstScan', Date.now() - scanStart);
-      return result;
-    } finally {
-      if (currentAbortController === abortController) {
-        currentAbortController = null;
+      if (controller.signal.aborted) return { added: 0, updated: 0, deleted: 0 };
+      return await doScanFolder(canonical, controller.signal, onProgress);
+    } catch (err) {
+      if (controller.signal.aborted || (err as Error)?.name === 'AbortError') {
+        return { added: 0, updated: 0, deleted: 0 };
       }
+      throw err;
+    } finally {
+      releaseScanSlot();
+      perfMonitor.recordMetric('firstScan', Date.now() - scanStart);
+      if (activeScans.get(key)?.controller === controller) activeScans.delete(key);
     }
-  });
-  scanQueue = currentScan.then(() => {}).catch(() => {});
-  return currentScan;
+  })();
+
+  activeScans.set(key, { controller, promise });
+  return promise;
 }

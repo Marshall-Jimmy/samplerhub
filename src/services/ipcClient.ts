@@ -49,6 +49,7 @@ export interface AnalysisPreset {
 export const ipcClient = {
   // 采样
   getSamples: () => invoke<Sample[]>(IPC_CHANNELS.GET_SAMPLES),
+  getSampleById: (id: number) => invoke<Sample | null>(IPC_CHANNELS.GET_SAMPLE_BY_ID, { id }),
   getSamplesPaginated: (offset?: number, limit?: number) => invoke<{ items: Sample[]; total: number; offset: number; limit: number }>(IPC_CHANNELS.GET_SAMPLES_PAGINATED, { offset, limit }),
   searchSamples: (filters: SearchFilters) => invoke<SearchResult>(IPC_CHANNELS.SEARCH_SAMPLES, filters),
   toggleFavorite: (sampleId: number) => invoke<boolean>(IPC_CHANNELS.TOGGLE_FAVORITE, { sampleId }),

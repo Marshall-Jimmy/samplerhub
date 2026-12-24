@@ -10,7 +10,7 @@
  * Every call degrades gracefully: if the binary is missing, crashes, times
  * out or returns malformed data, callers fall back to the TypeScript path.
  */
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -272,4 +272,274 @@ export async function rustConvertMp3ToWav(
     throw new Error('Rust core mp3-wav returned malformed output');
   }
   return parsed;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Streaming (NDJSON) APIs — constant memory, incremental callbacks, fast abort.
+// ──────────────────────────────────────────────────────────────────────────
+
+interface SpawnLineOptions {
+  args: string[];
+  /** Lower OS process priority so background analysis never competes with UI input. */
+  lowPriority?: boolean;
+  signal?: AbortSignal;
+  /** Max ms with NO stdout output before declaring the worker stalled. */
+  idleTimeoutMs: number;
+  onLine: (line: string) => void | Promise<void>;
+  /** Producer feeding stdin (NDJSON lines). Must write via the provided writer. */
+  feedStdin?: (writeLine: (line: string) => Promise<void>, endStdin: () => void) => Promise<void>;
+}
+
+function spawnRustLines(opts: SpawnLineOptions): Promise<{ code: number | null; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const bin = getRustCorePath();
+    if (!bin) {
+      reject(new Error('Rust core binary not available'));
+      return;
+    }
+    if (opts.signal?.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const child = spawn(bin, opts.args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    let buffer = '';
+    let stderr = '';
+    let settled = false;
+    let idleTimer: NodeJS.Timeout | null = null;
+    // Chain of in-flight onLine promises so backpressure is honored without
+    // ever spawning overlapping DB transactions.
+    let lineChain: Promise<void> = Promise.resolve();
+
+    // On Windows, run background analysis at BELOW_NORMAL priority so Electron UI
+    // and audio threads always win CPU scheduling during heavy library imports.
+    if (opts.lowPriority && process.platform === 'win32' && child.pid) {
+      const pid = child.pid;
+      execFile('power' + 'shell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).PriorityClass = 'BelowNormal'`], { windowsHide: true, timeout: 5000 }, () => {});
+    }
+
+    const clearIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = null;
+    };
+    const resetIdle = () => {
+      clearIdle();
+      idleTimer = setTimeout(() => {
+        fail(new Error(`Rust core stalled (no output for ${opts.idleTimeoutMs}ms)`));
+      }, opts.idleTimeoutMs);
+    };
+    const cleanup = () => {
+      clearIdle();
+      opts.signal?.removeEventListener('abort', onAbort);
+    };
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try { child.kill(); } catch { /* ignore */ }
+      reject(err);
+    };
+    const onAbort = () => fail(createAbortError());
+
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      if (settled) return;
+      resetIdle();
+      buffer += chunk;
+      // Guard against a pathological single line (no newlines) exhausting memory.
+      if (buffer.length > 16 * 1024 * 1024) {
+        fail(new Error('Rust core produced an oversized output line'));
+        return;
+      }
+      let idx = buffer.indexOf('\n');
+      if (idx === -1) return;
+      const lines: string[] = [];
+      while (idx !== -1) {
+        const line = buffer.slice(0, idx).replace(/\r$/, '');
+        buffer = buffer.slice(idx + 1);
+        if (line.trim()) lines.push(line);
+        idx = buffer.indexOf('\n');
+      }
+      // Pause stdout while onLine handlers run to apply real backpressure.
+      child.stdout.pause();
+      lineChain = lineChain.then(async () => {
+        for (const line of lines) {
+          if (settled) return;
+          await opts.onLine(line);
+        }
+      });
+      lineChain.then(() => {
+        if (!settled) child.stdout.resume();
+      }, (err) => fail(err as Error));
+    });
+
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (d: string) => {
+      if (stderr.length < 8192) stderr += d;
+    });
+
+    child.on('error', (err) => fail(new Error(`Failed to start Rust core: ${err.message}`)));
+    child.on('close', (code) => {
+      if (settled) return;
+      if (signal_aborted(opts.signal)) {
+        fail(createAbortError());
+        return;
+      }
+      lineChain.then(() => {
+        if (settled) return;
+        // Flush any trailing line without newline.
+        const tail = buffer.trim();
+        const doneTail = tail ? Promise.resolve(opts.onLine(tail)) : Promise.resolve();
+        doneTail.then(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (code !== 0) {
+            reject(new Error(`Rust core exited with code ${code}: ${stderr.trim().slice(0, 300)}`));
+          } else {
+            resolve({ code, stderr });
+          }
+        }, (err) => fail(err as Error));
+      }, (err) => fail(err as Error));
+    });
+
+    resetIdle();
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
+
+    child.stdin.on('error', () => { /* EPIPE on abort is expected */ });
+
+    if (opts.feedStdin) {
+      const writeLine = (line: string): Promise<void> =>
+        new Promise((res) => {
+          if (settled || child.stdin.destroyed) { res(); return; }
+          const ok = child.stdin.write(line.endsWith('\n') ? line : `${line}\n`, () => res());
+          if (ok) return;
+          child.stdin.once('drain', () => res());
+        });
+      const endStdin = () => {
+        try { child.stdin.end(); } catch { /* ignore */ }
+      };
+      opts.feedStdin(writeLine, endStdin).catch((err) => {
+        fail(err as Error);
+      });
+    } else {
+      try { child.stdin.end(); } catch { /* ignore */ }
+    }
+  });
+}
+
+function signal_aborted(signal?: AbortSignal): boolean {
+  return Boolean(signal?.aborted);
+}
+
+export interface RustScanStreamSummary {
+  count: number;
+  failedDirs: number;
+  elapsedMs: number;
+}
+
+/**
+ * Streams directory scan results from Rust as they are found. `onBatch` is
+ * awaited sequentially with backpressure so SQLite transactions can run per batch
+ * while Rust keeps walking remaining directories.
+ */
+export async function rustScanStream(
+  roots: string | readonly string[],
+  extensions: readonly string[],
+  options: {
+    signal?: AbortSignal;
+    batchSize?: number;
+    onBatch: (files: RustScanFile[]) => void | Promise<void>;
+  },
+): Promise<RustScanStreamSummary | null> {
+  if (!isRustCoreAvailable()) return null;
+  const rootList = typeof roots === 'string' ? [roots] : Array.from(roots);
+  const exts = extensions.map((e) => e.replace(/^\./, '')).join(',');
+  const args = ['scan', '--ndjson', '--batch-size', String(options.batchSize ?? 2000), '--exts', exts];
+  for (const r of rootList) args.push('--root', r);
+
+  let summary: RustScanStreamSummary = { count: 0, failedDirs: 0, elapsedMs: 0 };
+  await spawnRustLines({
+    args,
+    signal: options.signal,
+    idleTimeoutMs: 60_000,
+    onLine: async (line) => {
+      const msg = JSON.parse(line);
+      if (msg?.type === 'batch' && Array.isArray(msg.files)) {
+        await options.onBatch(msg.files as RustScanFile[]);
+      } else if (msg?.type === 'done') {
+        summary = {
+          count: Number(msg.count) || 0,
+          failedDirs: Number(msg.failedDirs) || 0,
+          elapsedMs: Number(msg.elapsedMs) || 0,
+        };
+      }
+    },
+  });
+  return summary;
+}
+
+export interface RustAnalyzeStreamOptions {
+  signal?: AbortSignal;
+  /** Seconds of audio decoded per file for waveform/features. Default 14. */
+  maxSeconds?: number;
+  /** Seconds used for spectral/BPM feature vectors. Default 10. */
+  featureSeconds?: number;
+  /** Max FFT frames for key estimation. Default 160. */
+  keyFrames?: number;
+  /** Generate 2000-point peak envelope arrays (off by default in bulk jobs). */
+  withPeaks?: boolean;
+  /** Worker threads inside Rust (0 = all cores). Default leaves headroom for UI. */
+  threads?: number;
+  onResult: (result: RustAnalyzeResult) => void | Promise<void>;
+}
+
+/**
+ * Streams audio analysis results from a single long-lived Rust process reading
+ * NDJSON manifest lines from stdin. One process analyzes the entire queue with
+ * rayon parallelism instead of respawning per 100-file batch or falling back to
+ * JS/essentia when a batch contains a single MIDI file.
+ */
+export async function rustAnalyzeStream(
+  files: readonly RustAnalyzeFile[],
+  options: RustAnalyzeStreamOptions,
+): Promise<{ count: number; elapsedMs: number } | null> {
+  if (!isRustCoreAvailable() || files.length === 0) return null;
+  const args = [
+    'analyze', '--stream',
+    '--max-seconds', String(options.maxSeconds ?? 10),
+    '--feature-seconds', String(options.featureSeconds ?? 8),
+    '--key-frames', String(options.keyFrames ?? 120),
+    '--threads', String(options.threads ?? 0),
+  ];
+  if (options.withPeaks === false) args.push('--no-peaks');
+
+  let count = 0;
+  let elapsedMs = 0;
+  await spawnRustLines({
+    args,
+    signal: options.signal,
+    lowPriority: true,
+    idleTimeoutMs: 90_000,
+    onLine: async (line) => {
+      const msg = JSON.parse(line);
+      if (msg?.type === 'result' && msg.result) {
+        count++;
+        await options.onResult(msg.result as RustAnalyzeResult);
+      } else if (msg?.type === 'done') {
+        elapsedMs = Number(msg.elapsedMs) || 0;
+      }
+    },
+    feedStdin: async (writeLine, endStdin) => {
+      for (const f of files) {
+        await writeLine(JSON.stringify({ path: f.path, name: f.name }));
+      }
+      endStdin();
+    },
+  });
+  return { count, elapsedMs };
 }

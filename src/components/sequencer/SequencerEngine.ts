@@ -28,9 +28,11 @@ export class SequencerEngine {
   private swing = 0;
   private timeSignature: TimeSignature = '4/4';
   private buffers: Map<string, AudioBuffer> = new Map();
+  /** Tracks which source filePath produced each track's cached AudioBuffer. */
+  private bufferPaths: Map<string, string> = new Map();
   // 允许多个音源同时存在，用数组存储同一轨道的所有活跃音源
   private activeSources: Map<string, ActiveSourceEntry[]> = new Map();
-  private loopSources: Map<string, AudioBufferSourceNode> = new Map();
+  private loopSources: Map<string, { source: AudioBufferSourceNode; gainNode: GainNode }> = new Map();
   private onStepCallback: ((step: number) => void) | null = null;
   private nextNoteTime = 0;
   private scheduleAheadTime = 0.25; // 增大预调度窗口，避免 32 步模式下调度不及时
@@ -85,7 +87,7 @@ export class SequencerEngine {
   }
 
   setSwing(swing: number): void {
-    this.swing = swing;
+    this.swing = Number.isFinite(swing) ? Math.min(100, Math.max(0, swing)) : 0;
   }
 
   setTimeSignature(ts: TimeSignature): void {
@@ -101,12 +103,29 @@ export class SequencerEngine {
     return this.buffers.has(id);
   }
 
+  /** True only when the buffer currently cached for `id` came from `filePath`. */
+  hasBufferForPath(id: string, filePath: string): boolean {
+    return this.buffers.has(id) && this.bufferPaths.get(id) === filePath;
+  }
+
+  getLoadedPath(id: string): string | undefined {
+    return this.bufferPaths.get(id);
+  }
+
   getBuffer(id: string): AudioBuffer | undefined {
     return this.buffers.get(id);
   }
 
-  loadBuffer(id: string, buffer: AudioBuffer): void {
+  loadBuffer(id: string, buffer: AudioBuffer, filePath?: string): void {
     this.buffers.set(id, buffer);
+    if (filePath) this.bufferPaths.set(id, filePath);
+    else this.bufferPaths.delete(id);
+  }
+
+  removeTrack(trackId: string): void {
+    this.stopLoopTrack(trackId);
+    this.buffers.delete(trackId);
+    this.bufferPaths.delete(trackId);
   }
 
   updateTracks(tracks: Track[]): void {
@@ -130,27 +149,21 @@ export class SequencerEngine {
    * 在 3/4 和 6/8 下也能正确工作。
    */
   private getSwingOffset(stepIndex: number): number {
-    if (this.swing === 0) return 0;
+    if (this.swing <= 0) return 0;
+    // Base grid is 32nd notes (2 per 16th). Within a quarter-note beat (8 steps),
+    // the 2nd and 4th 16th notes sit at indices 2 and 6 -> stepIndex % 4 === 2.
+    if (stepIndex % 4 !== 2) return 0;
+    const swingRatio = Math.min(1, Math.max(0, this.swing / 100));
+    // 16th-note duration is getStepDuration(); triplet swing shifts offbeat 16th by t16/3.
+    return (this.getStepDuration() / 3) * swingRatio;
+  }
 
-    // 计算当前 step 在哪一拍内
-    // 32nd-note grid: 8 steps per beat in 4/4
-    const stepsPerBeat = 8; // 32nd notes per beat
-    const beatIndex = Math.floor(stepIndex / stepsPerBeat);
-    const stepInBeat = stepIndex % stepsPerBeat;
-
-    // Swing 只影响每拍的第 2 和第 4 个 16 分音符
-    // 在 32nd grid 中，这对应 stepInBeat = 2, 3, 6, 7
-    // 但标准 swing 只偏移第 2 个 8 分音符（即 16 分音符 3-4）
-    const isSwungStep = stepInBeat === 2 || stepInBeat === 3 ||
-                        stepInBeat === 6 || stepInBeat === 7;
-    if (!isSwungStep) return 0;
-
-    const swingRatio = this.swing / 100;
-    const stepDuration = this.getStepDuration() / 2; // 32nd note duration
-
-    // 对于 swung steps，向后偏移最多一个 16 分音符的时长
-    // swing=100% 时，第 2 个 8 分音符完全落在正拍上（triplet feel）
-    return stepDuration * 2 * swingRatio;
+  /** Audition a single track immediately (used when painting steps or previewing a track). */
+  previewTrack(track: Track): void {
+    if (!this.context) return;
+    this.tracks = this.tracks.length > 0 ? this.tracks.map((t) => (t.id === track.id ? track : t)) : [track];
+    if (track.type === 'loop') return;
+    this.playDrumTrack(track, this.context.currentTime);
   }
 
   private playDrumTrack(track: Track, time: number): void {
@@ -189,7 +202,7 @@ export class SequencerEngine {
 
   private startLoopTrack(track: Track): void {
     if (!this.context || (!this.masterGain && !this.rack)) return;
-    if (this.loopSources.has(track.id)) return;
+    this.stopLoopTrack(track.id);
 
     const buffer = this.buffers.get(track.id);
     if (!buffer) return;
@@ -207,24 +220,44 @@ export class SequencerEngine {
     gainNode.connect(stripInput);
 
     source.start();
-    this.loopSources.set(track.id, source);
-    const entries = this.activeSources.get(track.id) || [];
-    entries.push({ source, gainNode });
-    this.activeSources.set(track.id, entries);
+    this.loopSources.set(track.id, { source, gainNode });
   }
 
   private stopLoopTrack(trackId: string): void {
-    const source = this.loopSources.get(trackId);
-    if (source) {
-      try { source.stop(); } catch {}
+    const entry = this.loopSources.get(trackId);
+    if (entry) {
+      try { entry.source.onended = null; entry.source.stop(); } catch {}
+      try { entry.source.disconnect(); } catch {}
+      try { entry.gainNode.disconnect(); } catch {}
       this.loopSources.delete(trackId);
     }
-    const entries = this.activeSources.get(trackId);
-    if (entries) {
-      for (const entry of entries) {
-        try { entry.gainNode.disconnect(); } catch {}
+  }
+
+  /**
+   * Declaratively sync loop tracks with transport state:
+   *  - starts loops that should be running (e.g. sample assigned while playing)
+   *  - stops loops that were removed or switched to drum type
+   *  - updates playbackRate immediately when pitch changes
+   * Call whenever tracks, isPlaying or loaded buffers change.
+   */
+  syncLoops(tracks: Track[]): void {
+    if (!this.context || !this.isPlaying) {
+      for (const id of Array.from(this.loopSources.keys())) this.stopLoopTrack(id);
+      return;
+    }
+    const desired = new Set<string>();
+    for (const track of tracks) {
+      if (track.type !== 'loop' || !this.buffers.has(track.id)) continue;
+      desired.add(track.id);
+      const running = this.loopSources.get(track.id);
+      if (running) {
+        running.source.playbackRate.value = Math.pow(2, track.pitch / 12);
+      } else {
+        this.startLoopTrack(track);
       }
-      this.activeSources.delete(trackId);
+    }
+    for (const id of Array.from(this.loopSources.keys())) {
+      if (!desired.has(id)) this.stopLoopTrack(id);
     }
   }
 
@@ -253,14 +286,15 @@ export class SequencerEngine {
     }
 
     const anySolo = this.tracks.some(t => t.solo);
+    const totalSteps = this.getTotalSteps();
     for (const track of this.tracks) {
       if (track.muted || (anySolo && !track.solo)) continue;
-      // Map global stepIndex to track-local step based on stepCount ratio
-      const ratio = 32 / track.stepCount; // 32 is our base grid
-      // 只在格子的起始列触发，避免重复触发
-      if (stepIndex % ratio !== 0) continue;
-      const trackStep = Math.floor(stepIndex / ratio);
-      if (trackStep < track.steps.length && track.steps[trackStep]) {
+      // Proportional bucket mapping: for 4/4 (32 grid steps) this fires on exact
+      // boundaries identical to stepIndex % (32/stepCount) === 0; for 3/4 (24 steps)
+      // it guarantees every track step triggers instead of dropping tail steps.
+      const trackStep = Math.floor(stepIndex * track.stepCount / totalSteps);
+      if (stepIndex > 0 && trackStep === Math.floor((stepIndex - 1) * track.stepCount / totalSteps)) continue;
+      if (trackStep >= 0 && trackStep < track.steps.length && track.steps[trackStep]) {
         this.playTrack(track, actualTime);
       }
     }
@@ -303,12 +337,8 @@ export class SequencerEngine {
     this.currentStep = 0;
     this.nextNoteTime = this.context.currentTime;
 
-    // 自动启动所有已加载音频的 loop 轨道
-    for (const track of tracks) {
-      if (track.type === 'loop' && this.buffers.has(track.id)) {
-        this.startLoopTrack(track);
-      }
-    }
+    // 启动所有已加载音频的 loop 轨道
+    this.syncLoops(tracks);
 
     this.scheduler();
   }
@@ -334,6 +364,7 @@ export class SequencerEngine {
       }
     }
     this.activeSources.clear();
+    for (const id of Array.from(this.loopSources.keys())) this.stopLoopTrack(id);
     this.loopSources.clear();
   }
 
@@ -347,5 +378,6 @@ export class SequencerEngine {
     this.context = null;
     this.masterGain = null;
     this.buffers.clear();
+    this.bufferPaths.clear();
   }
 }

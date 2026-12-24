@@ -56,21 +56,29 @@ export class PadSequencerEngine {
     if (!this.pattern || this.pattern.swing === 0) return 0;
     // Swing only affects even steps (1, 3, 5, 7... in 0-indexed)
     if (stepIndex % 2 === 0) return 0;
-    const swingRatio = this.pattern.swing / 100;
+    const swingRatio = Math.min(1, Math.max(0, this.pattern.swing / 100));
     const stepDuration = this.getStepDuration();
-    // Max swing: 75% = delay by 50% of step duration
-    return stepDuration * swingRatio * 0.5;
+    // 100% = classic triplet swing (offbeat 16th lands at 2/3 of the quarter beat):
+    // shift = 1/3 of a 16th note (previous implementation shifted 1/2 of a 16th onto the next onbeat).
+    return (stepDuration / 3) * swingRatio;
   }
 
+  private scheduledTimeouts = new Set<number>();
+
   private scheduleNote(stepIndex: number, time: number): void {
-    if (!this.pattern || !this.callbacks) return;
+    if (!this.pattern || !this.callbacks || !this.context) return;
 
     // Apply swing offset for odd steps
     const swingOffset = this.getSwingOffset(stepIndex);
     const actualTime = time + swingOffset;
 
-    // Schedule UI update
-    this.callbacks.onStep(stepIndex);
+    // Schedule UI step highlight at the moment the audio plays (was firing early by the lookahead window).
+    const stepDelayMs = Math.max(0, (actualTime - this.context.currentTime) * 1000);
+    const stepTimer = window.setTimeout(() => {
+      this.scheduledTimeouts.delete(stepTimer);
+      this.callbacks?.onStep(stepIndex);
+    }, stepDelayMs);
+    this.scheduledTimeouts.add(stepTimer);
 
     // Schedule pad triggers
     for (const [padId, track] of Object.entries(this.pattern.tracks)) {
@@ -78,9 +86,11 @@ export class PadSequencerEngine {
       if (step?.active) {
         // Use setTimeout for pad trigger since it's handled by PadEngine
         const delayMs = (actualTime - this.context!.currentTime) * 1000;
-        setTimeout(() => {
+        const timer = window.setTimeout(() => {
+          this.scheduledTimeouts.delete(timer);
           this.callbacks?.onTriggerPad(padId, step.velocity);
         }, Math.max(0, delayMs));
+        this.scheduledTimeouts.add(timer);
       }
     }
   }
@@ -117,6 +127,10 @@ export class PadSequencerEngine {
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    // Cancel all scheduled future pad triggers and step callbacks (previously kept firing after Stop).
+    for (const id of this.scheduledTimeouts) clearTimeout(id);
+    this.scheduledTimeouts.clear();
+    this.currentStep = 0;
   }
 
   getCurrentStep(): number {

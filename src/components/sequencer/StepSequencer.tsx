@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useEffect } from 'react';
+import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlayCircleOutlined, PauseCircleOutlined, StepBackwardOutlined, StepForwardOutlined } from '@ant-design/icons';
 import { PadConfig } from '../../stores/padStore';
@@ -9,9 +9,12 @@ interface StepSequencerProps {
   pads: PadConfig[];
   pattern: SequencerPattern;
   currentPatternIndex: number;
+  patternCount?: number;
   isPlaying: boolean;
   currentStep: number;
   onToggleStep: (patternIndex: number, padId: string, stepIndex: number) => void;
+  /** Idempotent step setter for drag-painting; avoids toggling cells that already match. */
+  onSetStep?: (patternIndex: number, padId: string, stepIndex: number, active: boolean) => void;
   onSetStepVelocity: (patternIndex: number, padId: string, stepIndex: number, velocity: number) => void;
   onPlay: () => void;
   onStop: () => void;
@@ -24,9 +27,11 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
   pads,
   pattern,
   currentPatternIndex,
+  patternCount,
   isPlaying,
   currentStep,
   onToggleStep,
+  onSetStep,
   onSetStepVelocity,
   onPlay,
   onStop,
@@ -36,44 +41,61 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
 }) => {
   const { t } = useTranslation();
   const paintRef = useRef<{ active: boolean; value: boolean; seen: Set<string> }>({ active: false, value: false, seen: new Set() });
+  const [bpmDraft, setBpmDraft] = useState(String(pattern?.bpm ?? 120));
+
+  useEffect(() => {
+    setBpmDraft(String(pattern?.bpm ?? 120));
+  }, [pattern?.bpm]);
+
   useEffect(() => {
     const stop = () => { paintRef.current.active = false; paintRef.current.seen.clear(); };
     window.addEventListener('pointerup', stop);
-    return () => window.removeEventListener('pointerup', stop);
+    window.addEventListener('blur', stop);
+    return () => { window.removeEventListener('pointerup', stop); window.removeEventListener('blur', stop); };
   }, []);
 
-  const handleStepClick = useCallback((padId: string, stepIndex: number) => {
-    onToggleStep(currentPatternIndex, padId, stepIndex);
-    // Preview the sound if activating
-    const track = pattern.tracks[padId];
-    const step = track?.[stepIndex];
-    if (!step?.active) {
-      onTriggerPad(padId, 0.8);
+  const applyCellValue = useCallback((padId: string, stepIndex: number, active: boolean, currentActive: boolean) => {
+    if (active === currentActive) return;
+    if (onSetStep) {
+      onSetStep(currentPatternIndex, padId, stepIndex, active);
+    } else {
+      onToggleStep(currentPatternIndex, padId, stepIndex);
     }
-  }, [currentPatternIndex, onToggleStep, pattern.tracks, onTriggerPad]);
+    // Preview the pad only when activating a step (never when erasing).
+    if (active) onTriggerPad(padId, 0.8);
+  }, [currentPatternIndex, onSetStep, onToggleStep, onTriggerPad]);
+
+  const handleCellPointerDown = useCallback((padId: string, stepIndex: number) => {
+    const isActive = Boolean(pattern?.tracks[padId]?.[stepIndex]?.active);
+    const next = !isActive;
+    paintRef.current = { active: true, value: next, seen: new Set([`${padId}:${stepIndex}`]) };
+    applyCellValue(padId, stepIndex, next, isActive);
+  }, [pattern, applyCellValue]);
+
+  const handleCellPointerEnter = useCallback((padId: string, stepIndex: number) => {
+    if (!paintRef.current.active) return;
+    const k = `${padId}:${stepIndex}`;
+    if (paintRef.current.seen.has(k)) return;
+    paintRef.current.seen.add(k);
+    const currentActive = Boolean(pattern?.tracks[padId]?.[stepIndex]?.active);
+    applyCellValue(padId, stepIndex, paintRef.current.value, currentActive);
+  }, [pattern, applyCellValue]);
 
   const handleVelocityChange = useCallback((padId: string, stepIndex: number, velocity: number) => {
     onSetStepVelocity(currentPatternIndex, padId, stepIndex, velocity);
   }, [currentPatternIndex, onSetStepVelocity]);
 
-  const handleStepsChange = useCallback((steps: number) => {
-    onUpdatePattern(currentPatternIndex, { steps });
-  }, [currentPatternIndex, onUpdatePattern]);
+  if (!pattern) return null;
 
-  const handleSwingChange = useCallback((swing: number) => {
-    onUpdatePattern(currentPatternIndex, { swing });
-  }, [currentPatternIndex, onUpdatePattern]);
-
-  const handleBpmChange = useCallback((bpm: number) => {
-    onUpdatePattern(currentPatternIndex, { bpm });
-  }, [currentPatternIndex, onUpdatePattern]);
-
-  const getStepColor = (padId: string, stepIndex: number) => {
-    const track = pattern.tracks[padId];
-    const step = track?.[stepIndex];
-    if (!step?.active) return '';
-    const intensity = Math.round(step.velocity * 255);
-    return 'var(--brand-primary)';
+  const commitBpm = (raw: string) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) {
+      setBpmDraft(String(pattern.bpm));
+      return;
+    }
+    const clamped = Math.min(250, Math.max(40, Math.round(n)));
+    setBpmDraft(String(clamped));
+    if (clamped !== pattern.bpm) onUpdatePattern(currentPatternIndex, { bpm: clamped });
   };
 
   return (
@@ -85,18 +107,22 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             className={s.transportBtn}
             onClick={() => onPatternChange(Math.max(0, currentPatternIndex - 1))}
             disabled={currentPatternIndex === 0}
+            aria-label="Previous pattern"
           >
             <StepBackwardOutlined />
           </button>
           <button
             className={`${s.transportBtn} ${s.playBtn}`}
             onClick={isPlaying ? onStop : onPlay}
+            aria-label={isPlaying ? 'Stop' : 'Play'}
           >
             {isPlaying ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
           </button>
           <button
             className={s.transportBtn}
             onClick={() => onPatternChange(currentPatternIndex + 1)}
+            disabled={patternCount !== undefined ? currentPatternIndex >= patternCount - 1 : false}
+            aria-label="Next pattern"
           >
             <StepForwardOutlined />
           </button>
@@ -112,7 +138,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             <label>{t('sequencer.steps')}</label>
             <select
               value={pattern.steps}
-              onChange={(e) => handleStepsChange(Number(e.target.value))}
+              onChange={(e) => onUpdatePattern(currentPatternIndex, { steps: Number(e.target.value) })}
             >
               <option value={8}>8</option>
               <option value={16}>16</option>
@@ -124,10 +150,16 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
             <label>{t('sequencer.bpm')}</label>
             <input
               type="number"
-              min="60"
-              max="200"
-              value={pattern.bpm}
-              onChange={(e) => handleBpmChange(Number(e.target.value))}
+              min={40}
+              max={250}
+              value={bpmDraft}
+              onChange={(e) => {
+                setBpmDraft(e.target.value);
+                const n = Number(e.target.value);
+                if (Number.isFinite(n) && n >= 40 && n <= 250) onUpdatePattern(currentPatternIndex, { bpm: Math.round(n) });
+              }}
+              onBlur={(e) => commitBpm(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') commitBpm((e.target as HTMLInputElement).value); }}
             />
           </div>
 
@@ -137,10 +169,11 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
               type="range"
               min="0"
               max="100"
+              step="1"
               value={pattern.swing}
-              onChange={(e) => handleSwingChange(Number(e.target.value))}
+              onChange={(e) => onUpdatePattern(currentPatternIndex, { swing: Number(e.target.value) })}
             />
-            <span>{pattern.swing}%</span>
+            <span>{Math.round(pattern.swing)}%</span>
           </div>
         </div>
       </div>
@@ -163,7 +196,7 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         {/* Pad rows */}
         {pads.map((pad) => (
           <div key={pad.id} className={s.row}>
-            <div className={s.padLabel} title={pad.name}>
+            <div className={s.padLabel} title={pad.sampleName || pad.name}>
               <span className={s.padKey}>{pad.key}</span>
               <span className={s.padName}>{pad.name}</span>
             </div>
@@ -171,29 +204,35 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
               const track = pattern.tracks[pad.id];
               const step = track?.[stepIndex];
               const isActive = step?.active ?? false;
-              const velocity = step?.velocity ?? 0.8;
+              const velocity = typeof step?.velocity === 'number' ? step.velocity : 0.8;
 
               return (
                 <div
                   key={stepIndex}
+                  role="button"
+                  tabIndex={0}
                   className={`${s.step} ${isActive ? s.active : ''} ${stepIndex === currentStep ? s.current : ''}`}
-                  style={isActive ? { backgroundColor: getStepColor(pad.id, stepIndex) } : undefined}
+                  style={isActive ? { backgroundColor: 'var(--brand-primary)' } : undefined}
                   onPointerDown={(e) => {
                     if (e.button !== 0) return;
                     e.preventDefault();
-                    const next = !isActive;
-                    paintRef.current = { active: true, value: next, seen: new Set([`${pad.id}:${stepIndex}`]) };
-                    handleStepClick(pad.id, stepIndex);
+                    handleCellPointerDown(pad.id, stepIndex);
                   }}
                   onPointerEnter={(e) => {
                     if (!paintRef.current.active) return;
                     if ((e.buttons & 1) === 0) { paintRef.current.active = false; return; }
-                    const k = `${pad.id}:${stepIndex}`;
-                    if (paintRef.current.seen.has(k)) return;
-                    paintRef.current.seen.add(k);
-                    handleStepClick(pad.id, stepIndex);
+                    handleCellPointerEnter(pad.id, stepIndex);
                   }}
-                  onClick={(e) => { if (e.detail === 0) handleStepClick(pad.id, stepIndex); }}
+                  onClick={(e) => {
+                    // Keyboard activation only (pointer handled in pointerdown).
+                    if (e.detail === 0) {
+                      const cur = Boolean(pattern.tracks[pad.id]?.[stepIndex]?.active);
+                      applyCellValue(pad.id, stepIndex, !cur, cur);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); }
+                  }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     if (isActive) {

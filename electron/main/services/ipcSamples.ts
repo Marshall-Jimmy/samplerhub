@@ -4,14 +4,14 @@ import { createHash } from 'node:crypto';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { samples, categories, sampleTags, audioSegments } from '../../../drizzle/schema';
-import { eq, and, sql, desc, asc, like, gte, lte, inArray } from 'drizzle-orm';
+import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray } from 'drizzle-orm';
 import type { SearchFilters } from '../../../shared/types/sample.types';
 import { validatePath, validateString, validatePositiveInt, validateArray, validateNumber, sanitizeFtsQuery } from './ipcValidation';
 import { extractBPMAndKey } from './bpmKeyParser';
 import { cosineSimilarity } from './audioFeatureExtractor';
 import { getFileIOService } from './fileIOService';
 import { deleteSamplesAndArtifacts } from './sampleDeletion';
-import { rebuildFtsIndex } from './database';
+import { upsertFtsRow } from './ftsSync';
 
 // ── CLAP Embedding 辅助函数（方案 C）─────────────────────────────────
 
@@ -50,6 +50,7 @@ function hashFileContents(filePath: string): Promise<string> {
 
 import { resetDatabase, getSqlite } from './database';
 import { handleFileAdd } from './fileWatcher';
+import { canonicalizeLibraryPath, getDescendantPathRange } from './scanFileSystem';
 
 export function registerSamplesHandlers(ctx: IpcContext): void {
   const { db, sqlite, sampleListFields } = ctx;
@@ -59,6 +60,64 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
     try {
       const result = await db.select(sampleListFields).from(samples);
       return { success: true, data: result };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  // 按 ID 获取单个采样（替代旧实现里拉全表再 find 的回退）
+  ipcMain.handle(IPC_CHANNELS.GET_SAMPLE_BY_ID, async (_event, data: { id: number } | number) => {
+    try {
+      const id = typeof data === 'number' ? data : Number(data?.id);
+      if (!Number.isInteger(id) || id <= 0) return { success: false, error: 'Invalid sample id' };
+      const result = await db.select(sampleListFields).from(samples).where(eq(samples.id, id)).limit(1);
+      return { success: true, data: result[0] ?? null };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
+  // 更新单个采样信息（支持 (id, patch) 与 ({ id, ...patch }) 两种调用形式，MOD 文档使用前者）。
+  // 同时同步独立 FTS 表的 file_name / tags。
+  ipcMain.handle(IPC_CHANNELS.UPDATE_SAMPLE, async (_event, idOrData: number | Record<string, unknown>, maybePatch?: Record<string, unknown>) => {
+    try {
+      const id = typeof idOrData === 'number' ? idOrData : Number(idOrData?.id);
+      if (!Number.isInteger(id) || id <= 0) return { success: false, error: 'Invalid sample id' };
+      const rawPatch: Record<string, unknown> = maybePatch && typeof maybePatch === 'object'
+        ? maybePatch
+        : (idOrData && typeof idOrData === 'object' ? { ...idOrData } : {});
+      delete rawPatch.id;
+
+      const current = sqlite.prepare('SELECT id, file_name, tags FROM samples WHERE id = ?').get(id) as { id: number; file_name: string; tags: string | null } | undefined;
+      if (!current) return { success: false, error: 'Sample not found' };
+
+      const patch: Record<string, any> = {};
+      const numFields = ['categoryId', 'bpm', 'playCount', 'rating'] as const;
+      for (const f of numFields) {
+        if (rawPatch[f] !== undefined) {
+          const n = Number(rawPatch[f]);
+          if (Number.isFinite(n)) patch[f] = n;
+        }
+      }
+      if (rawPatch.key !== undefined) patch.key = rawPatch.key ? String(rawPatch.key).slice(0, 32) : null;
+      if (rawPatch.notes !== undefined) patch.notes = rawPatch.notes ? String(rawPatch.notes).slice(0, 2000) : null;
+      if (rawPatch.isFavorite !== undefined) patch.isFavorite = rawPatch.isFavorite ? 1 : 0;
+      if (rawPatch.fileName !== undefined && typeof rawPatch.fileName === 'string' && rawPatch.fileName.trim()) {
+        patch.fileName = rawPatch.fileName.trim().split(/[\\/]/).pop()!;
+      }
+      if (rawPatch.tags !== undefined) {
+        patch.tags = Array.isArray(rawPatch.tags) ? rawPatch.tags.map(String).join(',') : (rawPatch.tags ? String(rawPatch.tags).slice(0, 500) : null);
+      }
+      if (Object.keys(patch).length === 0) return { success: true, data: null };
+
+      db.update(samples).set(patch as any).where(eq(samples.id, id)).run();
+      const nextFileName = (patch.fileName as string) ?? current.file_name;
+      const nextTags = patch.tags !== undefined ? (patch.tags as string | null) : current.tags;
+      if (patch.fileName !== undefined || patch.tags !== undefined) {
+        upsertFtsRow(sqlite, id, nextFileName, nextTags ?? '');
+      }
+      const updated = await db.select(sampleListFields).from(samples).where(eq(samples.id, id)).limit(1);
+      return { success: true, data: updated[0] ?? null };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
@@ -115,64 +174,13 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
           // 回退到原始精确查询
           conditions.push(ftsCondition(originalFtsQuery));
         } else {
-          // ── 方案 B：文本 Embedding 语义搜索（fallback）──
-          let foundByEmbedding = false;
-          try {
-            const { getTextEmbeddingSearcher } = await import('./textEmbeddingSearch');
-            const searcher = getTextEmbeddingSearcher();
-            if (searcher.ready) {
-              const embedResults = await searcher.search(
-                filters.query,
-                200,
-                filters.categoryId
-              );
-              if (embedResults.length > 0) {
-                conditions.push(inArray(samples.id, embedResults.map(r => r.sampleId)));
-                foundByEmbedding = true;
-              }
-            }
-          } catch { /* skip */ }
-
-          if (!foundByEmbedding) {
-            // ── 方案 C：CLAP 音频语义搜索（最终 fallback）──
-            // 通过 Python sidecar 生成文本 embedding，与音频 CLAP embedding 比较相似度
-            let foundByClap = false;
-            try {
-              const { analyzerSidecar } = await import('./analyzerSidecar');
-              // 只使用已经就绪的 sidecar：搜索请求不应拉起 Python 进程
-              // （旧实现会在搜索未命中时启动 sidecar 并阻塞 30 秒）。
-              if (analyzerSidecar.isReady) {
-                const textResult = await analyzerSidecar.analyzeText(filters.query);
-                if (textResult.success && textResult.embedding_b64) {
-                  const textVec = base64ToFloat32Array(textResult.embedding_b64);
-
-                  // 读取所有有 CLAP embedding 的采样
-                  const clapRows = sqlite.prepare(
-                    'SELECT id, clap_embedding FROM samples WHERE clap_embedding IS NOT NULL'
-                  ).all() as Array<{ id: number; clap_embedding: string }>;
-
-                  if (clapRows.length > 0) {
-                    // 计算余弦相似度
-                    const scored = clapRows
-                      .map(row => {
-                        const audioVec = base64ToFloat32Array(row.clap_embedding);
-                        return { sampleId: row.id, score: cosineSim(textVec, audioVec) };
-                      })
-                      .sort((a, b) => b.score - a.score)
-                      .slice(0, 200);
-
-                    if (scored[0].score > 0.1) { // 相似度阈值，避免返回完全不相关的结果
-                      conditions.push(inArray(samples.id, scored.map(r => r.sampleId)));
-                      foundByClap = true;
-                    }
-                  }
-                }
-              }
-            } catch { /* skip */ }
-
-            if (!foundByClap) {
-              return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
-            }
+          // FTS 未命中：回退文件名/标签 LIKE 子串匹配（兼容中文、特殊符号、未分词词根），
+          // 保证只要文件名存在就能搜到；不再每次未命中都去拉 embedding 模型或 Python sidecar。
+          const likePattern = `%${filters.query.replace(/[%_]/g, '').trim().slice(0, 80)}%`;
+          if (likePattern.length > 2) {
+            conditions.push(sql`(${samples.fileName} LIKE ${likePattern} OR ${samples.tags} LIKE ${likePattern})`);
+          } else {
+            return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
           }
         }
       }
@@ -200,6 +208,24 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
             OR samples.id IN (SELECT sample_id FROM sample_categories WHERE category_id IN (${idList}))
           )`)
         );
+      }
+
+      // 多分类筛选（选音色弹窗“推荐”标签一次查询多个相关分类）
+      if (filters.categoryIds && filters.categoryIds.length > 0) {
+        const rootIds = filters.categoryIds.map((v) => Math.trunc(Number(v))).filter((n) => Number.isInteger(n) && n > 0);
+        const allIds = new Set<number>(rootIds);
+        if (rootIds.length > 0) {
+          const ph = rootIds.map(() => '?').join(',');
+          const children = sqlite.prepare(`SELECT id FROM categories WHERE parent_id IN (${ph})`).all(...rootIds) as Array<{ id: number }>;
+          for (const c of children) allIds.add(c.id);
+        }
+        const idArr = Array.from(allIds);
+        if (idArr.length > 0) {
+          const idList = idArr.join(',');
+          conditions.push(
+            sql`(${samples.categoryId} IN (${sql.raw(idList)}) OR ${samples.id} IN (SELECT sample_id FROM sample_categories WHERE category_id IN (${sql.raw(idList)})))`,
+          );
+        }
       }
 
       // 时长范围
@@ -238,23 +264,23 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         conditions.push(eq(samples.isFavorite, filters.isFavorite));
       }
 
-      // 文件夹路径筛选（统一分隔符以兼容 Windows 反斜杠）
-      // 直接在 WHERE 中过滤，避免把整棵子树的 ID 列表拉回 JS 再 inArray。
       if (filters.folderPath) {
-        const normalizedPath = filters.folderPath.replace(/\\/g, '/').replace(/\/+$/, '');
-        conditions.push(sql`REPLACE(${samples.filePath}, '\\', '/') LIKE ${`${normalizedPath}/%`}`);
+        // Indexed prefix range on native file_path (uses idx_samples_file_path).
+        const range = getDescendantPathRange(canonicalizeLibraryPath(filters.folderPath));
+        conditions.push(gte(samples.filePath, range.start), lt(samples.filePath, range.end));
       }
 
-      // 标签筛选
+      // 标签筛选：子查询保持在 SQL 内完成（命中上万行时不拼巨型 IN(...) 参数列表）
       if (filters.tagIds && filters.tagIds.length > 0) {
-        const tagRows = sqlite.prepare(
-          `SELECT DISTINCT sample_id FROM sample_tags WHERE tag_id IN (${filters.tagIds.map(() => '?').join(',')})`
-        ).all(...filters.tagIds) as { sample_id: number }[];
-        const sampleIds = tagRows.map(r => r.sample_id);
-        if (sampleIds.length === 0) {
+        const ids = filters.tagIds.map((v) => Math.trunc(Number(v))).filter((n) => Number.isInteger(n) && n > 0);
+        if (ids.length === 0) {
           return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
         }
-        conditions.push(inArray(samples.id, sampleIds));
+        conditions.push(sql`${samples.id} IN (SELECT sample_id FROM sample_tags WHERE tag_id IN (${sql.raw(ids.join(','))}))`);
+      }
+
+      if (filters.isCorrupted !== undefined) {
+        conditions.push(eq(samples.isCorrupted, filters.isCorrupted));
       }
 
       const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -275,11 +301,20 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         createdAt: samples.createdAt,
       };
       const sortKey = filters.sortField || 'playCount';
-      const sortDir = filters.sortDirection || 'desc';
+      const sortDir = filters.sortDirection === 'asc' || filters.sortDirection === 'desc' ? filters.sortDirection : (sortKey === 'fileName' ? 'asc' : 'desc');
       const sortCol = sortableFields[sortKey] ?? samples.playCount;
       const orderByClause = sortDir === 'asc'
         ? [asc(sortCol), samples.fileName]
         : [desc(sortCol), samples.fileName];
+      // Filename matches rank ahead of FTS synonym/tag-only matches so searching
+      // "snare" shows real *snare* filenames first instead of unrelated tag hits.
+      if (filters.query && filters.query.trim().length > 0) {
+        const cleanQ = filters.query.replace(/[%_]/g, '').trim().slice(0, 80);
+        if (cleanQ.length > 0) {
+          const likePat = `%${cleanQ}%`;
+          orderByClause.unshift(sql`CASE WHEN ${samples.fileName} LIKE ${likePat} THEN 0 ELSE 1 END ASC`);
+        }
+      }
 
       // 分页
       const offset = filters.offset ?? 0;
@@ -520,7 +555,6 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       const ids = rows.map((row) => row.id);
       if (ids.length === 0) return { success: true, data: 0 };
       const deleted = await deleteSamplesAndArtifacts(sqlite, ids);
-      rebuildFtsIndex();
       return { success: true, data: deleted };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -536,36 +570,47 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       // 先备份被删除的数据
       const deletedSamples = await db.select().from(samples).where(inArray(samples.id, ids));
       const deletedTags = await db.select().from(sampleTags).where(inArray(sampleTags.sampleId, ids));
+      const deletedCategories = ids.length > 0 ? sqlite.prepare(`SELECT sample_id AS sampleId, category_id AS categoryId, is_primary AS isPrimary FROM sample_categories WHERE sample_id IN (${ids.map(() => '?').join(',')})`).all(...ids) : [];
 
       // 旧实现只清了 sample_categories：样本一旦被打标签 / 最近播放过，
       // 删除就会撞 sample_tags / recent_samples 外键约束而整批失败。
       // 现在统一清理全部关联表、波形缓存并刷新 FTS。
       await deleteSamplesAndArtifacts(sqlite, ids);
-      rebuildFtsIndex();
-      return { success: true, data: { deletedSamples, deletedTags } };
+      return { success: true, data: { deletedSamples, deletedTags, deletedCategories } };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
   });
 
-  // 批量恢复采样（撤销删除）
-  ipcMain.handle('samples:restoreSamples', async (_event, data: { samples: any[]; tags: any[] }) => {
+  // 批量恢复采样（撤销删除）：单事务恢复样本行 + 标签 + 分类多标签 + FTS 索引
+  ipcMain.handle('samples:restoreSamples', async (_event, data: { samples: any[]; tags: any[]; categories?: any[] }) => {
     try {
       const { samples: sampleData, tags } = data;
-      if (!sampleData || sampleData.length === 0) return { success: false, error: 'No sample data provided' };
+      const sampleCats = data.categories;
+      if (!Array.isArray(sampleData) || sampleData.length === 0) return { success: false, error: 'No sample data provided' };
 
-      // 重新插入采样数据
-      for (const s of sampleData) {
-        await db.insert(samples).values(s).onConflictDoNothing();
-      }
+      const ftsInsertStmt = sqlite.prepare("INSERT OR REPLACE INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, COALESCE(tags, '') FROM samples WHERE id = ?");
 
-      // 恢复标签关联
-      if (tags && tags.length > 0) {
-        for (const t of tags) {
-          await db.insert(sampleTags).values(t).onConflictDoNothing();
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        // drizzle .run() is synchronous on better-sqlite3 → no interleaving inside tx
+        for (const s of sampleData) {
+          db.insert(samples).values(s).onConflictDoNothing().run();
         }
+        if (Array.isArray(tags)) {
+          for (const t of tags) db.insert(sampleTags).values(t).onConflictDoNothing().run();
+        }
+        if (Array.isArray(sampleCats)) {
+          if (sampleCats.length > 0) { const ins = sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES (?, ?, ?)'); for (const c of sampleCats) ins.run(c.sampleId, c.categoryId, c.isPrimary ?? 0); }
+        }
+        for (const s of sampleData) {
+          if (typeof s.id === 'number') ftsInsertStmt.run(s.id);
+        }
+        sqlite.exec('COMMIT');
+      } catch (txErr) {
+        sqlite.exec('ROLLBACK');
+        throw txErr;
       }
-
       return { success: true };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -575,7 +620,16 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 批量更新分类
   ipcMain.handle(IPC_CHANNELS.UPDATE_SAMPLES_CATEGORY, async (_event, data: { ids: number[]; categoryId: number }) => {
     try {
-      await db.update(samples).set({ categoryId: data.categoryId }).where(inArray(samples.id, data.ids));
+      const ids = (data.ids || []).map((v) => Math.trunc(Number(v))).filter((n) => Number.isInteger(n) && n > 0);
+      const stmt = sqlite.prepare('UPDATE samples SET category_id = ? WHERE id = ?');
+      sqlite.exec('BEGIN IMMEDIATE');
+      try {
+        for (const id of ids) stmt.run(data.categoryId, id);
+        sqlite.exec('COMMIT');
+      } catch (e) {
+        sqlite.exec('ROLLBACK');
+        throw e;
+      }
       return { success: true };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -590,11 +644,20 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         tagId: data.tagId,
       }));
 
-      // 使用 SQLite 的 INSERT OR IGNORE 批量插入，避免 N+1 查询
+      // Chunked multi-row INSERT inside one transaction (safe above 10k selected rows).
       if (values.length > 0) {
-        const placeholders = values.map(() => '(?, ?)').join(', ');
-        const flatValues = values.flatMap(v => [v.sampleId, v.tagId]);
-        sqlite.prepare(`INSERT OR IGNORE INTO sample_tags (sample_id, tag_id) VALUES ${placeholders}`).run(...flatValues);
+        const insertStmt = sqlite.prepare('INSERT OR IGNORE INTO sample_tags (sample_id, tag_id) VALUES (?, ?)');
+        const CHUNK = 1000;
+        sqlite.exec('BEGIN IMMEDIATE');
+        try {
+          for (let i = 0; i < values.length; i += CHUNK) {
+            for (const v of values.slice(i, i + CHUNK)) insertStmt.run(v.sampleId, v.tagId);
+          }
+          sqlite.exec('COMMIT');
+        } catch (e) {
+          sqlite.exec('ROLLBACK');
+          throw e;
+        }
       }
 
       return { success: true, count: values.length };

@@ -26,11 +26,30 @@ export interface AudioAnalysisResult {
 }
 
 // essentia 模块类型
+type EssentiaVector = { delete?: () => void };
 type EssentiaType = {
-  BeatTrackerDegara: (signal: Float32Array, maxTempo: number, minTempo: number) => Float32Array;
-  KeyExtractor: (signal: Float32Array, ...args: any[]) => { key: string; scale: string };
+  BeatTrackerDegara: (signal: any, maxTempo: number, minTempo: number) => any;
+  KeyExtractor: (signal: any, ...args: any[]) => any;
+  arrayToVector: (arr: Float32Array) => EssentiaVector;
+  vectorToArray: (vec: any) => Float32Array;
   shutdown: () => void;
 };
+
+// Rate-limit warnings and NEVER log raw sample arrays (an embind BindingError can
+// stringify a Float32Array of millions of floats into a multi-megabyte message).
+const lastWarnAt = new Map<string, number>();
+function warnThrottled(key: string, err: unknown): void {
+  const now = Date.now();
+  const prev = lastWarnAt.get(key) ?? 0;
+  if (now - prev < 30_000) return;
+  lastWarnAt.set(key, now);
+  const msg = err instanceof Error ? err.message : String(err);
+  log.warn(`[AudioAnalyzer] ${key}: ${msg.slice(0, 160)}`);
+}
+
+function toEssentiaVector(essentia: EssentiaType, signal: Float32Array): EssentiaVector {
+  return essentia.arrayToVector(signal);
+}
 
 // 为函数参数声明 Essentia 别名
 type Essentia = EssentiaType;
@@ -123,8 +142,8 @@ export function readWavAsMono(
     const sampleRate = buffer.readUInt32LE(fmtOffset + 12);
     const bitsPerSample = buffer.readUInt16LE(fmtOffset + 22);
 
-    // 只支持 PCM 格式 (1)
-    if (audioFormat !== 1) return null;
+    // 支持 PCM (1) 与 IEEE float (3)
+    if (audioFormat !== 1 && audioFormat !== 3) return null;
 
     // 找到 data chunk
     const dataOffset = findChunk(buffer, 'data');
@@ -146,7 +165,9 @@ export function readWavAsMono(
       let sum = 0;
       for (let ch = 0; ch < numChannels; ch++) {
         const offset = (i * numChannels + ch) * bytesPerSample;
-        if (bitsPerSample === 16) {
+        if (audioFormat === 3 && bitsPerSample === 32) {
+          sum += data.readFloatLE(offset);
+        } else if (bitsPerSample === 16) {
           const val = data.readInt16LE(offset);
           sum += val / 32768.0;
         } else if (bitsPerSample === 24) {
@@ -204,14 +225,12 @@ export async function analyzeAudioFile(
   };
 
   try {
+    if (!essentiaInstance) await initEssentia();
     const essentia = getEssentia();
 
-    // 读取音频数据
-    const wavData = readWavAsMono(input, 30); // 最多读取30秒
-    if (!wavData) {
-      log.warn('[AudioAnalyzer] Cannot read audio data from:', typeof input === 'string' ? input : '(buffer)');
-      return result;
-    }
+    // 读取音频数据（限 8 秒，避免在主线程长时间处理大数组）
+    const wavData = readWavAsMono(input, 8);
+    if (!wavData) return result;
 
     // 确保采样率
     const sr = sampleRate || wavData.sampleRate || 44100;
@@ -235,9 +254,8 @@ export async function analyzeAudioFile(
       result.confidence += 0.6;
     }
 
-    log.info(`[AudioAnalyzer] Analysis complete: BPM=${result.bpm}, Key=${result.key}, Confidence=${result.confidence}`);
   } catch (err) {
-    log.error('[AudioAnalyzer] Analysis failed:', err);
+    warnThrottled('Analysis failed', err);
   }
 
   return result;
@@ -252,35 +270,32 @@ async function analyzeBPM(
   sampleRate: number
 ): Promise<number | null> {
   try {
-    // 使用 BeatTrackerDegara 进行 BPM 检测
-    const beats = essentia.BeatTrackerDegara(signal, 208, 40);
-    
-    if (beats && beats.length >= 2) {
-      // 从节拍间隔计算 BPM
+    const inputVec = toEssentiaVector(essentia, signal);
+    let outVec: any = null;
+    try {
+      const res = essentia.BeatTrackerDegara(inputVec, 208, 40);
+      // essentia BeatTrackerDegara returns { ticks: VectorFloat } in newer builds or VectorFloat.
+      outVec = res?.ticks ?? res;
+      const beats = ArrayBuffer.isView(outVec) ? (outVec as unknown as Float32Array) : essentia.vectorToArray(outVec);
+      if (!beats || beats.length < 2) return null;
       const intervals: number[] = [];
       for (let i = 1; i < beats.length; i++) {
         const interval = beats[i] - beats[i - 1];
-        if (interval > 0.2 && interval < 2.0) { // 合理的节拍间隔范围
-          intervals.push(interval);
-        }
+        if (interval > 0.2 && interval < 2.0) intervals.push(interval);
       }
-
       if (intervals.length > 0) {
-        // 计算中位数间隔
         intervals.sort((a, b) => a - b);
         const medianInterval = intervals[Math.floor(intervals.length / 2)];
         const bpm = Math.round(60 / medianInterval);
-
-        // BPM 合理性检查
-        if (bpm >= 40 && bpm <= 300) {
-          return bpm;
-        }
+        if (bpm >= 40 && bpm <= 300) return bpm;
       }
+      return null;
+    } finally {
+      try { inputVec?.delete?.(); } catch {}
+      try { if (outVec && outVec !== inputVec) outVec.delete?.(); } catch {}
     }
-
-    return null;
   } catch (err) {
-    log.warn('[AudioAnalyzer] BPM analysis failed:', err);
+    warnThrottled('BPM analysis failed', err);
     return null;
   }
 }
@@ -294,18 +309,18 @@ async function analyzeKey(
   sampleRate: number
 ): Promise<string | null> {
   try {
-    // 使用 KeyExtractor 直接从音频信号提取调性
-    const keyResult = essentia.KeyExtractor(signal, false, 4096, 2048, 12, 5000, 60, 40, 0.0001, 'tonic', sampleRate, 0.01, 440, 'hann');
-
-    if (keyResult && keyResult.key && keyResult.scale) {
-      // 格式化调性名称
-      const key = formatKeyName(keyResult.key, keyResult.scale);
-      return key;
+    const inputVec = toEssentiaVector(essentia, signal);
+    try {
+      const keyResult = essentia.KeyExtractor(inputVec, false, 4096, 2048, 12, 5000, 60, 40, 0.0001, 'tonic', sampleRate, 0.01, 440, 'hann');
+      if (keyResult && keyResult.key && keyResult.scale) {
+        return formatKeyName(keyResult.key, keyResult.scale);
+      }
+      return null;
+    } finally {
+      try { inputVec?.delete?.(); } catch {}
     }
-
-    return null;
   } catch (err) {
-    log.warn('[AudioAnalyzer] Key analysis failed:', err);
+    warnThrottled('Key analysis failed', err);
     return null;
   }
 }

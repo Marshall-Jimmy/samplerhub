@@ -1,59 +1,132 @@
-import chokidar from 'chokidar';
+/**
+ * Real-time library file watcher.
+ *
+ * Why native fs.watch instead of chokidar on Windows/macOS:
+ *  - chokidar v3 watches EVERY directory (and per-file paths on Windows), which
+ *    turns a 37,000-file folder into ~54,000 open handles and a 6-minute CPU/IO
+ *    storm on app startup (measured in real-world benchmark).
+ *  - Native `fs.watch(dir, { recursive: true })` uses a single OS directory-watch
+ *    handle per root (ReadDirectoryChangesW on Windows) with ZERO initial scan.
+ *
+ * Events are filtered to supported audio/MIDI extensions before entering a
+ * debounced batch queue, then reconciled against the filesystem and DB.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
 import { extname } from 'path';
 import { BrowserWindow } from 'electron';
 import { MIDI_EXTENSIONS, ALL_SUPPORTED_EXTENSIONS } from '../../../shared/constants/audioFormats';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
-import { getDatabase, getSqlite, rebuildFtsIndex } from './database';
+import { getDatabase, getSqlite } from './database';
 import { samples, watchedFolders } from '../../../drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { computeFileHash, enqueueMetadataJob } from './fileScanner';
 import type { FileInfo } from './fileScanner';
-import { stat } from 'fs/promises';
 import { canonicalizeLibraryPath } from './scanFileSystem';
 import { deleteSamplesAndArtifacts } from './sampleDeletion';
+import { ftsInsertNew } from './ftsSync';
 
-// 防抖延迟（毫秒）
-const DEBOUNCE_DELAY = 2000;
+const DEBOUNCE_DELAY = 350;
+const MAX_BATCH_PER_FLUSH = 1500;
+const NOTIFY_DEBOUNCE_MS = 800;
 
-// 防抖队列：批量文件变更时合并处理，避免逐个触发 DB 写入
-const pendingAdds = new Set<string>();
-const pendingChanges = new Set<string>();
-const pendingRemoves = new Set<string>();
-var debounceTimer: ReturnType<typeof setTimeout> | null = null;
+const pendingPaths = new Set<string>();
+const nativeWatchers = new Map<string, fs.FSWatcher>();
+const legacyWatchers = new Map<string, any>();
+const watchedRoots = new Set<string>();
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let flushRunning = false;
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+let notifyCount = 0;
 
-// 文件监控器映射
-const watchers = new Map<string, any>();
-
-function flushPendingFiles(): void {
-  const adds = [...pendingAdds];
-  const changes = [...pendingChanges];
-  const removes = [...pendingRemoves];
-  pendingAdds.clear();
-  pendingChanges.clear();
-  pendingRemoves.clear();
-  debounceTimer = null;
-
-  // 串行处理，避免并发 DB 写入冲突
-  (async () => {
-    for (const filePath of removes) {
-      try { await handleFileRemove(filePath); } catch {}
-    }
-    for (const filePath of adds) {
-      try { await handleFileAdd(filePath); } catch {}
-    }
-    for (const filePath of changes) {
-      try { await handleFileChange(filePath); } catch {}
-    }
-    if (removes.length > 0) {
-      // 纯删除不会触发元数据队列，这里补一次 FTS 同步，避免搜索索引残留。
-      try { rebuildFtsIndex(); } catch {}
-    }
-  })();
+function shouldIgnorePath(filePath: string): boolean {
+  const parts = filePath.split(/[\\/]/);
+  for (const p of parts) {
+    if (!p) continue;
+    if (p.startsWith('.')) return true;
+    const lower = p.toLowerCase();
+    if (lower === '$recycle.bin' || lower === 'system volume information') return true;
+  }
+  return false;
 }
 
-function scheduleDebounced(): void {
+function isSupportedFile(filePath: string): boolean {
+  const ext = extname(filePath).toLowerCase();
+  return ALL_SUPPORTED_EXTENSIONS.has(ext);
+}
+
+function scheduleNotify(count: number): void {
+  notifyCount += count;
+  if (notifyTimer) return;
+  notifyTimer = setTimeout(() => {
+    notifyTimer = null;
+    const n = notifyCount;
+    notifyCount = 0;
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC_CHANNELS.LIBRARY_CHANGED, { action: 'batch', count: n });
+      }
+    }
+  }, NOTIFY_DEBOUNCE_MS);
+  notifyTimer.unref?.();
+}
+
+function scheduleFlush(delayMs = DEBOUNCE_DELAY): void {
   if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(flushPendingFiles, DEBOUNCE_DELAY);
+  debounceTimer = setTimeout(() => {
+    debounceTimer = null;
+    void flushPendingFiles();
+  }, delayMs);
+  debounceTimer.unref?.();
+}
+
+async function flushPendingFiles(): Promise<void> {
+  if (flushRunning) {
+    scheduleFlush(DEBOUNCE_DELAY);
+    return;
+  }
+  if (pendingPaths.size === 0) return;
+  flushRunning = true;
+  try {
+    while (pendingPaths.size > 0) {
+      const batch: string[] = [];
+      for (const p of pendingPaths) {
+        batch.push(p);
+        if (batch.length >= MAX_BATCH_PER_FLUSH) break;
+      }
+      for (const p of batch) pendingPaths.delete(p);
+
+      let changed = 0;
+      for (const filePath of batch) {
+        try {
+          await reconcilePath(filePath);
+          changed++;
+        } catch {
+          // Per-path errors are non-fatal (file locked / removed mid-check).
+        }
+        // Yield periodically so main-process IPC stays responsive during bursts.
+        if (changed % 50 === 0) await new Promise((r) => setImmediate(r));
+      }
+      if (changed > 0) scheduleNotify(changed);
+      if (pendingPaths.size > 0) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    }
+  } finally {
+    flushRunning = false;
+  }
+}
+
+async function reconcilePath(filePath: string): Promise<void> {
+  if (shouldIgnorePath(filePath) || !isSupportedFile(filePath)) return;
+  try {
+    const st = await fs.promises.stat(filePath);
+    if (!st.isFile()) return;
+    await handleFileAdd(filePath);
+  } catch {
+    // File is gone (or unreadable): remove if present in DB.
+    await handleFileRemove(filePath);
+  }
 }
 
 export async function handleFileAdd(filePath: string): Promise<void> {
@@ -61,151 +134,162 @@ export async function handleFileAdd(filePath: string): Promise<void> {
   const ext = extname(filePath).toLowerCase();
   if (!ALL_SUPPORTED_EXTENSIONS.has(ext)) return;
 
-  const db = getDatabase();
-
-  // 检查是否已存在
-  const existing = await db.select({ id: samples.id }).from(samples).where(eq(samples.filePath, filePath)).get();
-  if (existing) return;
+  const sqlite = getSqlite();
+  const existing = sqlite.prepare(
+    'SELECT id, file_size, modified_at FROM samples WHERE file_path = ?',
+  ).get(filePath) as { id: number; file_size: number; modified_at: number | null } | undefined;
 
   try {
-    const stats = await stat(filePath);
+    const stats = fs.statSync(filePath);
+    if (!stats.isFile()) return;
+    if (existing) {
+      const dbMtimeMs = existing.modified_at != null ? (existing.modified_at < 100_000_000_000 ? existing.modified_at * 1000 : existing.modified_at) : 0;
+      const sameSize = existing.file_size === stats.size;
+      const sameMtime = Math.abs(dbMtimeMs - stats.mtimeMs) < 2000;
+      if (sameSize && sameMtime) return; // unchanged → do NOT re-enqueue metadata
+      await handleFileChange(filePath);
+      return;
+    }
+
     const hash = computeFileHash(filePath, stats.size, stats.mtimeMs);
-    const fileName = filePath.split(/[\\/]/).pop() || '';
+    const fileName = path.basename(filePath);
+    const isMidi = MIDI_EXTENSIONS.has(ext);
+    const info = sqlite.prepare(
+      'INSERT INTO samples (file_path, file_name, file_size, file_hash, file_type, created_at, modified_at, duration, sample_rate, bit_rate, channels) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0) ON CONFLICT(file_path) DO NOTHING',
+    ).run(filePath, fileName, stats.size, hash, isMidi ? 'midi' : 'audio', Math.trunc(Date.now() / 1000), Math.trunc(stats.mtimeMs / 1000));
 
-    await db.insert(samples).values({
-      filePath,
-      fileName,
-      fileSize: stats.size,
-      fileHash: hash,
-      fileType: MIDI_EXTENSIONS.has(ext) ? 'midi' : 'audio',
-      createdAt: new Date(),
-      modifiedAt: stats.mtime,
-      duration: 0,
-      sampleRate: 0,
-      bitRate: 0,
-      channels: 0,
-    });
-
-    // 元数据/波形/分类交给后台 Job Queue 处理（与全量扫描行为一致）
-    const fileInfo: FileInfo = {
-      path: filePath,
-      name: fileName,
-      size: stats.size,
-      modifiedAt: stats.mtime,
-      hash,
-    };
-    enqueueMetadataJob([fileInfo]);
-
-    // 通知渲染进程
-    notifyLibraryChanged('add', filePath);
-  } catch (error) {
-    console.warn(`Failed to process new file: ${filePath}`, error);
+    if (info.changes > 0) {
+      ftsInsertNew(sqlite, Number(info.lastInsertRowid), fileName, null);
+      // Light filename-based BPM/category can be filled by background queue.
+      const fileInfo: FileInfo = {
+        path: filePath,
+        name: fileName,
+        size: stats.size,
+        modifiedAt: stats.mtime,
+        hash,
+      };
+      enqueueMetadataJob([fileInfo]);
+    }
+  } catch {
+    // File vanished between event and stat — remove stale DB row if any.
+    if (existing) await handleFileRemove(filePath);
   }
 }
 
-async function handleFileRemove(filePath: string): Promise<void> {
+export async function handleFileRemove(filePath: string): Promise<void> {
   filePath = canonicalizeLibraryPath(filePath);
   const db = getDatabase();
   try {
     const existing = await db.select({ id: samples.id }).from(samples).where(eq(samples.filePath, filePath)).get();
     if (!existing) return;
-    // 旧实现直接 db.delete(samples)：只要样本被打过标签或进过最近播放，
-    // 就会因 sample_tags / recent_samples 外键约束失败并被 catch 吞掉，
-    // 被移除的文件永远留在库里。现在统一清理关联表 + 波形缓存。
     await deleteSamplesAndArtifacts(getSqlite(), [existing.id]);
-    notifyLibraryChanged('remove', filePath);
-  } catch (error) {
-    console.warn(`Failed to remove file from DB: ${filePath}`, error);
+    scheduleNotify(1);
+  } catch {
+    // Never let a failed cleanup crash the watcher.
   }
 }
 
-async function handleFileChange(filePath: string): Promise<void> {
+export async function handleFileChange(filePath: string): Promise<void> {
   filePath = canonicalizeLibraryPath(filePath);
-  const ext = extname(filePath).toLowerCase();
-  if (!ALL_SUPPORTED_EXTENSIONS.has(ext)) return;
-
-  const db = getDatabase();
+  if (!isSupportedFile(filePath)) return;
+  const sqlite = getSqlite();
   try {
-    const stats = await stat(filePath);
+    const stats = fs.statSync(filePath);
+    if (!stats.isFile()) return;
     const hash = computeFileHash(filePath, stats.size, stats.mtimeMs);
-    const fileName = filePath.split(/[\\/]/).pop() || '';
-
-    await db.update(samples)
-      .set({ fileSize: stats.size, fileHash: hash, modifiedAt: stats.mtime })
-      .where(eq(samples.filePath, filePath));
-
-    // 元数据/波形/分类交给后台 Job Queue 重新分析（与全量扫描行为一致）
+    sqlite.prepare('UPDATE samples SET file_size = ?, file_hash = ?, modified_at = ? WHERE file_path = ?')
+      .run(stats.size, hash, Math.trunc(stats.mtimeMs / 1000), filePath);
+    const row = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?').get(filePath) as { id: number } | undefined;
     const fileInfo: FileInfo = {
       path: filePath,
-      name: fileName,
+      name: path.basename(filePath),
       size: stats.size,
       modifiedAt: stats.mtime,
       hash,
     };
     enqueueMetadataJob([fileInfo]);
-
-    notifyLibraryChanged('update', filePath);
-  } catch (error) {
-    console.warn(`Failed to process changed file: ${filePath}`, error);
+  } catch {
+    await handleFileRemove(filePath);
   }
-}
-
-function notifyLibraryChanged(action: string, filePath: string): void {
-  const windows = BrowserWindow.getAllWindows();
-  windows.forEach(win => {
-    win.webContents.send(IPC_CHANNELS.LIBRARY_CHANGED, { action, filePath });
-  });
 }
 
 export function startWatching(folderPath: string): void {
-  if (watchers.has(folderPath)) return;
+  const root = canonicalizeLibraryPath(folderPath);
+  if (watchedRoots.has(root)) return;
 
-  const watcher = chokidar.watch(folderPath, {
-    ignored: /(^|[\/\\])\../, // ignore dotfiles
-    persistent: true,
-    ignoreInitial: true, // don't trigger events for existing files
-    awaitWriteFinish: {
-      stabilityThreshold: 2000,
-      pollInterval: 500,
-    },
-  });
+  // Verify root exists; offline drives are skipped without crashing.
+  try {
+    if (!fs.statSync(root).isDirectory()) return;
+  } catch {
+    console.warn(`[Watcher] Skipping missing/unreadable folder: ${root}`);
+    return;
+  }
 
-  watcher.on('add', (filePath) => {
-    pendingAdds.add(filePath);
-    // 如果同时在 change 队列中，移除（add 优先）
-    pendingChanges.delete(filePath);
-    scheduleDebounced();
-  });
-  watcher.on('change', (filePath) => {
-    if (!pendingAdds.has(filePath)) {
-      pendingChanges.add(filePath);
+  watchedRoots.add(root);
+
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    try {
+      const watcher = fs.watch(root, { recursive: true }, (_eventType, filename) => {
+        if (!filename) return;
+        const rel = typeof filename === 'string' ? filename : (filename as Buffer).toString('utf8');
+        if (!rel) return;
+        const full = path.resolve(root, rel);
+        const rootLower = process.platform === 'win32' ? root.toLowerCase() : root;
+        const fullLower = process.platform === 'win32' ? full.toLowerCase() : full;
+        if (!fullLower.startsWith(rootLower.endsWith(path.sep) ? rootLower : rootLower + path.sep)) return;
+        if (shouldIgnorePath(full) || !isSupportedFile(full)) return;
+        pendingPaths.add(full);
+        if (pendingPaths.size > 8000) {
+          // Backpressure guard for massive bulk copies: flush immediately.
+          scheduleFlush(0);
+        } else {
+          scheduleFlush();
+        }
+      });
+      watcher.on('error', (err) => {
+        console.warn(`[Watcher] Native watcher error on ${root}:`, (err as Error).message);
+      });
+      nativeWatchers.set(root, watcher);
+      console.log(`[Watcher] Native recursive watch active: ${root} (1 handle)`);
+      return;
+    } catch (err) {
+      console.warn(`[Watcher] Native recursive watch unavailable, falling back to chokidar:`, (err as Error).message);
     }
-    scheduleDebounced();
-  });
-  watcher.on('unlink', (filePath) => {
-    pendingRemoves.add(filePath);
-    pendingAdds.delete(filePath);
-    pendingChanges.delete(filePath);
-    scheduleDebounced();
-  });
+  }
 
-  watchers.set(folderPath, watcher);
-  console.log(`Started watching: ${folderPath}`);
+  // Fallback (e.g. Linux): chokidar lazily imported so startup doesn't load it.
+  void import('chokidar').then(({ default: chokidar }) => {
+    if (!watchedRoots.has(root)) return;
+    const watcher = chokidar.watch(root, {
+      ignored: /(^|[\/\\])\./,
+      persistent: true,
+      ignoreInitial: true,
+    });
+    watcher.on('add', (p: string) => { pendingPaths.add(p); scheduleFlush(); });
+    watcher.on('change', (p: string) => { pendingPaths.add(p); scheduleFlush(); });
+    watcher.on('unlink', (p: string) => { pendingPaths.add(p); scheduleFlush(); });
+    legacyWatchers.set(root, watcher);
+  }).catch((err) => console.warn('[Watcher] chokidar fallback failed:', err?.message));
 }
 
 export function stopWatching(folderPath: string): void {
-  const watcher = watchers.get(folderPath);
-  if (watcher) {
-    watcher.close();
-    watchers.delete(folderPath);
-    console.log(`Stopped watching: ${folderPath}`);
+  const root = canonicalizeLibraryPath(folderPath);
+  const nw = nativeWatchers.get(root);
+  if (nw) {
+    try { nw.close(); } catch { /* ignore */ }
+    nativeWatchers.delete(root);
   }
+  const lw = legacyWatchers.get(root);
+  if (lw) {
+    try { void lw.close(); } catch { /* ignore */ }
+    legacyWatchers.delete(root);
+  }
+  watchedRoots.delete(root);
 }
 
 export async function startWatchingAllFolders(): Promise<void> {
   const db = getDatabase();
   const folders = await db.select().from(watchedFolders).where(eq(watchedFolders.isActive, true));
-
   for (const folder of folders) {
     startWatching(folder.path);
   }
@@ -216,12 +300,10 @@ export function stopAllWatchers(): void {
     clearTimeout(debounceTimer);
     debounceTimer = null;
   }
-  pendingAdds.clear();
-  pendingChanges.clear();
-  pendingRemoves.clear();
-  for (const [path, watcher] of watchers) {
-    watcher.close();
-    console.log(`Stopped watching: ${path}`);
+  if (notifyTimer) {
+    clearTimeout(notifyTimer);
+    notifyTimer = null;
   }
-  watchers.clear();
+  pendingPaths.clear();
+  for (const root of Array.from(watchedRoots)) stopWatching(root);
 }

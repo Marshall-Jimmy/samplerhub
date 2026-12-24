@@ -30,7 +30,8 @@ import {
   CheckOutlined,
   DownOutlined,
 } from '@ant-design/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useShallow } from 'zustand/react/shallow';
 import { FixedSizeList as List, FixedSizeGrid as Grid } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { ipcClient } from '../services/ipcClient';
@@ -45,8 +46,8 @@ import type { Sample, SearchFilters, Category, Tag } from '@shared/types/sample.
 import SampleCard from '../components/samples/SampleCard';
 import GridSampleCard from '../components/samples/GridSampleCard';
 import WaveformSampleRow from '../components/samples/WaveformSampleRow';
-import SampleDetailPanel from '../components/samples/SampleDetailPanel';
-import SearchPanel from '../components/search/SearchPanel';
+const SampleDetailPanel = React.lazy(() => import('../components/samples/SampleDetailPanel'));
+const SearchPanel = React.lazy(() => import('../components/search/SearchPanel'));
 import { useContextMenu, type ContextMenuItem } from '../components/common/ContextMenu';
 import EmptyState from '../components/common/EmptyState';
 import SampleListSkeleton from '../components/common/SampleListSkeleton';
@@ -75,7 +76,6 @@ const LibraryPage: React.FC = () => {
   const {
     searchQuery,
     isScanning,
-    scanProgresses,
     activeCategoryId,
     activeFolderPath,
     activeSection,
@@ -100,11 +100,36 @@ const LibraryPage: React.FC = () => {
     setActiveCategory,
     setActiveFolder,
     setActiveSection,
-  } = useLibraryStore();
+  } = useLibraryStore(useShallow((st) => ({
+    searchQuery: st.searchQuery,
+    isScanning: st.isScanning,
+    activeCategoryId: st.activeCategoryId,
+    activeFolderPath: st.activeFolderPath,
+    activeSection: st.activeSection,
+    activeSmartFolderId: st.activeSmartFolderId,
+    viewMode: st.viewMode,
+    sortField: st.sortField,
+    sortDirection: st.sortDirection,
+    selectedIds: st.selectedIds,
+    isMultiSelectMode: st.isMultiSelectMode,
+    lastClickedIndex: st.lastClickedIndex,
+    setSearchQuery: st.setSearchQuery,
+    setScanning: st.setScanning,
+    setScanProgress: st.setScanProgress,
+    removeScanProgress: st.removeScanProgress,
+    setViewMode: st.setViewMode,
+    setSortField: st.setSortField,
+    toggleSelect: st.toggleSelect,
+    selectAll: st.selectAll,
+    clearSelection: st.clearSelection,
+    selectRange: st.selectRange,
+    setLastClickedIndex: st.setLastClickedIndex,
+    setActiveCategory: st.setActiveCategory,
+    setActiveFolder: st.setActiveFolder,
+    setActiveSection: st.setActiveSection,
+  })));
 
   const currentSampleId = usePlayerStore(s => s.currentSampleId);
-  const isPlayerPlaying = usePlayerStore(s => s.isPlaying);
-  const currentTime = usePlayerStore(s => s.currentTime);
   const queryClient = useQueryClient();
 
   const [showSearchPanel, setShowSearchPanel] = useState(false);
@@ -145,22 +170,28 @@ const LibraryPage: React.FC = () => {
     || advancedFilters.durationMin !== undefined || advancedFilters.key || advancedFilters.isFavorite
     || (advancedFilters.tagIds && advancedFilters.tagIds.length > 0));
 
-  const PAGE_SIZE = 50;
+  const PAGE_SIZE = 100;
 
-  const { data: searchResult, isLoading } = useQuery({
+  const { data: searchData, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['samples', cleanFilters, activeSection, activeSmartFolderId, isSemanticSearch],
-    queryFn: async () => {
+    queryFn: async ({ pageParam }: { pageParam: number }) => {
+      // Non-paginated sections only load on first page.
+      if (pageParam > 0 && activeSection !== 'all' && activeSection !== 'category' && activeSection !== 'folder' && activeSection !== 'midi') {
+        return { items: [], total: 0 };
+      }
       if (activeSection === 'favorites') {
+        if (pageParam > 0) return { items: [], total: 0 };
         const items = await ipcClient.getFavorites();
         return { items, total: items.length };
       }
       if (activeSection === 'recent') {
+        if (pageParam > 0) return { items: [], total: 0 };
         const items = await ipcClient.getRecent();
         return { items, total: items.length };
       }
       if (activeSection === 'smartFolder') {
         const smartFolderId = useLibraryStore.getState().activeSmartFolderId;
-        if (smartFolderId) {
+        if (smartFolderId && pageParam === 0) {
           const result = await ipcClient.querySmartFolder(smartFolderId);
           return { items: result.samples, total: result.total };
         }
@@ -168,12 +199,24 @@ const LibraryPage: React.FC = () => {
       }
       // 语义搜索模式
       if (isSemanticSearch && cleanFilters.query) {
+        if (pageParam > 0) return { items: [], total: 0 };
         const keywords = cleanFilters.query.split(/\s+/).filter(Boolean);
         const items = await ipcClient.semanticSearch(keywords, 200);
         return { items, total: items.length };
       }
-      return ipcClient.searchSamples(cleanFilters);
+      // Standard library / search: paginated SQL queries — only fetch one page per chunk,
+      // never pull 12k+ full rows into the renderer just to display 40 virtual rows.
+      return ipcClient.searchSamples({ ...cleanFilters, limit: PAGE_SIZE, offset: pageParam });
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) => {
+      const isSpecial = activeSection === 'favorites' || activeSection === 'recent' || activeSection === 'smartFolder' || (isSemanticSearch && cleanFilters.query);
+      if (isSpecial) return undefined;
+      const loaded = allPages.reduce((sum, p) => sum + (p?.items?.length ?? 0), 0);
+      return loaded < (lastPage?.total ?? 0) && (lastPage?.items?.length ?? 0) > 0 ? loaded : undefined;
+    },
+    // Keep showing the previous list while switching folders/categories (no skeleton flash).
+    placeholderData: keepPreviousData,
   });
 
   const { data: categories } = useQuery({
@@ -226,10 +269,10 @@ const LibraryPage: React.FC = () => {
   }, [searchQuery, categories, tags]);
 
   const samples = useMemo(() => {
-    return searchResult?.items ?? [];
-  }, [searchResult]);
+    return searchData?.pages.flatMap((p) => p.items) ?? [];
+  }, [searchData]);
 
-  const totalSamples = searchResult?.total ?? 0;
+  const totalSamples = searchData?.pages?.[0]?.total ?? 0;
 
   const playlistSamples = useMemo(() => {
     if (!isPlaylistView) return [];
@@ -275,9 +318,8 @@ const LibraryPage: React.FC = () => {
       const found = displaySamples.find(s => s.id === id);
       if (found) { setDetailSample(found); return; }
       if (!id && displaySamples[0]) { setDetailSample(displaySamples[0]); return; }
-      ipcClient.getSamples().then(list => {
-        const s = (list || []).find(x => x.id === id);
-        if (s) setDetailSample(s);
+      ipcClient.getSampleById(id).then((foundRow) => {
+        if (foundRow) setDetailSample(foundRow);
       }).catch(() => {});
     };
     window.addEventListener('samplerhub:open-sample-detail', onOpenDetail);
@@ -405,23 +447,32 @@ const LibraryPage: React.FC = () => {
   }, [activeSection, activeCategoryId, activeFolderPath, isPlaylistView, activePlaylistId, categories, playlists, t, setActiveCategory, setActiveFolder, setActiveSection]);
 
   useEffect(() => {
+    let invalidTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastSamplesRefreshAt = 0;
+    const scheduleInvalidate = (extraKeys: string[] = []) => {
+      if (invalidTimer) clearTimeout(invalidTimer);
+      invalidTimer = setTimeout(() => {
+        invalidTimer = null;
+        void queryClient.invalidateQueries({ queryKey: ['samples'] });
+        void queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+        for (const key of extraKeys) void queryClient.invalidateQueries({ queryKey: [key] });
+      }, 300);
+    };
+    const hasFolderScanActive = () =>
+      Array.from(useLibraryStore.getState().scanProgresses.keys()).some((k) => k !== METADATA_PROGRESS_KEY);
+
     const unsubProgress = ipcClient.onScanProgress((progress) => {
       const folderPath = (progress as any).folderPath || 'default';
       if (progress.phase === 'complete') {
         removeScanProgress(folderPath);
-        queryClient.invalidateQueries({ queryKey: ['samples'] });
-        queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+        scheduleInvalidate();
       } else {
         setScanProgress(folderPath, progress);
       }
-      // 如果所有扫描都完成了，设置 isScanning = false
-      const remaining = useLibraryStore.getState().scanProgresses.size;
-      setScanning(remaining > 0);
+      setScanning(hasFolderScanActive());
     });
 
-    // 后台分析（波形 / 特征 / BPM / 调性 / 语义向量）复用同一条进度条展示。
-    // 旧版本没有监听 metadata-job:*：扫描结束后按钮立刻恢复、没有分析进度，
-    // 且分析完成后列表不会刷新（新样本 duration=0、无标签，必须手动重载）。
+    // 后台分析：只更新独立进度条组件的 store，不触发整页列表重渲染，也不占住“添加文件夹”按钮。
     const unsubMetaProgress = ipcClient.onMetadataJobProgress((progress) => {
       if (!progress || typeof progress.total !== 'number' || progress.total <= 0) return;
       setScanProgress(METADATA_PROGRESS_KEY, {
@@ -431,29 +482,47 @@ const LibraryPage: React.FC = () => {
         phase: progress.phase || 'classifying',
         ffmpegMissing: progress.ffmpegMissing,
       });
-      setScanning(true);
+      // Throttled incremental refresh so BPM/duration appear live as Rust finishes files.
+      const now = Date.now();
+      if (now - lastSamplesRefreshAt > 2500) {
+        lastSamplesRefreshAt = now;
+        void queryClient.invalidateQueries({ queryKey: ['samples'] });
+      }
     });
 
     const unsubMetaComplete = ipcClient.onMetadataJobComplete(() => {
       removeScanProgress(METADATA_PROGRESS_KEY);
-      queryClient.invalidateQueries({ queryKey: ['samples'] });
-      queryClient.invalidateQueries({ queryKey: ['folderTree'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['tags'] });
-      setScanning(useLibraryStore.getState().scanProgresses.size > 0);
+      setScanning(hasFolderScanActive());
+      void queryClient.invalidateQueries({ queryKey: ['samples'] });
+      void queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['tags'] });
     });
 
     const unsubChanged = ipcClient.onLibraryChanged(() => {
-      queryClient.invalidateQueries({ queryKey: ['samples'] });
-      queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+      scheduleInvalidate();
     });
     return () => {
       unsubProgress();
       unsubMetaProgress();
       unsubMetaComplete();
       unsubChanged();
+      if (invalidTimer) clearTimeout(invalidTimer);
     };
   }, [setScanProgress, removeScanProgress, setScanning, queryClient]);
+
+  // Infinite scroll: fetch next page when approaching bottom or keyboard focus.
+  const onItemsRendered = useCallback(({ visibleStopIndex }: { visibleStopIndex: number }) => {
+    if (hasNextPage && !isFetchingNextPage && visibleStopIndex >= displaySamples.length - 25) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, displaySamples.length, fetchNextPage]);
+
+  useEffect(() => {
+    if (focusedIndex >= 0 && hasNextPage && !isFetchingNextPage && focusedIndex >= displaySamples.length - 20) {
+      void fetchNextPage();
+    }
+  }, [focusedIndex, hasNextPage, isFetchingNextPage, displaySamples.length, fetchNextPage]);
 
   const handlePlay = useCallback((id: number) => {
     // 必须从 displaySamples 查找/建队列：播放列表视图里的样本不一定在当前
@@ -856,7 +925,7 @@ const LibraryPage: React.FC = () => {
 
   useEffect(() => {
     listRef.current?.scrollTo(0);
-  }, [activeSection, activeCategoryId, activePlaylistId]);
+  }, [activeSection, activeCategoryId, activeFolderPath, activePlaylistId, debouncedQuery, sortField, sortDirection, advancedFilters]);
 
   // 拖放导入：监听全局拖放事件
   useEffect(() => {
@@ -998,42 +1067,8 @@ const LibraryPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Scan Progress */}
-        {isScanning && scanProgresses.size > 0 && (
-          <div className={s.scanProgressList}>
-            {Array.from(scanProgresses.values()).map((progress) => (
-              <div key={progress.folderPath} className={s.scanProgressItem}>
-                <span className={s.scanProgressFolder} title={progress.folderPath}>
-                  {progress.folderPath === METADATA_PROGRESS_KEY
-                    ? t('library.analyzingLibrary')
-                    : progress.folderPath === 'default'
-                      ? t('library.scanning')
-                      : progress.folderPath.split(/[/\\]/).pop() || progress.folderPath}
-                </span>
-                <div className={s.scanProgressBar}>
-                  <div
-                    className={s.scanProgressFill}
-                    style={{ width: `${progress.total > 0 ? Math.min(100, Math.max(0, (progress.current / progress.total) * 100)) : 0}%` }}
-                  />
-                </div>
-                <span className={s.scanProgressText}>
-                  {progress.phase === 'scanning' && t('library.scanningFiles')}
-                  {(progress.phase === 'parsing' || progress.phase === 'classifying') && t('library.classifyingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
-                  {progress.phase === 'embedding' && t('library.generatingEmbeddings', { current: progress.current, total: progress.total })}
-                </span>
-              </div>
-            ))}
-            {/* ffmpeg 缺失提示 */}
-            {Array.from(scanProgresses.values()).some(p => p.ffmpegMissing) && (
-              <div className={s.ffmpegWarning}>
-                <span>{t('library.ffmpegMissing')}</span>
-                <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">
-                  {t('library.ffmpegDownload')}
-                </a>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Scan Progress — isolated so progress ticks never re-render list rows */}
+        <LibraryScanProgress />
 
         {/* Breadcrumb */}
         {breadcrumbItems.length > 0 && (
@@ -1159,6 +1194,7 @@ const LibraryPage: React.FC = () => {
           <AnimatePresence>
             {showSearchPanel && (
               <div className={sInline.c11}>
+                <React.Suspense fallback={null}>
                 <SearchPanel
                   isOpen={showSearchPanel}
                   onClose={() => setShowSearchPanel(false)}
@@ -1166,6 +1202,7 @@ const LibraryPage: React.FC = () => {
                   onFiltersChange={handleFiltersChange}
                   resultCount={displaySamples?.length || 0}
                 />
+                </React.Suspense>
               </div>
             )}
           </AnimatePresence>
@@ -1240,7 +1277,7 @@ const LibraryPage: React.FC = () => {
                 <div className={sInline.c7} role="list" aria-label={t('a11y.sampleList')}>
                   <AutoSizer disableWidth>
                     {({ height }) => (
-                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} className={sInline.c14}>
+                      <List ref={listRef} height={height} itemCount={displaySamples.length} itemSize={listRowHeight} width="100%" overscanCount={10} onItemsRendered={onItemsRendered} className={sInline.c14}>
                         {Row}
                       </List>
                     )}
@@ -1270,7 +1307,21 @@ const LibraryPage: React.FC = () => {
                   };
 
                   return (
-                    <Grid columnCount={columnCount} columnWidth={COLUMN_WIDTH} height={height} rowCount={rowCount} rowHeight={ROW_HEIGHT_GRID} width={width} overscanRowCount={5} className={sInline.c14}>
+                    <Grid
+                      columnCount={columnCount}
+                      columnWidth={COLUMN_WIDTH}
+                      height={height}
+                      rowCount={rowCount}
+                      rowHeight={ROW_HEIGHT_GRID}
+                      width={width}
+                      overscanRowCount={5}
+                      className={sInline.c14}
+                      onItemsRendered={({ visibleRowStopIndex }) => {
+                        if (hasNextPage && !isFetchingNextPage && (visibleRowStopIndex + 1) * columnCount >= displaySamples.length - 20) {
+                          void fetchNextPage();
+                        }
+                      }}
+                    >
                       {GridCell}
                     </Grid>
                   );
@@ -1282,12 +1333,13 @@ const LibraryPage: React.FC = () => {
             {viewMode === 'waveform' && (
               <AutoSizer disableWidth>
                 {({ height }) => (
-                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} className={sInline.c14}>
+                  <List height={height} itemCount={displaySamples.length} itemSize={Math.round(listRowHeight * 1.28)} width="100%" overscanCount={15} onItemsRendered={onItemsRendered} className={sInline.c14}>
                     {({ index, style }) => {
                       const sample = displaySamples[index];
+                      if (!sample) return null;
                       return (
                         <div style={style} data-motion-row>
-                          <WaveformSampleRow sample={sample} currentTime={currentSampleId === sample.id ? currentTime : 0} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={index} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onSeek={handleSeek} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
+                          <WaveformRowView sample={sample} index={index} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onSeek={handleSeek} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
                         </div>
                       );
                     }}
@@ -1412,10 +1464,77 @@ const LibraryPage: React.FC = () => {
       </div>
       {/* Detail panel */}
       {detailSample && (
-        <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} />
+        <React.Suspense fallback={null}>
+          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} />
+        </React.Suspense>
       )}
     </div>
   );
 };
+
+// Isolated waveform row: subscribes to playback currentTime ONLY when this sample is active.
+const WaveformRowView: React.FC<any> = React.memo(({ sample, index, onPlay, onFavorite, onSelect, onSeek, onContextMenu, onNativeDragStart }) => {
+  const currentTime = usePlayerStore((s) => (s.currentSampleId === sample.id ? s.currentTime : 0));
+  const isSelected = useLibraryStore((s) => s.selectedIds.has(sample.id));
+  const isMultiSelectMode = useLibraryStore((s) => s.isMultiSelectMode);
+  return (
+    <WaveformSampleRow
+      sample={sample}
+      currentTime={currentTime}
+      isSelected={isSelected}
+      isMultiSelectMode={isMultiSelectMode}
+      index={index}
+      onPlay={onPlay}
+      onFavorite={onFavorite}
+      onSelect={onSelect}
+      onSeek={onSeek}
+      onContextMenu={onContextMenu}
+      onNativeDragStart={onNativeDragStart}
+    />
+  );
+});
+WaveformRowView.displayName = 'WaveformRowView';
+
+// Isolated progress banner: subscribes only to scanProgresses map.
+const LibraryScanProgress: React.FC = React.memo(() => {
+  const { t } = useTranslation();
+  const isScanning = useLibraryStore((s) => s.isScanning);
+  const scanProgresses = useLibraryStore((s) => s.scanProgresses);
+  if (!isScanning && scanProgresses.size === 0) return null;
+  if (scanProgresses.size === 0) return null;
+  return (
+    <div className={s.scanProgressList}>
+      {Array.from(scanProgresses.values()).map((progress) => (
+        <div key={progress.folderPath} className={s.scanProgressItem}>
+          <span className={s.scanProgressFolder} title={progress.folderPath}>
+            {progress.folderPath === METADATA_PROGRESS_KEY
+              ? t('library.analyzingLibrary')
+              : progress.folderPath === 'default'
+                ? t('library.scanning')
+                : progress.folderPath.split(/[/\\]/).pop() || progress.folderPath}
+          </span>
+          <div className={s.scanProgressBar}>
+            <div
+              className={s.scanProgressFill}
+              style={{ width: `${progress.total > 0 ? Math.min(100, Math.max(0, (progress.current / progress.total) * 100)) : 0}%` }}
+            />
+          </div>
+          <span className={s.scanProgressText}>
+            {progress.phase === 'scanning' && t('library.scanningFiles')}
+            {(progress.phase === 'parsing' || progress.phase === 'classifying') && t('library.classifyingFile', { file: progress.currentFile, current: progress.current, total: progress.total })}
+            {progress.phase === 'embedding' && t('library.generatingEmbeddings', { current: progress.current, total: progress.total })}
+          </span>
+        </div>
+      ))}
+      {Array.from(scanProgresses.values()).some((p) => p.ffmpegMissing) && (
+        <div className={s.ffmpegWarning}>
+          <span>{t('library.ffmpegMissing')}</span>
+          <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">{t('library.ffmpegDownload')}</a>
+        </div>
+      )}
+    </div>
+  );
+});
+LibraryScanProgress.displayName = 'LibraryScanProgress';
 
 export default LibraryPage;
