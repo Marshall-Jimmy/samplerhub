@@ -1,0 +1,194 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  border: 1px solid var(--border-subtle, rgba(120, 120, 128, 0.22));
+  background: var(--bg-surface, var(--ui-fill-1, rgba(120, 120, 128, 0.06)));
+  color: var(--text-primary);
+  font-family: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+  outline: none;
+}
+
+.triggerSm {
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+}
+
+.triggerMd {
+  height: 28px;
+  padding: 0 9px 0 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: var(--bg-base, rgba(120, 120, 128, 0.05));
+}
+
+.trigger:hover {
+  background: var(--bg-hover, rgba(120, 120, 128, 0.12));
+  border-color: var(--border-default, rgba(120, 120, 128, 0.34));
+}
+
+.triggerOpen {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
+  background: var(--bg-surface, #fff);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.16);
+}
+
+.triggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 130px;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
+}
+
+.triggerOpen .chevron {
+  transform: rotate(180deg);
+  color: var(--brand-primary);
+}
+
+.menu {
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default, rgba(120, 120, 128, 0.2));
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.18),
+    0 3px 12px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.03);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  overflow: hidden;
+  animation: niceSelectIn 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top center;
+}
+
+.menu[data-placement='top'] {
+  animation-name: niceSelectInUp;
+  transform-origin: bottom center;
+}
+
+@keyframes niceSelectIn {
+  from { opacity: 0; transform: translate3d(0, -5px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes niceSelectInUp {
+  from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.list {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 120, 128, 0.28) transparent;
+}
+
+.list::-webkit-scrollbar { width: 5px; }
+.list::-webkit-scrollbar-track { background: transparent; }
+.list::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.26); border-radius: 999px; }
+
+.groupLabel {
+  padding: 7px 9px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.03em;
+  user-select: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 9px 0 7px;
+  margin: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.itemActive:not(:disabled) {
+  background: var(--bg-hover, rgba(120, 120, 128, 0.12));
+}
+
+.itemSelected:not(:disabled) {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.itemSelected.itemActive:not(:disabled) {
+  background: var(--brand-soft, rgba(6, 182, 212, 0.12));
+}
+
+.checkSlot {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-primary);
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.itemHint {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
+  .trigger, .chevron { transition: none; }
+}

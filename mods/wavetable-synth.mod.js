@@ -12,7 +12,7 @@
 export default {
   id: 'com.samplerhub.wavetable-synth',
   name: '波表合成器',
-  version: '1.0.1',
+  version: '1.0.2',
   apiVersion: '1.0.0',
   author: 'SamplerHub',
   description: 'Serum 风格波表合成器，支持波表形变、滤波器、LFO、ADSR 包络、效果器。基于 Tone.js 引擎。',
@@ -1087,7 +1087,7 @@ export default {
 
     api.ui.toolbar.addButton({
       id: 'wavetable-synth-toggle',
-      icon: 'W',
+      icon: 'synth',
       tooltip: 'Wavetable Synth',
       onClick: () => api.ui.panel.open('wavetable-synth')
     });

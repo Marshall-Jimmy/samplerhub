@@ -9,6 +9,7 @@ import { reclassifySamplesSync, classifySampleByIdSync } from './classifier';
 import { getSqlite } from './database';
 import { detectSilence } from './waveformGenerator';
 import { validatePath, validatePositiveInt } from './ipcValidation';
+import { buildFolderTree } from './folderTreeBuilder';
 
 export function registerFoldersHandlers(ctx: IpcContext): void {
   const { db, sqlite } = ctx;
@@ -64,93 +65,8 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
         return { success: true, data: folderTreeCache.data };
       }
 
-      type FolderNode = { path: string; name: string; sampleCount: number; children: FolderNode[] };
       const rows = sqlite.prepare('SELECT file_path FROM samples').all() as Array<{ file_path: string }>;
-
-      // 1. Count direct samples per parent directory (forward-slash normalized keys).
-      const directCount = new Map<string, number>();
-      for (const r of rows) {
-        const p = r.file_path.includes('\\') ? r.file_path.replace(/\\/g, '/') : r.file_path;
-        const slash = p.lastIndexOf('/');
-        if (slash <= 0) continue;
-        const dir = p.slice(0, slash);
-        directCount.set(dir, (directCount.get(dir) || 0) + 1);
-      }
-
-      // 2. Build nodes only for directories that contain samples or their ancestors.
-      const nodes = new Map<string, FolderNode>();
-      const ensureNode = (dirPath: string): FolderNode => {
-        const existing = nodes.get(dirPath);
-        if (existing) return existing;
-        const slash = dirPath.lastIndexOf('/');
-        const node: FolderNode = {
-          path: dirPath,
-          name: slash >= 0 ? (dirPath.slice(slash + 1) || dirPath) : dirPath,
-          sampleCount: 0,
-          children: [],
-        };
-        nodes.set(dirPath, node);
-        return node;
-      };
-      // Pre-create nodes for all dirs with samples, then link to parent chain.
-      for (const dirPath of directCount.keys()) ensureNode(dirPath);
-
-      // Link children bottom-up: walk unique sorted dir paths (longest first).
-      const sortedDirs = Array.from(nodes.keys()).sort((a, b) => b.length - a.length);
-      for (const dirPath of sortedDirs) {
-        const slash = dirPath.lastIndexOf('/');
-        if (slash <= 0) continue;
-        const parentPath = dirPath.slice(0, slash);
-        const parentNode = ensureNode(parentPath);
-        parentNode.children.push(nodes.get(dirPath)!);
-      }
-
-      // 3. Bottom-up sampleCount = direct samples + sum of children sampleCount.
-      const computeCounts = (node: FolderNode): number => {
-        let total = directCount.get(node.path) || 0;
-        for (const child of node.children) total += computeCounts(child);
-        node.sampleCount = total;
-        return total;
-      };
-      const rootsFromNodes: FolderNode[] = [];
-      for (const dirPath of sortedDirs) {
-        const slash = dirPath.lastIndexOf('/');
-        const parentPath = slash > 0 ? dirPath.slice(0, slash) : '';
-        if (!parentPath || !nodes.has(parentPath)) rootsFromNodes.push(nodes.get(dirPath)!);
-      }
-      for (const r of rootsFromNodes) computeCounts(r);
-
-      for (const node of nodes.values()) {
-        if (node.children.length > 1) node.children.sort((a, b) => treeCollator.compare(a.name, b.name));
-      }
-
-      // 4. Assemble top-level nodes under watched roots (same behavior as before).
-      const tree: FolderNode[] = [];
-      if (watchedPaths.length > 0) {
-        const childMap = new Map<string, FolderNode[]>();
-        for (const node of nodes.values()) {
-          const slash = node.path.lastIndexOf('/');
-          if (slash <= 0) continue;
-          const parent = node.path.slice(0, slash);
-          const list = childMap.get(parent);
-          if (list) list.push(node);
-          else childMap.set(parent, [node]);
-        }
-        for (const wp of watchedPaths) {
-          const existing = nodes.get(wp);
-          if (existing) {
-            tree.push(existing);
-          } else {
-            const children = childMap.get(wp) ?? [];
-            if (children.length > 0) {
-              tree.push({ path: wp, name: wp.split('/').pop() || wp, sampleCount: 0, children });
-            }
-          }
-        }
-      } else {
-        rootsFromNodes.sort((a, b) => treeCollator.compare(a.name, b.name));
-        tree.push(...rootsFromNodes);
-      }
+      const tree = buildFolderTree(rows, watchedPaths, treeCollator);
 
       folderTreeCache = { sig, data: tree };
       return { success: true, data: tree };

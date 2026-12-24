@@ -94,6 +94,8 @@ export class MidiPlaybackEngine {
   private waves: Record<string, PeriodicWave> = {};
   private whiteNoise: AudioBuffer | null = null;
   private pinkNoise: AudioBuffer | null = null;
+  private hatSampleClosed: AudioBuffer | null = null;
+  private hatSampleOpen: AudioBuffer | null = null;
   private impulse: AudioBuffer | null = null;
 
   private activeVoices = new Set<ActiveVoice>();
@@ -217,7 +219,7 @@ export class MidiPlaybackEngine {
     setupBus('mallet', 0.34, 0.1);
     setupBus('brass', 0.3, 0);
     setupBus('flute', 0.38, 0.08);
-    setupBus('tonalhat', 0.14, 0.05);
+    setupBus('tonalhat', 0.06, 0.04);
 
     const organBus = ctx.createGain();
     if (ctx.createStereoPanner) {
@@ -666,65 +668,155 @@ export class MidiPlaybackEngine {
    * 2. 采样式金属噪声裙边：模拟采样变速播放（越高越亮越短促、越低越暗越松弛），保留“嚓”的踩镲空气感；
    * 3. 开闭镲 choke：短音紧收（闭镲）、长音放开镲尾音，任何闭镲/新镲自动闷掉前一个开镲。
    */
+  /**
+   * 离线合成真实镲片样本（6 方波金属簇 + 高通噪声，经 RBJ 双二阶高通/带通滤波与自然衰减）。
+   * 播放时通过 AudioBufferSourceNode.playbackRate 变速变调——与采样器中给 HiHat 改 Pitch 完全一致，
+   * 声音始终是镲片的“嚓”声（无正弦/三角波音调主体，不会产生“叮叮”铃声感）。
+   */
+  private getHatSampleBuffer(isOpen: boolean): AudioBuffer {
+    const cached = isOpen ? this.hatSampleOpen : this.hatSampleClosed;
+    if (cached) return cached;
+
+    const ctx = this.ctx!;
+    const sr = ctx.sampleRate;
+    const seconds = isOpen ? 2.0 : 0.8;
+    const len = Math.floor(sr * seconds);
+
+    // RBJ biquad 离线滤波辅助
+    const biquad = (input: Float32Array, type: 'highpass' | 'bandpass', freq: number, Q: number): Float32Array => {
+      const w0 = (2 * Math.PI * freq) / sr;
+      const cosw = Math.cos(w0);
+      const sinw = Math.sin(w0);
+      const alpha = sinw / (2 * Q);
+      let b0: number, b1: number, b2: number;
+      if (type === 'highpass') {
+        b0 = (1 + cosw) / 2; b1 = -(1 + cosw); b2 = (1 + cosw) / 2;
+      } else {
+        b0 = alpha; b1 = 0; b2 = -alpha;
+      }
+      const a0 = 1 + alpha, a1 = -2 * cosw, a2 = 1 - alpha;
+      const nb0 = b0 / a0, nb1 = b1 / a0, nb2 = b2 / a0, na1 = a1 / a0, na2 = a2 / a0;
+      const out = new Float32Array(input.length);
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < input.length; i++) {
+        const x = input[i];
+        const y = nb0 * x + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        out[i] = y;
+      }
+      return out;
+    };
+
+    // 1) 经典 6 方波非谐波金属簇（窄脉冲占空比增强镲片金属齿感）
+    const freqs = [211, 305, 368, 522, 543, 804];
+    const rawMetal = new Float32Array(len);
+    for (let fIdx = 0; fIdx < freqs.length; fIdx++) {
+      const f = freqs[fIdx] * (isOpen ? 1.0 : 1.0);
+      const period = sr / f;
+      const duty = 0.14 + (fIdx % 3) * 0.04;
+      const phaseOffset = fIdx * 17.3;
+      for (let i = 0; i < len; i++) {
+        const phase = ((i + phaseOffset) % period) / period;
+        rawMetal[i] += phase < duty ? 0.55 : -0.14;
+      }
+    }
+    const metalHp = biquad(rawMetal, 'highpass', 5200, 0.72);
+
+    // 2) 白噪空气层
+    const noiseRaw = new Float32Array(len);
+    for (let i = 0; i < len; i++) noiseRaw[i] = Math.random() * 2 - 1;
+    const noiseHp = biquad(noiseRaw, 'highpass', isOpen ? 5400 : 6000, 0.7);
+
+    // 3) 中高频镲腔共鸣补充
+    const bodyBp = biquad(rawMetal, 'bandpass', 9200, 1.5);
+
+    // 4) 混合并烘焙自然指数衰减（随 playbackRate 变速时衰减速度同步反比变化，物理上等同于采样变速）
+    const decayK = isOpen ? 5.2 : 26;
+    const mix = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const tSec = i / sr;
+      const env = Math.exp(-tSec * decayK);
+      // 头部 0.8ms 防爆音淡入
+      const fadeIn = Math.min(1, tSec / 0.0008);
+      mix[i] = (metalHp[i] * 0.95 + noiseHp[i] * 1.15 + bodyBp[i] * 0.28) * env * fadeIn;
+    }
+
+    // 末尾 25ms 淡出 + 峰值归一化
+    const fadeOutLen = Math.min(len, Math.floor(sr * 0.025));
+    let peak = 1e-6;
+    for (let i = 0; i < len; i++) {
+      const a = Math.abs(mix[i]);
+      if (a > peak) peak = a;
+    }
+    const norm = 0.85 / peak;
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const fo = i > len - fadeOutLen ? (len - i) / fadeOutLen : 1;
+      data[i] = mix[i] * norm * fo;
+    }
+
+    if (isOpen) this.hatSampleOpen = buf;
+    else this.hatSampleClosed = buf;
+    return buf;
+  }
+
   private playTonalHat(ev: PlayNoteEvent, vel: number, t: number, dur: number): void {
     const ctx = this.ctx!;
     const bus = this.getBus('tonalhat');
     const isOpen = ev.drumVoice === 'ohh';
     const pkV = 0.45 + vel * 0.55;
 
+    // 闭镲/新音自动闷掉未结束的开镲（真实鼓机 choke）
     if (this.openHatVoice) {
-      try { this.openHatVoice.stopAt(t, 0.016); } catch { /* noop */ }
+      try { this.openHatVoice.stopAt(t, 0.014); } catch { /* noop */ }
       this.openHatVoice = null;
     }
 
-    const fBody = Math.min(4200, Math.max(220, this.midiToFreq(ev.midi + 24)));
     const ref = ev.hatRefMidi ?? 60;
-    const ratio = Math.min(2.4, Math.max(0.4, Math.pow(2, (ev.midi - ref) / 12)));
-
-    const tauBody = isOpen
-      ? Math.min(0.24, Math.max(0.08, dur * 0.65)) / Math.pow(ratio, 0.2)
-      : Math.min(0.075, Math.max(0.016, dur * 0.55)) / Math.pow(ratio, 0.2);
+    // 采样变速比严格对应半音八度关系（升高八度 rate×2），夹在 0.45~2.3 防极端音符刺耳或听不见
+    const rate = Math.min(2.3, Math.max(0.45, Math.pow(2, (ev.midi - ref) / 12)));
 
     const out = ctx.createGain();
-    out.gain.value = 0.92;
+    out.gain.value = 1;
 
-    // 1) 音调共鸣体
-    const bodyG = ctx.createGain();
-    const bodyPk = (isOpen ? 0.42 : 0.5) * pkV;
-    bodyG.gain.setValueAtTime(0.0001, t);
-    bodyG.gain.linearRampToValueAtTime(bodyPk, t + 0.0012);
-    bodyG.gain.setTargetAtTime(0.0001, t + 0.002, tauBody);
+    // 主层：镲片样本按 playbackRate 变速播放（音高变化完全体现在镲片音色本身）
+    const src = ctx.createBufferSource();
+    src.buffer = this.getHatSampleBuffer(isOpen);
+    src.playbackRate.setValueAtTime(rate, t);
 
-    const b1 = ctx.createOscillator(); b1.type = 'sine'; b1.frequency.value = fBody;
-    const b1g = ctx.createGain(); b1g.gain.value = 0.65;
-    const b2 = ctx.createOscillator(); b2.type = 'triangle'; b2.frequency.value = fBody;
-    const b2g = ctx.createGain(); b2g.gain.value = 0.3;
-    const b3 = ctx.createOscillator(); b3.type = 'sine'; b3.frequency.value = fBody * 2;
-    const b3g = ctx.createGain(); b3g.gain.value = 0.16;
-    b1.connect(b1g); b1g.connect(bodyG);
-    b2.connect(b2g); b2g.connect(bodyG);
-    b3.connect(b3g); b3g.connect(bodyG);
-    bodyG.connect(out);
+    // 随音高联动的音色亮度微调（高音更亮更紧，低音稍厚）
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = Math.min(12800, Math.max(2100, 5800 * Math.pow(rate, 0.5)));
+    hp.Q.value = 0.68;
 
-    // 2) 变调金属镲噪声裙边
-    const hatG = ctx.createGain();
-    const hatPk = (isOpen ? 0.32 : 0.3) * pkV;
-    hatG.gain.setValueAtTime(0.0001, t);
-    hatG.gain.linearRampToValueAtTime(hatPk, t + 0.0012);
-    hatG.gain.setTargetAtTime(0.0001, t + 0.002, isOpen ? 0.085 : 0.014);
+    const gateDur = isOpen
+      ? Math.max(0.09, Math.min(0.65, dur * 1.15)) / Math.pow(rate, 0.3)
+      : Math.max(0.045, Math.min(0.32, dur * 1.2)) / Math.pow(rate, 0.45);
+    const pk = (isOpen ? 0.62 : 0.78) * pkV;
 
-    const metal = ctx.createOscillator(); metal.setPeriodicWave(this.waves.metal); metal.frequency.value = 420 * ratio;
-    const mf = ctx.createBiquadFilter(); mf.type = 'highpass';
-    mf.frequency.value = Math.min(13500, Math.max(4200, 7600 * Math.pow(ratio, 0.45)));
-    metal.connect(mf); mf.connect(hatG);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(pk, t + 0.0012);
+    g.gain.setTargetAtTime(0.0001, t + 0.0015 + gateDur, isOpen ? 0.045 : 0.013);
 
-    const nz = ctx.createBufferSource(); nz.buffer = this.whiteNoise!;
-    const nf = ctx.createBiquadFilter(); nf.type = 'highpass';
-    nf.frequency.value = Math.min(14000, Math.max(4600, 8600 * Math.pow(ratio, 0.4)));
-    nz.connect(nf); nf.connect(hatG);
-    hatG.connect(out);
+    src.connect(hp); hp.connect(g); g.connect(out);
 
-    const allNodes: AudioNode[] = [out, bodyG, b1g, b2g, b3g, hatG, mf, nf];
+    // 极轻瞬态“嚓”头（高通频率同步随音高缩放，帮助密集滚奏颗粒分明，不含任何固定频率音调）
+    const burstGain = ctx.createGain();
+    const burstHp = ctx.createBiquadFilter();
+    burstHp.type = 'highpass';
+    burstHp.frequency.value = Math.min(15500, Math.max(3600, 8400 * rate));
+    burstHp.Q.value = 0.6;
+    burstGain.gain.setValueAtTime(0.0001, t);
+    burstGain.gain.linearRampToValueAtTime(pk * 0.22, t + 0.001);
+    burstGain.gain.setTargetAtTime(0.0001, t + 0.002, 0.0045 / Math.pow(rate, 0.4));
+    const burst = ctx.createBufferSource();
+    burst.buffer = this.whiteNoise!;
+    burst.connect(burstHp); burstHp.connect(burstGain); burstGain.connect(out);
+
+    const allNodes: AudioNode[] = [out, hp, g, burstGain, burstHp];
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
       p.pan.value = Math.max(-0.85, Math.min(0.85, ev.pan));
@@ -734,12 +826,10 @@ export class MidiPlaybackEngine {
       out.connect(bus);
     }
 
-    const end = t + (isOpen ? Math.max(0.55, Math.min(1.4, dur + 0.4)) : 0.42);
-    const sources: AudioScheduledSourceNode[] = [b1, b2, b3, metal, nz];
-    for (const s of sources) {
-      try { s.start(t); s.stop(end); } catch { /* noop */ }
-    }
-    const v = this.trackVoice(sources, out, allNodes, end);
+    const end = t + Math.max(gateDur * 4 + 0.12, isOpen ? 0.5 : 0.18);
+    try { src.start(t); src.stop(end); } catch { /* noop */ }
+    try { burst.start(t); burst.stop(t + 0.08); } catch { /* noop */ }
+    const v = this.trackVoice([src, burst], out, allNodes, end);
     if (isOpen) this.openHatVoice = v;
   }
 

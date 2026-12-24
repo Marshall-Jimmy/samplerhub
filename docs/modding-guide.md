@@ -28,7 +28,7 @@ export default {
   activate(api) {
     api.logger.info('Hello, SamplerHub!');
     api.ui.toolbar.addButton('hello-btn', {
-      icon: '👋',
+      icon: 'sparkles',
       label: 'Hi',
       tooltip: '打个招呼',
       onClick: () => api.notifications.show('success', 'Hello!', '来自模组的消息'),
@@ -88,6 +88,16 @@ my-mod/
 ```
 
 `id` 规则：字母或数字开头，仅含字母/数字/`.`/`_`/`-`（长度 ≤ 128，不能包含 `..`）。
+
+### 模组图标规范（禁用 emoji）
+
+所有模组注册的图标（工具栏按钮、面板标题、设置页签）**禁止使用 emoji**。界面由内置 `ModIcon` 组件统一渲染 24×24 viewBox、圆角线性描边的 SVG 图标（自动适配明暗主题）。
+
+- **推荐**：直接传内置图标名（大小写不敏感）：
+  `synth`（波表/合成器）、`keyboard`（MIDI 键盘/音阶）、`sparkles`（AI/智能）、`flask`（测试）、`puzzle`（通用模组）、`waveform`（波形/音频）、`sliders`（旋钮/均衡/设置）、`drum`（鼓组）、`fx`（效果踏板）、`midi`（MIDI 接口）、`palette`（主题/颜色）、`globe`（网络）、`bell`（通知）、`folder`（文件夹）、`save`（保存）、`headphones`（监听）、`fileText`（文档/日志）、`link`（钩子/连接）、`database`（数据库）、`zap`（能量/快捷）、`heart`、`clock`、`cloud`、`code`、`star`、`metronome`（节拍器）、`music`。
+- **自定义 SVG**：可传 `<svg viewBox="0 0 24 24">...</svg>` 字符串，宿主会剥离 `<script>`、事件属性（`on*`）和危险 `href`，并强制约束在按钮尺寸内。
+- **兼容旧模组**：若旧模组传了 `🎹`、`🧪` 或 `'W'` 这类 emoji / 字母，宿主会按 emoji 映射表或 `id/label/tooltip` 关键词自动推断为内置 SVG 图标（绝不在按钮上显示 emoji 或裸字母）。
+- **防重叠与收纳**：工具栏模组按钮统一放在独立的胶囊组内（不显示文字 label，避免文字互挤），窗口宽度有限或按钮数量过多时自动把多出的按钮收进末尾的「⋯ 更多模组」下拉菜单，任何数量都不会与系统按钮重叠。
 
 ### 权限一览与权威校验
 
@@ -308,14 +318,16 @@ await api.network.jsonp(url, 'callback', 10000); // 渲染端 script JSONP
 所有 UI 注册接口同时接受 `method(configObj)` 与 `method(id, configObj)` 两种写法（`mixer.addKnob` 主要用单对象）。位置参数兼容旧写法 `'right'`（映射为 `'floating'`）和 `'left'`（映射为 `'sidebar'`）。
 
 ```js
-// 1) 顶栏按钮（显示在软件右上角工具栏，可带 label 文本与 emoji 图标）
-api.ui.toolbar.addButton('my-btn', { icon: '🎛️', label: '控制台', tooltip: '打开控制台', onClick() {} });
+// 1) 顶栏按钮（显示在右上角模组胶囊组：统一 28×28 SVG 图标，严禁 emoji，超量自动收进「⋯」菜单）
+// icon 支持内置 SVG 名或自定义 <svg> 字符串；即使传了 emoji 也会被自动替换为内置 SVG，绝不渲染 emoji。
+// label 用于「更多模组」菜单文字及悬停提示（悬停会显示 label — tooltip）。
+api.ui.toolbar.addButton('my-btn', { icon: 'sliders', label: '控制台', tooltip: '打开控制台', onClick() {} });
 api.ui.toolbar.removeButton('my-btn');
 
 // 2) 面板：支持 component 或 render() 函数
 //    position: 'floating'（默认，可拖动浮窗，带统一弹出动画）| 'modal'（居中模态框，带遮罩与 Esc 关闭）| 'sidebar'（左侧停靠面板）
 api.ui.panel.register('my-panel', {
-  title: '我的面板', icon: '✨', position: 'floating',
+  title: '我的面板', icon: 'sparkles', position: 'floating',
   render: () => window.React.createElement('div', null, 'Hello Panel'),
 });
 api.ui.panel.open('my-panel');
@@ -323,7 +335,7 @@ api.ui.panel.close('my-panel');
 api.ui.panel.unregister('my-panel');
 
 // 3) 设置页选项卡（出现在 设置 → 模组扩展 分组）
-api.ui.settings.addTab('my-tab', { title: '我的设置', icon: '⚙️', component: MySettingsComponent });
+api.ui.settings.addTab('my-tab', { title: '我的设置', icon: 'sliders', component: MySettingsComponent });
 api.ui.settings.removeTab('my-tab');
 api.ui.settings.getAll(); // 当前 settings 状态只读快照
 
@@ -418,7 +430,7 @@ export default {
       onChange(v) { filter.frequency.setTargetAtTime(v, ctx.currentTime, 0.02); },
     });
     api.ui.toolbar.addButton('dj-lp-reset', {
-      icon: '🎚️', label: '滤波复位',
+      icon: 'sliders', label: '滤波复位',
       onClick: () => filter.frequency.setTargetAtTime(20000, ctx.currentTime, 0.05),
     });
   },

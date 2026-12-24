@@ -11,7 +11,7 @@
 export default {
   id: 'com.samplerhub.scale-keyboard',
   name: '音阶键盘',
-  version: '2.0.1',
+  version: '2.0.2',
   apiVersion: '1.0.0',
   author: 'SamplerHub',
   description: '虚拟钢琴键盘，用采样当乐器即兴弹奏。支持大/小调、五声音阶、布鲁斯、日本音阶。',
@@ -394,7 +394,7 @@ export default {
     // ─── 注册 UI ──────────────────────────────────────────────
     api.ui.toolbar.addButton({
       id: 'scale-keyboard-toggle',
-      icon: '🎹',
+      icon: 'keyboard',
       tooltip: '音阶键盘',
       onClick: () => api.ui.panel.open('scale-keyboard'),
     });

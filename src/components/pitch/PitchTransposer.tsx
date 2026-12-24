@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
 import { LineIcon } from '../common/LineIcon';
+import { NiceSelect } from '../common/NiceSelect';
 import { usePitchStore } from '../../stores/pitchStore';
 import { usePlayerStore } from '../../stores/playerStore';
 import { ipcClient } from '../../services/ipcClient';
@@ -155,8 +156,7 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
     }
   };
 
-  const handleSourceKeySelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
+  const handleSourceKeySelect = (val: string) => {
     if (val === '__auto__') {
       setCustomSourceKey(pitchTargetKey, null);
       if (localSampleId && originalKey) void ipcClient.pitchSetSampleKey(localSampleId, originalKey);
@@ -252,26 +252,26 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
         <div className={s.keySide}>
           <span className={s.keyCaption}>原调</span>
           <div className={s.selectWrap}>
-            <select
-              className={`${s.sourceSelect} ${!parsedSource ? s.sourceSelectUnknown : ''}`}
+            <NiceSelect
+              size="md"
               value={customSourceKey || (originalKey ? '__detected__' : '__none__')}
-              onChange={(e) => {
-                if (e.target.value === '__detected__' || e.target.value === '__none__') {
+              onChange={(val) => {
+                if (val === '__detected__' || val === '__none__') {
                   setCustomSourceKey(pitchTargetKey, null);
                   return;
                 }
-                handleSourceKeySelect(e);
+                handleSourceKeySelect(val);
               }}
+              options={[
+                { value: '__detected__', label: originalKey ? srcLabel : '未标调', disabled: !originalKey },
+                ...(!originalKey ? [{ value: '__none__', label: '选择原调…' }] : []),
+                ...(customSourceKey ? [{ value: customSourceKey, label: toCompactKey(customSourceKey) }] : []),
+                ...SOURCE_KEY_OPTIONS.map(k => ({ value: k, label: toCompactKey(k) })),
+              ]}
               aria-label="选择或修正原调"
               title="可手动指定/修正原调（自动识别不准时使用）"
-            >
-              <option value="__detected__" disabled={!originalKey}>{originalKey ? srcLabel : '未标调'}</option>
-              {!originalKey && <option value="__none__">选择原调…</option>}
-              {customSourceKey && <option value={customSourceKey}>{toCompactKey(customSourceKey)}</option>}
-              {SOURCE_KEY_OPTIONS.map(k => (
-                <option key={k} value={k}>{toCompactKey(k)}</option>
-              ))}
-            </select>
+              menuWidth={152}
+            />
           </div>
         </div>
 

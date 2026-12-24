@@ -3,6 +3,7 @@
  * 展示与主题一致的精美钢琴卷帘、音轨筛选、拍号/音符统计与乐器标签。
  */
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import { NiceSelect } from '../common/NiceSelect';
 import { useTranslation } from 'react-i18next';
 import { useMidiShape } from '../../services/midiShapeCache';
 import { MidiPianoRoll } from './MidiPianoRoll';
@@ -44,8 +45,8 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
     return onMidiStateChange(update);
   }, [sample.filePath, instrumentChoice]);
 
-  const handleInstrumentChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
-    midiSetInstrumentOverride(e.target.value as TimbreChoice);
+  const handleInstrumentChange = useCallback((value: string) => {
+    midiSetInstrumentOverride(value as TimbreChoice);
   }, []);
 
   const { shape, loaded } = useMidiShape(sample.filePath, true, sample.bpm);
@@ -107,22 +108,14 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
       {/* 试听音色选择栏（边播边换，即时生效） */}
       <div className={s.timbreBar} data-testid="midi-timbre-bar">
         <span className={s.timbreBarLabel}>{isZh ? '试听音色' : 'Sound'}</span>
-        <div className={s.selectWrap}>
-          <select
-            className={s.timbreSelect}
+        <NiceSelect
             value={instrumentChoice}
             onChange={handleInstrumentChange}
+            options={TIMBRE_OPTIONS.map(opt => ({ value: opt.value, label: isZh ? opt.zh : opt.en }))}
             aria-label={isZh ? 'MIDI 试听音色' : 'MIDI Instrument'}
             data-testid="midi-instrument-select"
-          >
-            {TIMBRE_OPTIONS.map(opt => (
-              <option key={opt.value} value={opt.value}>{isZh ? opt.zh : opt.en}</option>
-            ))}
-          </select>
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={s.selectChevron} aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </div>
+            menuWidth={160}
+          />
         {isCurrent && liveTimbres.length > 0 && (
           <span className={s.activeTimbreHint}>
             {isZh ? '正在发声：' : 'Playing: '}

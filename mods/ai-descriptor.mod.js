@@ -11,7 +11,7 @@
 export default {
   id: 'com.samplerhub.ai-descriptor',
   name: 'AI 描述生成器',
-  version: '1.0.0',
+  version: '1.0.1',
   apiVersion: '1.0.0',
   author: 'SamplerHub',
   description: '基于 PANNs + CLAP + 频谱特征，为采样自动生成自然语言描述。支持中英文双语输出。',
@@ -506,7 +506,7 @@ async function activate(api) {
   // 注册侧边面板
   api.ui.panel.register('ai-descriptor', {
     title: 'AI 描述',
-    icon: '\uD83E\uDD16',
+    icon: 'sparkles',
     position: 'right',
     render: () => React.createElement(DescriptorPanel),
   });
@@ -514,7 +514,7 @@ async function activate(api) {
   // 注册工具栏按钮
   api.ui.toolbar.addButton('ai-descriptor-toggle', {
     label: 'AI 描述',
-    icon: '\uD83E\uDD16',
+    icon: 'sparkles',
     tooltip: '打开 AI 描述生成器面板',
     onClick: () => {
       api.ui.panel.open('ai-descriptor');

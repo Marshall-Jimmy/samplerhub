@@ -4,6 +4,7 @@ import TrafficLights from '../common/TrafficLights';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/playerStore';
 import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
+import { ModIcon } from '../mods/ModIcon';
 import s from '../../styles/components/toolbar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './Toolbar.module.css';
@@ -33,6 +34,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
   const { t } = useTranslation();
   const { currentSampleName, isPlaying } = usePlayerStore();
   const [modButtons, setModButtons] = useState<ModToolbarButton[]>([]);
+  const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
+  const [modMoreOpen, setModMoreOpen] = useState(false);
+  const modMoreRef = useRef<HTMLDivElement>(null);
   const brandRef = useRef<HTMLDivElement>(null);
   const eqRef = useRef<HTMLSpanElement>(null);
 
@@ -82,6 +86,44 @@ const Toolbar: React.FC<ToolbarProps> = ({
     });
     return () => { unsubscribe(); };
   }, []);
+
+  // 监听窗口宽度与点击外部 / Escape 关闭“更多模组”菜单
+  useEffect(() => {
+    const onResize = () => setWinWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    const onPointerDown = (e: PointerEvent) => {
+      if (!modMoreRef.current) return;
+      if (!modMoreRef.current.contains(e.target as Node)) setModMoreOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  // 根据窗口宽度给模组区分配固定预算，超出部分自动收进“⋯”菜单，绝不与原生按钮重叠
+  const modBudget = Math.min(360, Math.max(66, Math.floor(winWidth * 0.28)));
+  const perBtnSlot = 29; // 28px 按钮 + 1px 间距
+  const fitsAll = modButtons.length * perBtnSlot <= modBudget;
+  const maxVisible = fitsAll ? modButtons.length : Math.max(1, Math.floor((modBudget - 32) / perBtnSlot));
+  const visibleModButtons = modButtons.slice(0, maxVisible);
+  const overflowModButtons = modButtons.slice(maxVisible);
+
+  const runModButton = (btn: ModToolbarButton) => {
+    try { btn.onClick(); } catch (err) { console.error('[ModToolbar] button onClick failed:', err); }
+  };
+  const formatModTooltip = (btn: ModToolbarButton) => {
+    const label = (btn.label || '').trim();
+    const tip = (btn.tooltip || '').trim();
+    if (label && tip && label !== tip && !tip.includes(label)) return `${label} — ${tip}`;
+    return label || tip || btn.id;
+  };
   return (
     <div className={`${s.toolbar} ui-topbar`}>
       {/* Left Section */}
@@ -152,21 +194,75 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         <div className={s.divider} />
 
-        {/* Mod Buttons */}
-        {modButtons.map(btn => (
-          <button
-            key={btn.id}
-            onClick={btn.onClick}
-            className={`${s.btn} ui-icon-btn`}
-            title={btn.tooltip}
-            aria-label={btn.tooltip || btn.label || btn.id}
-            data-mod-toolbar-button={btn.id}
-            style={btn.label ? { width: 'auto', paddingLeft: 8, paddingRight: 8, gap: 5 } : undefined}
-          >
-            <span style={{ fontSize: 14, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 14 }}>{btn.icon}</span>
-            {btn.label && <span style={{ fontSize: 11.5, fontWeight: 500, whiteSpace: 'nowrap' }}>{btn.label}</span>}
-          </button>
-        ))}
+        {/* Mod Buttons：统一 SVG 图标胶囊组（禁止 emoji），超出容量自动收纳 */}
+        {modButtons.length > 0 && (
+          <div className={s.modGroup} role="group" aria-label="模组快捷方式" data-testid="mod-toolbar-group">
+            {visibleModButtons.map(btn => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => runModButton(btn)}
+                className={`${s.modBtn} ${modMoreOpen ? s.modBtnActive : ''}`}
+                title={formatModTooltip(btn)}
+                aria-label={formatModTooltip(btn)}
+                data-mod-toolbar-button={btn.id}
+              >
+                <ModIcon
+                  icon={btn.icon}
+                  context={{ id: btn.id, label: btn.label, tooltip: btn.tooltip }}
+                  size={15}
+                  strokeWidth={1.75}
+                />
+              </button>
+            ))}
+            {overflowModButtons.length > 0 && (
+              <div className={s.modMoreWrap} ref={modMoreRef}>
+                <button
+                  type="button"
+                  className={`${s.modMoreBtn} ${modMoreOpen ? s.modBtnActive : ''}`}
+                  onClick={() => setModMoreOpen(v => !v)}
+                  title={`更多模组按钮（还有 ${overflowModButtons.length} 个）`}
+                  aria-label={`更多模组按钮（还有 ${overflowModButtons.length} 个）`}
+                  aria-expanded={modMoreOpen}
+                  aria-haspopup="menu"
+                  data-mod-more-button
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5.5" cy="12" r="1.65" />
+                    <circle cx="12" cy="12" r="1.65" />
+                    <circle cx="18.5" cy="12" r="1.65" />
+                  </svg>
+                </button>
+                {modMoreOpen && (
+                  <div className={s.modMenu} role="menu" data-testid="mod-overflow-menu">
+                    <div className={s.modMenuHeader}>更多模组 · {overflowModButtons.length}</div>
+                    {overflowModButtons.map(btn => (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        role="menuitem"
+                        className={s.modMenuItem}
+                        onClick={() => {
+                          setModMoreOpen(false);
+                          runModButton(btn);
+                        }}
+                        data-mod-menu-button={btn.id}
+                      >
+                        <ModIcon
+                          icon={btn.icon}
+                          context={{ id: btn.id, label: btn.label, tooltip: btn.tooltip }}
+                          size={15}
+                          strokeWidth={1.75}
+                        />
+                        <span className={s.modMenuLabel}>{(btn.label || '').trim() || (btn.tooltip || '').trim() || btn.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {modButtons.length > 0 && <div className={s.divider} />}
 

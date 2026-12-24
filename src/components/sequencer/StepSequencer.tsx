@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NiceSelect } from '../common/NiceSelect';
 import { PlayCircleOutlined, PauseCircleOutlined, StepBackwardOutlined, StepForwardOutlined } from '@ant-design/icons';
 import { PadConfig } from '../../stores/padStore';
 import { SequencerPattern } from '../../stores/padStore';
@@ -136,14 +137,17 @@ export const StepSequencer: React.FC<StepSequencerProps> = ({
         <div className={s.controls}>
           <div className={s.control}>
             <label>{t('sequencer.steps')}</label>
-            <select
-              value={pattern.steps}
-              onChange={(e) => onUpdatePattern(currentPatternIndex, { steps: Number(e.target.value) })}
-            >
-              <option value={8}>8</option>
-              <option value={16}>16</option>
-              <option value={32}>32</option>
-            </select>
+            <NiceSelect
+              size="md"
+              value={String(pattern.steps)}
+              onChange={(v) => onUpdatePattern(currentPatternIndex, { steps: Number(v) })}
+              options={[
+                { value: '8', label: '8' },
+                { value: '16', label: '16' },
+                { value: '32', label: '32' },
+              ]}
+              menuWidth={88}
+            />
           </div>
 
           <div className={s.control}>

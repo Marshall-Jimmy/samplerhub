@@ -247,9 +247,13 @@ const res3 = await api.network.fetch('https://example.com/api', { method: 'GET',
 const data = await api.network.jsonp('https://api.example.com/callback') // 渲染端 script JSONP`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiUI')}</h3>
-      <div style={codeStyle}>{`// 工具栏按钮（对象或 (id, config) 双签名；label 可选，显示文字）
-api.ui.toolbar.addButton({ id: 'my-btn', icon: '🎹', label: '工具', tooltip: 'My Tool', onClick() {} })
-api.ui.toolbar.addButton('my-btn-2', { icon: '🔧', onClick() {} })
+      <div style={codeStyle}>{`// 工具栏按钮（对象或 (id, config) 双签名；统一 28×28 SVG 图标胶囊，严禁 emoji！
+// icon 传内置 SVG 名（推荐）或消毒后的 <svg> 字符串；传 emoji 会被自动映射为内置 SVG 而不显示 emoji。
+// 内置图标：synth, keyboard, sparkles, flask, puzzle, waveform, sliders, drum, fx, midi, palette, globe,
+//           bell, folder, save, headphones, fileText, link, database, zap, heart, clock, cloud, code, star, metronome, music
+// 超量按钮自动收进顶栏「⋯ 更多模组」菜单；label 用于菜单文字与悬停提示。
+api.ui.toolbar.addButton({ id: 'my-btn', icon: 'keyboard', label: '音阶工具', tooltip: '打开音阶工具', onClick() {} })
+api.ui.toolbar.addButton('my-btn-2', { icon: 'sliders', onClick() {} })
 
 // 面板：支持 component 组件或 render() 函数；位置 'floating' | 'modal' | 'sidebar'（'right'→floating）
 api.ui.panel.register('my-panel', { title: 'My Panel', position: 'floating', render: () => el })
@@ -308,7 +312,7 @@ api.ui.theme.activate('my-theme')`}</div>
   permissions: ['ui:inject'],
   activate(api) {
     api.ui.toolbar.addButton('hello-btn', {
-      icon: '👋', label: 'Hi',
+      icon: 'sparkles', label: 'Hi',
       onClick: () => api.notifications.show('success', 'Hello!', '来自模组的消息')
     })
   }

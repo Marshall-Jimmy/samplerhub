@@ -4,15 +4,14 @@ import { usePlayerStore } from '../../stores/playerStore';
 import { getPitchedDragToken, preparePitchedDragToken, type PitchDragDescriptor } from '../../services/pitchService';
 import { toast } from 'sonner';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { ExportOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { handleIpcError } from '../../utils/ipcError';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { ipcClient } from '../../services/ipcClient';
 import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../utils/onlineDrag';
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { LineIcon } from '../common/LineIcon';
 import VolumeControl from './VolumeControl';
+import { NiceSelect } from '../common/NiceSelect';
 import MidiShapeCanvas from '../midi/MidiShapeCanvas';
 import { TIMBRE_OPTIONS, type TimbreChoice } from '../../services/midi/midiTimbres';
 import { midiSetInstrumentOverride } from '../../hooks/useMidiPreview';
@@ -35,7 +34,6 @@ const SHORT_TIMBRE_LABELS: Record<string, string> = {
 };
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
-import sInline from './PlayerBar.module.css';
 
 // 使用 Web Audio API 解码音频获取真实波形
 async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
@@ -88,8 +86,6 @@ const PlayerBar: React.FC = () => {
   const currentTheme = useSettingsStore(s => s.theme);
   const midiInstrument = useSettingsStore(s => s.midiInstrument) || 'auto';
   const [waveformLoaded, setWaveformLoaded] = useState(false);
-  const [loopMenuOpen, setLoopMenuOpen] = useState(false);
-  const loopMenuRef = useRef<HTMLDivElement>(null);
   const {
     currentSampleId,
     currentSampleName,
@@ -101,18 +97,12 @@ const PlayerBar: React.FC = () => {
     currentTime,
     progress,
     isLooping,
-    loopStart,
-    loopEnd,
-    isABLooping,
     pause,
     resume,
     seek,
     toggleLoop,
     playNext,
     playPrev,
-    setLoopA,
-    setLoopB,
-    clearABLoop,
     formatTime,
   } = useAudioPlayer();
 
@@ -152,18 +142,6 @@ const PlayerBar: React.FC = () => {
       gsap.set(bars, { scaleY: 0.32, clearProps: 'transform' });
     };
   }, [isPlaying]);
-
-  // 点击外部关闭循环下拉菜单
-  useEffect(() => {
-    if (!loopMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (loopMenuRef.current && !loopMenuRef.current.contains(e.target as Node)) {
-        setLoopMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [loopMenuOpen]);
 
   const isCurrentMidi = !currentOnlineKey && /\.(mid|midi)$/i.test(currentSamplePath || '');
 
@@ -248,32 +226,6 @@ const PlayerBar: React.FC = () => {
         hoverX: hoverTime !== null ? (hoverTime / duration) * w : null,
       });
 
-      // A-B 循环标记叠加绘制
-      const ctx = canvas.getContext('2d');
-      if (ctx && (loopStart !== null || loopEnd !== null) && duration > 0) {
-        const rect = canvas.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        ctx.save();
-        ctx.scale(1 / dpr, 1 / dpr); // reset scale to draw in CSS pixels
-        ctx.scale(dpr, dpr);
-        const cw = rect.width;
-        const ch = rect.height;
-
-        if (loopStart !== null && loopEnd !== null) {
-          const aX = (loopStart / duration) * cw;
-          const bX = (loopEnd / duration) * cw;
-          ctx.fillStyle = brandColor + '22';
-          ctx.fillRect(aX, 0, bX - aX, ch);
-          ctx.fillStyle = brandColor;
-          ctx.fillRect(aX - 1, 0, 2, ch);
-          ctx.fillRect(bX - 1, 0, 2, ch);
-        } else if (loopStart !== null) {
-          const aX = (loopStart / duration) * cw;
-          ctx.fillStyle = brandColor;
-          ctx.fillRect(aX - 1, 0, 2, ch);
-        }
-        ctx.restore();
-      }
     } else {
       // 未加载或空闲时绘制干净的中线基准与节拍刻度，不留旧波形残影也不留白
       const rect = canvas.getBoundingClientRect();
@@ -304,7 +256,7 @@ const PlayerBar: React.FC = () => {
         }
       }
     }
-  }, [progress, waveformLoaded, isPlaying, loopStart, loopEnd, isABLooping, duration, hoverTime, currentTheme]);
+  }, [progress, waveformLoaded, isPlaying, duration, hoverTime, currentTheme]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -426,20 +378,14 @@ const PlayerBar: React.FC = () => {
               {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
               {isCurrentMidi && <span className={s.onlineTag}>MIDI</span>}
               {isCurrentMidi && (
-                <select
-                  className={s.midiTimbreSelect}
+                <NiceSelect
                   value={midiInstrument}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => { midiSetInstrumentOverride(e.target.value as TimbreChoice); }}
+                  onChange={(v) => midiSetInstrumentOverride(v as TimbreChoice)}
+                  options={TIMBRE_OPTIONS.map(opt => ({ value: opt.value, label: SHORT_TIMBRE_LABELS[opt.value] || opt.zh }))}
                   aria-label="MIDI 试听音色"
                   data-testid="player-midi-instrument-select"
-                >
-                  {TIMBRE_OPTIONS.map(opt => (
-                    <option key={opt.value} value={opt.value}>
-                      {SHORT_TIMBRE_LABELS[opt.value] || opt.zh}
-                    </option>
-                  ))}
-                </select>
+                  menuWidth={152}
+                />
               )}
               <div
                 className={s.sampleName}
@@ -513,107 +459,18 @@ const PlayerBar: React.FC = () => {
 
       {/* Right: Volume + Controls */}
       <div className={s.rightControls}>
-        {/* 循环按钮 + A-B 循环下拉菜单 */}
-        <div className={s.loopMenu} ref={loopMenuRef}>
-          <button
-            onClick={() => {
-              if (!loopMenuOpen) {
-                setLoopMenuOpen(true);
-              } else {
-                setLoopMenuOpen(false);
-                toggleLoop();
-              }
-            }}
-            className={`${s.controlBtn} ${s.controlSmall} ${s.loopBtn} ${isLooping ? s.loopBtnActive : ''}`}
-            title={t('player.loop')}
-            aria-label={t('player.loop')}
-            aria-pressed={isLooping}
-            aria-expanded={loopMenuOpen}
-            aria-haspopup="true"
-          >
-            <LineIcon name="repeat" size={16} />
-          </button>
-
-          {/* A-B 循环下拉面板 */}
-          <div className={`${s.loopDropdown} ${loopMenuOpen ? s.loopDropdownOpen : ''}`}>
-            <div className={s.loopDropdownItem}>
-              <button
-                onClick={() => { toggleLoop(); setLoopMenuOpen(false); }}
-                className={`${s.loopDropdownBtn} ${isLooping ? s.loopDropdownBtnActive : ''}`}
-              >
-                <LineIcon name="repeat" size={13} />
-                <span>{t('player.loop')}</span>
-              </button>
-            </div>
-            <div className={s.loopDropdownDivider} />
-            <div className={s.loopDropdownItem}>
-              <button
-                onClick={() => { if (isABLooping) { clearABLoop(); } else { setLoopA(); } setLoopMenuOpen(false); }}
-                className={`${s.loopDropdownBtn} ${loopStart !== null ? s.loopDropdownBtnActive : ''}`}
-              >
-                A
-              </button>
-              <button
-                onClick={() => { setLoopB(); setLoopMenuOpen(false); }}
-                className={`${s.loopDropdownBtn} ${loopEnd !== null ? s.loopDropdownBtnActive : ''}`}
-              >
-                B
-              </button>
-              {isABLooping && currentSamplePath && (
-                <button
-                  onClick={async () => {
-                    try {
-                      const outputPath = await ipcClient.exportSelection(currentSamplePath, loopStart!, loopEnd!);
-                      toast.success(t('player.exportSuccess', { path: outputPath }));
-                    } catch (err) { handleIpcError(err); }
-                    setLoopMenuOpen(false);
-                  }}
-                  className={s.loopDropdownBtn}
-                  title={t('player.exportSelection')}
-                >
-                  <ExportOutlined className={sInline.c1} />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* A-B 循环（独立显示，>1024px 时可见） */}
-        <div className={s.abLoop}>
-          <button
-            onClick={isABLooping ? clearABLoop : setLoopA}
-            className={`${s.controlBtn} ${s.abBtn} ${loopStart !== null ? s.abBtnActive : ''}`}
-            title={isABLooping ? t('player.clearABLoop') : t('player.setLoopA')}
-            aria-label={isABLooping ? t('player.clearABLoop') : t('player.setLoopA')}
-            aria-pressed={loopStart !== null}
-          >
-            A
-          </button>
-          <button
-            onClick={setLoopB}
-            className={`${s.controlBtn} ${s.abBtn} ${loopEnd !== null ? s.abBtnActive : ''}`}
-            title={t('player.setLoopB')}
-            aria-label={t('player.setLoopB')}
-            aria-pressed={loopEnd !== null}
-          >
-            B
-          </button>
-          {isABLooping && currentSamplePath && (
-            <button
-              onClick={async () => {
-                try {
-                  const outputPath = await ipcClient.exportSelection(currentSamplePath, loopStart!, loopEnd!);
-                  toast.success(t('player.exportSuccess', { path: outputPath }));
-                } catch (err) { handleIpcError(err); }
-              }}
-              className={`${s.controlBtn} ${s.abBtn}`}
-              title={t('player.exportSelection')}
-              aria-label={t('player.exportSelection')}
-            >
-              <ExportOutlined className={sInline.c1} />
-            </button>
-          )}
-        </div>
+        {/* 循环播放（一键切换，已移除 A-B 循环按钮与下拉弹层） */}
+        <button
+          type="button"
+          onClick={() => toggleLoop()}
+          className={`${s.controlBtn} ${s.controlSmall} ${s.loopBtn} ${isLooping ? s.loopBtnActive : ''}`}
+          title={t('player.loop')}
+          aria-label={t('player.loop')}
+          aria-pressed={isLooping}
+          data-testid="player-loop-toggle"
+        >
+          <LineIcon name="repeat" size={16} />
+        </button>
 
         {/* 变速播放 */}
 

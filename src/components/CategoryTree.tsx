@@ -315,8 +315,8 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             {node.name}
           </span>
 
-          <span className={s.nodeCount}>
-            {node.sampleCount}
+          <span className={s.nodeCount} title={`${node.name}: ${(node.sampleCount ?? 0).toLocaleString()} 个采样（含子文件夹）`}>
+            {(node.sampleCount ?? 0).toLocaleString()}
           </span>
         </div>
 

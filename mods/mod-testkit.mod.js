@@ -37,7 +37,7 @@ async function assertRejects(promiseOrFn, expectKeyword) {
 export default {
   id: 'com.samplerhub.mod-testkit',
   name: '模组测试套件',
-  version: '2.0.1',
+  version: '2.0.2',
   apiVersion: '1.0.0',
   author: 'SamplerHub QA',
   description: '全能 ModAPI 测试工具：48 项硬断言用例，验证日志、存储、通知、Store、IPC、DB、FS 沙箱、Hooks、音频机架、MIDI、网络与 UI 扩展。',
@@ -60,7 +60,7 @@ export default {
     const testSuites = [
       {
         name: 'Logger',
-        icon: '📝',
+        icon: 'fileText',
         tests: [
           { id: 'log-info', name: 'info 日志', fn: async () => { api.logger.info('[Testkit] info 日志自检'); return '已输出 [Mod:...] info'; } },
           { id: 'log-warn', name: 'warn 日志', fn: async () => { api.logger.warn('[Testkit] warn 日志自检'); return '已输出 warn'; } },
@@ -69,7 +69,7 @@ export default {
       },
       {
         name: 'Storage（模组隔离）',
-        icon: '💾',
+        icon: 'save',
         tests: [
           { id: 'st-set-get', name: 'set / get 对象往返一致', fn: async () => {
             api.storage.set('roundtrip', { foo: 'bar', num: 42, arr: [1, 2, 3] });
@@ -108,7 +108,7 @@ export default {
       },
       {
         name: 'Notifications（双签名）',
-        icon: '🔔',
+        icon: 'bell',
         tests: [
           { id: 'nt-3info', name: "show('info', title, body)", fn: async () => { api.notifications.show('info', '测试套件', '三参数 info 通知正常'); return 'ok'; } },
           { id: 'nt-3success', name: "show('success', title, body)", fn: async () => { api.notifications.show('success', '测试通过', '三参数 success 通知正常'); return 'ok'; } },
@@ -117,7 +117,7 @@ export default {
       },
       {
         name: 'Stores 状态读取',
-        icon: '🗂️',
+        icon: 'folder',
         tests: [
           { id: 'st-direct', name: '直接属性读取 player.volume / isPlaying', fn: async () => {
             const vol = api.stores.player.volume;
@@ -147,7 +147,7 @@ export default {
       },
       {
         name: 'IPC（主进程 RPC 与权限）',
-        icon: '📡',
+        icon: 'globe',
         tests: [
           { id: 'ipc-cats', name: 'categories:get 返回数组（已解包 data）', fn: async () => {
             const cats = await api.ipc.invoke('categories:get');
@@ -187,7 +187,7 @@ export default {
       },
       {
         name: 'DB（参数化与只读保护）',
-        icon: '🗃️',
+        icon: 'database',
         tests: [
           { id: 'db-select', name: '参数化 SELECT 查询', fn: async () => {
             const rows = await api.db.query('SELECT COUNT(*) as count FROM samples WHERE id >= ?', [0]);
@@ -211,7 +211,7 @@ export default {
       },
       {
         name: 'FS 沙箱文件系统',
-        icon: '📁',
+        icon: 'folder',
         tests: [
           { id: 'fs-write', name: "fs.writeFile('probe.txt')", fn: async () => {
             const ok = await api.fs.writeFile('probe.txt', 'samplerhub-mod-fs-ok');
@@ -236,7 +236,7 @@ export default {
       },
       {
         name: 'Hooks 事件总线',
-        icon: '🔗',
+        icon: 'link',
         tests: [
           { id: 'hook-sync', name: 'register → emit 同步收到 → 退订失效', fn: async () => {
             const got = [];
@@ -260,7 +260,7 @@ export default {
       },
       {
         name: 'Audio（共享母线与安全代理）',
-        icon: '🎧',
+        icon: 'headphones',
         tests: [
           { id: 'au-ctx', name: 'getContext() 返回共享 AudioContext', fn: async () => {
             const ctx = api.audio.getContext();
@@ -299,7 +299,7 @@ export default {
       },
       {
         name: 'MIDI 播放接口',
-        icon: '🎹',
+        icon: 'keyboard',
         tests: [
           { id: 'midi-fn', name: 'midi.play / stop / isPlaying 可用', fn: async () => {
             assert(typeof api.audio.midi.play === 'function' && typeof api.audio.midi.stop === 'function', 'midi 方法缺失');
@@ -317,7 +317,7 @@ export default {
       },
       {
         name: 'Network（主进程免 CORS 代理）',
-        icon: '🌐',
+        icon: 'globe',
         tests: [
           { id: 'net-get', name: 'network.get JSON 解析与 params 参数', fn: async () => {
             const resp = await api.network.get('https://registry.npmmirror.com/lodash/latest', { params: { src: 'testkit' }, timeout: 10000 });
@@ -337,15 +337,23 @@ export default {
       },
       {
         name: 'UI 扩展与主题注册',
-        icon: '🎨',
+        icon: 'palette',
         tests: [
-          { id: 'ui-btn-dual', name: 'toolbar 双签名注册与移除', fn: async () => {
-            const id1 = api.ui.toolbar.addButton('testkit-tmp-btn-a', { label: 'T', icon: '🧪', onClick: () => {} });
-            const id2 = api.ui.toolbar.addButton({ id: 'testkit-tmp-btn-b', label: 'T2', icon: '🧪', onClick: () => {} });
+          { id: 'ui-btn-dual', name: 'toolbar 双签名注册/移除与 emoji 禁渲染', fn: async () => {
+            const id1 = api.ui.toolbar.addButton('testkit-tmp-btn-a', { label: 'T', icon: 'flask', onClick: () => {} });
+            const id2 = api.ui.toolbar.addButton({ id: 'testkit-tmp-btn-b', label: 'T2', icon: 'flask', onClick: () => {} });
+            const id3 = api.ui.toolbar.addButton('testkit-tmp-emoji-btn', { label: 'Emoji', icon: '🎹', onClick: () => {} });
             assert(id1 === 'testkit-tmp-btn-a' && id2 === 'testkit-tmp-btn-b', 'addButton 返回 id 不一致');
+            await new Promise(r => setTimeout(r, 80));
+            const dom1 = document.querySelector('[data-mod-toolbar-button="testkit-tmp-btn-a"]');
+            const dom3 = document.querySelector('[data-mod-toolbar-button="testkit-tmp-emoji-btn"], [data-mod-menu-button="testkit-tmp-emoji-btn"]');
             api.ui.toolbar.removeButton(id1);
             api.ui.toolbar.removeButton(id2);
-            return '两种签名均正常';
+            api.ui.toolbar.removeButton(id3);
+            assert(dom1 && dom1.querySelector('svg'), '工具栏按钮未渲染 SVG 图标');
+            assert(dom1 && !dom1.textContent.trim(), '工具栏按钮不应包含原始文本图标');
+            assert(dom3 && dom3.querySelector('svg') && !dom3.textContent.includes('🎹'), 'emoji 图标未被替换为 SVG');
+            return '双签名正常，emoji 已自动转 SVG';
           } },
           { id: 'ui-panel-dual', name: 'panel 双签名注册/打开/关闭/注销', fn: async () => {
             const Stub = () => window.React.createElement('div', null, 'tmp');
@@ -538,7 +546,7 @@ export default {
         // Content
         React.createElement('div', { style: { flex: 1, overflow: 'auto', maxHeight: 560 } },
           activeTab === 'tests' && React.createElement('div', { style: { padding: '10px 12px' } },
-            testSuites.map(suite =>
+            testSuites.map((suite, suiteIdx) =>
               React.createElement('div', {
                 key: suite.name,
                 style: { marginBottom: 10, borderRadius: 10, border: `1px solid ${borderColor}`, overflow: 'hidden' },
@@ -550,7 +558,7 @@ export default {
                   },
                 },
                   React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                    React.createElement('span', null, suite.icon),
+                    React.createElement('span', { style: { fontSize: 10, fontWeight: 700, fontFamily: 'ui-monospace, SFMono-Regular, monospace', color: 'var(--brand-primary, #06b6d4)', background: 'rgba(6,182,212,0.11)', borderRadius: 5, padding: '1px 6px', minWidth: 23, textAlign: 'center', flexShrink: 0 } }, String(suiteIdx + 1).padStart(2, '0')),
                     React.createElement('span', { style: { fontWeight: 600, fontSize: 12.5 } }, suite.name),
                     React.createElement('span', { style: { fontSize: 10, color: textTertiary } }, `${suite.tests.length} 项`),
                   ),
@@ -560,7 +568,7 @@ export default {
                       padding: '3px 10px', borderRadius: 5, border: `1px solid ${borderColor}`,
                       background: 'transparent', color: textSecondary, cursor: 'pointer', fontSize: 11,
                     },
-                  }, '▶ 运行本组'),
+                  }, '运行本组'),
                 ),
                 React.createElement('div', null,
                   suite.tests.map(test => {
@@ -639,7 +647,7 @@ export default {
                 React.createElement('li', null, '混音台 →「模组控制」中的测试旋钮'),
                 React.createElement('li', null, '设置 → 通用 → 主题中的可选主题「极光青蓝（Testkit）」'),
               ),
-              React.createElement('p', { style: { color: textTertiary, marginTop: 10 } }, 'Version 2.0.1 · Mod API v1.0.0'),
+              React.createElement('p', { style: { color: textTertiary, marginTop: 10 } }, 'Version 2.0.2 · Mod API v1.0.0'),
             ),
           ),
         ),
@@ -664,21 +672,21 @@ export default {
     // ─── 注册常驻 UI（全部由 ModLoader Scope 自动追踪，禁用时强制清理） ─────────────
     api.ui.panel.register('mod-testkit', {
       title: '模组测试套件',
-      icon: '🧪',
+      icon: 'flask',
       position: 'floating',
       render: () => React.createElement(TestKitPanel),
     });
 
     api.ui.toolbar.addButton('mod-testkit-toggle', {
       label: '测试',
-      icon: '🧪',
+      icon: 'flask',
       tooltip: '打开模组 API 测试套件',
       onClick: () => api.ui.panel.open('mod-testkit'),
     });
 
     api.ui.settings.addTab('testkit-settings-tab', {
       title: '测试套件',
-      icon: '🧪',
+      icon: 'flask',
       component: TestkitSettingsTab,
     });
 

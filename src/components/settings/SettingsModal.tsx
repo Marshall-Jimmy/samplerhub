@@ -7,6 +7,7 @@ import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
 import { modUIRegistry } from '../../mods/modUIRegistry';
 import { ModManager } from '../mods/ModManager';
+import { ModIcon } from '../mods/ModIcon';
 import GeneralTab from './GeneralTab';
 import AiSettingsTab from './AiSettingsTab';
 import ShortcutsPanel from './ShortcutsTab';
@@ -120,7 +121,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
                   className={`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`}
                 >
                   <span className={`${s.navIcon} ui-rail-icon`}>
-                    {mt.icon ? <span style={{ fontSize: 14 }}>{mt.icon}</span> : <LineIcon name="grid" size={15} />}
+                    <span style={{ color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', display: 'inline-flex' }}>
+                      <ModIcon icon={mt.icon} context={{ id: mt.id, label: mt.title }} size={15} strokeWidth={1.75} />
+                    </span>
                   </span>
                   <span>{mt.title}</span>
                 </button>

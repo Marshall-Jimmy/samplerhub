@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import { Input, Tag, Empty, Tooltip, Popover } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { NiceSelect } from '../common/NiceSelect';
 import { toast } from 'sonner';
 import InlineLoader from '../common/InlineLoader';
 import {
@@ -894,25 +895,26 @@ const OnlineSampleBrowser: React.FC = () => {
                 >{label}</button>
               ))}
             </div>
-            <select
-              className={s.sortSelect}
+            <NiceSelect
+              size="md"
               value={spliceSort}
-              onChange={e => {
-                const next = e.target.value as SpliceSort;
-                setSpliceSort(next);
+              onChange={next => {
+                setSpliceSort(next as SpliceSort);
                 if (next === 'random') setRandomSeed(makeRandomSeed());
               }}
+              options={[
+                { value: 'relevance', label: t('onlineSample.sortRelevance', '相关度') },
+                { value: 'popularity', label: t('onlineSample.sortPopularity', '热度') },
+                { value: 'random', label: t('onlineSample.sortRandom', '随机') },
+                { value: 'recency', label: t('onlineSample.sortRecent', '最新') },
+                { value: 'name', label: t('onlineSample.sortName', '文件名') },
+                { value: 'duration', label: t('onlineSample.sortDuration', '时长') },
+                { value: 'key', label: t('onlineSample.sortKey', '调性') },
+                { value: 'bpm', label: t('onlineSample.sortBpm', 'BPM') },
+              ]}
               aria-label="sort"
-            >
-              <option value="relevance">{t('onlineSample.sortRelevance', '相关度')}</option>
-              <option value="popularity">{t('onlineSample.sortPopularity', '热度')}</option>
-              <option value="random">{t('onlineSample.sortRandom', '随机')}</option>
-              <option value="recency">{t('onlineSample.sortRecent', '最新')}</option>
-              <option value="name">{t('onlineSample.sortName', '文件名')}</option>
-              <option value="duration">{t('onlineSample.sortDuration', '时长')}</option>
-              <option value="key">{t('onlineSample.sortKey', '调性')}</option>
-              <option value="bpm">{t('onlineSample.sortBpm', 'BPM')}</option>
-            </select>
+              menuWidth={140}
+            />
             {SPLICE_ORDERED_SORTS.has(spliceSort) && (
               <button
                 type="button"
@@ -935,28 +937,24 @@ const OnlineSampleBrowser: React.FC = () => {
                 <ReloadOutlined />
               </button>
             )}
-            <select
-              className={s.sortSelect}
+            <NiceSelect
+              size="md"
               value={`${spliceKey}|${spliceKey ? spliceChord : ''}`}
-              onChange={e => {
-                const [k, chord] = e.target.value.split('|');
+              onChange={val => {
+                const [k, chord] = val.split('|');
                 setSpliceKey(k || '');
                 setSpliceChord((chord || '') as SpliceChord);
               }}
+              options={[
+                { value: '|', label: t('onlineSample.keyAll', '全部调性') },
+                ...SPLICE_PITCH_KEYS.map(k => ({ value: `${k}|`, label: k, group: t('onlineSample.keyAnyChord', '根音（不限大小调）') })),
+                ...SPLICE_PITCH_KEYS.map(k => ({ value: `${k}|major`, label: `${k} maj`, group: 'Major' })),
+                ...SPLICE_PITCH_KEYS.map(k => ({ value: `${k}|minor`, label: `${k} min`, group: 'Minor' })),
+              ]}
               aria-label="key filter"
-              data-key-select
-            >
-              <option value="|">{t('onlineSample.keyAll', '全部调性')}</option>
-              <optgroup label={t('onlineSample.keyAnyChord', '根音（不限大小调）')}>
-                {SPLICE_PITCH_KEYS.map(k => <option key={k} value={`${k}|`}>{k}</option>)}
-              </optgroup>
-              <optgroup label="Major">
-                {SPLICE_PITCH_KEYS.map(k => <option key={`${k}-maj`} value={`${k}|major`}>{k} maj</option>)}
-              </optgroup>
-              <optgroup label="Minor">
-                {SPLICE_PITCH_KEYS.map(k => <option key={`${k}-min`} value={`${k}|minor`}>{k} min</option>)}
-              </optgroup>
-            </select>
+              data-testid="online-key-select"
+              menuWidth={196}
+            />
             <input
               className={s.bpmInput}
               value={bpmMinInput}

@@ -12,6 +12,7 @@ import React, { Component, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseOutlined } from '@ant-design/icons';
 import { modUIRegistry, type ModPanel } from '../../mods/modUIRegistry';
+import { ModIcon } from './ModIcon';
 
 class ModPanelErrorBoundary extends Component<{ title: string; children: React.ReactNode }, { error: string | null }> {
   state: { error: string | null } = { error: null };
@@ -61,7 +62,9 @@ function ModPanelHeader({ panel, onClose, dragHandlers }: { panel: ModPanel; onC
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, fontSize: 12.5, fontWeight: 600 }}>
-        {panel.icon && <span style={{ fontSize: 14 }}>{panel.icon}</span>}
+        <span style={{ color: 'var(--brand-primary)', display: 'inline-flex', flexShrink: 0 }}>
+          <ModIcon icon={panel.icon} context={{ id: panel.id, label: panel.title }} size={14} strokeWidth={1.8} />
+        </span>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{panel.title}</span>
       </div>
       <button

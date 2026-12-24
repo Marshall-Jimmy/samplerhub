@@ -527,3 +527,85 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
 .glow-primary {
   box-shadow: 0 0 12px color-mix(in srgb, var(--brand-primary) 20%, transparent);
 }
+
+/* 模组自定义内联 SVG 容器：严格约束在外框尺寸内，防止宽高手绘值撑破布局 */
+.mod-custom-svg > svg {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+
+/* ── 原生复选框统一美化（应用内所有裸 checkbox 统一为品牌青圆角勾选框） ── */
+input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-default, rgba(120, 120, 128, 0.4));
+  background: var(--bg-surface, #fff);
+  cursor: pointer;
+  position: relative;
+  vertical-align: middle;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+input[type="checkbox"]:hover {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.1);
+}
+input[type="checkbox"]:checked {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.3l3 3L12.5 5' stroke='%23ffffff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
+input[type="checkbox"]:checked:hover {
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
+}
+input[type="checkbox"]:active { transform: scale(0.9); }
+input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.22);
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── 原生数字输入框统一美化（排除 antd Input，统一圆角主题风格） ── */
+input[type="number"]:not(.ant-input) {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(120, 120, 128, 0.28));
+  background: var(--bg-base, rgba(120, 120, 128, 0.06));
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+input[type="number"]:not(.ant-input):hover {
+  border-color: var(--border-default, rgba(120, 120, 128, 0.45));
+}
+input[type="number"]:not(.ant-input):focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
+}
+input[type="number"]:not(.ant-input)::-webkit-inner-spin-button,
+input[type="number"]:not(.ant-input)::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+input[type="number"]:not(.ant-input) {
+  -moz-appearance: textfield;
+}
