@@ -158,3 +158,22 @@
   height: 100%;
 }
 .waveformContainer { position: relative; }
+.midiTimbreSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 21px;
+  max-width: 86px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 0.5px solid rgba(120, 120, 128, 0.2);
+  background: rgba(120, 120, 128, 0.08);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-family: var(--font-sans, inherit);
+  outline: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.midiTimbreSelect:hover { color: var(--brand-primary); border-color: color-mix(in srgb, var(--brand-primary) 40%, transparent); }
+.midiTimbreSelect:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 16%, transparent); }

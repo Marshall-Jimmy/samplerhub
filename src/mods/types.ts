@@ -81,6 +81,9 @@ export interface ModInstance {
   manifest: ModManifest;
   enabled: boolean;
   code?: string;
+  mainCode?: string;
+  styles?: string;
+  lastError?: string;
   activate?: (api: ModAPI) => void | Promise<void>;
   deactivate?: (api: ModAPI) => void | Promise<void>;
 }
@@ -106,11 +109,20 @@ export interface ModAPI {
   // 网络
   network: ModNetwork;
 
-  // IPC（主进程）
+  // IPC（主进程 RPC 与受控 App 通道）
   ipc?: ModIPC;
 
-  // 数据库（主进程）
+  // 数据库（主进程沙箱查询）
   db?: ModDB;
+
+  // 沙箱文件系统（userData/mods-data/<modId>/）
+  fs?: ModFS;
+}
+
+export interface ModFS {
+  readFile: (path: string) => Promise<string>;
+  writeFile: (path: string, content: string) => Promise<boolean>;
+  list: (path?: string) => Promise<Array<{ name: string; isDirectory: boolean }>>;
 }
 
 export interface ModLogger {
@@ -120,29 +132,32 @@ export interface ModLogger {
 }
 
 export interface ModNotifications {
-  show: (title: string, options?: string | { body?: string; type?: 'info' | 'success' | 'warning' | 'error' }) => void;
+  show: (...args: any[]) => void;
 }
 
 export interface ModStorage {
   get: <T = any>(key: string) => T | undefined;
   set: <T = any>(key: string, value: T) => void;
   remove: (key: string) => void;
+  keys?: () => string[];
+  clear?: () => void;
 }
 
 export interface ModUI {
   toolbar: {
-    addButton: (config: { id: string; icon: string; tooltip: string; onClick: () => void }) => void;
+    addButton: (configOrId: any, maybeConfig?: any) => string;
     removeButton: (id: string) => void;
   };
   panel: {
-    register: (config: { id: string; title: string; component: React.ComponentType; position?: 'sidebar' | 'modal' | 'floating' }) => void;
+    register: (configOrId: any, maybeConfig?: any) => string;
     unregister: (id: string) => void;
     open: (id: string) => void;
     close: (id: string) => void;
   };
   settings: {
-    addTab: (config: { id: string; title: string; component: React.ComponentType }) => void;
+    addTab: (configOrId: any, maybeConfig?: any) => string;
     removeTab: (id: string) => void;
+    getAll?: () => Record<string, any>;
   };
   theme: {
     register: (theme: { id: string; name: string; variables: Record<string, string> }) => void;
@@ -150,29 +165,24 @@ export interface ModUI {
     activate: (id: string) => void;
   };
   mixer: {
-    addKnob: (config: { id: string; label: string; min: number; max: number; value: number; onChange: (value: number) => void }) => void;
+    addKnob: (config: any, maybeConfig?: any) => void;
     removeKnob: (id: string) => void;
   };
   /** @deprecated Use panel.register instead */
-  inject?: (config: { id: string; title: string; component: React.ComponentType; position?: 'sidebar' | 'modal' | 'floating' }) => void;
+  inject?: (config: any, maybeConfig?: any) => string;
 }
 
 export interface ModAudio {
   getContext: () => AudioContext | null;
-  insertEffect: (id: string, node: AudioNode) => void;
-  removeEffect: (id: string) => void;
+  insertEffect: (idOrNode: any, nodeOrId?: any) => AudioNode;
+  removeEffect: (idOrNode: any) => boolean;
   onPadTrigger: (callback: (padId: string, options: any) => void) => () => void;
   getParam: (path: string) => any;
   setParam: (path: string, value: any) => void;
-  /** MIDI 预览控制 */
   midi: {
-    /** 播放指定 MIDI 文件（无缝切换：同一首 toggle，不同首先停旧的） */
     play: (filePath: string) => Promise<void>;
-    /** 停止当前 MIDI 播放 */
     stop: () => void;
-    /** 查询指定文件是否正在播放 */
     isPlaying: (filePath: string) => boolean;
-    /** 监听 MIDI 播放状态变化 */
     onStateChange: (callback: (filePath: string | null, playing: boolean) => void) => () => void;
   };
 }
@@ -181,6 +191,7 @@ export interface ModStores {
   [storeName: string]: {
     getState: () => any;
     subscribe: (callback: (state: any) => void) => () => void;
+    [prop: string]: any;
   };
 }
 
@@ -201,11 +212,11 @@ export interface ModDB {
 }
 
 export interface ModNetwork {
-  get: (url: string, options?: ModRequestOptions) => Promise<ModResponse>;
+  get: (url: string, optionsOrParams?: ModRequestOptions | Record<string, string>, maybeOptions?: ModRequestOptions) => Promise<ModResponse>;
   post: (url: string, data?: any, options?: ModRequestOptions) => Promise<ModResponse>;
   put: (url: string, data?: any, options?: ModRequestOptions) => Promise<ModResponse>;
-  delete: (url: string, options?: ModRequestOptions) => Promise<ModResponse>;
-  fetch: (url: string, init?: RequestInit) => Promise<ModResponse>;
+  delete: (url: string, options?: ModRequestOptions | Record<string, string>) => Promise<ModResponse>;
+  fetch: (url: string, init?: RequestInit & { timeout?: number }) => Promise<ModResponse>;
   jsonp: (url: string, callbackParam?: string, timeout?: number) => Promise<any>;
 }
 

@@ -410,11 +410,11 @@ export default {
   },
 
   deactivate(api) {
-    // 停止所有活跃音源
-    self._activeSources?.forEach(({ source }) => {
+    // 停止所有活跃音源（注意：此处作用域内无 self，使用 this 指向模组实例）
+    this._activeSources?.forEach(({ source }) => {
       try { source.stop(); } catch {}
     });
-    self._activeSources?.clear();
+    this._activeSources?.clear();
 
     if (this._audioCtx) {
       this._audioCtx.close().catch(() => {});

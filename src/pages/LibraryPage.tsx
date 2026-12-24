@@ -593,6 +593,10 @@ const LibraryPage: React.FC = () => {
       }
       // 导入成功，显示提示并刷新列表
       toast.success(t('library.scanComplete', { added: result.added, updated: result.updated }));
+      if (typeof window !== 'undefined') {
+        (window as any).__modEventBus?.emit('scan:complete', result);
+        (window as any).__modEventBus?.emit('library:afterScan', result);
+      }
       queryClient.invalidateQueries({ queryKey: ['samples'] });
       queryClient.invalidateQueries({ queryKey: ['folderTree'] });
     } catch (err) {

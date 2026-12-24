@@ -127,112 +127,147 @@ const DocsModal: React.FC<DocsModalProps> = ({ open, onClose, initialTab = 'tuto
   const renderModApi = () => (
     <div className={sInline.c1}>
       <h3 style={{ ...headingStyle, marginTop: 0 }}>{t('docs.apiLifecycle')}</h3>
-      <div style={codeStyle}>{`export default {
+      <div style={codeStyle}>{`// 单文件：保存为 my-mod.mod.js 直接拖入主窗口或从「设置 → 模组」安装
+// 也支持顶层 async function activate(api) {} + export default { id, ...元数据 }
+export default {
   id: 'com.example.mymod',
   name: 'My Mod',
   version: '1.0.0',
+  apiVersion: '1.0.0',
   author: 'Author',
   description: 'Description',
-  permissions: ['network'],
+  permissions: ['ui:inject', 'library:read', 'storage:read', 'storage:write'],
 
-  activate(api) {
-    // 模组激活时调用
+  async activate(api) {
+    // 模组激活时调用（同步解析立即执行，无空闲回调竞态）
   },
-
-  deactivate(api) {
-    // 模组禁用时调用
+  async deactivate(api) {
+    // 可选：即使这里抛错，框架也会强制清理全部副作用
   }
-};`}</div>
+};
+
+// 框架自动清理保证（Scope）：
+// 禁用时自动移除：工具栏按钮、面板（含已打开面板）、设置 Tab、混音旋钮、主题、
+// <style data-mod-style>、hooks、store 订阅、setTimeout/setInterval、效果器、
+// 以及通过 api.audio.getContext() 创建的所有 AudioNode。`}</div>
 
       <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
 
       <h3 style={headingStyle}>{t('docs.apiLogger')}</h3>
-      <div style={codeStyle}>{`api.logger.info('message')
+      <div style={codeStyle}>{`api.logger.info('message')   // 自动带 [Mod:<id>] 前缀
 api.logger.warn('message')
 api.logger.error('message')`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiNotifications')}</h3>
-      <div style={codeStyle}>{`api.notifications.show('Title', 'Content')
-api.notifications.show('Title', { body: 'Content', type: 'success' })`}</div>
+      <div style={codeStyle}>{`// 支持 3 参数与 2 参数两种写法，type: 'info' | 'success' | 'warning' | 'error'
+api.notifications.show('success', 'Title', 'Content')
+api.notifications.show('Title', { body: 'Content', type: 'success' })
+api.notifications.show('Title', 'Content')`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiStorage')}</h3>
-      <div style={codeStyle}>{`api.storage.get('key')
-api.storage.set('key', value)
-api.storage.remove('key')`}</div>
+      <div style={codeStyle}>{`// 每个模组独立命名空间（localStorage: mod:data:<modId>:<key>），互不污染
+// 读需 storage:read，写需 storage:write
+api.storage.get('key')
+api.storage.set('key', { any: 'json' })
+api.storage.remove('key')
+api.storage.keys()   // string[]
+api.storage.clear()  // 只清空本模组的键
+
+// 沙箱文件系统（严格限制在 <userData>/mods-data/<modId>/ 内，禁止 ../ 逃逸）
+await api.fs.writeFile('data/config.json', JSON.stringify({ ok: 1 })) // storage:write
+await api.fs.readFile('data/config.json')                             // storage:read
+await api.fs.list('.') // [{ name, isDirectory }]`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiAudio')}</h3>
-      <div style={codeStyle}>{`const ctx = api.audio.getContext()
-api.audio.insertEffect('master', audioNode)
-api.audio.removeEffect('master')
+      <div style={codeStyle}>{`// 与内置 MIDI 合成器、模组音频共享同一个 AudioContext 和母线效果机架（WAV 采样走流式播放）
+const ctx = api.audio.getContext()  // audio:engine；安全代理拦截 close()/suspend()
+
+// 插入到主输出串联机架（对 WAV、MIDI、模组声音全部实时生效）
+const node = ctx.createBiquadFilter()
+node.type = 'lowpass'
+node.frequency.value = 2000
+api.audio.insertEffect('my-filter', node)          // 返回实际插入的 AudioNode
+// 配置对象也会自动转成真实节点：insertEffect('g', { gain: 0.5 }) / { type:'lowpass', frequency:800 }
+
+api.audio.removeEffect(node)        // 按节点或 id 移除，返回 boolean
+api.audio.removeEffect('my-filter')
 api.audio.onPadTrigger((padId, options) => { })
 api.audio.getParam('master.volume')
-api.audio.setParam('master.volume', 0.8)`}</div>
+api.audio.setParam('master.volume', 0.8)
+
+// MIDI 播放控制（需 audio:midi 或 audio:engine）
+await api.audio.midi.play('/path/to/loop.mid')
+api.audio.midi.isPlaying('/path/to/loop.mid')
+api.audio.midi.stop()
+const unsubMidi = api.audio.midi.onStateChange((filePath, playing) => {})`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiStores')}</h3>
-      <div style={codeStyle}>{`const state = api.stores.pad.getState()
+      <div style={codeStyle}>{`// 支持 player / library / settings / profile / pad（只读）
+api.stores.player.isPlaying          // 直接属性读取
+api.stores.player.getState()         // 快照
+api.stores.library.categories        // 分类镜像（自动预热）
+api.stores.library.samples           // 采样镜像（前 1000 条）
 const unsubscribe = api.stores.library.subscribe((s) => { })`}</div>
 
+      <h3 style={headingStyle}>IPC 与主进程 RPC（zip 包 entry.main）</h3>
+      <div style={codeStyle}>{`// 1) 调用内置 App 通道：直接返回业务数据（已自动解包 { success, data }），失败抛 Error
+const categories = await api.ipc.invoke('categories:get')   // 数组，需 library:read
+const page = await api.ipc.invoke('samples:getPaginated', { limit: 50, offset: 0 })
+const preview = await api.ipc.invoke('midi:getPreview', { filePath }) // 需 audio:engine
+
+// 2) 调用本模组 main.js 中注册的自定义主进程处理器（无需 ipc:invoke 权限）
+//    renderer: const r = await api.ipc.invoke('my-rpc', 21, 21)
+//    main.js : api.ipc.handle('my-rpc', (a, b) => a + b)
+
+// 3) 数据库（主进程校验 library:read / library:write，参数化防注入）
+const rows = await api.db.query('SELECT COUNT(*) as c FROM samples WHERE bpm > ?', [120])
+// 仅允许 SELECT（better-sqlite3 stmt.readonly 强制只读）
+await api.db.insert('classification_rules', { ... }) // 白名单表与字段（保护 samples 核心表）`}</div>
+
       <h3 style={headingStyle}>{t('docs.apiHooks')}</h3>
-      <div style={codeStyle}>{`const unsub = api.hooks.register('pad:beforeTrigger', (padId, opts) => {
-  opts.velocity *= 1.2
-  return opts
-})`}</div>
+      <div style={codeStyle}>{`// 返回对象可覆盖触发参数（beforeTrigger 类 Hook）
+const unsub = api.hooks.register('pad:beforeTrigger', (padId, opts) => {
+  return { ...opts, velocity: Math.min(1, opts.velocity * 1.2) }
+})
+api.hooks.emit('my:customEvent', { hello: 1 }) // 返回所有监听器返回值数组`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiNetwork')}</h3>
-      <div style={codeStyle}>{`// GET
-const res = await api.network.get('https://api.example.com/data')
-console.log(res.data, res.status)
+      <div style={codeStyle}>{`// 走主进程 net.fetch 代理：无浏览器 CORS 限制，需 network 权限，强制 http/https
+const res = await api.network.get('https://api.example.com/data') // res.data / res.status / res.ok
 
-// GET with params & timeout
+// 兼容 (url, options)、(url, paramsObj)、(url, params, options)
 const res2 = await api.network.get('https://api.example.com/search', {
-  params: { q: 'kick' },
-  timeout: 10000,
-  responseType: 'json' // 'json' | 'text' | 'blob' | 'arraybuffer'
+  params: { q: 'kick' }, timeout: 10000, responseType: 'json' // 'json'|'text'|'arraybuffer'
 })
 
-// POST
 await api.network.post('https://api.example.com/save', { name: 'test' })
-
-// PUT
 await api.network.put('https://api.example.com/update/1', { name: 'updated' })
-
-// DELETE
 await api.network.delete('https://api.example.com/delete/1')
-
-// Raw fetch
-const res3 = await api.network.fetch('https://example.com/api', {
-  method: 'POST',
-  headers: { 'Authorization': 'Bearer token' }
-})
-
-// JSONP (for CORS-limited APIs)
-const data = await api.network.jsonp('https://api.example.com/callback')`}</div>
+const res3 = await api.network.fetch('https://example.com/api', { method: 'GET', timeout: 8000 })
+const data = await api.network.jsonp('https://api.example.com/callback') // 渲染端 script JSONP`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiUI')}</h3>
-      <div style={codeStyle}>{`// Toolbar button
-api.ui.toolbar.addButton({
-  id: 'my-btn', icon: '🎹', tooltip: 'My Tool',
-  onClick: () => { }
-})
+      <div style={codeStyle}>{`// 工具栏按钮（对象或 (id, config) 双签名；label 可选，显示文字）
+api.ui.toolbar.addButton({ id: 'my-btn', icon: '🎹', label: '工具', tooltip: 'My Tool', onClick() {} })
+api.ui.toolbar.addButton('my-btn-2', { icon: '🔧', onClick() {} })
 
-// Custom panel
-api.ui.panel.register({
-  id: 'my-panel', title: 'My Panel',
-  component: MyReactComponent,
-  position: 'sidebar' // 'sidebar' | 'modal' | 'floating'
-})
+// 面板：支持 component 组件或 render() 函数；位置 'floating' | 'modal' | 'sidebar'（'right'→floating）
+api.ui.panel.register('my-panel', { title: 'My Panel', position: 'floating', render: () => el })
+api.ui.panel.open('my-panel')
+api.ui.panel.close('my-panel')
 
-// Settings tab
-api.ui.settings.addTab({
-  id: 'my-settings', title: 'My Settings',
-  component: MySettingsComponent
-})
+// 设置页扩展选项卡（出现在 设置 → 模组扩展）
+api.ui.settings.addTab('my-settings', { title: 'My Settings', component: MySettingsComponent })
 
-// Custom theme
+// 混音台扩展旋钮（出现在 混音台 → 模组控制）
+api.ui.mixer.addKnob({ id: 'my-knob', label: '湿度', min: 0, max: 100, value: 30, onChange(v) {} })
+
+// 自定义主题（注册进 设置 → 通用 → 主题）
 api.ui.theme.register({
   id: 'my-theme', name: 'My Theme',
-  variables: { '--brand-primary': '#ff00ff' }
-})`}</div>
+  variables: { '--bg-base': '#0a0a1a', '--bg-surface': '#141428', '--brand-primary': '#ff00ff', '--text-primary': '#f0f0ff' }
+})
+api.ui.theme.activate('my-theme')`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiHooksList')}</h3>
       <table style={apiTableStyle}>
@@ -244,9 +279,13 @@ api.ui.theme.register({
         </thead>
         <tbody>
           {[
-            ['pad:beforeTrigger', 'padId, options'],
-            ['library:afterScan', 'result'],
-            ['player:beforePlay', 'sampleId'],
+            ['player:beforePlay', '{ sampleId, filePath, fileName }'],
+            ['player:play', '{ sampleId, filePath, fileName }'],
+            ['player:stop', '{ sampleId?, filePath? }'],
+            ['pad:beforeTrigger', '(padId, options) — 返回对象可覆盖参数'],
+            ['pad:trigger', '(padId, options)'],
+            ['scan:complete / library:afterScan', 'result'],
+            ['profile:modeChange', 'mode 字符串'],
           ].map(([name, params]) => (
             <tr key={name} className={sInline.c6}>
               <td className={sInline.c7}>{name}</td>
@@ -266,11 +305,11 @@ api.ui.theme.register({
   name: 'Hello World',
   version: '1.0.0',
   author: 'Your Name',
-  permissions: [],
+  permissions: ['ui:inject'],
   activate(api) {
-    api.notifications.show('Hello!', 'Mod activated!')
-    api.shortcuts?.register('Ctrl+Shift+H', () => {
-      api.notifications.show('Hello from Mod!')
+    api.ui.toolbar.addButton('hello-btn', {
+      icon: '👋', label: 'Hi',
+      onClick: () => api.notifications.show('success', 'Hello!', '来自模组的消息')
     })
   }
 };`}</div>
@@ -278,24 +317,25 @@ api.ui.theme.register({
       <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
 
       <h3 style={headingStyle}>{t('docs.exampleDelayEffect')}</h3>
-      <div style={codeStyle}>{`export default {
-  id: 'com.example.dub-delay',
-  name: 'Dub Delay',
+      <div style={codeStyle}>{`// 真实作用于全局主输出的低通滤波效果（串联机架，配合混音旋钮实时调节截止频率）
+export default {
+  id: 'com.example.master-lp',
+  name: 'Master Lowpass DJ Filter',
   version: '1.0.0',
   permissions: ['audio:engine', 'ui:inject'],
   activate(api) {
     const ctx = api.audio.getContext()
-    const delay = ctx.createDelay(2.0)
-    const feedback = ctx.createGain()
-    delay.delayTime.value = 0.375
-    feedback.gain.value = 0.6
-    delay.connect(feedback)
-    feedback.connect(delay)
-    api.audio.insertEffect('send:delay', delay)
-  },
-  deactivate(api) {
-    api.audio.removeEffect('send:delay')
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 20000
+    filter.Q.value = 0.7
+    api.audio.insertEffect('master-lp', filter)
+    api.ui.mixer.addKnob({
+      id: 'master-lp-knob', label: '低通频率', min: 200, max: 20000, value: 20000,
+      onChange(v) { filter.frequency.setTargetAtTime(v, ctx.currentTime, 0.02) }
+    })
   }
+  // 禁用模组时滤波器和旋钮由框架自动移除
 };`}</div>
 
       <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
@@ -310,17 +350,45 @@ api.ui.theme.register({
     api.ui.theme.register({
       id: 'neon', name: 'Neon Nights',
       variables: {
-        '--brand-primary': '#ff00ff',
-        '--bg-primary': '#0a0a1a',
-        '--text-primary': '#e0e0ff',
+        '--brand-primary': '#ff2bd6',
+        '--bg-base': '#0a0a1a',
+        '--bg-surface': '#15152e',
+        '--text-primary': '#f0e6ff',
       }
     })
-    api.ui.theme.activate('neon')
-  },
-  deactivate(api) {
-    api.ui.theme.unregister('neon')
+    api.ui.theme.activate('neon') // 禁用模组会自动卸载并回到浅色主题
   }
 };`}</div>
+
+      <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
+
+      <h3 style={headingStyle}>ZIP 双进程模组（main.js 沙箱 + renderer.js）</h3>
+      <div style={codeStyle}>{`// manifest.json
+// { "id": "com.example.rpc-demo", "name": "RPC Demo", "version": "1.0.0",
+//   "permissions": ["ui:inject", "library:read"],
+//   "entry": { "main": "main.js", "renderer": "renderer.js" } }
+
+// ── main.js（Node vm 隔离沙箱；2s 同步脚本超时；提供受限 api） ──
+export default {
+  activate(api) {
+    api.ipc.handle('stats:summary', () => {
+      return api.db.query('SELECT COUNT(*) AS c FROM samples') // 返回 Promise
+    })
+  }
+}
+
+// ── renderer.js ──
+export default {
+  id: 'com.example.rpc-demo', name: 'RPC Demo', version: '1.0.0',
+  permissions: ['ui:inject', 'library:read'],
+  async activate(api) {
+    const rows = await api.ipc.invoke('stats:summary')
+    api.notifications.show('样本总数', String(rows[0]?.c ?? 0))
+  }
+}
+
+// 另外支持单文件顶层 main 写法：
+// export default { id, ... } + export function activateMain(api) {}（在 main.js 内）`}</div>
 
       <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
 
@@ -332,13 +400,8 @@ api.ui.theme.register({
   permissions: ['network'],
   async activate(api) {
     try {
-      const res = await api.network.get('https://api.example.com/samples', {
-        params: { category: 'kick' },
-        timeout: 10000,
-      })
-      if (res.ok) {
-        api.notifications.show('Success', \`Found \${res.data.length} samples\`)
-      }
+      const res = await api.network.get('https://registry.npmmirror.com/lodash/latest', { timeout: 10000 })
+      if (res.ok) api.notifications.show('Fetch OK', \`lodash \${res.data.name}@\${res.data.version}\`)
     } catch (err) {
       api.logger.error('Fetch failed:', err)
     }
@@ -360,6 +423,7 @@ api.ui.theme.register({
         <tbody>
           {[
             ['audio:engine', t('docs.permAudioEngine'), <SoundOutlined />],
+            ['audio:midi', '播放/停止/查询 MIDI 与监听 MIDI 播放状态', <SoundOutlined />],
             ['audio:mixer', t('docs.permAudioMixer'), <ControlOutlined />],
             ['ui:inject', t('docs.permUiInject'), <AppstoreOutlined />],
             ['ui:theme', t('docs.permUiTheme'), <BulbOutlined />],
@@ -386,7 +450,7 @@ api.ui.theme.register({
       <Divider style={{ margin: '12px 0', borderColor: 'var(--border-subtle)' }} />
 
       <h3 style={headingStyle}>{t('docs.permNetworkDetail')}</h3>
-      <p style={descStyle}>{t('docs.permNetworkDesc')}</p>
+      <p style={descStyle}>{t('docs.permNetworkDesc')}（当前版本网络请求统一经主进程 net.fetch 代理发出，不受浏览器 CORS 限制，主进程会按磁盘 manifest.json 中的 permissions 做权威二次校验；内置白名单 App 通道会自动按上表所需权限放行或拒绝。）</p>
 
       <h3 style={headingStyle}>{t('docs.permNetworkResponse')}</h3>
       <div style={codeStyle}>{`interface ModResponse {

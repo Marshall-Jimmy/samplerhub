@@ -1,9 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined, ColumnWidthOutlined } from '@ant-design/icons';
 import { useSettingsStore, DEFAULT_LAYOUT_PREFS, type LayoutPrefs } from '../../stores/settingsStore';
-import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
+import { useModalPresence } from '../../hooks/useModalPresence';
 import s from '../../styles/components/layout-customizer.module.css';
 import sInline from './LayoutCustomizerModal.module.css';
 
@@ -93,20 +93,8 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
     return () => window.removeEventListener('resize', update);
   }, [open]);
 
-  // Entrance choreography (GSAP, cleaned up via context)
-  useLayoutEffect(() => {
-    if (!open || !cardRef.current || !backdropRef.current) return;
-    const ctx = gsap.context(() => {
-      if (!motionEnabled()) return;
-      gsap.fromTo(backdropRef.current, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'power2.out' });
-      gsap.fromTo(
-        cardRef.current,
-        { opacity: 0, y: 30, scale: 0.95, rotateX: 8 },
-        { opacity: 1, y: 0, scale: 1, rotateX: 0, duration: 0.5, ease: MOTION_EASE.expo, clearProps: 'transform,opacity' },
-      );
-    }, cardRef);
-    return () => ctx.revert();
-  }, [open]);
+  // 全应用统一模态框进出场动效（CSS 驱动，无 3D 翻转差异）
+  const { mounted, leaving } = useModalPresence(open);
 
   const handleCancel = useCallback(() => {
     dragRef.current = null;
@@ -118,7 +106,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !dragRef.current) {
+      if (e.key === 'Escape' && !dragRef.current && !leaving) {
         e.preventDefault();
         handleCancel();
       }
@@ -160,7 +148,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
     };
   }, [open, setLayoutPrefs]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const startDrag = (e: React.PointerEvent, target: DragTarget, value: number, min: number, max: number) => {
     e.preventDefault();
@@ -188,10 +176,11 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
   return createPortal(
     <div
       ref={backdropRef}
-      className={s.backdrop}
-      onMouseDown={(e) => { if (e.target === backdropRef.current && !dragRef.current) handleCancel(); }}
+      className={`${s.backdrop} sh-modal-backdrop`}
+      data-modal-state={leaving ? 'leaving' : 'open'}
+      onMouseDown={(e) => { if (!leaving && e.target === backdropRef.current && !dragRef.current) handleCancel(); }}
     >
-      <div ref={cardRef} className={s.card} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer>
+      <div ref={cardRef} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer>
         <div className={s.header}>
           <div className={s.headerLeft}>
             <div className={s.headerIcon} aria-hidden="true">

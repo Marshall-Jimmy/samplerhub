@@ -2,10 +2,14 @@
  * MIDI 预览组件（详情面板内嵌）
  * 展示与主题一致的精美钢琴卷帘、音轨筛选、拍号/音符统计与乐器标签。
  */
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMidiShape } from '../../services/midiShapeCache';
 import { MidiPianoRoll } from './MidiPianoRoll';
+import { TIMBRE_META, TIMBRE_OPTIONS, type TimbreChoice, type TimbreId } from '../../services/midi/midiTimbres';
+import { midiSetInstrumentOverride, getMidiCurrentTimbres, onMidiStateChange } from '../../hooks/useMidiPreview';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { usePlayerStore } from '../../stores/playerStore';
 import s from '../../styles/components/midi-preview.module.css';
 
 interface MidiPreviewProps {
@@ -26,8 +30,23 @@ interface MidiPreviewProps {
 }
 
 export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isZh = (i18n.language || '').toLowerCase().startsWith('zh');
   const [hiddenTracks, setHiddenTracks] = useState<Set<number>>(() => new Set());
+  const instrumentChoice = useSettingsStore(st => st.midiInstrument) || 'auto';
+  const currentSampleId = usePlayerStore(st => st.currentSampleId);
+  const isCurrent = currentSampleId === sample.id;
+  const [liveTimbres, setLiveTimbres] = useState<TimbreId[]>([]);
+
+  useEffect(() => {
+    const update = () => setLiveTimbres(getMidiCurrentTimbres());
+    update();
+    return onMidiStateChange(update);
+  }, [sample.filePath, instrumentChoice]);
+
+  const handleInstrumentChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    midiSetInstrumentOverride(e.target.value as TimbreChoice);
+  }, []);
 
   const { shape, loaded } = useMidiShape(sample.filePath, true, sample.bpm);
 
@@ -85,6 +104,33 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
         </span>
       </div>
 
+      {/* 试听音色选择栏（边播边换，即时生效） */}
+      <div className={s.timbreBar} data-testid="midi-timbre-bar">
+        <span className={s.timbreBarLabel}>{isZh ? '试听音色' : 'Sound'}</span>
+        <div className={s.selectWrap}>
+          <select
+            className={s.timbreSelect}
+            value={instrumentChoice}
+            onChange={handleInstrumentChange}
+            aria-label={isZh ? 'MIDI 试听音色' : 'MIDI Instrument'}
+            data-testid="midi-instrument-select"
+          >
+            {TIMBRE_OPTIONS.map(opt => (
+              <option key={opt.value} value={opt.value}>{isZh ? opt.zh : opt.en}</option>
+            ))}
+          </select>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={s.selectChevron} aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+        {isCurrent && liveTimbres.length > 0 && (
+          <span className={s.activeTimbreHint}>
+            {isZh ? '正在发声：' : 'Playing: '}
+            <b>{liveTimbres.map(id => (isZh ? TIMBRE_META[id]?.zh : TIMBRE_META[id]?.en) || id).join(' + ')}</b>
+          </span>
+        )}
+      </div>
+
       {/* 钢琴卷帘主体 */}
       <div className={s.rollContainer}>
         <MidiPianoRoll
@@ -138,10 +184,10 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
             <span className={s.legendItem}><i style={{ background: '#F5A623' }} />Snare / Clap</span>
             <span className={s.legendItem}><i style={{ background: '#0DB7A4' }} />Hi-Hat</span>
           </div>
-        ) : instruments.length > 0 ? (
+        ) : (isCurrent && liveTimbres.length > 0) ? (
           <div className={s.instrumentTags}>
-            {instruments.slice(0, 4).map((inst: string, i: number) => (
-              <span key={i} className={s.instrumentTag}>{inst}</span>
+            {liveTimbres.slice(0, 4).map(id => (
+              <span key={id} className={s.instrumentTag}>{isZh ? TIMBRE_META[id]?.zh : TIMBRE_META[id]?.en}</span>
             ))}
           </div>
         ) : <span />}

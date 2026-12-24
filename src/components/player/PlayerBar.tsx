@@ -14,6 +14,24 @@ import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas 
 import { LineIcon } from '../common/LineIcon';
 import VolumeControl from './VolumeControl';
 import MidiShapeCanvas from '../midi/MidiShapeCanvas';
+import { TIMBRE_OPTIONS, type TimbreChoice } from '../../services/midi/midiTimbres';
+import { midiSetInstrumentOverride } from '../../hooks/useMidiPreview';
+
+const SHORT_TIMBRE_LABELS: Record<string, string> = {
+  auto: '智能音色',
+  piano: '钢琴',
+  epiano: '电钢琴',
+  bass: '贝斯',
+  strings: '弦乐',
+  lead: 'Lead',
+  pad: 'Pad',
+  pluck: '拨弦',
+  mallet: '马林巴',
+  organ: '风琴',
+  brass: '铜管',
+  flute: '长笛',
+  drums: '鼓组',
+};
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './PlayerBar.module.css';
@@ -67,6 +85,7 @@ const PlayerBar: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const waveformDataRef = useRef<number[] | null>(null);
   const currentTheme = useSettingsStore(s => s.theme);
+  const midiInstrument = useSettingsStore(s => s.midiInstrument) || 'auto';
   const [waveformLoaded, setWaveformLoaded] = useState(false);
   const [loopMenuOpen, setLoopMenuOpen] = useState(false);
   const loopMenuRef = useRef<HTMLDivElement>(null);
@@ -405,6 +424,22 @@ const PlayerBar: React.FC = () => {
               </div>
               {currentOnlineKey && <span className={s.onlineTag}>{t('player.onlineTrack', '在线')}</span>}
               {isCurrentMidi && <span className={s.onlineTag}>MIDI</span>}
+              {isCurrentMidi && (
+                <select
+                  className={s.midiTimbreSelect}
+                  value={midiInstrument}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => { midiSetInstrumentOverride(e.target.value as TimbreChoice); }}
+                  aria-label="MIDI 试听音色"
+                  data-testid="player-midi-instrument-select"
+                >
+                  {TIMBRE_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>
+                      {SHORT_TIMBRE_LABELS[opt.value] || opt.zh}
+                    </option>
+                  ))}
+                </select>
+              )}
               <div
                 className={s.sampleName}
                 data-player-song-name

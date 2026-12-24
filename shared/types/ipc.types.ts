@@ -171,6 +171,20 @@ export const IPC_CHANNELS = {
   PITCH_EXPORT_WAV: 'pitch:exportWav',
   PITCH_SET_SAMPLE_KEY: 'pitch:setSampleKey',
   AI_CHAT_COMPLETION: 'ai:chatCompletion',
+
+  // 模组系统（主进程模组宿主）
+  MOD_LIST: 'mod:list',
+  MOD_INSTALL: 'mod:install',
+  MOD_REMOVE: 'mod:remove',
+  MOD_SET_ENABLED: 'mod:setEnabled',
+  MOD_RPC_INVOKE: 'mod:rpcInvoke',
+  MOD_INVOKE_APP: 'mod:invokeApp',
+  MOD_DB_QUERY: 'mod:dbQuery',
+  MOD_DB_INSERT: 'mod:dbInsert',
+  MOD_FS_READ: 'mod:fsRead',
+  MOD_FS_WRITE: 'mod:fsWrite',
+  MOD_FS_LIST: 'mod:fsList',
+  MOD_HTTP: 'mod:http',
 } as const;
 
 export type IpcChannel = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS];

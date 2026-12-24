@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { TimbreChoice } from '../services/midi/midiTimbres';
 
 export type BuiltinThemeName = 'glass-light' | 'glass-dark';
 
@@ -163,6 +164,8 @@ interface SettingsState extends LayoutPrefs {
   aiConfig: AiConfig;
   setAiConfig: (partial: Partial<AiConfig>) => void;
   volume: number;
+  /** MIDI 试听音色偏好（'auto' = 按分类/GM 智能匹配，或具体 TimbreId） */
+  midiInstrument: TimbreChoice;
   autoPlayNext: boolean;
   waveformDataEnabled: boolean;
   theme: ThemeName;
@@ -175,6 +178,7 @@ interface SettingsState extends LayoutPrefs {
   hasCompletedOnboarding: boolean;
 
   setVolume: (volume: number) => void;
+  setMidiInstrument: (choice: TimbreChoice) => void;
   setAutoPlayNext: (enabled: boolean) => void;
   setWaveformDataEnabled: (enabled: boolean) => void;
   setTheme: (theme: ThemeName) => void;
@@ -198,6 +202,7 @@ export const useSettingsStore = create<SettingsState>()(
   persist(
     (set, get) => ({
       volume: 0.75,
+      midiInstrument: 'auto' as TimbreChoice,
       aiConfig: DEFAULT_AI_CONFIG,
       setAiConfig: (partial) => set((st) => ({ aiConfig: { ...st.aiConfig, ...partial } })),
       autoPlayNext: true,
@@ -213,6 +218,7 @@ export const useSettingsStore = create<SettingsState>()(
       ...DEFAULT_LAYOUT_PREFS,
 
       setVolume: (volume) => set({ volume }),
+      setMidiInstrument: (choice) => set({ midiInstrument: choice }),
       setAutoPlayNext: (enabled) => set({ autoPlayNext: enabled }),
       setWaveformDataEnabled: (enabled) => set({ waveformDataEnabled: enabled }),
       setShortcuts: (updates) => set(s => ({ shortcuts: { ...s.shortcuts, ...updates } })),

@@ -11,6 +11,10 @@ import {
   midiGetClock,
   midiIsLoaded,
   midiIsPlaying,
+  midiSetLoop,
+  midiSetABLoop,
+  midiSetPlaybackRate,
+  onMidiEnded,
 } from '../hooks/useMidiPreview';
 import { usePitchStore } from './pitchStore';
 import { renderPitchedWav } from '../services/pitchService';
@@ -28,6 +32,33 @@ export type PlaybackRate = typeof PLAYBACK_RATES[number];
 
 // Howl 实例存于模块级变量，不进入 Zustand state
 let activeEngine: 'howl' | 'midi' | null = null;
+
+// MIDI 专用 50ms 状态同步时钟（独立于 PlayerBar 的 rAF，后台/隐藏播放栏时依然准确）
+let midiUiTimer: ReturnType<typeof setInterval> | null = null;
+function stopMidiUiClock(): void {
+  if (midiUiTimer != null) {
+    clearInterval(midiUiTimer);
+    midiUiTimer = null;
+  }
+}
+function syncMidiClockToStore(set: (p: any) => void, get: () => any): void {
+  const clk = midiGetClock();
+  if (clk.filePath !== get().currentSamplePath) return;
+  // 职责单一：轮询只在引擎播放中同步进度；加载中或暂停中绝不动 isPlaying。
+  // 自然播放结束统一由底部 onMidiEnded 事件回调精确处理（消除加载期误判结束的竞态）。
+  if (!clk.playing) return;
+  const dur = clk.duration || get().duration;
+  set({
+    currentTime: clk.position,
+    progress: dur > 0 ? clk.position / dur : 0,
+    ...(dur !== get().duration && dur > 0 ? { duration: dur } : {}),
+  });
+}
+function startMidiUiClock(set: (p: any) => void, get: () => any): void {
+  stopMidiUiClock();
+  syncMidiClockToStore(set, get);
+  midiUiTimer = setInterval(() => syncMidiClockToStore(set, get), 50);
+}
 let currentHowl: Howl.Howl | null = null;
 let currentBlobUrl: string | null = null;
 let preloadedHowl: Howl.Howl | null = null;
@@ -166,28 +197,45 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   play: (sampleId, filePath, fileName) => {
     const { playQueue, playbackRate, isPlaying, currentSampleId } = get();
+    stopMidiUiClock();
 
-    // --- MIDI 文件走 tinysynth 路径 ---
+    // --- MIDI 文件走高精度 Web Audio 合成引擎 ---
     const isMidi = fileName.toLowerCase().endsWith('.mid') || fileName.toLowerCase().endsWith('.midi');
     if (isMidi) {
-      // 同一首已加载的 MIDI：在播放中 -> 暂停；暂停中 -> 从暂停点继续（与音频体验一致）
-      if (currentSampleId === sampleId && activeEngine === 'midi' && midiIsLoaded(filePath)) {
-        if (isPlaying && midiIsPlaying(filePath)) {
+      // 同一首 MIDI（含加载中）：播放中 -> 暂停；暂停中 -> 继续
+      if (currentSampleId === sampleId && activeEngine === 'midi') {
+        if (isPlaying) {
           midiPause();
           set({ isPlaying: false });
           if (typeof window !== 'undefined') {
-            (window as any).__modEventBus?.emit('player:stop', {});
+            (window as any).__modEventBus?.emit('player:stop', { sampleId, filePath });
           }
-        } else {
-          midiSetVolume(get().volume);
+          return;
+        }
+        midiSetVolume(get().volume);
+        if (midiIsLoaded(filePath)) {
           midiResume();
           set({ isPlaying: true });
-          if (typeof window !== 'undefined') {
-            (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
-          }
+          startMidiUiClock(set, get);
+        } else {
+          set({ isPlaying: true, currentTime: 0, progress: 0 });
+          startMidiUiClock(set, get);
+          const genResume = playGeneration;
+          midiPlay(filePath, { sampleId }).then(() => {
+            if (playGeneration === genResume && activeEngine === 'midi' && get().isPlaying && midiIsPlaying(filePath)) {
+              set({ duration: midiGetClock().duration || get().duration });
+            }
+          }).catch(() => { if (playGeneration === genResume) set({ isPlaying: false }); });
+        }
+        if (typeof window !== 'undefined') {
+          (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
         }
         return;
       }
+
+      // 递增播放代数：使切换前的旧 Howl onstop/onend 异步回调失效（修复 MIDI 被旧回调立刻改成停止的 bug）
+      const gen = ++playGeneration;
+      lastTickStateUpdate = 0;
 
       // 停止当前播放（音频或 MIDI）
       cleanupHowl(currentHowl, currentBlobUrl);
@@ -210,7 +258,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       ipcClient.recordPlay(sampleId).catch(() => {});
       get().addToRecent({ id: sampleId, filePath, fileName });
 
-      // 设置播放状态
+      if (typeof window !== 'undefined') {
+        (window as any).__modEventBus?.emit('player:beforePlay', { sampleId, filePath, fileName });
+      }
+
+      // 设置播放状态与引擎参数
       set({
         currentSampleId: sampleId,
         currentSampleName: fileName,
@@ -222,25 +274,33 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         progress: 0,
         duration: 0,
       });
+      midiSetVolume(get().volume);
+      midiSetPlaybackRate(playbackRate);
+      midiSetLoop(get().isLooping);
+      startMidiUiClock(set, get);
 
       if (typeof window !== 'undefined') {
         (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
       }
 
-      // 异步加载并播放 MIDI
-      midiPlay(filePath).then(() => {
-        if (activeEngine === 'midi' && get().currentSampleId === sampleId) {
-          midiSetVolume(get().volume);
-          const clk = midiGetClock();
-          set({ duration: clk.duration || 0, isPlaying: clk.playing });
+      // 异步加载并播放 MIDI（加载期间被暂停时 token 失效不会自动发声）
+      midiPlay(filePath, { sampleId }).then(() => {
+        if (playGeneration === gen && activeEngine === 'midi' && get().currentSampleId === sampleId) {
+          if (midiIsPlaying(filePath)) {
+            set({ duration: midiGetClock().duration || get().duration });
+          }
         }
       }).catch((err) => {
+        if (playGeneration !== gen) return;
         console.error('[Player] MIDI play failed:', err);
+        stopMidiUiClock();
         set({ isPlaying: false, currentTime: 0, progress: 0 });
       });
       return;
     }
     // --- MIDI 路径结束 ---
+    // 从 MIDI 切换到音频时确保合成器停止
+    midiStop();
     activeEngine = 'howl';
 
     // 如果是同一个文件，切换播放/暂停
@@ -405,6 +465,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const gen = ++playGeneration;
     lastTickStateUpdate = 0;
     midiStop();
+    stopMidiUiClock();
     activeEngine = 'howl';
     cleanupHowl(currentHowl, currentBlobUrl);
     currentHowl = null;
@@ -585,6 +646,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   pause: () => {
     if (activeEngine === 'midi') {
       midiPause();
+      stopMidiUiClock();
       set({ isPlaying: false });
       return;
     }
@@ -601,6 +663,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       midiResume();
       const clk = midiGetClock();
       set({ isPlaying: true, duration: clk.duration || get().duration });
+      startMidiUiClock(set, get);
       return;
     }
     if (currentHowl) {
@@ -610,6 +673,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   stop: () => {
+    stopMidiUiClock();
     // 停止 MIDI
     midiStop();
     activeEngine = null;
@@ -627,10 +691,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   seek: (time: number) => {
     const { duration } = get();
     if (activeEngine === 'midi') {
-      midiSeek(time);
+      const pos = midiSeek(time);
+      const eff = Number.isFinite(pos) ? pos : time;
       set({
-        currentTime: time,
-        progress: duration > 0 ? time / duration : 0,
+        currentTime: eff,
+        progress: duration > 0 ? eff / duration : 0,
       });
       return;
     }
@@ -662,6 +727,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (currentHowl) {
       currentHowl.loop(newLooping);
     }
+    midiSetLoop(newLooping);
     set({ isLooping: newLooping });
   },
 
@@ -669,6 +735,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (currentHowl) {
       currentHowl.rate(rate);
     }
+    midiSetPlaybackRate(rate);
     set({ playbackRate: rate });
   },
 
@@ -677,35 +744,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (activeEngine === 'midi') {
       if (!get().isPlaying) return;
       const now = nowMs();
-      const clk = midiGetClock();
-      const dur = clk.duration || duration;
-      const pos = clk.position;
-
-      if (isABLooping && loopStart !== null && loopEnd !== null && pos >= loopEnd) {
-        midiSeek(loopStart);
-        set({ currentTime: loopStart, progress: dur > 0 ? loopStart / dur : 0 });
-        return;
-      }
-
-      if (dur > 0 && pos >= dur) {
-        if (get().isLooping) {
-          midiSeek(0);
-          set({ currentTime: 0, progress: 0, duration: dur });
-        } else {
-          midiStop();
-          set({ isPlaying: false, currentTime: 0, progress: 0, duration: dur });
-        }
-        lastTickStateUpdate = now;
-        return;
-      }
-
       if (now - lastTickStateUpdate < 50) return;
       lastTickStateUpdate = now;
-      set({
-        currentTime: pos,
-        progress: dur > 0 ? pos / dur : 0,
-        ...(dur !== duration && dur > 0 ? { duration: dur } : {}),
-      });
+      syncMidiClockToStore(set, get);
       return;
     }
     if (currentHowl && get().isPlaying) {
@@ -836,6 +877,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (loopEnd !== null && loopEnd > currentTime) {
       set({ isABLooping: true });
     }
+    const st = get();
+    midiSetABLoop(st.loopStart, st.loopEnd, st.isABLooping);
   },
 
   setLoopB: () => {
@@ -844,9 +887,27 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (loopStart !== null && currentTime > loopStart) {
       set({ isABLooping: true });
     }
+    const st = get();
+    midiSetABLoop(st.loopStart, st.loopEnd, st.isABLooping);
   },
 
   clearABLoop: () => {
     set({ loopStart: null, loopEnd: null, isABLooping: false });
+    midiSetABLoop(null, null, false);
   },
 }));
+
+// MIDI 自然播放结束：仅在当前仍是 MIDI 播放会话时复位播放状态（代际安全）
+onMidiEnded(() => {
+  if (activeEngine !== 'midi') return;
+  const st = usePlayerStore.getState();
+  stopMidiUiClock();
+  const clk = midiGetClock();
+  usePlayerStore.setState({
+    isPlaying: false,
+    currentTime: 0,
+    progress: 0,
+    ...(clk.duration > 0 ? { duration: clk.duration } : { duration: st.duration }),
+  });
+});
+

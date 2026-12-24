@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { modUIRegistry, type ModMixerKnob } from '../../mods/modUIRegistry';
 import { LineIcon } from '../common/LineIcon';
 import { MixerProps, MixerChannel } from './types';
 import { Fader, formatDb } from './Fader';
@@ -35,6 +36,8 @@ export const Mixer: React.FC<MixerProps> = ({
 }) => {
   const { t } = useTranslation();
   const meterElements = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [modKnobs, setModKnobs] = useState<ModMixerKnob[]>(() => modUIRegistry.getKnobs());
+  useEffect(() => modUIRegistry.subscribe(() => setModKnobs(modUIRegistry.getKnobs())), []);
   const smoothedLevels = useRef<Record<string, number>>({});
 
   const registerMeter = useCallback((id: string) => (el: HTMLDivElement | null) => {
@@ -318,6 +321,31 @@ export const Mixer: React.FC<MixerProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {modKnobs.length > 0 && (
+                  <div className={s.fxCard} data-testid="mixer-mod-knobs">
+                    <div className={s.fxHeader}>
+                      <span className={s.fxTitle}>模组控制</span>
+                      <span className={s.fxBadge}>{modKnobs.length}</span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '6px 4px 4px' }}>
+                      {modKnobs.map(k => (
+                        <MiniKnob
+                          key={k.id}
+                          label={k.label.slice(0, 6)}
+                          size={34}
+                          value={k.value}
+                          min={k.min}
+                          max={k.max}
+                          defaultValue={k.defaultValue}
+                          displayValue={Number(k.value).toFixed(Math.abs(k.max - k.min) < 2 ? 2 : 0)}
+                          onChange={(v) => modUIRegistry.setKnobValue(k.id, v)}
+                          ariaLabel={k.label}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Toolbar from './Toolbar';
 import Sidebar from '../Sidebar';
 import LayoutCustomizerModal from './LayoutCustomizerModal';
-import { CloseOutlined } from '@ant-design/icons';
+import ModPanelsRenderer from '../mods/ModPanelsRenderer';
 const PlayerBar = lazy(() => import('../player/PlayerBar'));
 
 class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Error | null }> {
@@ -34,7 +34,6 @@ import { useProfileStore } from '../../stores/profileStore';
 import { Modal } from 'antd';
 import DeliveryQAPanel from '../game/DeliveryQAPanel';
 
-import { modUIRegistry } from '../../mods/modUIRegistry';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import s from '../../styles/components/layout.module.css';
 import sInline from './Layout.module.css';
@@ -95,21 +94,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, [uiScale]);
   const appMode = useProfileStore(s => s.appMode);
 
-  // 模组面板状态
-  const [modPanelIds, setModPanelIds] = useState<string[]>([]);
-  const [openModPanelIds, setOpenModPanelIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    // 初始化面板列表
-    setModPanelIds(modUIRegistry.getPanels().map(p => p.id));
-    setOpenModPanelIds([...modUIRegistry.getPanels()].filter(p => modUIRegistry.isPanelOpen(p.id)).map(p => p.id));
-
-    const unsubscribe = modUIRegistry.subscribe(() => {
-      setModPanelIds(modUIRegistry.getPanels().map(p => p.id));
-      setOpenModPanelIds([...modUIRegistry.getPanels()].filter(p => modUIRegistry.isPanelOpen(p.id)).map(p => p.id));
-    });
-    return () => { unsubscribe(); };
-  }, []);
 
   // 关闭在线采样开关时，自动退出在线浏览
   useEffect(() => {
@@ -292,11 +276,11 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             className={sInline.c4}
             onClick={() => setCloseDialogVisible(false)}
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ duration: 0.2 }}
+          <motion.div
+            initial={{ y: 12, scale: 0.96, opacity: 0 }}
+            animate={{ y: 0, scale: 1, opacity: 1 }}
+            exit={{ y: 8, scale: 0.97, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               onClick={e => e.stopPropagation()}
               className={sInline.c5}
             >
@@ -331,31 +315,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         )}
       </AnimatePresence>
 
-      {/* Mod Floating Panels */}
-      {openModPanelIds.map(panelId => {
-        const panel = modUIRegistry.getPanel(panelId);
-        if (!panel) return null;
-        const PanelComponent = panel.component;
-        return (
-          <div
-            key={panelId}
-            className={sInline.c11}
-          >
-            <div className={sInline.c12}>
-              <span className={sInline.c13}>{panel.title}</span>
-              <button
-                onClick={() => modUIRegistry.closePanel(panelId)}
-                className={sInline.c14}
-              ><CloseOutlined /></button>
-            </div>
-            <div className={sInline.c15}>
-              <ErrorBoundary>
-                <PanelComponent />
-              </ErrorBoundary>
-            </div>
-          </div>
-        );
-      })}
+      {/* Mod Panels (floating / modal / sidebar 统一渲染) */}
+      <ModPanelsRenderer />
     </div>
   );
 };

@@ -1,9 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useModalPresence } from '../../hooks/useModalPresence';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CloseOutlined } from '@ant-design/icons';
 import type { ChannelAgreement } from '@shared/constants/onlineChannels';
-import { gsap, motionEnabled, shake, MOTION_EASE } from '../../utils/motion';
+import { shake } from '../../utils/motion';
 import s from '../../styles/components/channel-agreement-modal.module.css';
 
 interface ChannelAgreementModalProps {
@@ -43,40 +44,8 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
     }
   }, [open]);
 
-  // GSAP entrance: backdrop fade + card flip-up + staggered sections
-  useLayoutEffect(() => {
-    if (!open || !cardRef.current || !backdropRef.current) return;
-    const card = cardRef.current;
-    const backdrop = backdropRef.current;
-    const ctx = gsap.context(() => {
-      if (!motionEnabled()) return;
-      gsap.fromTo(backdrop, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'power2.out' });
-      gsap.fromTo(
-        card,
-        { opacity: 0, y: 34, scale: 0.94, rotateX: 9 },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          rotateX: 0,
-          duration: 0.56,
-          ease: MOTION_EASE.expo,
-          clearProps: 'transform,opacity',
-        },
-      );
-      gsap.fromTo(
-        bodyRef.current?.querySelectorAll('[data-agreement-section]') ?? [],
-        { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.34, stagger: 0.045, delay: 0.12, ease: MOTION_EASE.out, clearProps: 'transform,opacity' },
-      );
-      gsap.fromTo(
-        card.querySelectorAll('[data-agreement-footer]'),
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.3, stagger: 0.05, delay: 0.22, ease: MOTION_EASE.out, clearProps: 'transform,opacity' },
-      );
-    }, cardRef);
-    return () => ctx.revert();
-  }, [open]);
+  // 全应用统一模态框进出场（与其它弹窗完全一致的曲线与时长）
+  const { mounted, leaving } = useModalPresence(open);
 
   // Esc = decline, body scroll lock while open
   useEffect(() => {
@@ -96,7 +65,7 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
     };
   }, [open, busy, onDecline]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const lang: 'zh' | 'en' = (i18n.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   const t = (text: { zh: string; en: string }) => text[lang];
@@ -115,15 +84,17 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
   return createPortal(
     <div
       ref={backdropRef}
-      className={s.backdrop}
+      className={`${s.backdrop} sh-modal-backdrop`}
+      data-modal-state={leaving ? 'leaving' : 'open'}
       role="presentation"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) onDecline();
+        if (!leaving && e.target === e.currentTarget && !busy) onDecline();
       }}
     >
       <div
         ref={cardRef}
-        className={s.card}
+        className={`${s.card} sh-modal-card`}
+        data-modal-state={leaving ? 'leaving' : 'open'}
         role="dialog"
         aria-modal="true"
         aria-labelledby="channel-agreement-title"

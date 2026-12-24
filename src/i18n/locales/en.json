@@ -46,6 +46,7 @@
     "aiFinder": "AI Picks"
   },
   "library": {
+    "semanticSearch": "Semantic Search",
     "search": "Search samples, tags...",
     "searchHistory": "Search History",
     "clearHistory": "Clear",

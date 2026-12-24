@@ -7,6 +7,7 @@ import { buildMidiShape, useMidiShape, type MidiShapeModel } from '../../service
 import { drawMidiShape, hitTestNote, noteName } from '../../utils/midiDraw';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { midiGetClock } from '../../hooks/useMidiPreview';
 import s from './MidiPianoRoll.module.css';
 
 interface NoteData {
@@ -80,9 +81,11 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
     let playing = false;
     if (isCurrent) {
       const st = usePlayerStore.getState();
-      const dur = st.duration > 0 ? st.duration : model.duration;
-      progress = dur > 0 ? Math.min(1, Math.max(0, st.currentTime / dur)) : 0;
-      playing = st.isPlaying;
+      const clk = midiGetClock();
+      const dur = clk.duration > 0 ? clk.duration : (st.duration > 0 ? st.duration : model.duration);
+      const pos = clk.filePath === filePath ? clk.position : st.currentTime;
+      progress = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) : 0;
+      playing = st.isPlaying && clk.playing;
     }
     drawMidiShape(cv, model, {
       compact: false,

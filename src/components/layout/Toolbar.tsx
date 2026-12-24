@@ -159,9 +159,12 @@ const Toolbar: React.FC<ToolbarProps> = ({
             onClick={btn.onClick}
             className={`${s.btn} ui-icon-btn`}
             title={btn.tooltip}
-            aria-label={btn.tooltip}
+            aria-label={btn.tooltip || btn.label || btn.id}
+            data-mod-toolbar-button={btn.id}
+            style={btn.label ? { width: 'auto', paddingLeft: 8, paddingRight: 8, gap: 5 } : undefined}
           >
-            <span className={sInline.c1}>{btn.icon}</span>
+            <span style={{ fontSize: 14, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 14 }}>{btn.icon}</span>
+            {btn.label && <span style={{ fontSize: 11.5, fontWeight: 500, whiteSpace: 'nowrap' }}>{btn.label}</span>}
           </button>
         ))}
 

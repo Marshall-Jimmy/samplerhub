@@ -1,8 +1,30 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, BookOutlined } from '@ant-design/icons';
+import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, BookOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
+import { toast } from 'sonner';
 import { ModLoader } from '../../mods/ModLoader';
-import { ModInstance, isApiCompatible, CURRENT_API_VERSION } from '../../mods/types';
+import { ModInstance, isApiCompatible } from '../../mods/types';
+import wavetableSynthCode from '../../../mods/wavetable-synth.mod.js?raw';
+import scaleKeyboardCode from '../../../mods/scale-keyboard.mod.js?raw';
+import aiDescriptorCode from '../../../mods/ai-descriptor.mod.js?raw';
+import modTestkitCode from '../../../mods/mod-testkit.mod.js?raw';
+
+const OFFICIAL_EXAMPLES: Array<{ name: string; code: string }> = [
+  { name: '模组测试套件', code: modTestkitCode },
+  { name: '音阶键盘', code: scaleKeyboardCode },
+  { name: '波表合成器', code: wavetableSynthCode },
+  { name: 'AI 描述生成器', code: aiDescriptorCode },
+];
+
+function extractModId(code: string): string | null {
+  const m = code.match(/\bid\s*:\s*['"]([^'"]+)['"]/) || code.match(/@manifest\s*\{[\s\S]*?"id"\s*:\s*"([^"]+)"/);
+  return m ? m[1] : null;
+}
+
+function extractModVersion(code: string): string {
+  const m = code.match(/\bversion\s*:\s*['"]([^'"]+)['"]/);
+  return m ? m[1] : '0.0.0';
+}
 import s from '../../styles/components/mods/mod-manager.module.css';
 import sInline from './ModManager.module.css';
 
@@ -19,32 +41,71 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
   const [installing, setInstalling] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 组件挂载时同步当前已加载的模组列表（启动时已由全局单例加载）
+  // 订阅加载器变更：启动延迟恢复、窗口拖拽安装、启停均实时刷新列表
   useEffect(() => {
     setMods([...modLoader.getMods()]);
+    return modLoader.subscribe(() => setMods([...modLoader.getMods()]));
   }, [modLoader]);
 
   const refreshMods = useCallback(() => {
     setMods([...modLoader.getMods()]);
   }, [modLoader]);
 
-  const handleInstall = useCallback(async (file: File) => {
-    if (installing) return;
+  const installFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
     setInstalling(true);
     setError(null);
+    const errs: string[] = [];
+    let okCount = 0;
     try {
-      if (file.name.endsWith('.zip')) {
-        await modLoader.loadModFromZip(file);
-      } else {
-        await modLoader.loadModFromFile(file);
+      for (const file of files) {
+        try {
+          await modLoader.loadModFromFile(file);
+          okCount++;
+        } catch (err) {
+          errs.push(`${file.name}: ${(err as Error).message}`);
+        }
       }
       refreshMods();
-    } catch (err) {
-      setError((err as Error).message);
+      if (errs.length) setError(errs.join('；'));
+      if (okCount > 0 && !errs.length) toast.success(`已安装并启用 ${okCount} 个模组`);
     } finally {
       setInstalling(false);
     }
-  }, [modLoader, refreshMods, installing]);
+  }, [modLoader, refreshMods]);
+
+  const handleInstall = useCallback(async (file: File) => {
+    await installFiles([file]);
+  }, [installFiles]);
+
+  const handleInstallExamples = useCallback(async () => {
+    if (installing) return;
+    setInstalling(true);
+    setError(null);
+    let installed = 0;
+    let updated = 0;
+    let skipped = 0;
+    const failed: string[] = [];
+    try {
+      for (const ex of OFFICIAL_EXAMPLES) {
+        const id = extractModId(ex.code);
+        const existing = id ? modLoader.getMod(id) : undefined;
+        const targetVer = extractModVersion(ex.code);
+        if (existing && existing.manifest.version === targetVer) { skipped++; continue; }
+        try {
+          await modLoader.loadModFromCode(ex.code, true);
+          if (existing) updated++; else installed++;
+        } catch (err) {
+          failed.push(`${ex.name}: ${(err as Error).message}`);
+        }
+      }
+      refreshMods();
+      if (failed.length) setError(failed.join('；'));
+      toast.success(`官方示例：新装 ${installed} 个，更新 ${updated} 个，已是最新 ${skipped} 个${failed.length ? `，失败 ${failed.length} 个` : ''}`);
+    } finally {
+      setInstalling(false);
+    }
+  }, [installing, modLoader, refreshMods]);
 
   const handleToggle = useCallback(async (id: string) => {
     const mod = modLoader.getMod(id);
@@ -75,13 +136,9 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
     e.preventDefault();
     setDragOver(false);
 
-    const files = Array.from(e.dataTransfer.files);
-    for (const file of files) {
-      if (file.name.endsWith('.js') || file.name.endsWith('.zip')) {
-        handleInstall(file);
-      }
-    }
-  }, [handleInstall]);
+    const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.js') || f.name.endsWith('.zip'));
+    void installFiles(files);
+  }, [installFiles]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -96,22 +153,26 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
     const files = e.target.files;
     if (!files) return;
 
-    for (const file of Array.from(files)) {
-      await handleInstall(file);
-    }
+    void installFiles(Array.from(files));
     e.target.value = '';
-  }, [handleInstall]);
+  }, [installFiles]);
 
   return (
     <div className={s.modManager}>
       <div className={s.header}>
         <h2 className={s.title}>{t('mods.title')}</h2>
-        {onOpenDocs && (
-          <button className={s.docsLink} onClick={() => onOpenDocs('mod-api')}>
-            <BookOutlined />
-            <span>{t('mods.viewDocs')}</span>
+        <div className={s.headerActions}>
+          <button className={s.examplesBtn} onClick={handleInstallExamples} disabled={installing}>
+            <ThunderboltOutlined />
+            <span>{installing ? '安装中…' : '安装官方示例'}</span>
           </button>
-        )}
+          {onOpenDocs && (
+            <button className={s.docsLink} onClick={() => onOpenDocs('mod-api')}>
+              <BookOutlined />
+              <span>{t('mods.viewDocs')}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Install area */}
@@ -181,6 +242,11 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
                     <span key={perm} className={s.permissionTag}>{perm}</span>
                   ))}
                 </div>
+                {mod.lastError && (
+                  <div className={s.modError} title={mod.lastError}>
+                    <WarningOutlined /> <span>{mod.lastError}</span>
+                  </div>
+                )}
               </div>
 
               <div className={s.modActions}>

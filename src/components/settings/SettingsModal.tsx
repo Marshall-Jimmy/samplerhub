@@ -5,6 +5,7 @@ import { LineIcon } from '../common/LineIcon';
 
 import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
+import { modUIRegistry } from '../../mods/modUIRegistry';
 import { ModManager } from '../mods/ModManager';
 import GeneralTab from './GeneralTab';
 import AiSettingsTab from './AiSettingsTab';
@@ -14,14 +15,14 @@ import sInline from './SettingsModal.module.css';
 
 const ClassificationRuleEditor = lazy(() => import('./ClassificationRuleEditor'));
 
-type TabId = 'general' | 'shortcuts' | 'rules' | 'mods' | 'ai';
+type TabId = string;
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   onOpenDocs?: (tab?: string) => void;
   onOpenLayout?: () => void;
-  initialTab?: TabId;
+  initialTab?: string;
 }
 
 const TABS: { id: TabId; icon: React.ReactNode; labelKey: string }[] = [
@@ -34,9 +35,15 @@ const TABS: { id: TabId; icon: React.ReactNode; labelKey: string }[] = [
 
 const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs, onOpenLayout, initialTab }) => {
   const [activeTab, setActiveTab] = useState<TabId>(initialTab || 'general');
+  const [modTabs, setModTabs] = useState(() => modUIRegistry.getSettingsTabs());
+  useEffect(() => modUIRegistry.subscribe(() => setModTabs(modUIRegistry.getSettingsTabs())), []);
   useEffect(() => {
     if (open && initialTab) setActiveTab(initialTab);
   }, [open, initialTab]);
+  useEffect(() => {
+    const builtin = ['general', 'shortcuts', 'rules', 'mods', 'ai'];
+    if (!builtin.includes(activeTab) && !modTabs.some(t => t.id === activeTab)) setActiveTab('general');
+  }, [modTabs, activeTab]);
   const { t } = useTranslation();
 
   const shortcuts = useShortcutStore(st => st.shortcuts);
@@ -94,6 +101,31 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
                 </button>
               );
             })}
+            {modTabs.length > 0 && (
+              <div style={{ margin: '10px 10px 4px', fontSize: 10.5, fontWeight: 600, color: 'var(--text-tertiary)', letterSpacing: '0.02em' }}>
+                模组扩展
+              </div>
+            )}
+            {modTabs.map(mt => {
+              const active = activeTab === mt.id;
+              return (
+                <button
+                  key={mt.id}
+                  id={`tab-${mt.id}`}
+                  type="button"
+                  onClick={() => setActiveTab(mt.id)}
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`tabpanel-${mt.id}`}
+                  className={`${s.navItem} ui-rail-item ${active ? `${s.navActive} ui-rail-item--active` : ''}`}
+                >
+                  <span className={`${s.navIcon} ui-rail-icon`}>
+                    {mt.icon ? <span style={{ fontSize: 14 }}>{mt.icon}</span> : <LineIcon name="grid" size={15} />}
+                  </span>
+                  <span>{mt.title}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className={s.railFoot}>
@@ -142,6 +174,16 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
               <ModManager modLoader={modLoader} onOpenDocs={onOpenDocs} />
             </div>
           )}
+
+          {modTabs.map(mt => {
+            if (activeTab !== mt.id) return null;
+            const ModTabComponent = mt.component;
+            return (
+              <div key={mt.id} id={`tabpanel-${mt.id}`} role="tabpanel" aria-labelledby={`tab-${mt.id}`} style={{ height: '100%', minHeight: 0, overflow: 'auto' }}>
+                <ModTabComponent />
+              </div>
+            );
+          })}
         </div>
       </div>
     </Modal>

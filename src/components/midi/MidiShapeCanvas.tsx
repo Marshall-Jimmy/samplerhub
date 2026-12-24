@@ -7,6 +7,7 @@ import { useMidiShape } from '../../services/midiShapeCache';
 import { drawMidiShape } from '../../utils/midiDraw';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { midiGetClock } from '../../hooks/useMidiPreview';
 import s from './MidiShapeCanvas.module.css';
 
 interface MidiShapeCanvasProps {
@@ -66,9 +67,11 @@ export const MidiShapeCanvas: React.FC<MidiShapeCanvasProps> = ({
     let playing = false;
     if (isCurrent && shape) {
       const st = usePlayerStore.getState();
-      const dur = st.duration > 0 ? st.duration : shape.duration;
-      progress = dur > 0 ? Math.min(1, Math.max(0, st.currentTime / dur)) : 0;
-      playing = st.isPlaying;
+      const clk = midiGetClock();
+      const dur = clk.duration > 0 ? clk.duration : (st.duration > 0 ? st.duration : shape.duration);
+      const pos = clk.filePath === filePath ? clk.position : st.currentTime;
+      progress = dur > 0 ? Math.min(1, Math.max(0, pos / dur)) : 0;
+      playing = st.isPlaying && clk.playing;
     }
     drawMidiShape(cv, shape, {
       compact: true,

@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { FixedSizeList as List } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
+import { useModalPresence } from '../../hooks/useModalPresence';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ipcClient } from '../../services/ipcClient';
@@ -63,6 +64,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     [hints, targetLabel, trackType],
   );
 
+  const { mounted, leaving } = useModalPresence(open);
   const [tab, setTab] = useState<PickerTab>('recommended');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -322,7 +324,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose, items, selectedId, selectedSample, previewSample, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const hintText = tab === 'recommended'
     ? (fallbackUsed
@@ -386,8 +388,8 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   };
 
   return createPortal(
-    <div className={s.overlay} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={s.card} role="dialog" aria-modal="true" aria-label={title || '选择音色'}>
+    <div className={`${s.overlay} sh-modal-backdrop`} data-modal-state={leaving ? 'leaving' : 'open'} onMouseDown={(e) => { if (!leaving && e.target === e.currentTarget) onClose(); }}>
+      <div className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'}>
         <div className={s.header}>
           <h3 className={s.title}>
             {title || '选择音色'}

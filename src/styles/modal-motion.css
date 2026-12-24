@@ -1,0 +1,103 @@
+/**
+ * 全局模态框统一动效规范（Apple HIG 风格）
+ *
+ * 覆盖范围：
+ * - 所有 antd Modal（包括懒加载组件、Modal.confirm 以及动态注入 CSS-in-JS 的样式）
+ * - 自绘 Portal 弹窗（添加 .sh-modal-backdrop / .sh-modal-card 与 data-modal-state）
+ * - 工具窗口内弹窗
+ *
+ * 统一参数：
+ * - 入场：遮罩 220ms 淡入；面板 320ms cubic-bezier(0.22, 1, 0.36, 1) 上浮 12px + 0.96->1 缩放 + 淡入
+ * - 退场：遮罩 180ms 淡出；面板 180ms cubic-bezier(0.4, 0, 1, 1) 下浮 8px + 0.97 缩放 + 淡出
+ */
+
+@keyframes sh-modal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sh-modal-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+}
+
+@keyframes sh-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sh-mask-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ── antd Modal 全局统一（transition 改为 animation，rc-motion 同时监听 animationend） ── */
+.ant-modal-root .ant-modal {
+  transform-origin: 50% 50% !important;
+}
+
+.ant-modal-root .ant-modal[class*="-enter"],
+.ant-modal-root .ant-modal[class*="-appear"] {
+  animation: sh-modal-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  transition: none !important;
+}
+
+.ant-modal-root .ant-modal[class*="-leave"] {
+  animation: sh-modal-out 180ms cubic-bezier(0.4, 0, 1, 1) both !important;
+  transition: none !important;
+}
+
+.ant-modal-root .ant-modal-mask[class*="-enter"],
+.ant-modal-root .ant-modal-mask[class*="-appear"] {
+  animation: sh-mask-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both !important;
+  transition: none !important;
+}
+
+.ant-modal-root .ant-modal-mask[class*="-leave"] {
+  animation: sh-mask-out 180ms cubic-bezier(0.4, 0, 1, 1) both !important;
+  transition: none !important;
+}
+
+/* ── 自绘 Portal 弹窗统一类 ── */
+.sh-modal-backdrop {
+  animation: sh-mask-in 220ms cubic-bezier(0.32, 0.72, 0, 1) both !important;
+}
+
+.sh-modal-backdrop[data-modal-state="leaving"] {
+  animation: sh-mask-out 180ms cubic-bezier(0.4, 0, 1, 1) both !important;
+  pointer-events: none;
+}
+
+.sh-modal-card {
+  transform-origin: 50% 50% !important;
+  animation: sh-modal-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.sh-modal-card[data-modal-state="leaving"] {
+  animation: sh-modal-out 180ms cubic-bezier(0.4, 0, 1, 1) both !important;
+  pointer-events: none;
+}
+
+/* 减少动态偏好：关闭位移与缩放，仅保留柔和淡入淡出 */
+@media (prefers-reduced-motion: reduce) {
+  .ant-modal-root .ant-modal,
+  .sh-modal-card {
+    animation: sh-mask-in 120ms linear both !important;
+  }
+  .ant-modal-root .ant-modal[class*="-leave"],
+  .sh-modal-card[data-modal-state="leaving"] {
+    animation: sh-mask-out 100ms linear both !important;
+  }
+}

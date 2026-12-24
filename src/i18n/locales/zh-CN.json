@@ -46,6 +46,7 @@
     "aiFinder": "AI 选样"
   },
   "library": {
+    "semanticSearch": "语义搜索",
     "search": "搜索采样名称、标签...",
     "searchHistory": "搜索历史",
     "clearHistory": "清空",

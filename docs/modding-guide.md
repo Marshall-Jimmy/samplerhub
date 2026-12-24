@@ -1,547 +1,452 @@
-# SamplerHub 模组开发指南
+# SamplerHub 模组开发指南（Mod API v1.0）
 
-> [!NOTE]
-> **历史示例待更新** — 本文主体（模组 API 与开发流程）仍适用，但文中示例提到的「赛博朋克霓虹主题」等主题名沿用早期内置主题写法；当前软件仅保留 **浅色（glass-light）/ 深色（glass-dark）** 两套主题，自定义外观请通过自定义主题配置实现，视觉与主题口径请以 `src/styles/` 为准。
+> 适用于 SamplerHub 1.0+。本文与当前代码实现（`src/mods/*`、`electron/main/services/modHost.ts`）逐条对齐，所有示例均可直接运行。
+> 应用内「设置 → 模组 → 安装官方示例」可一键安装 4 个官方示例（波表合成器、音阶键盘、AI 描述生成器、模组测试套件）。
 
-> 让你的创意扩展 SamplerHub 的边界
+## 1. 快速开始
 
-## 快速开始
+### 1.1 三种模组形态
 
-### 1. 最简单的模组（Hello World）
+| 形态 | 文件格式 | 适用场景 |
+|------|----------|----------|
+| 单文件渲染模组 | `xxx.mod.js` | 绝大多数 UI / 音频 / 自动化模组 |
+| ZIP 渲染模组 | `xxx.zip`（含 `manifest.json` + `renderer.js`，可选 `styles.css`、`main.js`） | 多文件、带样式或资源、声明式 manifest |
+| ZIP 双进程模组 | `xxx.zip`（额外含 `main.js` 并在 `entry.main` 声明） | 需要主进程持久 RPC 服务、后台定时任务、Node `vm` 隔离逻辑 |
 
-创建一个 `hello.mod.js` 文件：
+### 1.2 最简单的模组（`hello.mod.js`）
 
 ```javascript
-// hello.mod.js
 export default {
   id: 'com.example.hello',
   name: 'Hello Mod',
   version: '1.0.0',
+  apiVersion: '1.0.0',
   author: 'Your Name',
   description: '我的第一个 SamplerHub 模组',
+  permissions: ['ui:inject'],
 
-  // 模组入口
   activate(api) {
-    // 在控制台输出欢迎信息
     api.logger.info('Hello, SamplerHub!');
-
-    // 注册一个自定义快捷键
-    api.shortcuts.register('Ctrl+Shift+H', () => {
-      api.notifications.show('Hello from Mod!');
+    api.ui.toolbar.addButton('hello-btn', {
+      icon: '👋',
+      label: 'Hi',
+      tooltip: '打个招呼',
+      onClick: () => api.notifications.show('success', 'Hello!', '来自模组的消息'),
     });
   },
 
   deactivate(api) {
-    api.logger.info('Goodbye!');
-  }
+    api.ui.toolbar.removeButton('hello-btn');
+  },
 };
 ```
 
-### 2. 安装模组
+也兼容以下写法（框架会自动识别）：
 
-**方式一：拖拽安装**
-直接将 `.mod.js` 或 `.zip` 文件拖入 SamplerHub 窗口。
-
-**方式二：通过模组管理器**
-1. 打开设置 → 模组
-2. 点击"安装模组"
-3. 选择你的模组文件
-
-### 3. 模组文件结构
-
-```
-my-mod/
-├── manifest.json      # 模组元数据
-├── main.js            # 主入口（可选，用于主进程逻辑）
-├── renderer.js        # 渲染进程入口（UI 逻辑）
-├── styles.css         # 自定义样式（可选）
-└── assets/            # 资源文件（可选）
-    └── icon.png
+```javascript
+export default { id: 'com.example.hybrid', name: 'Hybrid', permissions: ['ui:inject'] };
+export async function activate(api) { /* ... */ }
+export function deactivate(api) { /* ... */ }
 ```
 
-打包为 `my-mod.zip` 即可安装。
+### 1.3 安装与管理
+
+- **全局拖拽安装**：直接把 `.mod.js` 或 `.zip` 文件拖到主窗口任意位置即可安装并启用（只拦截模组扩展名，`.wav` 等音频拖放不受影响）。
+- **模组管理器**：设置 → 模组 →「安装模组」选择文件（支持一次多选）。
+- **官方示例**：设置 → 模组 →「安装官方示例」，一键补齐 4 个内置示例。
+- **持久化位置**：模组包保存在 `<userData>/mods/<id>/`（`manifest.json`、`renderer.js`、`styles.css`、`main.js`），启用状态保存在 `<userData>/mods/state.json`，跨重启自动恢复（不再占用 localStorage 配额）。
+- **旧数据迁移**：首次启动会自动把旧版 `localStorage['samplerhub-mods']` 中的模组迁移到磁盘并清除旧键。
 
 ---
 
-## 模组清单（Manifest）
+## 2. ZIP 目录结构与 Manifest
+
+```
+my-mod/
+├── manifest.json      # 必需：模组元数据与权限声明
+├── renderer.js        # 渲染进程入口（默认 renderer.js，可用 entry.renderer 修改）
+├── main.js            # 主进程入口（可选，默认 main.js 或在 entry.main 声明）
+└── styles.css         # 自定义 CSS（可选，启用时注入 <style data-mod-style>，禁用时移除）
+```
+
+打包时 `manifest.json` 放在 zip 根目录，或外层只套一层同名目录均可识别。
 
 ```json
 {
   "id": "com.example.mymod",
   "name": "My Awesome Mod",
   "version": "1.0.0",
+  "apiVersion": "1.0.0",
+  "minAppVersion": "1.0.0",
   "author": "Your Name",
   "description": "模组描述",
   "homepage": "https://example.com/mymod",
-  "minAppVersion": "1.0.0",
-  "permissions": [
-    "audio:engine",
-    "ui:inject",
-    "storage:read"
-  ],
-  "entry": {
-    "main": "main.js",
-    "renderer": "renderer.js"
-  },
-  "hooks": {
-    "pad:beforeTrigger": true,
-    "library:afterScan": true
-  }
+  "permissions": ["audio:engine", "ui:inject", "storage:read", "storage:write", "library:read"],
+  "entry": { "main": "main.js", "renderer": "renderer.js" },
+  "hooks": { "pad:beforeTrigger": true, "player:play": true }
 }
 ```
 
-### 权限说明
+`id` 规则：字母或数字开头，仅含字母/数字/`.`/`_`/`-`（长度 ≤ 128，不能包含 `..`）。
 
-| 权限 | 说明 |
-|------|------|
-| `audio:engine` | 访问音频引擎（插入 AudioNode） |
-| `audio:mixer` | 访问混音台通道 |
-| `ui:inject` | 在 UI 中注入自定义组件 |
-| `ui:theme` | 注册自定义主题 |
-| `storage:read` | 读取应用数据 |
-| `storage:write` | 写入应用数据（沙箱内） |
-| `ipc:invoke` | 调用主进程 IPC |
-| `library:read` | 读取采样库数据 |
-| `library:write` | 修改采样库数据 |
-| `network` | 发起网络请求 |
+### 权限一览与权威校验
 
----
+权限在**渲染进程前置检查**（给出友好中文报错）与**主进程 modHost 二次权威校验**（依据磁盘 `manifest.json` 的 `permissions`）双重执行。未声明权限的敏感 API 会抛出 `Error: Permission denied: ...`，而不是返回 `undefined`。
 
-## 渲染进程 API
-
-渲染进程模组运行在浏览器环境中，可以访问 UI 和音频引擎。
-
-### 基础 API
-
-```javascript
-export default {
-  activate(api) {
-    // 日志
-    api.logger.info('信息');
-    api.logger.warn('警告');
-    api.logger.error('错误');
-
-    // 通知
-    api.notifications.show('标题', '内容');
-    api.notifications.show('标题', { body: '内容', type: 'success' });
-
-    // 存储（隔离在模组沙箱内）
-    api.storage.get('key');
-    api.storage.set('key', value);
-    api.storage.remove('key');
-  }
-};
-```
-
-### UI 注入
-
-```javascript
-export default {
-  activate(api) {
-    // 在工具栏添加按钮
-    api.ui.toolbar.addButton({
-      id: 'my-button',
-      icon: '🎹',
-      tooltip: '打开我的面板',
-      onClick: () => api.ui.panel.open('my-panel')
-    });
-
-    // 注册自定义面板
-    api.ui.panel.register({
-      id: 'my-panel',
-      title: '我的面板',
-      component: MyPanelComponent,  // React 组件
-      position: 'sidebar'  // 或 'modal', 'floating'
-    });
-
-    // 在设置页面添加选项卡
-    api.ui.settings.addTab({
-      id: 'my-settings',
-      title: '我的设置',
-      component: MySettingsComponent
-    });
-  }
-};
-```
-
-### 音频引擎
-
-```javascript
-export default {
-  activate(api) {
-    // 获取音频上下文
-    const audioContext = api.audio.getContext();
-
-    // 创建自定义效果器
-    const myEffect = audioContext.createBiquadFilter();
-    myEffect.type = 'lowpass';
-    myEffect.frequency.value = 1000;
-
-    // 插入到主输出链
-    api.audio.insertEffect('master', myEffect);
-
-    // 监听 Pad 触发
-    api.audio.onPadTrigger((padId, options) => {
-      api.logger.info(`Pad ${padId} triggered!`);
-    });
-
-    // 获取/设置参数
-    api.audio.getParam('master.volume');
-    api.audio.setParam('master.volume', 0.8);
-  }
-};
-```
-
-### 状态管理
-
-```javascript
-export default {
-  activate(api) {
-    // 订阅 Store 变化
-    const unsubscribe = api.stores.library.subscribe((state) => {
-      api.logger.info(`当前选中: ${state.selectedSampleIds.length} 个采样`);
-    });
-
-    // 获取当前状态
-    const pads = api.stores.pad.getState().pads;
-
-    // 派发 Action
-    api.stores.pad.getState().setMasterVolume(0.9);
-  }
-};
-```
-
-### 钩子系统
-
-```javascript
-export default {
-  activate(api) {
-    // Pad 触发前钩子
-    api.hooks.register('pad:beforeTrigger', (padId, options) => {
-      // 可以修改 options
-      options.velocity *= 1.2; // 增加 20% 力度
-      return options;
-    });
-
-    // 扫描完成后钩子
-    api.hooks.register('library:afterScan', (result) => {
-      api.notifications.show('扫描完成', `新增 ${result.added} 个采样`);
-    });
-
-    // 播放前钩子
-    api.hooks.register('player:beforePlay', (sampleId) => {
-      api.logger.info(`即将播放: ${sampleId}`);
-    });
-  }
-};
-```
+| 权限 | 解锁的能力 |
+|------|-----------|
+| `audio:engine` | `api.audio.getContext()`、`insertEffect`/`removeEffect`、`setParam`、`onPadTrigger`，以及 `audio:analyzeFile`、`midi:parse`、`midi:getPreview` 等 IPC |
+| `audio:midi` | `api.audio.midi.play/stop/isPlaying/onStateChange`（拥有 `audio:engine` 也可使用） |
+| `audio:mixer` | 混音台相关保留权限（混音旋钮 UI 注册使用 `ui:inject`） |
+| `ui:inject` | `toolbar.addButton`、`panel.register`、`settings.addTab`、`mixer.addKnob`、`ui.inject` |
+| `ui:theme` | `ui.theme.register` / `activate` / `unregister` |
+| `storage:read` | `storage.get/keys`（拥有 `storage:write` 也可读）、`fs.readFile`/`fs.list` |
+| `storage:write` | `storage.set/remove/clear`、`fs.writeFile` |
+| `ipc:invoke` | 通用自定义 IPC 调用权限声明（内置 App 白名单通道按具体权限校验；调用本模组 `main.js` 的 RPC 无需额外权限） |
+| `library:read` | `db.query`（仅 SELECT）、`categories:get`、`samples:*` 读取、`tags:get`、`ucs:getCategories`、`perf:getMetrics` 等只读通道 |
+| `library:write` | `db.insert`、主进程 `classifier.registerRule`，以及 `favorites:toggle`、`tags:create`、`rules:create/delete`、`samples:updateRatingNotes`、`backup:create` |
+| `network` | `api.network.get/post/put/delete/fetch/jsonp` |
 
 ---
 
-## 主进程 API
+## 3. 生命周期与自动清理（Scope）保证
 
-主进程模组拥有更多权限，可以访问文件系统和数据库。
+1. **同步解析、立即激活**：`enableMod` 不会等 `requestIdleCallback` 才编译代码。每次启用都会重新实例化模块词法作用域（顶层 `let`/`const`、对象上的 `_nodes` 等可变状态全新生成，`this` 绑定为该模组实例）。
+2. **主进程入口先就绪**：若 zip 包含 `main.js`，框架先通过 IPC 通知主进程激活 `main.js` 并注册好 `api.ipc.handle` 处理器，**然后**再调用渲染进程的 `activate(api)`，避免一启动 `invoke` 找不到 handler。
+3. **启用失败自动回滚**：若 `activate` 抛错，`lastError` 会记录在模组卡片上，已注册的一半 UI/定时器/音频节点会被全部清理，启用状态回写为 `false`。
+4. **禁用零残留（关键特性）**：即使模组 `deactivate` 抛错、超时（2s 上限）或忘记写清理逻辑，`ModLoader` 也会强制执行作用域清理，移除：
+   - 模组添加的全部工具栏按钮、面板（含正在打开的面板）、设置 Tab、混音旋钮、主题（若主题正在使用会自动回退到浅色主题）
+   - `<style data-mod-style>` 样式表
+   - `api.hooks.register` 注册的监听器、`api.stores.*.subscribe` 订阅、`api.audio.onPadTrigger` / `midi.onStateChange`
+   - 模组沙箱内的 `setTimeout` / `setInterval` 所有未到期定时器
+   - `api.audio.insertEffect` 插入母线的效果器
+   - 通过 `api.audio.getContext()` 创建的所有 `AudioNode` 与播放源（自动 `stop()` + `disconnect()`）
+   - 主进程 `main.js` 注册的 RPC handler、定时器、以及通过 `classifier.registerRule` 插入数据库的分类规则
+
+> 推荐做法：仍建议在 `deactivate(api)` 中显式调用清理接口（幂等，安全），Scope 作为可靠兜底。
+
+---
+
+## 4. 渲染进程 API 参考
+
+### 4.1 Logger
+
+```js
+api.logger.info(...args)   // 自动加 [Mod:<modId>] 前缀
+api.logger.warn(...args)
+api.logger.error(...args)
+```
+
+### 4.2 Notifications（双签名）
+
+```js
+api.notifications.show('info' | 'success' | 'warning' | 'error', '标题', '正文') // 3 参数
+api.notifications.show('标题', { body: '正文', type: 'success' })                 // 2 参数对象
+api.notifications.show('标题', '正文')                                            // 2 参数文本
+```
+
+### 4.3 Storage（按模组隔离 KV）
+
+存储在 `localStorage` 的 `mod:data:<modId>:<key>` 下，不同模组之间完全隔离。
+
+```js
+api.storage.set('preset', { cutoff: 1200 }); // storage:write
+api.storage.get('preset');                   // { cutoff: 1200 } 或 undefined（storage:read）
+api.storage.keys();                          // ['preset']
+api.storage.remove('preset');                // storage:write
+api.storage.clear();                         // 仅删除本模组前缀键
+```
+
+### 4.4 FS（沙箱文件系统）
+
+根目录为 `<userData>/mods-data/<modId>/`，主进程用 `path.resolve` + 前缀校验严格阻止 `../` 目录逃逸；单文件最大 10MB。
+
+```js
+await api.fs.writeFile('presets/a.json', JSON.stringify({ a: 1 })); // 自动建目录；需 storage:write
+const text = await api.fs.readFile('presets/a.json');              // 需 storage:read
+const entries = await api.fs.list('presets');                      // [{ name: 'a.json', isDirectory: false }]
+```
+
+### 4.5 Audio（共享上下文与母线效果机架）
+
+所有 Web Audio 声音（内置 MIDI 合成器、模组通过 `getContext` 创建的合成器与音源）共用同一个 `AudioContext` 与同一条串联母线（采样列表的 WAV/MP3 为节省内存走 Howler HTML5 流式播放，不经由此 Web Audio 机架）：
+
+`各声源 → rackInput → [模组效果器 1 → 模组效果器 2 → ...] → 母线限幅压缩 → destination`
+
+```js
+const ctx = api.audio.getContext(); // audio:engine
+```
+
+**安全代理保护**：
+- `ctx.close()` / `ctx.suspend()` **不会**关闭或挂起全应用音频！调用它们只会清理当前模组自己创建的音频节点并返回 resolved Promise。
+- `ctx.resume()`、`ctx.createOscillator()`、`ctx.currentTime`、`ctx.destination` 等原生属性与方法正常绑定真实上下文（不会出现 `Illegal invocation`）。
+- 通过 `ctx.create*` 创建的节点会被自动登记，模组禁用时自动停止并断开连接。
+
+**效果器插入**（`audio:engine`）：
+
+```js
+// 方式 A：传入真实 AudioNode
+const filter = ctx.createBiquadFilter();
+filter.type = 'lowpass';
+filter.frequency.value = 3000;
+api.audio.insertEffect('lp-filter', filter); // 返回实际插入的 AudioNode
+
+// 方式 B：配置对象自动构造节点
+api.audio.insertEffect('warm-gain', { gain: 0.8 });                       // 构造 GainNode
+api.audio.insertEffect('lp-auto', { type: 'lowpass', frequency: 1200 });  // 构造 BiquadFilterNode
+
+// 移除：支持按节点或按 id，返回 boolean（重复移除返回 false）
+api.audio.removeEffect(filter);
+api.audio.removeEffect('lp-auto');
+```
+
+> 注意：机架为**串联**结构，插入的节点应有直通输出（如 GainNode、BiquadFilterNode、WaveShaperNode）。不要把 100% wet 的纯 DelayNode 直接串联进去当总线效果。
+
+**参数与 Pad 事件**：
+```js
+api.audio.getParam('master.volume'); // number (0~1)
+api.audio.setParam('master.volume', 0.8);
+const unsub = api.audio.onPadTrigger((padId, options) => { ... }); // 需 audio:engine
+```
+
+**MIDI 控制**（需 `audio:midi` 或 `audio:engine`）：
+```js
+await api.audio.midi.play('C:/loops/melody.mid');
+api.audio.midi.isPlaying('C:/loops/melody.mid'); // boolean
+api.audio.midi.stop();
+const off = api.audio.midi.onStateChange((filePathOrNull, playing) => { ... });
+```
+
+### 4.6 Stores（只读快照 + 直接属性）
+
+可访问：`player`、`library`、`settings`、`profile`、`pad`。
+
+```js
+// 两种等价读取方式都支持：
+api.stores.player.isPlaying;
+api.stores.player.volume;
+api.stores.player.getState().currentSample?.fileName;
+
+// 订阅返回退订函数，模组禁用时也会自动退订
+const unsub = api.stores.player.subscribe((s) => console.log(s.isPlaying, s.currentTime));
+
+// library 提供常用筛选状态与自动预热的分类/采样镜像：
+api.stores.library.categories; // Category[]
+api.stores.library.samples;    // Sample[]（最多前 1000 条镜像）
+api.stores.library.viewMode;
+api.stores.profile.appMode;
+```
+注意：通过 `api.stores` 只能读取数据（`getState()` 返回的快照剔除了方法），不能调用 store 的修改函数。
+
+### 4.7 Hooks（事件总线）
+
+`api.hooks.register` 返回退订函数；`api.hooks.unregister(name, cb)` 也可手动移除指定回调；`api.hooks.emit` 返回**所有监听器返回值的数组**（同步派发）。
+
+| 事件名 | 回调参数 | 说明 |
+|--------|----------|------|
+| `player:beforePlay` | `{ sampleId, filePath, fileName }` | 播放前触发 |
+| `player:play` | `{ sampleId, filePath, fileName }` | 开始播放（含 MIDI） |
+| `player:stop` | `{ sampleId?, filePath? }` | 停止播放 |
+| `pad:beforeTrigger` | `(padId, options)` | 返回对象可覆盖 `velocity / volume / pan / pitch` 等参数 |
+| `pad:trigger` | `(padId, options)` | Pad 已触发（同窗口内） |
+| `scan:complete` / `library:afterScan` | `result` | 扫描完成 |
+| `profile:modeChange` | `mode` | 应用模式切换 |
+
+```js
+const unsub = api.hooks.register('pad:beforeTrigger', (padId, opts) => {
+  return { ...opts, velocity: Math.min(1, opts.velocity * 1.2) };
+});
+```
+
+> 跨窗口说明：事件总线基于当前渲染进程的 `window.__modEventBus`。独立 Pad 子窗口内触发的 Pad 事件仅在该子窗口总线派发；主窗口的 `player:*`、`scan:*`、`profile:*` 事件在主窗口监听即可。
+
+### 4.8 IPC 与 DB
+
+`api.ipc.invoke(channel, ...args)` 返回的 Promise **直接 resolve 业务数据本身**（`{ success, data }` 已由框架解包）；若主进程返回 `success: false`，Promise 会 reject 并携带真实 `error` 消息。
+
+内置白名单 App 通道（主进程 `invokeAppInternal` 按权限放行）：
+
+- **只读（`library:read`）**：`categories:get`、`tags:get`、`folders:get`/`folders:getTree`、`playlists:get`、`smartFolders:get`、`ucs:getCategories`、`ucs:getSubcategories`、`favorites:get`、`recent:get`、`samples:get`、`samples:getPaginated`（参数 `{ limit, offset }`）、`samples:getById`、`samples:search`、`classify:rules`/`rules:get`、`usage:getStats`、`perf:getMetrics`、`backup:list`。
+- **音频/分析（`audio:engine` 或注明）**：`midi:parse`、`midi:getPreview`、`audio:analyzeFile`（参数 `{ filePath }`）、`samples:getAudioSegments` / `getAudioSegments`（`audio:engine` 或 `library:read`）、`samples:semanticSearch`（`library:read` 或 `audio:engine`）。
+- **写入（`library:write`）**：`favorites:toggle`、`tags:create`、`rules:create`、`rules:delete`、`samples:updateRatingNotes`（`{ sampleId, rating?, notes? }`）、`backup:create`。
+
+不在白名单且未在自身 `main.js` 注册 handler 的通道会返回明确错误：`IPC channel '<name>' is not allowed for mods`。
+
+**数据库**：
+```js
+// 仅允许 SELECT（主进程通过 better-sqlite3 stmt.readonly 硬校验，DELETE/UPDATE/PRAGMA 写操作一律拒绝）
+const rows = await api.db.query('SELECT id, file_name FROM samples WHERE bpm > ? LIMIT ?', [128, 20]); // library:read
+
+// 参数化 INSERT：表名正则校验、列名按 PRAGMA table_info 过滤白名单；保护 samples/migrations/sqlite_* 核心表
+const res = await api.db.insert('classification_rules', {
+  name: 'My Rule', pattern: 'lofi', rule_type: 'keyword', target_category_id: 3, priority: 10, is_active: 1,
+}); // 返回 { changes, lastInsertRowid }；需 library:write
+```
+提示：新增标签优先用 `api.ipc.invoke('tags:create', { name, color })` 以避免重复名称冲突。
+
+### 4.9 Network（主进程免 CORS 代理）
+
+所有 HTTP 请求通过 Electron 主进程 `net.fetch` 发出（主进程校验 `network` 权限，强制只允许 `http:` / `https:`，不受渲染进程 CORS 限制）：
+
+```js
+// get 支持三种写法：
+await api.network.get(url, { params: { q: 'kick' }, timeout: 10000, responseType: 'json' });
+await api.network.get(url, { q: 'kick' });                    // 第二个参数视为 params
+await api.network.get(url, { q: 'kick' }, { timeout: 5000 }); // 三参数
+
+await api.network.post(url, { name: 'test' }, { headers: { 'X-Token': '...' } });
+await api.network.put(url, data);
+await api.network.delete(url, { params: { id: '1' } });
+await api.network.fetch(url, { method: 'POST', body: JSON.stringify({ a: 1 }), timeout: 8000 });
+await api.network.jsonp(url, 'callback', 10000); // 渲染端 script JSONP
+```
+
+返回值统一为 `{ ok, status, statusText, headers, data, url }`（`responseType` 为 `'json'` 时自动尝试 JSON.parse，失败则保留文本）。
+
+### 4.10 UI 扩展点（双签名 + 自动清理）
+
+所有 UI 注册接口同时接受 `method(configObj)` 与 `method(id, configObj)` 两种写法（`mixer.addKnob` 主要用单对象）。位置参数兼容旧写法 `'right'`（映射为 `'floating'`）和 `'left'`（映射为 `'sidebar'`）。
+
+```js
+// 1) 顶栏按钮（显示在软件右上角工具栏，可带 label 文本与 emoji 图标）
+api.ui.toolbar.addButton('my-btn', { icon: '🎛️', label: '控制台', tooltip: '打开控制台', onClick() {} });
+api.ui.toolbar.removeButton('my-btn');
+
+// 2) 面板：支持 component 或 render() 函数
+//    position: 'floating'（默认，可拖动浮窗，带统一弹出动画）| 'modal'（居中模态框，带遮罩与 Esc 关闭）| 'sidebar'（左侧停靠面板）
+api.ui.panel.register('my-panel', {
+  title: '我的面板', icon: '✨', position: 'floating',
+  render: () => window.React.createElement('div', null, 'Hello Panel'),
+});
+api.ui.panel.open('my-panel');
+api.ui.panel.close('my-panel');
+api.ui.panel.unregister('my-panel');
+
+// 3) 设置页选项卡（出现在 设置 → 模组扩展 分组）
+api.ui.settings.addTab('my-tab', { title: '我的设置', icon: '⚙️', component: MySettingsComponent });
+api.ui.settings.removeTab('my-tab');
+api.ui.settings.getAll(); // 当前 settings 状态只读快照
+
+// 4) 混音台扩展旋钮（出现在 混音台 →「模组控制」卡片）
+api.ui.mixer.addKnob({ id: 'my-knob', label: '量', min: 0, max: 1, value: 0.5, defaultValue: 0.5, onChange(v) {} });
+api.ui.mixer.removeKnob('my-knob');
+
+// 5) 自定义主题（出现在 设置 → 通用 → 主题 列表中）
+api.ui.theme.register({
+  id: 'cyber', name: 'Cyber Teal',
+  variables: {
+    '--bg-base': '#0B1220', '--bg-surface': '#111C2E', '--bg-elevated': '#17263D',
+    '--text-primary': '#E0F2FE', '--brand-primary': '#38BDF8',
+  },
+});
+api.ui.theme.activate('cyber'); // 内部映射为 custom-mod-cyber
+
+// 6) 旧版别名
+api.ui.inject('my-panel-2', { title: '面板', render: () => el }); // 等价于 panel.register
+```
+
+可用主题 CSS 变量键：`--bg-base`、`--bg-surface`、`--bg-elevated`、`--bg-hover`、`--bg-active`、`--border-subtle`、`--border-default`、`--border-strong`、`--text-primary`、`--text-secondary`、`--text-tertiary`、`--text-disabled`、`--brand-primary`、`--brand-primary-hover`、`--brand-accent`。
+
+---
+
+## 5. 主进程模组入口（`main.js`）
+
+`main.js` 运行在 Node `vm` 隔离沙箱中（同步脚本 2s 超时，`activate` 8s 超时；不暴露原生 `require`、`process` 或任意 Node API），由主进程宿主传入受限的 `api`：
+
+| 主进程 API | 说明 |
+|-----------|------|
+| `api.logger.info/warn/error` | 带 `[ModMain:<modId>]` 前缀输出到主进程控制台 |
+| `api.ipc.handle(channel, handler)` | 注册 RPC 处理器供本模组渲染端 `api.ipc.invoke` 调用（参数透传，支持返回 Promise，自动解包回传）；禁用时自动注销 |
+| `api.ipc.invoke(channel, ...args)` | 调用本模组 handler 或内置 App 白名单通道 |
+| `api.db.query(sql, params)` | 参数化只读查询（强制 `library:read` 权限与 `stmt.readonly`） |
+| `api.db.insert(table, data)` | 参数化写入（强制 `library:write` 权限、表与列白名单） |
+| `api.fs.readFile/writeFile/list` | 沙箱文件读写（`<userData>/mods-data/<modId>/`），自动创建父目录，`list` 返回 `[{ name, isDirectory }]` |
+| `api.storage.get/set/remove` | 磁盘持久 KV（保存在模组沙箱目录 `kv.json`，重启不丢；主进程侧同样按 `manifest.permissions` 执行敏感操作校验） |
+| `api.classifier.registerRule(rule)` | 插入分类规则（需 `library:write`；支持 `{ name, pattern, targetCategoryId 或 category, priority, ruleType }`；模组禁用时**自动删除这些规则**） |
+| `api.notifications.show(title, opts)` | 系统原生桌面通知（Electron Notification） |
 
 ```javascript
 // main.js
 export default {
   activate(api) {
-    // 注册自定义 IPC 处理器
-    api.ipc.handle('my-mod:process', async (data) => {
-      // 处理数据
-      return { success: true };
-    });
-
-    // 访问数据库
-    api.db.query('SELECT * FROM samples WHERE name LIKE ?', ['%kick%']);
-
-    // 文件系统（限制在用户数据目录）
-    api.fs.readFile('/mods/my-mod/config.json');
-    api.fs.writeFile('/mods/my-mod/config.json', data);
-
-    // 注册分类器规则
-    api.classifier.registerRule({
-      type: 'custom',
-      name: 'My Classifier',
-      match: (sample) => sample.fileName.includes('custom'),
-      category: 'Custom'
-    });
-  }
+    api.logger.info('main.js started');
+    api.ipc.handle('math:sum', (a, b) => Number(a) + Number(b));
+  },
 };
+// renderer.js 中：const sum = await api.ipc.invoke('math:sum', 20, 22); // sum === 42
 ```
+
+> 注意：主进程 `api.ipc.handle` 与本模组渲染端 `api.ipc.invoke` 是绑定的（按 `modId` 隔离命名空间），A 模组不能直接调用 B 模组的私有 handler。主进程沙箱未暴露 `require`/`process`，所有数据访问请走 `api.db` / `api.fs` / `api.ipc`。
 
 ---
 
-## 完整示例：自定义效果器模组
+## 6. 沙箱与动态模块规则（渲染端）
+
+渲染端模组代码在 `new Function(...)` 包装的作用域中执行：
+
+- `export default`、顶层 `function activate` / `export function activate` 均被支持。
+- 顶层静态 `import ... from '...'` 会被剥离为注释（请勿在模组内写裸 import 第三方包）。
+- 动态 `import('sonner')`、`import('react')`、`import('tone')` 会被重写为受控的 `__modImport` 并真实返回对应模块：
+  ```javascript
+  const { toast } = await import('sonner'); // 可用！
+  const Tone = window.Tone;                  // 应用已预加载 Tone.js 到 window.Tone，推荐直接用
+  const React = window.React;                // 也可用 window.useState / window.useEffect 等 hooks
+  ```
+- 其他模块名的动态 `import(...)` 会 reject 并报错：`模组沙箱不允许动态导入模块: "..."`。
+
+---
+
+## 7. 完整示例：母线 DJ 滤波器 + 混音旋钮
 
 ```javascript
-// dub-delay.mod.js
+// dj-filter.mod.js —— 直接保存后拖入主窗口即可听到效果
 export default {
-  id: 'com.example.dub-delay',
-  name: 'Dub Delay',
+  id: 'com.example.dj-filter',
+  name: 'DJ Lowpass Filter',
   version: '1.0.0',
-  author: 'Dub Master',
-  description: '经典的 Dub 风格延迟效果器',
   permissions: ['audio:engine', 'ui:inject'],
-
   activate(api) {
     const ctx = api.audio.getContext();
-
-    // 创建效果链
-    const delay = ctx.createDelay(2.0);
-    const feedback = ctx.createGain();
     const filter = ctx.createBiquadFilter();
-
-    delay.delayTime.value = 0.375; // 三连音
-    feedback.gain.value = 0.6;
     filter.type = 'lowpass';
-    filter.frequency.value = 2000;
-
-    // 连接：delay -> filter -> feedback -> delay
-    delay.connect(filter);
-    filter.connect(feedback);
-    feedback.connect(delay);
-
-    // 插入到主输出
-    api.audio.insertEffect('send:delay', delay);
-
-    // 在混音台添加控制
-    api.ui.mixer.addKnob({
-      id: 'dub-delay-time',
-      label: 'Delay Time',
-      min: 0.01,
-      max: 2.0,
-      value: 0.375,
-      onChange: (v) => { delay.delayTime.value = v; }
-    });
+    filter.frequency.value = 20000;
+    filter.Q.value = 1.2;
+    api.audio.insertEffect('dj-lp', filter);
 
     api.ui.mixer.addKnob({
-      id: 'dub-feedback',
-      label: 'Feedback',
-      min: 0,
-      max: 0.95,
-      value: 0.6,
-      onChange: (v) => { feedback.gain.value = v; }
+      id: 'dj-lp-knob', label: '截止频率', min: 200, max: 20000, value: 20000, defaultValue: 20000,
+      onChange(v) { filter.frequency.setTargetAtTime(v, ctx.currentTime, 0.02); },
+    });
+    api.ui.toolbar.addButton('dj-lp-reset', {
+      icon: '🎚️', label: '滤波复位',
+      onClick: () => filter.frequency.setTargetAtTime(20000, ctx.currentTime, 0.05),
     });
   },
-
-  deactivate(api) {
-    // 清理效果器
-    api.audio.removeEffect('send:delay');
-    api.ui.mixer.removeKnob('dub-delay-time');
-    api.ui.mixer.removeKnob('dub-feedback');
-  }
+  // deactivate 可省略：滤波器、旋钮、按钮全部会被框架自动移除
 };
 ```
 
 ---
 
-## 完整示例：自定义主题模组
+## 8. 调试与自检
 
-```javascript
-// neon-theme.mod.js
-export default {
-  id: 'com.example.neon-theme',
-  name: 'Neon Nights',
-  version: '1.0.0',
-  author: 'Cyber Designer',
-  description: '赛博朋克霓虹主题',
-  permissions: ['ui:theme'],
-
-  activate(api) {
-    api.ui.theme.register({
-      id: 'neon-nights',
-      name: 'Neon Nights',
-      variables: {
-        '--brand-primary': '#ff00ff',
-        '--brand-primary-hover': '#ff44ff',
-        '--bg-primary': '#0a0a1a',
-        '--bg-surface': '#12122a',
-        '--bg-elevated': '#1a1a3e',
-        '--text-primary': '#e0e0ff',
-        '--text-secondary': '#a0a0cc',
-        '--border-default': '#2a2a5e'
-      }
-    });
-
-    // 自动激活主题
-    api.ui.theme.activate('neon-nights');
-  },
-
-  deactivate(api) {
-    api.ui.theme.unregister('neon-nights');
-  }
-};
-```
+1. **使用官方「模组测试套件」自检**：设置 → 模组 →「安装官方示例」启用「模组测试套件」→ 点击顶部工具栏「🧪 测试」→「▶ 全部测试」。48 项硬断言全部变绿即说明当前环境的存储、IPC、数据库、沙箱、音频、MIDI、网络与 UI 扩展全部正常。
+2. **开启开发者工具**：查看以 `[Mod:<modId>]` 与 `[ModMain:<modId>]` 开头的日志。
+3. **常见报错对照**：
+   - `Permission denied: 模组需要权限 "xxx"` → 在 `manifest.permissions`（或单文件 `permissions` 数组）中补上对应权限并重新安装。
+   - `无效的模组：缺少合法的 id` → 检查 `id` 是否符合命名规则且不是纯中文/特殊符号。
+   - `API incompatible: 模组需要 API vX...` → 模组声明的 `apiVersion` 主版本高于当前应用（当前为 `1.0.0`）。
+   - `db.query 仅允许只读 SELECT 查询` → 写数据请改用 `db.insert` 或白名单写入 IPC。
 
 ---
 
-## 完整示例：智能分类模组
+## 9. 常见问题
 
-```javascript
-// smart-classify.mod.js
-export default {
-  id: 'com.example.smart-classify',
-  name: 'Smart Classifier',
-  version: '1.0.0',
-  permissions: ['library:read', 'library:write'],
+**Q: 模组可以访问 Node.js 原生 API（require('fs') 等）吗？**
+A: 不可以。主进程 `main.js` 运行在 Node `vm` 隔离沙箱中，不注入 `require`/`process`；请使用 `api.fs`（沙箱文件系统）、`api.db`（受控数据库）、`api.storage` 与 `api.ipc`。
 
-  activate(api) {
-    // 扫描完成后自动分类
-    api.hooks.register('library:afterScan', async (result) => {
-      const samples = await api.stores.library.getState().queryClient
-        .fetchQuery({ queryKey: ['samples', { recent: true }] });
-
-      for (const sample of samples) {
-        const category = await classifyByAI(sample);
-        await api.ipc.invoke('samples:update', sample.id, { categoryId: category.id });
-      }
-    });
-
-    async function classifyByAI(sample) {
-      // 简单的基于文件名关键词的分类
-      const name = sample.fileName.toLowerCase();
-      if (name.includes('kick') || name.includes('bd')) return { id: 'drums-kick' };
-      if (name.includes('snare') || name.includes('sd')) return { id: 'drums-snare' };
-      if (name.includes('hat') || name.includes('hihat')) return { id: 'drums-hat' };
-      return { id: 'uncategorized' };
-    }
-  }
-};
-```
-
----
-
-## 调试技巧
-
-### 1. 查看模组日志
-
-打开开发者工具（Ctrl+Shift+I），在 Console 中查看：
-
-```
-[Mod:com.example.mymod] Hello, SamplerHub!
-```
-
-### 2. 热重载开发
-
-在设置 → 模组中开启"开发者模式"：
-- 模组代码修改后自动重载
-- 显示详细的 API 调用日志
-- 暴露 `window.modAPI` 供调试
-
-### 3. 错误处理
-
-```javascript
-export default {
-  activate(api) {
-    try {
-      // 可能出错的操作
-      riskyOperation();
-    } catch (err) {
-      api.logger.error('模组初始化失败:', err.message);
-      api.notifications.show('错误', '模组加载失败，请检查配置');
-    }
-  }
-};
-```
-
----
-
-## 发布模组
-
-### 打包
-
-```bash
-# 将模组文件打包为 .mod.zip
-zip -r my-mod.mod.zip manifest.json main.js renderer.js styles.css assets/
-```
-
-### 分发
-
-- **GitHub Releases**: 上传 `.mod.zip` 文件
-- **模组市场**（未来）: 提交到官方模组仓库
-- **直接分享**: 用户通过文件或链接安装
-
-### 版本规范
-
-遵循 [SemVer](https://semver.org/lang/zh-CN/)：
-- `1.0.0` - 初始版本
-- `1.1.0` - 新增功能（向后兼容）
-- `1.1.1` - 修复 Bug
-- `2.0.0` - 破坏性更新
-
----
-
-## API 参考速查
-
-### 生命周期
-
-| 方法 | 说明 |
-|------|------|
-| `activate(api)` | 模组激活时调用 |
-| `deactivate(api)` | 模组禁用时调用 |
-
-### 常用 API
-
-```javascript
-// 日志
-api.logger.info(msg)
-api.logger.warn(msg)
-api.logger.error(msg)
-
-// 通知
-api.notifications.show(title, options)
-
-// 存储
-api.storage.get(key)
-api.storage.set(key, value)
-api.storage.remove(key)
-
-// UI
-api.ui.toolbar.addButton(config)
-api.ui.panel.register(config)
-api.ui.settings.addTab(config)
-api.ui.theme.register(theme)
-
-// 音频
-api.audio.getContext()
-api.audio.insertEffect(id, node)
-api.audio.removeEffect(id)
-api.audio.onPadTrigger(callback)
-
-// 状态
-api.stores.{storeName}.getState()
-api.stores.{storeName}.subscribe(callback)
-
-// 钩子
-api.hooks.register(name, callback)
-api.hooks.unregister(name, callback)
-
-// IPC（主进程）
-api.ipc.handle(channel, handler)
-api.ipc.invoke(channel, ...args)
-
-// 数据库（主进程）
-api.db.query(sql, params)
-api.db.insert(table, data)
-```
-
----
-
-## 常见问题
-
-**Q: 模组可以访问 Node.js API 吗？**
-A: 渲染进程模组不能，主进程模组可以（但受权限控制）。
-
-**Q: 多个模组冲突怎么办？**
-A: 模组按加载顺序执行，后加载的模组可以覆盖先加载的。建议通过 `api.hooks` 协作。
+**Q: 多个模组注册同名按钮/面板怎么办？**
+A: UI 注册表以 `id` 为键，后注册的同 `id` 会覆盖先注册的。请使用带模组前缀的 id（如 `com.myname.my-feature-btn`）避免冲突。
 
 **Q: 如何更新已安装的模组？**
-A: 重新安装同名模组即可覆盖。建议保留配置在 `api.storage` 中。
-
-**Q: 模组会导致性能问题吗？**
-A: 开启"开发者模式"可查看每个模组的 CPU/内存占用。异常模组会被自动禁用。
-
----
-
-> 祝你开发愉快！如有问题，欢迎在 GitHub Discussions 中交流。
+A: 修改代码后重新拖入或从模组管理器安装同 `id` 的文件即可。框架会先卸载旧实例并清理其作用域，再安装启用新版本。模组配置保存在 `api.storage` 中不会因更新丢失。

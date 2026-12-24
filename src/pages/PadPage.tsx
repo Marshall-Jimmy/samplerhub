@@ -99,16 +99,18 @@ const PadPage: React.FC = () => {
       onTriggerPad: (padId, velocity) => {
         const pad = pads.find((p) => p.id === padId);
         if (!pad) return;
+        const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
+        if (typeof window !== 'undefined') {
+          const results = (window as any).__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
+          const overridden = results.find((r: any) => r && typeof r === 'object');
+          const finalOpts = { ...hookOpts, ...(overridden || {}) };
+          (window as any).__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
+          triggerPad(pad.key);
+          engineRef.current.play(padId, finalOpts);
+          return;
+        }
         triggerPad(pad.key);
-        engineRef.current.play(padId, {
-          volume: 1, // volume is controlled by mixer strip gain
-          pan: pad.pan,
-          pitch: pad.pitch,
-          mode: pad.mode,
-          delaySend: pad.delaySend,
-          reverbSend: pad.reverbSend,
-          velocity,
-        });
+        engineRef.current.play(padId, hookOpts);
         if (pad.mode === 'oneshot') {
           setTimeout(() => {
             releasePad(pad.key);
@@ -195,16 +197,22 @@ const PadPage: React.FC = () => {
       const pad = pads.find((p) => p.id === padId);
       if (!pad) return;
 
+      const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
+      if (typeof window !== 'undefined') {
+        const results = (window as any).__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
+        const overridden = results.find((r: any) => r && typeof r === 'object');
+        const finalOpts = { ...hookOpts, ...(overridden || {}) };
+        (window as any).__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
+        triggerPad(pad.key);
+        engineRef.current.play(padId, finalOpts);
+        if (pad.mode === 'oneshot') {
+          setTimeout(() => { releasePad(pad.key); }, 150);
+        }
+        return;
+      }
+
       triggerPad(pad.key);
-      engineRef.current.play(padId, {
-        volume: 1, // volume is controlled by mixer strip gain
-        pan: pad.pan,
-        pitch: pad.pitch,
-        mode: pad.mode,
-        delaySend: pad.delaySend,
-        reverbSend: pad.reverbSend,
-        velocity,
-      });
+      engineRef.current.play(padId, hookOpts);
 
       // oneshot 模式下 150ms 后移除 active 状态；loop 模式下保持 active 直到手动停止
       if (pad.mode === 'oneshot') {

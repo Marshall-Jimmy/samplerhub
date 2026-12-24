@@ -1,7 +1,7 @@
 import React, { useEffect, lazy, Suspense, useState, useCallback } from 'react';
 import { ConfigProvider, theme } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import Layout from './components/layout/Layout';
 import LibraryPage from './pages/LibraryPage';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -10,7 +10,7 @@ import Onboarding from './components/onboarding/Onboarding';
 import { usePlayerStore } from './stores/playerStore';
 import { useLibraryStore } from './stores/libraryStore';
 import { useSettingsStore, ThemeName, THEME_COLORS, BuiltinThemeName } from './stores/settingsStore';
-import { initModLoader } from './mods/modLoaderInstance';
+import { initModLoader, modLoader } from './mods/modLoaderInstance';
 import { ipcClient } from './services/ipcClient';
 
 const PadPage = lazy(() => import('./pages/PadPage'));
@@ -208,6 +208,57 @@ const App: React.FC = () => {
   if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') !== currentTheme) {
     document.documentElement.setAttribute('data-theme', currentTheme);
   }
+
+  // 全局拖拽安装模组：支持把 .mod.js 或 .zip 直接拖到主窗口任意位置（不影响 .wav 等音频采样拖入）
+  useEffect(() => {
+    if (isToolWindow) return;
+    const isModFile = (name: string) => /\.(mod\.js|zip)$/i.test(name);
+
+    const onDragOver = (e: DragEvent) => {
+      // 仅在拖拽项明确包含文件时不阻止默认行为以外的逻辑（具体类型在 drop 时判断）
+      if (e.dataTransfer?.types?.includes('Files')) {
+        // 不 preventDefault，避免抢走采样列表自身的拖放提示；drop 阶段对模组文件做捕获拦截即可
+      }
+    };
+
+    const onDrop = (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      const modFiles = files.filter(f => isModFile(f.name));
+      if (modFiles.length === 0) return; // 非模组文件交给页面原有拖放（如导入音频）
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      void (async () => {
+        let okCount = 0;
+        const errors: string[] = [];
+        for (const file of modFiles) {
+          try {
+            const mod = await modLoader.loadModFromFile(file);
+            okCount++;
+            toast.success(`模组已安装并启用：${mod.manifest.name}`, {
+              description: `v${mod.manifest.version} · ${file.name}`,
+            });
+          } catch (err: any) {
+            const msg = err?.message || String(err);
+            errors.push(`${file.name}: ${msg}`);
+            toast.error(`模组安装失败：${file.name}`, { description: msg });
+          }
+        }
+        if (okCount > 0) {
+          console.info(`[ModDrop] 成功安装 ${okCount} 个模组`, errors);
+        }
+      })();
+    };
+
+    window.addEventListener('dragover', onDragOver, true);
+    window.addEventListener('drop', onDrop, true);
+    return () => {
+      window.removeEventListener('dragover', onDragOver, true);
+      window.removeEventListener('drop', onDrop, true);
+    };
+  }, []);
 
   // 监听托盘图标的播放/暂停事件
   useEffect(() => {

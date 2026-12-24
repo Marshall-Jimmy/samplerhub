@@ -1,9 +1,16 @@
 /**
- * 创建完整的 ModAPI 实例
- * 将应用的核心功能暴露给模组系统
+ * 创建完整、真实可用的 ModAPI 实例
+ *
+ * 设计原则：
+ * 1. 所有 API 均为真实实现（不再返回 TODO 桩或幽灵对象）。
+ * 2. 权限失败抛出清晰的 Error（而不是 undefined 导致 "Cannot read properties of undefined"）。
+ *    渲染进程做前置权限检查提供友好报错，主进程 modHost 再做权威二次校验。
+ * 3. 每个 ModAPI 实例可接收 track(dispose) 收集器：模组注册的所有按钮、面板、设置 Tab、
+ *    主题、混音旋钮、钩子、订阅、定时器、音频节点与效果器，在模组禁用时由 ModLoader 自动清理。
+ * 4. 签名兼容：UI/通知/网络 API 同时兼容对象参数与 (id, config) 双参数写法。
  */
 
-import { modUIRegistry } from './modUIRegistry';
+import { modUIRegistry, type ModPanelPosition } from './modUIRegistry';
 import { createModNetwork } from './ModNetwork';
 import { usePlayerStore } from '../stores/playerStore';
 import { useLibraryStore } from '../stores/libraryStore';
@@ -13,28 +20,115 @@ import { useProfileStore } from '../stores/profileStore';
 import { ipcClient } from '../services/ipcClient';
 import { toast } from 'sonner';
 import { midiPlay, midiStop, midiIsPlaying } from '../hooks/useMidiPreview';
-import type { ModAPI, ModLogger, ModStorage } from './types';
+import { getSharedAudioContext, insertMasterEffect, removeMasterEffect } from '../services/audio/masterRack';
+import { IPC_CHANNELS } from '../../shared/types/ipc.types';
+import type { ModAPI, ModLogger, ModStorage, ModPermission } from './types';
 import { CURRENT_API_VERSION, isApiCompatible } from './types';
 
-const MOD_STORAGE_PREFIX = 'mod:data:';
+export interface CreateModApiOptions {
+  permissions?: string[];
+  track?: (dispose: () => void) => void;
+}
 
-function createModStorage(): ModStorage {
-  return {
-    get: <T = any>(key: string): T | undefined => {
-      try {
-        const data = localStorage.getItem(`${MOD_STORAGE_PREFIX}${key}`);
-        return data ? JSON.parse(data) : undefined;
-      } catch {
-        return undefined;
-      }
-    },
-    set: <T = any>(key: string, value: T): void => {
-      localStorage.setItem(`${MOD_STORAGE_PREFIX}${key}`, JSON.stringify(value));
-    },
-    remove: (key: string): void => {
-      localStorage.removeItem(`${MOD_STORAGE_PREFIX}${key}`);
-    },
+const ALL_PERMISSIONS: ModPermission[] = [
+  'audio:engine', 'audio:mixer', 'audio:midi', 'ui:inject', 'ui:theme',
+  'storage:read', 'storage:write', 'ipc:invoke', 'library:read', 'library:write', 'network',
+];
+
+/** App 常用 IPC 通道所需的权限（数组表示满足其一即可） */
+export const APP_CHANNEL_PERMISSIONS: Record<string, string[]> = {
+  'samples:get': ['library:read'],
+  'samples:getPaginated': ['library:read'],
+  'samples:getById': ['library:read'],
+  'samples:getSampleById': ['library:read'],
+  'samples:search': ['library:read'],
+  'categories:get': ['library:read'],
+  'tags:get': ['library:read'],
+  'playlists:get': ['library:read'],
+  'favorites:get': ['library:read'],
+  'recent:get': ['library:read'],
+  'folders:get': ['library:read'],
+  'folders:getTree': ['library:read'],
+  'smartFolders:get': ['library:read'],
+  'usage:getStats': ['library:read'],
+  'classify:rules': ['library:read'],
+  'rules:get': ['library:read'],
+  'ucs:getCategories': ['library:read'],
+  'ucs:getSubcategories': ['library:read'],
+  'perf:getMetrics': ['library:read'],
+  'backup:list': ['library:read'],
+
+  'favorites:toggle': ['library:write'],
+  'tags:create': ['library:write'],
+  'rules:create': ['library:write'],
+  'rules:delete': ['library:write'],
+  'backup:create': ['library:write'],
+  'samples:updateRatingNotes': ['library:write'],
+
+  'midi:parse': ['audio:engine'],
+  'midi:getPreview': ['audio:engine'],
+  'audio:analyzeFile': ['audio:engine'],
+  'samples:getAudioSegments': ['audio:engine', 'library:read'],
+  'getAudioSegments': ['audio:engine', 'library:read'],
+  'samples:semanticSearch': ['library:read', 'audio:engine'],
+};
+
+// ── 模组间/应用级共享事件总线 ──
+const globalEventBus = new Map<string, Set<(...args: any[]) => any>>();
+
+export function emitGlobalEvent(name: string, ...args: any[]): any[] {
+  const listeners = globalEventBus.get(name);
+  const results: any[] = [];
+  if (listeners) {
+    for (const cb of Array.from(listeners)) {
+      try { results.push(cb(...args)); }
+      catch (e) { console.error(`[ModHook] ${name} error:`, e); }
+    }
+  }
+  return results;
+}
+
+export function onGlobalEvent(name: string, cb: (...args: any[]) => any): () => void {
+  if (!globalEventBus.has(name)) globalEventBus.set(name, new Set());
+  globalEventBus.get(name)!.add(cb);
+  return () => { globalEventBus.get(name)?.delete(cb); };
+}
+
+if (typeof window !== 'undefined') {
+  (window as any).__modEventBus = {
+    emit: emitGlobalEvent,
+    on: onGlobalEvent,
+    off: (name: string, cb: (...args: any[]) => any) => { globalEventBus.get(name)?.delete(cb); },
   };
+}
+
+// ── 库只读镜像（为 api.stores.library.categories / samples 提供真实数据） ──
+let libCategoriesMirror: any[] = [];
+let libSamplesMirror: any[] = [];
+let libMirrorLastFetch = 0;
+let libMirrorInFlight: Promise<void> | null = null;
+
+export function refreshLibraryMirror(force = false): Promise<void> {
+  const now = Date.now();
+  if (!force && (now - libMirrorLastFetch < 15000 || libMirrorInFlight)) return libMirrorInFlight || Promise.resolve();
+  libMirrorInFlight = (async () => {
+    try {
+      const [cats, page] = await Promise.all([
+        ipcClient.getCategories().catch(() => []),
+        ipcClient.getSamplesPaginated(0, 1000).catch(() => ({ items: [], total: 0 })),
+      ]);
+      if (Array.isArray(cats) && cats.length) libCategoriesMirror = cats;
+      if (page && Array.isArray(page.items)) libSamplesMirror = page.items;
+      libMirrorLastFetch = Date.now();
+    } catch { /* ignore */ } finally {
+      libMirrorInFlight = null;
+    }
+  })();
+  return libMirrorInFlight;
+}
+
+if (typeof window !== 'undefined') {
+  setTimeout(() => { void refreshLibraryMirror(true); }, 1500);
 }
 
 function createModLogger(modId: string): ModLogger {
@@ -46,509 +140,505 @@ function createModLogger(modId: string): ModLogger {
   };
 }
 
-// ── Audio Effect Chain ──
-// 模组可以通过此接口在 Howl 和扬声器之间插入 Web Audio 效果器
-let globalAudioContext: AudioContext | null = null;
-let masterGain: GainNode | null = null;
-const effectNodes = new Map<string, AudioNode>();
-
-function getOrCreateAudioContext(): AudioContext | null {
-  if (!globalAudioContext) {
-    try {
-      globalAudioContext = new AudioContext();
-      masterGain = globalAudioContext.createGain();
-      masterGain.connect(globalAudioContext.destination);
-    } catch {
-      return null;
-    }
-  }
-  return globalAudioContext;
+function normalizePosition(pos: any): ModPanelPosition {
+  if (pos === 'modal') return 'modal';
+  if (pos === 'sidebar' || pos === 'left') return 'sidebar';
+  return 'floating'; // 'right' / 'floating' / undefined 均映射为可拖动浮动面板
 }
 
-// 全局事件总线（用于 hooks 系统）
-const globalEventBus = new Map<string, Set<(...args: any[]) => any>>();
+/** 创建绑定共享 AudioContext 的安全代理：禁止模组 close/suspend 整个应用上下文，自动回收模组创建的所有节点 */
+function createSafeAudioContextProxy(
+  track: (fn: () => void) => void,
+): { proxy: AudioContext; cleanup: () => void } {
+  const ctx = getSharedAudioContext();
+  const ownedNodes = new Set<AudioNode>();
+  const ownedSources = new Set<AudioScheduledSourceNode>();
+  const methodCache = new Map<PropertyKey, any>();
 
-function emitGlobalEvent(name: string, ...args: any[]) {
-  const listeners = globalEventBus.get(name);
-  if (listeners) {
-    listeners.forEach(cb => {
-      try { cb(...args); } catch (e) { console.error(`[ModHook] ${name} error:`, e); }
-    });
-  }
-}
-
-// 将事件总线暴露给应用代码，供其在关键位置发射事件
-if (typeof window !== 'undefined') {
-  (window as any).__modEventBus = {
-    emit: emitGlobalEvent,
+  const cleanup = () => {
+    for (const s of Array.from(ownedSources)) { try { s.stop(); } catch { /* noop */ } }
+    ownedSources.clear();
+    for (const n of Array.from(ownedNodes)) { try { n.disconnect(); } catch { /* noop */ } }
+    ownedNodes.clear();
   };
+  track(cleanup);
+
+  const proxy = new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === 'close' || prop === 'suspend') {
+        return () => { cleanup(); return Promise.resolve(); };
+      }
+      if (prop === 'resume') return () => target.resume();
+      if (methodCache.has(prop)) return methodCache.get(prop);
+      const val = Reflect.get(target, prop, target);
+      if (typeof val === 'function') {
+        const wrapped = (...args: any[]) => {
+          const res = val.apply(target, args);
+          if (res && typeof res === 'object' && typeof (res as AudioNode).connect === 'function') {
+            ownedNodes.add(res as AudioNode);
+            if (typeof (res as AudioScheduledSourceNode).start === 'function') {
+              ownedSources.add(res as AudioScheduledSourceNode);
+            }
+          }
+          return res;
+        };
+        methodCache.set(prop, wrapped);
+        return wrapped;
+      }
+      return val;
+    },
+  });
+
+  return { proxy: proxy as AudioContext, cleanup };
 }
 
-// ── Stores 包装器 ──
-// 只暴露 getState 和 subscribe，不暴露 setState（防止模组直接修改状态）
-function createStoreProxy<T extends Record<string, any>>(
-  name: string,
-  store: { getState: () => T; subscribe: (cb: (state: T) => void) => () => void },
-  allowedKeys?: string[]
-): { getState: () => Partial<T>; subscribe: (cb: (state: Partial<T>) => void) => () => void } {
-  const filterState = (state: T): Partial<T> => {
-    if (!allowedKeys) return state;
-    const filtered: Partial<T> = {};
-    for (const key of allowedKeys) {
-      if (key in state) (filtered as any)[key] = state[key];
-    }
-    return filtered;
+// ── Store 代理：既支持 getState()/subscribe()，也支持直接属性读取 api.stores.player.isPlaying ──
+function makeStoreProxy(store: { getState: () => any; subscribe: (cb: (s: any) => void) => () => void }, snapshotFn: () => any, track: (fn: () => void) => void) {
+  const target = {
+    getState: snapshotFn,
+    subscribe: (cb: (s: any) => void) => {
+      const unsub = store.subscribe(() => cb(snapshotFn()));
+      track(unsub);
+      return unsub;
+    },
   };
+  return new Proxy(target, {
+    get(t, prop, receiver) {
+      if (prop in t) return Reflect.get(t, prop, receiver);
+      return snapshotFn()[prop as string];
+    },
+  }) as any;
+}
+
+function createModStorage(modId: string, perms: string[]): ModStorage {
+  const prefix = `mod:data:${modId}:`;
+  const canRead = () => perms.includes('storage:read') || perms.includes('storage:write');
+  const canWrite = () => perms.includes('storage:write');
+  const deny = (need: string) => { throw new Error(`Permission denied: 模组需要权限 "${need}"`); };
 
   return {
-    getState: () => filterState(store.getState()),
-    subscribe: (cb) => store.subscribe((state) => cb(filterState(state))),
+    get: <T = any>(key: string): T | undefined => {
+      if (!canRead()) deny('storage:read');
+      try {
+        const raw = localStorage.getItem(prefix + key);
+        return raw ? JSON.parse(raw) : undefined;
+      } catch { return undefined; }
+    },
+    set: (key: string, value: any) => {
+      if (!canWrite()) deny('storage:write');
+      localStorage.setItem(prefix + key, JSON.stringify(value));
+    },
+    remove: (key: string) => {
+      if (!canWrite()) deny('storage:write');
+      localStorage.removeItem(prefix + key);
+    },
+    keys: () => {
+      if (!canRead()) deny('storage:read');
+      const out: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(prefix)) out.push(k.slice(prefix.length));
+      }
+      return out;
+    },
+    clear: () => {
+      if (!canWrite()) deny('storage:write');
+      for (const k of Array.from(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)))) {
+        if (k && k.startsWith(prefix)) localStorage.removeItem(k);
+      }
+    },
   };
 }
 
-/**
- * API 版本注册表
- * 每个版本定义该版本暴露的 API 子集
- * 新增 API 字段时，只在 >= 该版本的注册表中添加
- */
-const API_VERSION_REGISTRY: Record<string, (baseApi: ModAPI) => Partial<ModAPI>> = {
-  '1.0.0': (baseApi) => ({
-    // v1.0.0 基础 API（当前全部功能）
-    ...baseApi,
-  }),
-  // 未来版本示例：
-  // '1.1.0': (baseApi) => ({
-  //   ...baseApi,
-  //   db: { query: ..., insert: ... }, // 新增 db 实现
-  // }),
-};
-
-/**
- * 根据模组声明的 apiVersion 创建对应版本的 API
- */
-export function createVersionedApi(modId: string, targetApiVersion?: string): ModAPI {
-  const baseApi = createModAPI(modId);
-  const compat = isApiCompatible(targetApiVersion);
-
-  if (!compat.compatible) {
-    // 不兼容时返回一个受限的 API，只暴露 logger 和错误提示
-    return {
-      ...baseApi,
-      logger: {
-        ...baseApi.logger,
-        info: (...args: any[]) => baseApi.logger.info(...args),
-        warn: (...args: any[]) => baseApi.logger.warn('[INCOMPATIBLE]', ...args),
-        error: (...args: any[]) => baseApi.logger.error('[INCOMPATIBLE]', ...args),
-      },
-      ui: {
-        ...baseApi.ui,
-        toolbar: {
-          addButton: () => {
-            baseApi.logger.error(`[Mod:${modId}] API incompatible: ${compat.reason}`);
-          },
-          removeButton: () => {},
-        },
-        panel: {
-          register: () => {
-            baseApi.logger.error(`[Mod:${modId}] API incompatible: ${compat.reason}`);
-          },
-          unregister: () => {},
-          open: () => {},
-          close: () => {},
-        },
-        settings: baseApi.ui.settings,
-        theme: baseApi.ui.theme,
-        mixer: baseApi.ui.mixer,
-      },
-    };
+/** 通过主进程 mod:* 通道调用并解包 { success, data } */
+async function invokeMainMod<T = any>(channel: string, payload: any): Promise<T> {
+  if (typeof window === 'undefined' || !(window as any).electronAPI?.invoke) {
+    throw new Error('当前环境不支持模组 IPC（需在 Electron 应用中运行）');
   }
-
-  // 确定实际使用的 API 版本
-  const effectiveVersion = targetApiVersion || CURRENT_API_VERSION;
-  const versionKeys = Object.keys(API_VERSION_REGISTRY)
-    .filter(v => v <= effectiveVersion)
-    .sort();
-
-  if (versionKeys.length === 0) {
-    return baseApi;
+  const res = await (window as any).electronAPI.invoke(channel, payload);
+  if (res && typeof res === 'object' && 'success' in res) {
+    if (!res.success) throw new Error(res.error || `IPC ${channel} 调用失败`);
+    return res.data as T;
   }
-
-  // 应用最高兼容版本的 API 覆盖
-  let finalApi = baseApi;
-  for (const v of versionKeys) {
-    const override = API_VERSION_REGISTRY[v](baseApi);
-    finalApi = { ...finalApi, ...override };
-  }
-
-  return finalApi;
+  return res as T;
 }
 
-/**
- * 创建 ModAPI 实例
- * @param modId 模组 ID，用于日志前缀和权限控制
- */
-export function createModAPI(modId: string): ModAPI {
-  const storage = createModStorage();
+export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI {
+  const permissions = opts?.permissions ?? (ALL_PERMISSIONS as string[]);
+  const track = opts?.track ?? (() => { /* no-op */ });
+  const storage = createModStorage(modId, permissions);
   const logger = createModLogger(modId);
+  let safeAudioCtxRef: AudioContext | null = null;
+  const getSafeAudioContext = (): AudioContext => {
+    if (!safeAudioCtxRef) safeAudioCtxRef = createSafeAudioContextProxy(track).proxy;
+    return safeAudioCtxRef;
+  };
 
-  // Player store - 只暴露只读状态和播放控制
-  const playerStoreProxy = createStoreProxy('player', usePlayerStore, [
-    'currentSampleId',
-    'currentSampleName',
-    'currentSamplePath',
-    'isPlaying',
-    'duration',
-    'currentTime',
-    'progress',
-    'volume',
-    'isLooping',
-    'playbackRate',
-    'loopStart',
-    'loopEnd',
-    'isABLooping',
-  ]);
+  const hasPerm = (p: string) => permissions.includes(p);
+  const requirePerm = (p: string) => {
+    if (!hasPerm(p)) throw new Error(`Permission denied: 模组 "${modId}" 需要权限 "${p}"`);
+  };
 
-  // Library store - 只暴露 UI 状态
-  const libraryStoreProxy = createStoreProxy('library', useLibraryStore, [
-    'activeCategoryId',
-    'activeFolderPath',
-    'activeSection',
-    'selectedSampleId',
-    'searchQuery',
-    'viewMode',
-    'sortField',
-    'sortDirection',
-    'isScanning',
-    'activeSmartFolderId',
-    'selectedIds',
-    'isMultiSelectMode',
-  ]);
+  const trackableUnsub = (unsub: () => void) => {
+    track(unsub);
+    return unsub;
+  };
 
-  // Settings store - 只暴露主题和语言
-  const settingsStoreProxy = createStoreProxy('settings', useSettingsStore, [
-    'theme',
-    'language',
-    'audioDevice',
-    'bufferSize',
-  ]);
+  // ── Stores 只读代理 ──
+  const playerProxy = makeStoreProxy(usePlayerStore, () => {
+    const s = usePlayerStore.getState();
+    return {
+      currentSampleId: s.currentSampleId,
+      currentSampleName: s.currentSampleName,
+      currentSamplePath: s.currentSamplePath,
+      currentSample: (s.currentSampleId || s.currentSamplePath) ? { id: s.currentSampleId, filePath: s.currentSamplePath, fileName: s.currentSampleName } : null,
+      isPlaying: s.isPlaying,
+      duration: s.duration,
+      currentTime: s.currentTime,
+      progress: s.progress,
+      volume: s.volume,
+      isLooping: s.isLooping,
+      playbackRate: s.playbackRate,
+      loopStart: s.loopStart,
+      loopEnd: s.loopEnd,
+      isABLooping: s.isABLooping,
+    };
+  }, track);
 
-  // Profile store - 暴露工作模式
-  const profileStoreProxy = createStoreProxy('profile', useProfileStore, [
-    'appMode',
-    'config',
-  ]);
+  const libraryProxy = makeStoreProxy(useLibraryStore, () => {
+    void refreshLibraryMirror(false);
+    const s = useLibraryStore.getState();
+    const ids = Array.from((s.selectedIds as Set<number>) || []);
+    return {
+      activeCategoryId: s.activeCategoryId,
+      activeFolderPath: s.activeFolderPath,
+      activeSection: s.activeSection,
+      selectedSampleId: s.selectedSampleId,
+      selectedIds: ids,
+      selectedSampleIds: ids,
+      searchQuery: s.searchQuery,
+      viewMode: s.viewMode,
+      sortField: s.sortField,
+      sortDirection: s.sortDirection,
+      isScanning: s.isScanning,
+      activeSmartFolderId: s.activeSmartFolderId,
+      isMultiSelectMode: s.isMultiSelectMode,
+      categories: libCategoriesMirror,
+      samples: libSamplesMirror,
+    };
+  }, track);
+
+  const settingsProxy = makeStoreProxy(useSettingsStore, () => {
+    const s: any = useSettingsStore.getState();
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(s)) if (typeof v !== 'function') out[k] = v;
+    return out;
+  }, track);
+
+  const profileProxy = makeStoreProxy(useProfileStore, () => {
+    const s: any = useProfileStore.getState();
+    return { appMode: s.appMode, config: s.config || s.profileConfig || null, profile: s.profile };
+  }, track);
+
+  const padProxy = makeStoreProxy(usePadStore, () => {
+    const s = usePadStore.getState();
+    return { pads: s.pads, masterVolume: s.masterVolume };
+  }, track);
+
+  function panelRegisterCompat(configOrId: any, maybeConfig?: any): string {
+    requirePerm('ui:inject');
+    const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
+    if (!cfg.id) throw new Error('panel.register 需要 id');
+    const id = String(cfg.id);
+    let component = cfg.component;
+    if (!component && typeof cfg.render === 'function') {
+      const renderFn = cfg.render;
+      component = function ModRenderComponent() { return renderFn(); };
+    }
+    if (typeof component !== 'function') throw new Error('panel.register 需要 component 组件或 render 函数');
+    modUIRegistry.registerPanel({
+      id,
+      title: String(cfg.title || id),
+      icon: cfg.icon,
+      component,
+      position: normalizePosition(cfg.position) as ModPanelPosition,
+    });
+    track(() => modUIRegistry.unregisterPanel(id));
+    return id;
+  }
 
   return {
     logger,
+
     notifications: {
-      show: (title, options) => {
-        const opts = typeof options === 'string' ? { description: options } : (options || {});
-        const desc = 'body' in opts ? opts.body : ('description' in opts ? (opts as any).description : undefined);
-        toast(title, {
-          description: desc,
-          ...((opts as any)?.type ? { type: (opts as any).type } : {}),
-        });
+      show: (...args: any[]) => {
+        const types = ['info', 'success', 'warning', 'error'] as const;
+        let title = '';
+        let body: string | undefined;
+        let kind: string | undefined;
+
+        // 兼容 (type, title, body) 与 (title, body|options)
+        if (typeof args[0] === 'string' && types.includes(args[0] as any) && typeof args[1] === 'string') {
+          kind = args[0];
+          title = args[1];
+          body = args[2] !== undefined ? String(args[2]) : undefined;
+        } else {
+          title = String(args[0] ?? '');
+          const opt = args[1];
+          if (typeof opt === 'string') body = opt;
+          else if (opt && typeof opt === 'object') {
+            body = opt.body || opt.description;
+            kind = opt.type;
+          }
+        }
+
+        switch (kind) {
+          case 'success': toast.success(title, { description: body }); break;
+          case 'error': toast.error(title, { description: body }); break;
+          case 'warning': toast.warning(title, { description: body }); break;
+          case 'info': toast.info(title, { description: body }); break;
+          default: toast(title, { description: body }); break;
+        }
       },
     },
+
     storage,
 
     ui: {
       toolbar: {
-        addButton: (config) => modUIRegistry.addButton(config),
-        removeButton: (id) => modUIRegistry.removeButton(id),
+        addButton: (configOrId: any, maybeConfig?: any): string => {
+          requirePerm('ui:inject');
+          const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
+          if (!cfg.id) throw new Error('toolbar.addButton 需要 id');
+          const id = String(cfg.id);
+          modUIRegistry.addButton({
+            id,
+            icon: cfg.icon || '🔧',
+            label: cfg.label,
+            tooltip: cfg.tooltip || cfg.label || id,
+            onClick: typeof cfg.onClick === 'function' ? cfg.onClick : () => {},
+          });
+          track(() => modUIRegistry.removeButton(id));
+          return id;
+        },
+        removeButton: (id: string) => modUIRegistry.removeButton(id),
       },
       panel: {
-        register: (config) => modUIRegistry.registerPanel(config),
-        unregister: (id) => modUIRegistry.unregisterPanel(id),
-        open: (id) => modUIRegistry.openPanel(id),
-        close: (id) => modUIRegistry.closePanel(id),
+        register: panelRegisterCompat,
+        unregister: (id: string) => modUIRegistry.unregisterPanel(id),
+        open: (id: string) => modUIRegistry.openPanel(id),
+        close: (id: string) => modUIRegistry.closePanel(id),
       },
       settings: {
-        addTab: (config) => {
-          // TODO: 实现设置页注册
-          logger.warn('settings.addTab not yet implemented');
+        addTab: (configOrId: any, maybeConfig?: any): string => {
+          requirePerm('ui:inject');
+          const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
+          let component = cfg.component;
+          if (!component && typeof cfg.render === 'function') {
+            const renderFn = cfg.render;
+            component = function ModSettingsRenderComponent() { return renderFn(); };
+          }
+          if (!cfg.id || typeof component !== 'function') throw new Error('settings.addTab 需要 id 和 component（或 render 函数）');
+          const id = String(cfg.id);
+          modUIRegistry.addSettingsTab({ id, title: String(cfg.title || id), icon: cfg.icon, component });
+          track(() => modUIRegistry.removeSettingsTab(id));
+          return id;
         },
-        removeTab: (id) => {
-          logger.warn('settings.removeTab not yet implemented');
-        },
+        removeTab: (id: string) => modUIRegistry.removeSettingsTab(id),
+        getAll: () => settingsProxy.getState(),
       },
       theme: {
         register: (theme) => {
-          // TODO: 实现主题注册
-          logger.warn('theme.register not yet implemented');
+          requirePerm('ui:theme');
+          modUIRegistry.registerTheme(theme);
+          track(() => modUIRegistry.unregisterTheme(theme.id));
         },
-        unregister: (id) => {
-          logger.warn('theme.unregister not yet implemented');
-        },
+        unregister: (id) => modUIRegistry.unregisterTheme(id),
         activate: (id) => {
-          logger.warn('theme.activate not yet implemented');
+          requirePerm('ui:theme');
+          modUIRegistry.activateTheme(id);
         },
       },
       mixer: {
-        addKnob: (config) => {
-          // TODO: 实现混音器旋钮注册
-          logger.warn('mixer.addKnob not yet implemented');
+        addKnob: (configOrId: any, maybeConfig?: any) => {
+          requirePerm('ui:inject');
+          const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
+          if (!cfg.id) throw new Error('mixer.addKnob 需要 id');
+          const id = String(cfg.id);
+          modUIRegistry.addKnob({
+            id,
+            label: String(cfg.label || id),
+            min: Number(cfg.min ?? 0),
+            max: Number(cfg.max ?? 1),
+            value: Number(cfg.value ?? cfg.min ?? 0),
+            defaultValue: Number(cfg.defaultValue ?? cfg.value ?? 0),
+            onChange: typeof cfg.onChange === 'function' ? cfg.onChange : () => {},
+          });
+          track(() => modUIRegistry.removeKnob(id));
         },
-        removeKnob: (id) => {
-          logger.warn('mixer.removeKnob not yet implemented');
-        },
+        removeKnob: (id: string) => modUIRegistry.removeKnob(id),
+      },
+      inject: (configOrId: any, maybeConfig?: any): string => {
+        return panelRegisterCompat(configOrId, maybeConfig);
       },
     },
 
     audio: {
-      getContext: () => getOrCreateAudioContext(),
-      insertEffect: (id, node) => {
-        const ctx = getOrCreateAudioContext();
-        if (!ctx || !masterGain) {
-          logger.error('AudioContext not available');
-          return;
-        }
-        if (effectNodes.has(id)) {
-          logger.warn(`Effect ${id} already exists, removing old one`);
-          const oldNode = effectNodes.get(id);
-          if (oldNode) {
-            try { oldNode.disconnect(); } catch { /* ignore */ }
-          }
-          effectNodes.delete(id);
-        }
-        effectNodes.set(id, node);
-        // 简单链式连接：所有效果器并联到 masterGain
-        node.connect(masterGain);
-        logger.info(`Audio effect inserted: ${id}`);
+      getContext: () => {
+        requirePerm('audio:engine');
+        const ctx = getSharedAudioContext();
+        if (ctx.state === 'suspended') void ctx.resume();
+        return getSafeAudioContext();
       },
-      removeEffect: (id) => {
-        const node = effectNodes.get(id);
-        if (node) {
-          try {
-            node.disconnect();
-          } catch { /* ignore */ }
-          effectNodes.delete(id);
-          logger.info(`Audio effect removed: ${id}`);
-        }
+      insertEffect: (idOrNode: any, nodeOrId?: any): AudioNode => {
+        requirePerm('audio:engine');
+        const inserted = insertMasterEffect(idOrNode, nodeOrId);
+        track(() => { removeMasterEffect(inserted); });
+        return inserted;
+      },
+      removeEffect: (idOrNode: any): boolean => {
+        requirePerm('audio:engine');
+        return removeMasterEffect(idOrNode);
       },
       onPadTrigger: (callback) => {
-        const unsub = usePadStore.subscribe((state) => {
-          // 监听 pad 触发事件
-          // 这是一个简化实现，实际可以通过事件总线
-        });
-        // 返回取消订阅函数
-        return () => unsub();
+        requirePerm('audio:engine');
+        const unsub = onGlobalEvent('pad:trigger', (padId: any, options: any) => callback(String(padId), options));
+        return trackableUnsub(unsub);
       },
-      getParam: (path) => {
-        const state = usePlayerStore.getState();
-        return (state as any)[path];
+      getParam: (path: string) => {
+        if (path === 'master.volume') return usePlayerStore.getState().volume;
+        return (usePlayerStore.getState() as any)[path];
       },
-      setParam: (path, value) => {
-        const state = usePlayerStore.getState();
-        const setter = (state as any)[`set${path.charAt(0).toUpperCase()}${path.slice(1)}`];
-        if (typeof setter === 'function') {
-          setter(value);
-        } else {
-          logger.warn(`No setter found for param: ${path}`);
-        }
+      setParam: (path: string, value: any) => {
+        requirePerm('audio:engine');
+        if (path === 'master.volume') { usePlayerStore.getState().setVolume(Number(value)); return; }
+        const st: any = usePlayerStore.getState();
+        const setter = st[`set${path.charAt(0).toUpperCase()}${path.slice(1)}`];
+        if (typeof setter === 'function') setter.call(st, value);
+        else logger.warn(`Unknown audio param: ${path}`);
       },
       midi: {
         play: (filePath: string) => {
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) return Promise.reject(new Error('Permission denied: 模组需要权限 "audio:midi"'));
           return midiPlay(filePath);
         },
         stop: () => {
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
           midiStop();
         },
         isPlaying: (filePath: string) => {
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
           return midiIsPlaying(filePath);
         },
         onStateChange: (callback) => {
-          // 通过 playerStore 的 isPlaying + currentSamplePath 监听变化
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
           const unsub = usePlayerStore.subscribe((state) => {
-            const filePath = state.currentSamplePath;
-            const playing = state.isPlaying;
-            const isMidi = filePath.toLowerCase().endsWith('.mid') || filePath.toLowerCase().endsWith('.midi');
-            if (isMidi) {
-              callback(playing ? filePath : null, playing);
-            }
+            const fp = state.currentSamplePath || '';
+            const isMidi = /\.(mid|midi)$/i.test(fp);
+            callback(isMidi && state.isPlaying ? fp : null, !!(isMidi && state.isPlaying));
           });
-          return unsub;
+          return trackableUnsub(unsub);
         },
       },
     },
 
     stores: {
-      player: playerStoreProxy,
-      library: libraryStoreProxy,
-      settings: settingsStoreProxy,
-      profile: profileStoreProxy,
+      player: playerProxy,
+      library: libraryProxy,
+      settings: settingsProxy,
+      profile: profileProxy,
+      pad: padProxy,
     },
 
     hooks: {
       register: (name: string, callback: (...args: any[]) => any) => {
-        if (!globalEventBus.has(name)) {
-          globalEventBus.set(name, new Set());
+        if (typeof name !== 'string' || !name || typeof callback !== 'function') {
+          throw new Error('hooks.register 需要 (name: string, callback: Function)');
         }
-        globalEventBus.get(name)!.add(callback);
-        logger.info(`Hook registered: ${name}`);
-        // 返回取消订阅函数
-        return () => {
-          globalEventBus.get(name)?.delete(callback);
-        };
+        return trackableUnsub(onGlobalEvent(name, callback));
       },
       unregister: (name: string, callback: (...args: any[]) => any) => {
         globalEventBus.get(name)?.delete(callback);
       },
-      emit: (name: string, ...args: any[]) => {
-        emitGlobalEvent(name, ...args);
-      },
+      emit: (name: string, ...args: any[]) => emitGlobalEvent(name, ...args),
     },
 
-    network: createModNetwork(),
+    network: (() => {
+      const raw = createModNetwork(modId);
+      const guard = <T extends (...args: any[]) => any>(fn: T): T => {
+        return ((...args: any[]) => {
+          try { requirePerm('network'); } catch (e) { return Promise.reject(e); }
+          return fn(...args);
+        }) as T;
+      };
+      return {
+        get: guard(raw.get),
+        post: guard(raw.post),
+        put: guard(raw.put),
+        delete: guard(raw.delete),
+        fetch: guard(raw.fetch),
+        jsonp: guard(raw.jsonp),
+      };
+    })(),
 
     ipc: {
-      handle: (channel, handler) => {
-        logger.warn('ipc.handle is only available in main process mods');
+      handle: (_channel: string, _handler: (...args: any[]) => any) => {
+        throw new Error('api.ipc.handle 仅在主进程模组入口（zip 包内 main.js / entry.main）中可用；渲染进程请用 api.ipc.invoke 调用');
       },
-      invoke: async (channel, ...args) => {
-        // 按权限分组的白名单
-        const channelPermissions: Record<string, string[]> = {
-          // library:read - 只读查询
-          'samples:get': ['library:read'],
-          'samples:getPaginated': ['library:read'],
-          'samples:search': ['library:read'],
-          'categories:get': ['library:read'],
-          'tags:get': ['library:read'],
-          'playlists:get': ['library:read'],
-          'favorites:get': ['library:read'],
-          'recent:get': ['library:read'],
-          'folders:get': ['library:read'],
-          'folders:getTree': ['library:read'],
-          'smartFolders:get': ['library:read'],
-          'usage:getStats': ['library:read'],
-          'usage:mostPlayed': ['library:read'],
-          'usage:leastPlayed': ['library:read'],
-          'recommend:similar': ['library:read'],
-          'samples:findSimilarByFeatures': ['library:read'],
-          'samples:semanticSearch': ['library:read'],
-          'files:duplicates': ['library:read'],
-          // library:write - 写入操作
-          'favorites:toggle': ['library:write'],
-          'recent:add': ['library:write'],
-          'tags:create': ['library:write'],
-          'tags:delete': ['library:write'],
-          'tags:addToSample': ['library:write'],
-          'tags:removeFromSample': ['library:write'],
-          'playlists:create': ['library:write'],
-          'playlists:update': ['library:write'],
-          'playlists:delete': ['library:write'],
-          'playlists:addItem': ['library:write'],
-          'playlists:removeItem': ['library:write'],
-          'playlists:reorder': ['library:write'],
-          'smartFolders:create': ['library:write'],
-          'smartFolders:update': ['library:write'],
-          'smartFolders:delete': ['library:write'],
-          'samples:updateCategory': ['library:write'],
-          'samples:batchAddTag': ['library:write'],
-          'samples:updateRatingNotes': ['library:write'],
-          'files:deleteSamples': ['library:write'],
-          'files:cleanCorrupted': ['library:write'],
-          // audio - 音频分析
-          'audio:analyzeFile': ['audio:engine'],
-          'audio:analyzeBatch': ['audio:engine'],
-          'audio:detectSilence': ['audio:engine'],
-          'audio:getPeakEnvelope': ['audio:engine'],
-          'waveform:get': ['audio:engine'],
-          'waveform:save': ['audio:engine'],
-          // classify - 分类规则
-          'classify:rules': ['library:read'],
-          'rules:get': ['library:read'],
-          'rules:create': ['library:write'],
-          'rules:update': ['library:write'],
-          'rules:delete': ['library:write'],
-          'classify:all': ['library:write'],
-          'classify:sample': ['library:write'],
-          // UCS - 游戏音效分类
-          'ucs:getCategories': ['library:read'],
-          'ucs:getSubcategories': ['library:read'],
-          // delivery QA - 交付质检
-          'delivery:runQA': ['library:read'],
-          'delivery:getRules': ['library:read'],
-          // export - 引擎导出
-          'export:toEngine': ['library:read'],
-          'export:json': ['library:read'],
-          'export:csv': ['library:read'],
-          // smart rename - 智能重命名
-          'smartRename:suggestions': ['library:read'],
-          'smartRename:apply': ['library:write'],
-          'samples:generateBatchRename': ['library:write'],
-          // online - 在线采样（需要 network 权限）
-          'online:search': ['network'],
-          'online:download': ['network'],
-          'online:snddevCategories': ['network'],
-          'online:cachePreview': ['network'],
-          'online:spliceWaveform': ['network'],
-          'online:spliceAutocomplete': ['network'],
-          'online:selectDownloadFolder': ['network'],
-          // folders - 扫描
-          'folders:add': ['library:write'],
-          'folders:remove': ['library:write'],
-          'folders:scan': ['library:write'],
-          'scan:start': ['library:write'],
-          // backup
-          'backup:create': ['library:write'],
-          'backup:restore': ['library:write'],
-          'backup:list': ['library:read'],
-          // config
-          'config:export': ['library:read'],
-          'config:import': ['library:write'],
-          // midi
-          'midi:parse': ['audio:engine'],
-          'midi:getPreview': ['audio:engine'],
-          // sequencer
-          'sequencer:exportMidi': ['audio:engine'],
-          // analysis
-          'analysis:createSession': ['library:write'],
-          'analysis:startSession': ['library:write'],
-          'analysis:pauseSession': ['library:write'],
-          'analysis:resumeSession': ['library:write'],
-          'analysis:cancelSession': ['library:write'],
-          'analysis:getSessionStatus': ['library:read'],
-          'analysis:getSessionResults': ['library:read'],
-          // other
-          'resetDatabase': ['library:write'],
-          'importFiles': ['library:write'],
-          'getAudioSegments': ['audio:engine'],
-          'getAudioBuffer': ['audio:engine'],
-          'showItemInFolder': ['library:read'],
-        };
-
-        const requiredPerms = channelPermissions[channel];
-        if (!requiredPerms) {
-          throw new Error(`IPC channel '${channel}' is not allowed for mods`);
+      invoke: async (channel: string, ...args: any[]) => {
+        const required = APP_CHANNEL_PERMISSIONS[channel];
+        if (required) {
+          const ok = required.some(p => permissions.includes(p));
+          if (!ok) throw new Error(`Permission denied: 调用 ${channel} 需要权限 ${required.join(' 或 ')}`);
+        } else if (!permissions.includes('ipc:invoke')) {
+          // 非内置 App 通道视为模组自定义主进程 RPC（调用自身 main.js 注册的 handler 无需额外权限；
+          // 若模组未声明 ipc:invoke 且通道不存在，主进程也会给出明确白名单拒绝错误）
         }
-
-        // 检查模组是否有任一所需权限
-        // 注意：实际权限检查在 createRestrictedApi 中处理，这里只做通道级白名单
-        // @ts-ignore
-        return ipcClient[channel.replace(/:/g, '_')]?.(...args);
+        return await invokeMainMod(IPC_CHANNELS.MOD_RPC_INVOKE, { modId, channel, args });
       },
     },
 
     db: {
-      query: async (sql: string, params?: any[]) => {
-        try {
-          // 通过 IPC 调用主进程的数据库查询
-          // @ts-ignore
-          return await ipcClient.queryDatabase?.(sql, params) ?? [];
-        } catch (err) {
-          logger.error('db.query failed:', err);
-          return [];
-        }
+      query: async (sqlText: string, params?: any[]) => {
+        requirePerm('library:read');
+        return await invokeMainMod(IPC_CHANNELS.MOD_DB_QUERY, { modId, sql: sqlText, params });
       },
       insert: async (table: string, data: Record<string, any>) => {
-        try {
-          // @ts-ignore
-          return await ipcClient.insertDatabase?.(table, data);
-        } catch (err) {
-          logger.error('db.insert failed:', err);
-        }
+        requirePerm('library:write');
+        return await invokeMainMod(IPC_CHANNELS.MOD_DB_INSERT, { modId, table, data });
+      },
+    },
+
+    fs: {
+      readFile: async (path: string) => {
+        requirePerm('storage:read');
+        return await invokeMainMod(IPC_CHANNELS.MOD_FS_READ, { modId, path });
+      },
+      writeFile: async (path: string, content: string) => {
+        requirePerm('storage:write');
+        return await invokeMainMod(IPC_CHANNELS.MOD_FS_WRITE, { modId, path, content });
+      },
+      list: async (path?: string) => {
+        if (!hasPerm('storage:read') && !hasPerm('storage:write')) requirePerm('storage:read');
+        return await invokeMainMod(IPC_CHANNELS.MOD_FS_LIST, { modId, path });
       },
     },
   };
+}
+
+export function createVersionedApi(
+  modId: string,
+  targetApiVersion?: string,
+  opts?: CreateModApiOptions,
+): ModAPI {
+  const baseApi = createModAPI(modId, opts);
+  const compat = isApiCompatible(targetApiVersion);
+
+  if (!compat.compatible) {
+    throw new Error(`API incompatible: ${compat.reason}`);
+  }
+
+  // 当前注册表只含 1.0.0，完整 API 与 baseApi 一致（保留版本注册表结构供未来扩展）
+  void CURRENT_API_VERSION;
+  return baseApi;
 }

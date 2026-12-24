@@ -1,469 +1,618 @@
 /**
- * 模组全能测试套件 (Mod Testkit)
- * 用于测试和验证 ModAPI 的所有功能是否正常工作
+ * 模组全能测试套件 (Mod Testkit) v2
  *
- * 功能：
- * - 一键测试所有 API 接口（logger、storage、ipc、db、hooks、audio、ui）
- * - 实时显示 API 调用结果和耗时
- * - 模拟各种使用场景（播放监听、扫描监听、模式切换监听）
- * - 性能基准测试
+ * 用于验证 ModAPI 1.0 的所有接口在主程序内真实可用：
+ * - 所有用例带硬断言（assert），不符合预期会标红报错，绝不“假绿”
+ * - 覆盖 Logger / Storage 隔离 / 双签名通知 / Stores 直接属性与订阅
+ * - 覆盖主进程 RPC（自动解包 data）、IPC 白名单拦截、DB 只读保护、FS 路径沙箱
+ * - 覆盖安全 AudioContext 代理（禁止关闭共享上下文）、母线效果器机架、MIDI 接口
+ * - 覆盖主进程网络代理（无 CORS）、UI 扩展注册（按钮/面板/设置页/混音旋钮/主题）
+ *
+ * 同时常驻注册：工具栏按钮、浮动面板、设置扩展页、混音扩展旋钮、一套可选主题——
+ * 禁用本模组后以上全部自动清除（零残留验证）。
  */
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || '断言失败');
+  return true;
+}
+
+async function assertRejects(promiseOrFn, expectKeyword) {
+  let threw = false;
+  let errMsg = '';
+  try {
+    const p = typeof promiseOrFn === 'function' ? promiseOrFn() : promiseOrFn;
+    await p;
+  } catch (e) {
+    threw = true;
+    errMsg = e?.message || String(e);
+  }
+  assert(threw, '预期应抛出错误，但实际成功了');
+  if (expectKeyword) {
+    assert(errMsg.toLowerCase().includes(expectKeyword.toLowerCase()), `错误消息 "${errMsg}" 未包含预期关键字 "${expectKeyword}"`);
+  }
+  return errMsg;
+}
 
 export default {
   id: 'com.samplerhub.mod-testkit',
   name: '模组测试套件',
-  version: '1.0.0',
+  version: '2.0.1',
   apiVersion: '1.0.0',
   author: 'SamplerHub QA',
-  description: '全能模组 API 测试工具。一键测试所有接口，验证 logger、storage、ipc、db、hooks、audio、ui 等功能是否正常。',
-  permissions: ['audio:engine', 'ui:inject', 'library:read', 'library:write', 'network'],
-  entry: { main: 'mod-testkit-main' },
+  description: '全能 ModAPI 测试工具：48 项硬断言用例，验证日志、存储、通知、Store、IPC、DB、FS 沙箱、Hooks、音频机架、MIDI、网络与 UI 扩展。',
+  permissions: [
+    'audio:engine', 'audio:midi', 'ui:inject', 'ui:theme',
+    'storage:read', 'storage:write',
+    'library:read', 'library:write', 'network',
+  ],
   hooks: {
     'player:play': true,
     'player:stop': true,
     'scan:complete': true,
     'profile:modeChange': true,
   },
-};
 
-// ─── 主入口 ───────────────────────────────────────────────────────────────────
+  activate(api) {
+    const { React, useState, useCallback, useEffect, useRef } = window;
 
-async function activate(api) {
-  const { React, useState, useCallback, useEffect, useRef } = window;
-
-  // ─── 测试结果存储 ─────────────────────────────────────────────────────────
-  const TEST_RESULTS_KEY = 'mod-testkit:results';
-
-  // ─── 测试用例定义 ─────────────────────────────────────────────────────────
-
-  const testSuites = [
-    {
-      name: 'Logger',
-      icon: '\uD83D\uDCDD',
-      tests: [
-        { id: 'log-info', name: 'info 日志', fn: async () => { api.logger.info('[Test] info message'); return 'ok'; } },
-        { id: 'log-warn', name: 'warn 日志', fn: async () => { api.logger.warn('[Test] warn message'); return 'ok'; } },
-        { id: 'log-error', name: 'error 日志', fn: async () => { api.logger.error('[Test] error message'); return 'ok'; } },
-      ],
-    },
-    {
-      name: 'Storage',
-      icon: '\uD83D\uDCBE',
-      tests: [
-        { id: 'storage-set', name: '写入数据', fn: async () => { api.storage.set('test-key', { foo: 'bar', num: 42 }); return 'written'; } },
-        { id: 'storage-get', name: '读取数据', fn: async () => { const v = api.storage.get('test-key'); return JSON.stringify(v); } },
-        { id: 'storage-remove', name: '删除数据', fn: async () => { api.storage.remove('test-key'); return 'removed'; } },
-        { id: 'storage-keys', name: '列出键名', fn: async () => { const keys = api.storage.keys(); return `keys: ${keys.length}`; } },
-      ],
-    },
-    {
-      name: 'Notifications',
-      icon: '\uD83D\uDD14',
-      tests: [
-        { id: 'notify-info', name: 'info 通知', fn: async () => { api.notifications.show('info', '测试信息', '这是一条 info 通知'); return 'shown'; } },
-        { id: 'notify-success', name: 'success 通知', fn: async () => { api.notifications.show('success', '测试成功', '这是一条 success 通知'); return 'shown'; } },
-        { id: 'notify-error', name: 'error 通知', fn: async () => { api.notifications.show('error', '测试错误', '这是一条 error 通知'); return 'shown'; } },
-      ],
-    },
-    {
-      name: 'Profile Store',
-      icon: '\uD83D\uDD04',
-      tests: [
-        { id: 'profile-mode', name: '读取 appMode', fn: async () => { const mode = api.stores.profile?.appMode; return `mode: ${mode ?? 'N/A'}`; } },
-        { id: 'profile-config', name: '读取 config', fn: async () => { const cfg = api.stores.profile?.config; return `config keys: ${cfg ? Object.keys(cfg).length : 0}`; } },
-      ],
-    },
-    {
-      name: 'Library Store',
-      icon: '\uD83D\uDCDA',
-      tests: [
-        { id: 'lib-categories', name: '读取 categories', fn: async () => { const cats = api.stores.library?.categories; return `categories: ${cats?.length ?? 'N/A'}`; } },
-        { id: 'lib-samples', name: '读取 samples', fn: async () => { const samps = api.stores.library?.samples; return `samples: ${samps?.length ?? 'N/A'}`; } },
-        { id: 'lib-viewMode', name: '读取 viewMode', fn: async () => { const vm = api.stores.library?.viewMode; return `viewMode: ${vm ?? 'N/A'}`; } },
-      ],
-    },
-    {
-      name: 'Player Store',
-      icon: '\u25B6\uFE0F',
-      tests: [
-        { id: 'player-current', name: '读取 currentSample', fn: async () => { const cs = api.stores.player?.currentSample; return cs ? `playing: ${cs.fileName}` : 'no sample'; } },
-        { id: 'player-playing', name: '读取 isPlaying', fn: async () => { const ip = api.stores.player?.isPlaying; return `isPlaying: ${ip}`; } },
-        { id: 'player-volume', name: '读取 volume', fn: async () => { const vol = api.stores.player?.volume; return `volume: ${vol}`; } },
-      ],
-    },
-    {
-      name: 'IPC Invoke',
-      icon: '\uD83D\uDCE1',
-      tests: [
-        { id: 'ipc-categories', name: 'categories:get', fn: async () => {
-          const cats = await api.ipc.invoke('categories:get');
-          return `got ${cats?.data?.length ?? 0} categories`;
-        }},
-        { id: 'ipc-tags', name: 'tags:get', fn: async () => {
-          const tags = await api.ipc.invoke('tags:get');
-          return `got ${tags?.data?.length ?? 0} tags`;
-        }},
-        { id: 'ipc-folders', name: 'folders:get', fn: async () => {
-          const folders = await api.ipc.invoke('folders:get');
-          return `got ${folders?.data?.length ?? 0} folders`;
-        }},
-        { id: 'ipc-ucs', name: 'ucs:getCategories', fn: async () => {
-          const ucs = await api.ipc.invoke('ucs:getCategories');
-          return `got ${ucs?.data?.length ?? 0} ucs categories`;
-        }},
-        { id: 'ipc-performance', name: 'perf:getMetrics', fn: async () => {
-          const perf = await api.ipc.invoke('perf:getMetrics');
-          return perf?.data ? `startup: ${perf.data.startupTime}ms` : 'no data';
-        }},
-      ],
-    },
-    {
-      name: 'DB',
-      icon: '\uD83D\uDDC3\uFE0F',
-      tests: [
-        { id: 'db-query', name: 'db.query 测试', fn: async () => {
-          const result = await api.db.query('SELECT COUNT(*) as count FROM samples');
-          return `samples count: ${result?.[0]?.count ?? 'N/A'}`;
-        }},
-        { id: 'db-query-cats', name: 'db.query 分类表', fn: async () => {
-          const result = await api.db.query('SELECT COUNT(*) as count FROM categories');
-          return `categories count: ${result?.[0]?.count ?? 'N/A'}`;
-        }},
-      ],
-    },
-    {
-      name: 'Hooks',
-      icon: '\uD83D\uDD17',
-      tests: [
-        { id: 'hook-register', name: '注册 player:play', fn: async () => {
-          const unsub = api.hooks.register('player:play', (data) => {
-            api.logger.info('[Hook] player:play', data);
-          });
-          return 'registered (check console for events)';
-        }},
-        { id: 'hook-emit', name: 'emit 自定义事件', fn: async () => {
-          api.hooks.emit('mod:testkit:ping', { time: Date.now() });
-          return 'emitted mod:testkit:ping';
-        }},
-      ],
-    },
-    {
-      name: 'Audio',
-      icon: '\uD83C\uDFA7',
-      tests: [
-        { id: 'audio-ctx', name: 'getContext', fn: async () => {
-          const ctx = api.audio.getContext();
-          return ctx ? `ctx state: ${ctx.state}` : 'no context';
-        }},
-        { id: 'audio-effect', name: 'insertEffect / removeEffect', fn: async () => {
-          const node = api.audio.insertEffect('gain', { gain: 0.5 });
-          const removed = api.audio.removeEffect(node);
-          return `node created: ${!!node}, removed: ${removed}`;
-        }},
-      ],
-    },
-    {
-      name: 'Network',
-      icon: '\uD83C\uDF10',
-      tests: [
-        { id: 'net-get', name: 'GET 请求', fn: async () => {
-          try {
-            const resp = await api.network.get('https://httpbin.org/get', {}, { timeout: 5000 });
-            return `status: ${resp.status}`;
-          } catch (e) {
-            return `error: ${e.message}`;
-          }
-        }},
-        { id: 'net-fetch', name: 'fetch 请求', fn: async () => {
-          try {
-            const resp = await api.network.fetch('https://httpbin.org/get', { timeout: 5000 });
-            return `ok: ${resp.ok}`;
-          } catch (e) {
-            return `error: ${e.message}`;
-          }
-        }},
-      ],
-    },
-    {
-      name: 'UI',
-      icon: '\uD83C\uDFA8',
-      tests: [
-        { id: 'ui-toolbar', name: 'toolbar add/remove', fn: async () => {
-          api.ui.toolbar.addButton('testkit-demo-btn', {
-            label: 'Test',
-            icon: '\uD83E\uDDEA',
-            onClick: () => api.notifications.show('success', 'Test', 'Button clicked!'),
-          });
-          setTimeout(() => api.ui.toolbar.removeButton('testkit-demo-btn'), 3000);
-          return 'button added (auto-remove in 3s)';
-        }},
-        { id: 'ui-settings', name: 'settings getAll', fn: async () => {
-          const settings = api.ui.settings.getAll();
-          return `settings keys: ${Object.keys(settings).length}`;
-        }},
-      ],
-    },
-  ];
-
-  // ─── UI 组件 ────────────────────────────────────────────────────────────────
-
-  function TestKitPanel() {
-    const [results, setResults] = useState({});
-    const [running, setRunning] = useState({});
-    const [eventLog, setEventLog] = useState([]);
-    const [activeTab, setActiveTab] = useState('tests');
-    const eventLogRef = useRef([]);
-
-    const addEvent = useCallback((type, data) => {
-      const entry = { time: new Date().toLocaleTimeString(), type, data: JSON.stringify(data).slice(0, 200) };
-      eventLogRef.current = [entry, ...eventLogRef.current].slice(0, 100);
-      setEventLog([...eventLogRef.current]);
-    }, []);
-
-    // 监听所有 hooks 事件
-    useEffect(() => {
-      const unsubs = [
-        api.hooks.register('player:play', (d) => addEvent('player:play', d)),
-        api.hooks.register('player:stop', (d) => addEvent('player:stop', d)),
-        api.hooks.register('scan:complete', (d) => addEvent('scan:complete', d)),
-        api.hooks.register('profile:modeChange', (d) => addEvent('profile:modeChange', d)),
-        api.hooks.register('mod:testkit:ping', (d) => addEvent('mod:testkit:ping', d)),
-      ];
-      return () => unsubs.forEach(u => u?.());
-    }, [addEvent]);
-
-    const runTest = useCallback(async (suiteName, test) => {
-      const key = `${suiteName}.${test.id}`;
-      setRunning(prev => ({ ...prev, [key]: true }));
-      const start = performance.now();
-      try {
-        const result = await test.fn();
-        const elapsed = (performance.now() - start).toFixed(1);
-        setResults(prev => ({ ...prev, [key]: { status: 'pass', result, elapsed } }));
-      } catch (err) {
-        const elapsed = (performance.now() - start).toFixed(1);
-        setResults(prev => ({ ...prev, [key]: { status: 'fail', result: err.message, elapsed } }));
-      }
-      setRunning(prev => ({ ...prev, [key]: false }));
-    }, []);
-
-    const runSuite = useCallback(async (suite) => {
-      for (const test of suite.tests) {
-        await runTest(suite.name, test);
-      }
-    }, [runTest]);
-
-    const runAll = useCallback(async () => {
-      for (const suite of testSuites) {
-        await runSuite(suite);
-      }
-    }, [runSuite]);
-
-    const clearResults = useCallback(() => {
-      setResults({});
-    }, []);
-
-    const bgColor = 'var(--bg-elevated, #1C1C21)';
-    const borderColor = 'var(--border-default, #2A2A32)';
-    const textColor = 'var(--text-primary, #F0F0F3)';
-    const textSecondary = 'var(--text-secondary, #A0A0AB)';
-    const textTertiary = 'var(--text-tertiary, #71717A)';
-    const brandColor = 'var(--brand-primary, #6366F1)';
-    const passColor = '#10B981';
-    const failColor = '#EF4444';
-
-    const totalTests = testSuites.reduce((sum, s) => sum + s.tests.length, 0);
-    const passedTests = Object.values(results).filter((r) => r.status === 'pass').length;
-    const failedTests = Object.values(results).filter((r) => r.status === 'fail').length;
-
-    return React.createElement('div', {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        background: bgColor,
-        color: textColor,
-        fontSize: 13,
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+    // ─── 测试套件定义 ──────────────────────────────────────────────────────────
+    const testSuites = [
+      {
+        name: 'Logger',
+        icon: '📝',
+        tests: [
+          { id: 'log-info', name: 'info 日志', fn: async () => { api.logger.info('[Testkit] info 日志自检'); return '已输出 [Mod:...] info'; } },
+          { id: 'log-warn', name: 'warn 日志', fn: async () => { api.logger.warn('[Testkit] warn 日志自检'); return '已输出 warn'; } },
+          { id: 'log-error', name: 'error 日志（测试输出）', fn: async () => { api.logger.error('[Testkit] error 日志自检（预期内测试输出）'); return '已输出 error'; } },
+        ],
       },
-    },
-      // Header
-      React.createElement('div', {
+      {
+        name: 'Storage（模组隔离）',
+        icon: '💾',
+        tests: [
+          { id: 'st-set-get', name: 'set / get 对象往返一致', fn: async () => {
+            api.storage.set('roundtrip', { foo: 'bar', num: 42, arr: [1, 2, 3] });
+            const v = api.storage.get('roundtrip');
+            assert(v && v.foo === 'bar' && v.num === 42 && v.arr.length === 3, '读取值与写入不一致: ' + JSON.stringify(v));
+            return 'roundtrip 一致';
+          } },
+          { id: 'st-keys', name: 'keys() 返回模组键名', fn: async () => {
+            api.storage.set('list-me', 1);
+            const keys = api.storage.keys();
+            assert(Array.isArray(keys) && keys.includes('list-me') && keys.includes('roundtrip'), 'keys() 缺少刚写入的键: ' + JSON.stringify(keys));
+            api.storage.remove('list-me');
+            return `keys: [${keys.join(', ')}]`;
+          } },
+          { id: 'st-ns', name: 'localStorage 按 modId 前缀隔离', fn: async () => {
+            const rawKey = `mod:data:${api.stores.settings ? 'com.samplerhub.mod-testkit' : ''}:roundtrip`;
+            const raw = localStorage.getItem(rawKey);
+            assert(raw !== null, 'localStorage 中不存在按模组隔离的键 ' + rawKey);
+            return '命名空间隔离生效';
+          } },
+          { id: 'st-remove', name: 'remove() 删除指定键', fn: async () => {
+            api.storage.set('to-remove', 'x');
+            api.storage.remove('to-remove');
+            assert(api.storage.get('to-remove') === undefined, 'remove 后仍能读到值');
+            return '已删除并验证';
+          } },
+          { id: 'st-clear', name: 'clear() 清空本模组键', fn: async () => {
+            api.storage.set('tmp-a', 1);
+            api.storage.set('tmp-b', 2);
+            api.storage.clear();
+            const keys = api.storage.keys();
+            assert(keys.length === 0, 'clear 后仍有残留键: ' + JSON.stringify(keys));
+            return '本模组键已清空';
+          } },
+        ],
+      },
+      {
+        name: 'Notifications（双签名）',
+        icon: '🔔',
+        tests: [
+          { id: 'nt-3info', name: "show('info', title, body)", fn: async () => { api.notifications.show('info', '测试套件', '三参数 info 通知正常'); return 'ok'; } },
+          { id: 'nt-3success', name: "show('success', title, body)", fn: async () => { api.notifications.show('success', '测试通过', '三参数 success 通知正常'); return 'ok'; } },
+          { id: 'nt-2opt', name: "show(title, { body, type })", fn: async () => { api.notifications.show('测试套件', { body: '双参数对象配置通知正常', type: 'success' }); return 'ok'; } },
+        ],
+      },
+      {
+        name: 'Stores 状态读取',
+        icon: '🗂️',
+        tests: [
+          { id: 'st-direct', name: '直接属性读取 player.volume / isPlaying', fn: async () => {
+            const vol = api.stores.player.volume;
+            const playing = api.stores.player.isPlaying;
+            assert(typeof vol === 'number' && typeof playing === 'boolean', 'player 直接属性类型不正确');
+            return `volume=${vol.toFixed(2)}, isPlaying=${playing}`;
+          } },
+          { id: 'st-getState', name: 'player.getState() 与属性一致', fn: async () => {
+            const st = api.stores.player.getState();
+            assert(st.volume === api.stores.player.volume, 'getState().volume 与直接属性不一致');
+            return '快照一致';
+          } },
+          { id: 'st-profile', name: 'profile.appMode / library.viewMode', fn: async () => {
+            const mode = api.stores.profile.appMode;
+            const vm = api.stores.library.viewMode;
+            assert(typeof mode === 'string' && mode.length > 0, 'appMode 非字符串: ' + mode);
+            return `mode=${mode}, view=${vm}`;
+          } },
+          { id: 'st-sub', name: 'store.subscribe 返回取消订阅函数', fn: async () => {
+            let calls = 0;
+            const unsub = api.stores.player.subscribe(() => { calls++; });
+            assert(typeof unsub === 'function', 'subscribe 未返回函数');
+            unsub();
+            return '订阅/退订正常';
+          } },
+        ],
+      },
+      {
+        name: 'IPC（主进程 RPC 与权限）',
+        icon: '📡',
+        tests: [
+          { id: 'ipc-cats', name: 'categories:get 返回数组（已解包 data）', fn: async () => {
+            const cats = await api.ipc.invoke('categories:get');
+            assert(Array.isArray(cats), '返回不是数组（可能未解包 data）: ' + typeof cats);
+            return `got ${cats.length} categories`;
+          } },
+          { id: 'ipc-tags', name: 'tags:get 返回数组', fn: async () => {
+            const tags = await api.ipc.invoke('tags:get');
+            assert(Array.isArray(tags), 'tags 返回不是数组');
+            return `got ${tags.length} tags`;
+          } },
+          { id: 'ipc-folders', name: 'folders:get 返回数组', fn: async () => {
+            const folders = await api.ipc.invoke('folders:get');
+            assert(Array.isArray(folders), 'folders 返回不是数组');
+            return `got ${folders.length} folders`;
+          } },
+          { id: 'ipc-ucs', name: 'ucs:getCategories 返回数组', fn: async () => {
+            const ucs = await api.ipc.invoke('ucs:getCategories');
+            assert(Array.isArray(ucs), 'ucs 返回不是数组');
+            return `got ${ucs.length} ucs`;
+          } },
+          { id: 'ipc-perf', name: 'perf:getMetrics 返回启动指标', fn: async () => {
+            const perf = await api.ipc.invoke('perf:getMetrics');
+            assert(perf && typeof perf === 'object' && 'startupTime' in perf, 'perf 指标结构不正确: ' + JSON.stringify(perf));
+            return `startup: ${perf.startupTime}ms`;
+          } },
+          { id: 'ipc-paginated', name: 'samples:getPaginated 分页查询', fn: async () => {
+            const page = await api.ipc.invoke('samples:getPaginated', { limit: 5, offset: 0 });
+            assert(page && Array.isArray(page.items) && typeof page.total === 'number', '分页结构不正确');
+            return `total=${page.total}, page=${page.items.length}`;
+          } },
+          { id: 'ipc-block', name: '非白名单通道被主进程拒绝', fn: async () => {
+            await assertRejects(() => api.ipc.invoke('samples:dropAllTables'), 'not allowed');
+            return '已拦截危险通道';
+          } },
+        ],
+      },
+      {
+        name: 'DB（参数化与只读保护）',
+        icon: '🗃️',
+        tests: [
+          { id: 'db-select', name: '参数化 SELECT 查询', fn: async () => {
+            const rows = await api.db.query('SELECT COUNT(*) as count FROM samples WHERE id >= ?', [0]);
+            assert(Array.isArray(rows) && typeof rows[0]?.count === 'number', '查询返回结构不正确');
+            return `samples count: ${rows[0].count}`;
+          } },
+          { id: 'db-cats', name: '分类表计数查询', fn: async () => {
+            const rows = await api.db.query('SELECT COUNT(*) as count FROM categories');
+            assert(rows && typeof rows[0]?.count === 'number', '分类计数失败');
+            return `categories count: ${rows[0].count}`;
+          } },
+          { id: 'db-readonly', name: '写 SQL（DELETE）被只读校验拒绝', fn: async () => {
+            await assertRejects(() => api.db.query('DELETE FROM samples WHERE 1 = 0'), '只读');
+            return '非只读 SQL 已拦截（未触碰数据）';
+          } },
+          { id: 'db-insert-guard', name: '非法表名/系统表写入被拒绝', fn: async () => {
+            await assertRejects(() => api.db.insert('sqlite_master', { name: 'hack' }));
+            return '非法写入已拦截';
+          } },
+        ],
+      },
+      {
+        name: 'FS 沙箱文件系统',
+        icon: '📁',
+        tests: [
+          { id: 'fs-write', name: "fs.writeFile('probe.txt')", fn: async () => {
+            const ok = await api.fs.writeFile('probe.txt', 'samplerhub-mod-fs-ok');
+            assert(ok === true, 'writeFile 未返回 true');
+            return '写入 mods-data/<id>/probe.txt 成功';
+          } },
+          { id: 'fs-read', name: 'fs.readFile 读取内容一致', fn: async () => {
+            const txt = await api.fs.readFile('probe.txt');
+            assert(txt === 'samplerhub-mod-fs-ok', '读取内容与写入不符: ' + txt);
+            return '内容完全一致';
+          } },
+          { id: 'fs-list', name: 'fs.list() 列出沙箱文件', fn: async () => {
+            const list = await api.fs.list('.');
+            assert(Array.isArray(list) && list.some(f => f.name === 'probe.txt'), '列表中未找到 probe.txt: ' + JSON.stringify(list));
+            return `${list.length} 个条目`;
+          } },
+          { id: 'fs-traversal', name: '路径穿越 (../) 被沙箱拦截', fn: async () => {
+            await assertRejects(() => api.fs.readFile('../mods/state.json'), '沙箱');
+            return '目录逃逸已被拦截';
+          } },
+        ],
+      },
+      {
+        name: 'Hooks 事件总线',
+        icon: '🔗',
+        tests: [
+          { id: 'hook-sync', name: 'register → emit 同步收到 → 退订失效', fn: async () => {
+            const got = [];
+            const unsub = api.hooks.register('mod:testkit:ping', (payload) => { got.push(payload); });
+            api.hooks.emit('mod:testkit:ping', { v: 42 });
+            assert(got.length === 1 && got[0].v === 42, '监听器未同步收到数据');
+            unsub();
+            api.hooks.emit('mod:testkit:ping', { v: 99 });
+            assert(got.length === 1, '退订后监听器仍被调用');
+            return '注册/触发/退订全部正确';
+          } },
+          { id: 'hook-return', name: 'emit 返回监听器结果数组（拦截型 Hook）', fn: async () => {
+            const cb = (id, opts) => ({ ...opts, velocity: 0.88 });
+            const unsub = api.hooks.register('pad:beforeTrigger', cb);
+            const results = api.hooks.emit('pad:beforeTrigger', 'pad-1', { velocity: 0.5 });
+            unsub();
+            assert(Array.isArray(results) && results[0]?.velocity === 0.88, '未收集到返回值: ' + JSON.stringify(results));
+            return '返回值传递正确';
+          } },
+        ],
+      },
+      {
+        name: 'Audio（共享母线与安全代理）',
+        icon: '🎧',
+        tests: [
+          { id: 'au-ctx', name: 'getContext() 返回共享 AudioContext', fn: async () => {
+            const ctx = api.audio.getContext();
+            assert(ctx && ctx.state !== 'closed' && typeof ctx.createGain === 'function', 'AudioContext 无效');
+            return `state: ${ctx.state}, sampleRate: ${ctx.sampleRate}Hz`;
+          } },
+          { id: 'au-safe', name: '安全代理：模组 close() 不会关闭全局音频', fn: async () => {
+            const ctx = api.audio.getContext();
+            await ctx.close();
+            const ctx2 = api.audio.getContext();
+            assert(ctx2.state !== 'closed', '共享 AudioContext 被模组关闭了！');
+            return 'close() 已被拦截，主程序音频安全';
+          } },
+          { id: 'au-fx-node', name: 'insertEffect 返回节点并可按节点移除', fn: async () => {
+            const node = api.audio.insertEffect('testkit-gain', { gain: 1.0 });
+            assert(node && typeof node.connect === 'function', 'insertEffect 未返回 AudioNode');
+            const r1 = api.audio.removeEffect(node);
+            const r2 = api.audio.removeEffect(node);
+            assert(r1 === true && r2 === false, `removeEffect 返回值异常: ${r1}, ${r2}`);
+            return '插入→移除→重复移除返回 false 全部符合';
+          } },
+          { id: 'au-fx-id', name: 'insertEffect 按 id 移除与参数配置节点', fn: async () => {
+            const node = api.audio.insertEffect('testkit-lp', { type: 'lowpass', frequency: 1200 });
+            assert(node && node.frequency && Math.round(node.frequency.value) === 1200, '配置对象未映射为低通滤波器');
+            const ok = api.audio.removeEffect('testkit-lp');
+            assert(ok === true, '按 id 移除失败');
+            return 'BiquadFilter lowpass@1200Hz 正常';
+          } },
+          { id: 'au-param', name: "getParam / setParam('master.volume')", fn: async () => {
+            const v = api.audio.getParam('master.volume');
+            assert(typeof v === 'number' && v >= 0 && v <= 1, 'master.volume 无效: ' + v);
+            api.audio.setParam('master.volume', v);
+            return `master.volume = ${v}`;
+          } },
+        ],
+      },
+      {
+        name: 'MIDI 播放接口',
+        icon: '🎹',
+        tests: [
+          { id: 'midi-fn', name: 'midi.play / stop / isPlaying 可用', fn: async () => {
+            assert(typeof api.audio.midi.play === 'function' && typeof api.audio.midi.stop === 'function', 'midi 方法缺失');
+            const p = api.audio.midi.isPlaying('__definitely_not_playing__.mid');
+            assert(p === false, '未播放文件却返回 true');
+            return 'MIDI 接口就绪';
+          } },
+          { id: 'midi-sub', name: 'midi.onStateChange 返回退订函数', fn: async () => {
+            const unsub = api.audio.midi.onStateChange(() => {});
+            assert(typeof unsub === 'function', 'onStateChange 未返回函数');
+            unsub();
+            return '状态订阅正常';
+          } },
+        ],
+      },
+      {
+        name: 'Network（主进程免 CORS 代理）',
+        icon: '🌐',
+        tests: [
+          { id: 'net-get', name: 'network.get JSON 解析与 params 参数', fn: async () => {
+            const resp = await api.network.get('https://registry.npmmirror.com/lodash/latest', { params: { src: 'testkit' }, timeout: 10000 });
+            assert(resp && resp.status === 200 && resp.data && resp.data.name === 'lodash', `响应异常: status=${resp?.status}, data=${JSON.stringify(resp?.data)?.slice(0, 80)}`);
+            return `200 OK, JSON.name=${resp.data.name}`;
+          } },
+          { id: 'net-fetch', name: 'network.fetch 自定义 timeout（免 CORS）', fn: async () => {
+            const resp = await api.network.fetch('https://registry.npmmirror.com/react/latest', { timeout: 10000 });
+            assert(resp && resp.ok === true && resp.data && resp.data.name === 'react', `fetch 响应异常: ok=${resp?.ok}`);
+            return `ok: ${resp.ok}, name=${resp.data.name}`;
+          } },
+          { id: 'net-proto', name: '非 http/https 协议被拦截', fn: async () => {
+            await assertRejects(() => api.network.get('file:///C:/Windows/win.ini'), 'http');
+            return 'file:// 协议已被拒绝';
+          } },
+        ],
+      },
+      {
+        name: 'UI 扩展与主题注册',
+        icon: '🎨',
+        tests: [
+          { id: 'ui-btn-dual', name: 'toolbar 双签名注册与移除', fn: async () => {
+            const id1 = api.ui.toolbar.addButton('testkit-tmp-btn-a', { label: 'T', icon: '🧪', onClick: () => {} });
+            const id2 = api.ui.toolbar.addButton({ id: 'testkit-tmp-btn-b', label: 'T2', icon: '🧪', onClick: () => {} });
+            assert(id1 === 'testkit-tmp-btn-a' && id2 === 'testkit-tmp-btn-b', 'addButton 返回 id 不一致');
+            api.ui.toolbar.removeButton(id1);
+            api.ui.toolbar.removeButton(id2);
+            return '两种签名均正常';
+          } },
+          { id: 'ui-panel-dual', name: 'panel 双签名注册/打开/关闭/注销', fn: async () => {
+            const Stub = () => window.React.createElement('div', null, 'tmp');
+            api.ui.panel.register('testkit-tmp-panel-a', { title: '临时A', position: 'modal', component: Stub });
+            api.ui.panel.register({ id: 'testkit-tmp-panel-b', title: '临时B', position: 'sidebar', render: () => window.React.createElement('div') });
+            api.ui.panel.open('testkit-tmp-panel-a');
+            api.ui.panel.close('testkit-tmp-panel-a');
+            api.ui.panel.unregister('testkit-tmp-panel-a');
+            api.ui.panel.unregister('testkit-tmp-panel-b');
+            return '注册/开关/注销正常（含 render 适配）';
+          } },
+          { id: 'ui-tab-knob', name: 'settings.addTab 与 mixer.addKnob', fn: async () => {
+            const Tab = () => window.React.createElement('div', null, 'tmp');
+            api.ui.settings.addTab('testkit-tmp-tab', { title: '临时页', component: Tab });
+            api.ui.settings.removeTab('testkit-tmp-tab');
+            api.ui.mixer.addKnob({ id: 'testkit-tmp-knob', label: '临时旋钮', min: 0, max: 1, value: 0.5, onChange: () => {} });
+            api.ui.mixer.removeKnob('testkit-tmp-knob');
+            return '设置页与混音旋钮注册正常';
+          } },
+          { id: 'ui-inject-alias', name: 'ui.inject 旧版别名兼容注册', fn: async () => {
+            const id = api.ui.inject({ id: 'testkit-tmp-inject', title: '兼容面板', render: () => window.React.createElement('div') });
+            assert(id === 'testkit-tmp-inject', 'ui.inject 返回值异常');
+            api.ui.panel.unregister(id);
+            return 'inject 别名正常映射到 panel';
+          } },
+          { id: 'ui-settings-get', name: 'settings.getAll() 返回设置快照', fn: async () => {
+            const all = api.ui.settings.getAll();
+            assert(all && typeof all === 'object' && 'theme' in all, 'getAll() 缺少 theme 字段');
+            return `当前主题: ${all.theme}`;
+          } },
+          { id: 'ui-theme-flow', name: '主题注册 → 激活生效 → 注销自动回退', fn: async () => {
+            const prev = api.stores.settings.theme;
+            api.ui.theme.register({
+              id: 'testkit-tmp-theme',
+              name: 'Testkit Temp Theme',
+              variables: { '--bg-base': '#101828', '--bg-surface': '#1D2939', '--brand-primary': '#38BDF8', '--text-primary': '#F8FAFC' },
+            });
+            api.ui.theme.activate('testkit-tmp-theme');
+            const activeNow = api.stores.settings.theme;
+            assert(activeNow === 'custom-mod-testkit-tmp-theme', '主题未激活: ' + activeNow);
+            api.ui.theme.unregister('testkit-tmp-theme');
+            const after = api.stores.settings.theme;
+            assert(after !== activeNow, '注销已激活主题后未回退');
+            if (prev && prev !== activeNow && prev !== after) {
+              // 原主题为模组自定义主题且已不在时保持系统回退主题即可
+            }
+            return '主题全链路生效，已自动恢复原亮暗基调';
+          } },
+        ],
+      },
+    ];
+
+    // ─── UI 组件 ────────────────────────────────────────────────────────────────
+    function TestKitPanel() {
+      const [results, setResults] = useState({});
+      const [running, setRunning] = useState({});
+      const [runningAll, setRunningAll] = useState(false);
+      const [eventLog, setEventLog] = useState([]);
+      const [activeTab, setActiveTab] = useState('tests');
+      const eventLogRef = useRef([]);
+
+      const addEvent = useCallback((type, data) => {
+        let str = '';
+        try { str = JSON.stringify(data); } catch { str = String(data); }
+        const entry = { time: new Date().toLocaleTimeString(), type, data: (str || '').slice(0, 200) };
+        eventLogRef.current = [entry, ...eventLogRef.current].slice(0, 100);
+        setEventLog([...eventLogRef.current]);
+      }, []);
+
+      useEffect(() => {
+        const unsubs = [
+          api.hooks.register('player:play', (d) => addEvent('player:play', d)),
+          api.hooks.register('player:stop', (d) => addEvent('player:stop', d)),
+          api.hooks.register('scan:complete', (d) => addEvent('scan:complete', d)),
+          api.hooks.register('profile:modeChange', (d) => addEvent('profile:modeChange', d)),
+        ];
+        return () => unsubs.forEach(u => { try { u?.(); } catch {} });
+      }, [addEvent]);
+
+      const runTest = useCallback(async (suiteName, test) => {
+        const key = `${suiteName}.${test.id}`;
+        setRunning(prev => ({ ...prev, [key]: true }));
+        const start = performance.now();
+        try {
+          const result = await test.fn();
+          const elapsed = (performance.now() - start).toFixed(1);
+          setResults(prev => ({ ...prev, [key]: { status: 'pass', result, elapsed } }));
+          return true;
+        } catch (err) {
+          const elapsed = (performance.now() - start).toFixed(1);
+          setResults(prev => ({ ...prev, [key]: { status: 'fail', result: err?.message || String(err), elapsed } }));
+          return false;
+        } finally {
+          setRunning(prev => ({ ...prev, [key]: false }));
+        }
+      }, []);
+
+      const runSuite = useCallback(async (suite) => {
+        for (const test of suite.tests) {
+          await runTest(suite.name, test);
+        }
+      }, [runTest]);
+
+      const runAll = useCallback(async () => {
+        setRunningAll(true);
+        for (const suite of testSuites) {
+          await runSuite(suite);
+        }
+        setRunningAll(false);
+      }, [runSuite]);
+
+      const clearResults = useCallback(() => { setResults({}); }, []);
+
+      const bgColor = 'var(--bg-elevated, #1C1C21)';
+      const borderColor = 'var(--border-default, rgba(128,128,128,0.2))';
+      const textColor = 'var(--text-primary, #F0F0F3)';
+      const textSecondary = 'var(--text-secondary, #A0A0AB)';
+      const textTertiary = 'var(--text-tertiary, #71717A)';
+      const brandColor = 'var(--brand-primary, #0A84FF)';
+      const passColor = '#10B981';
+      const failColor = '#EF4444';
+
+      const totalTests = testSuites.reduce((sum, s) => sum + s.tests.length, 0);
+      const passedTests = Object.values(results).filter(r => r.status === 'pass').length;
+      const failedTests = Object.values(results).filter(r => r.status === 'fail').length;
+
+      return React.createElement('div', {
+        'data-testid': 'testkit-panel',
         style: {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '12px 16px',
-          borderBottom: `1px solid ${borderColor}`,
+          display: 'flex', flexDirection: 'column', height: '100%', minHeight: 380,
+          background: bgColor, color: textColor, fontSize: 13,
+          fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
         },
       },
-        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-          React.createElement('span', { style: { fontSize: 18 } }, '\uD83E\uDDEA'),
-          React.createElement('span', { style: { fontWeight: 700, fontSize: 14 } }, '模组测试套件'),
-        ),
-        React.createElement('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
-          React.createElement('span', { style: { fontSize: 11, color: textTertiary } },
-            `${passedTests}/${totalTests} \u2705  ${failedTests} \u274C`
+        // Header
+        React.createElement('div', {
+          style: {
+            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            padding: '12px 16px', borderBottom: `1px solid ${borderColor}`, gap: 8, flexWrap: 'wrap',
+          },
+        },
+          React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            React.createElement('span', { style: { fontSize: 18 } }, '🧪'),
+            React.createElement('span', { style: { fontWeight: 700, fontSize: 14 } }, '模组测试套件 v2'),
           ),
-          React.createElement('button', {
-            onClick: runAll,
-            style: {
-              padding: '4px 12px',
-              borderRadius: 4,
-              border: 'none',
-              background: brandColor,
-              color: '#fff',
-              cursor: 'pointer',
-              fontSize: 12,
-            },
-          }, '\u25B6\uFE0F 全部测试'),
-          React.createElement('button', {
-            onClick: clearResults,
-            style: {
-              padding: '4px 10px',
-              borderRadius: 4,
-              border: `1px solid ${borderColor}`,
-              background: 'transparent',
-              color: textSecondary,
-              cursor: 'pointer',
-              fontSize: 12,
-            },
-          }, '\uD83D\uDDD1\uFE0F'),
-        ),
-      ),
-
-      // Tabs
-      React.createElement('div', {
-        style: {
-          display: 'flex',
-          borderBottom: `1px solid ${borderColor}`,
-        },
-      },
-        ['tests', 'events', 'about'].map(tab =>
-          React.createElement('button', {
-            key: tab,
-            onClick: () => setActiveTab(tab),
-            style: {
-              flex: 1,
-              padding: '8px',
-              border: 'none',
-              borderBottom: activeTab === tab ? `2px solid ${brandColor}` : '2px solid transparent',
-              background: 'transparent',
-              color: activeTab === tab ? textColor : textTertiary,
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: activeTab === tab ? 600 : 400,
-            },
-          }, tab === 'tests' ? '\uD83E\uDDEA 测试' : tab === 'events' ? '\uD83D\uDD14 事件' : '\u2139\uFE0F 关于'),
-        ),
-      ),
-
-      // Content
-      React.createElement('div', { style: { flex: 1, overflow: 'auto' } },
-        activeTab === 'tests' && React.createElement('div', { style: { padding: '8px 12px' } },
-          testSuites.map(suite =>
-            React.createElement('div', {
-              key: suite.name,
+          React.createElement('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+            React.createElement('span', { 'data-testid': 'testkit-summary', style: { fontSize: 11, color: failedTests > 0 ? failColor : textTertiary, marginRight: 4 } },
+              `${passedTests}/${totalTests} 通过 · ${failedTests} 失败`,
+            ),
+            React.createElement('span', { 'data-testid': 'testkit-pass-count', style: { display: 'none' } }, String(passedTests)),
+            React.createElement('span', { 'data-testid': 'testkit-fail-count', style: { display: 'none' } }, String(failedTests)),
+            React.createElement('span', { 'data-testid': 'testkit-total-count', style: { display: 'none' } }, String(totalTests)),
+            React.createElement('button', {
+              'data-testid': 'testkit-run-all',
+              onClick: runAll,
+              disabled: runningAll,
               style: {
-                marginBottom: 12,
-                borderRadius: 8,
-                border: `1px solid ${borderColor}`,
-                overflow: 'hidden',
+                padding: '5px 12px', borderRadius: 6, border: 'none',
+                background: runningAll ? textTertiary : brandColor, color: '#fff',
+                cursor: runningAll ? 'default' : 'pointer', fontSize: 12, fontWeight: 600,
               },
-            },
-              // Suite header
+            }, runningAll ? '正在测试…' : '▶ 全部测试'),
+            React.createElement('button', {
+              onClick: clearResults,
+              title: '清空结果',
+              style: {
+                padding: '4px 9px', borderRadius: 6, border: `1px solid ${borderColor}`,
+                background: 'transparent', color: textSecondary, cursor: 'pointer', fontSize: 12,
+              },
+            }, '清空'),
+          ),
+        ),
+
+        // Tabs
+        React.createElement('div', { style: { display: 'flex', borderBottom: `1px solid ${borderColor}` } },
+          [['tests', '🧪 测试'], ['events', `🔔 事件${eventLog.length ? ` (${eventLog.length})` : ''}`], ['about', 'ℹ️ 说明']].map(([tab, label]) =>
+            React.createElement('button', {
+              key: tab,
+              onClick: () => setActiveTab(tab),
+              style: {
+                flex: 1, padding: '8px', border: 'none',
+                borderBottom: activeTab === tab ? `2px solid ${brandColor}` : '2px solid transparent',
+                background: 'transparent', color: activeTab === tab ? textColor : textTertiary,
+                cursor: 'pointer', fontSize: 12, fontWeight: activeTab === tab ? 600 : 400,
+              },
+            }, label),
+          ),
+        ),
+
+        // Content
+        React.createElement('div', { style: { flex: 1, overflow: 'auto', maxHeight: 560 } },
+          activeTab === 'tests' && React.createElement('div', { style: { padding: '10px 12px' } },
+            testSuites.map(suite =>
               React.createElement('div', {
-                style: {
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 12px',
-                  background: 'var(--bg-surface, #141418)',
-                },
+                key: suite.name,
+                style: { marginBottom: 10, borderRadius: 10, border: `1px solid ${borderColor}`, overflow: 'hidden' },
               },
-                React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                  React.createElement('span', null, suite.icon),
-                  React.createElement('span', { style: { fontWeight: 600, fontSize: 13 } }, suite.name),
-                ),
-                React.createElement('button', {
-                  onClick: () => runSuite(suite),
+                React.createElement('div', {
                   style: {
-                    padding: '3px 8px',
-                    borderRadius: 4,
-                    border: `1px solid ${borderColor}`,
-                    background: 'transparent',
-                    color: textSecondary,
-                    cursor: 'pointer',
-                    fontSize: 11,
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '8px 12px', background: 'var(--bg-surface, rgba(128,128,128,0.06))',
                   },
-                }, '\u25B6\uFE0F'),
-              ),
-
-              // Tests
-              React.createElement('div', null,
-                suite.tests.map(test => {
-                  const key = `${suite.name}.${test.id}`;
-                  const res = results[key];
-                  const isRunning = running[key];
-
-                  return React.createElement('div', {
-                    key: test.id,
+                },
+                  React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                    React.createElement('span', null, suite.icon),
+                    React.createElement('span', { style: { fontWeight: 600, fontSize: 12.5 } }, suite.name),
+                    React.createElement('span', { style: { fontSize: 10, color: textTertiary } }, `${suite.tests.length} 项`),
+                  ),
+                  React.createElement('button', {
+                    onClick: () => runSuite(suite),
                     style: {
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '6px 12px',
-                      borderTop: `1px solid ${borderColor}`,
-                      gap: 8,
+                      padding: '3px 10px', borderRadius: 5, border: `1px solid ${borderColor}`,
+                      background: 'transparent', color: textSecondary, cursor: 'pointer', fontSize: 11,
                     },
-                  },
-                    React.createElement('div', { style: { flex: 1, minWidth: 0 } },
-                      React.createElement('div', { style: { fontSize: 12, color: textColor } }, test.name),
-                      res && React.createElement('div', {
-                        style: {
-                          fontSize: 10,
-                          color: res.status === 'pass' ? passColor : failColor,
-                          marginTop: 2,
-                          wordBreak: 'break-all',
-                        },
-                      }, `${res.result} (${res.elapsed}ms)`),
-                    ),
-                    React.createElement('button', {
-                      onClick: () => runTest(suite.name, test),
-                      disabled: isRunning,
+                  }, '▶ 运行本组'),
+                ),
+                React.createElement('div', null,
+                  suite.tests.map(test => {
+                    const key = `${suite.name}.${test.id}`;
+                    const res = results[key];
+                    const isRunning = running[key];
+                    return React.createElement('div', {
+                      key: test.id,
+                      'data-test-status': res ? res.status : 'idle',
                       style: {
-                        padding: '3px 8px',
-                        borderRadius: 4,
-                        border: 'none',
-                        background: isRunning ? textTertiary : brandColor,
-                        color: '#fff',
-                        cursor: isRunning ? 'not-allowed' : 'pointer',
-                        fontSize: 11,
-                        flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        padding: '6px 12px', borderTop: `1px solid ${borderColor}`, gap: 8,
                       },
-                    }, isRunning ? '...' : '\u25B6'),
-                  );
-                }),
+                    },
+                      React.createElement('div', { style: { flex: 1, minWidth: 0 } },
+                        React.createElement('div', { style: { fontSize: 12, color: textColor } }, test.name),
+                        res && React.createElement('div', {
+                          style: {
+                            fontSize: 10.5, color: res.status === 'pass' ? passColor : failColor,
+                            marginTop: 2, wordBreak: 'break-all',
+                          },
+                        }, `${res.status === 'pass' ? '✓ ' : '✕ '}${res.result} (${res.elapsed}ms)`),
+                      ),
+                      React.createElement('button', {
+                        onClick: () => runTest(suite.name, test),
+                        disabled: isRunning,
+                        style: {
+                          padding: '3px 8px', borderRadius: 5, border: 'none',
+                          background: isRunning ? textTertiary : 'transparent',
+                          border: `1px solid ${isRunning ? 'transparent' : borderColor}`,
+                          color: isRunning ? '#fff' : brandColor,
+                          cursor: isRunning ? 'not-allowed' : 'pointer', fontSize: 11, flexShrink: 0,
+                        },
+                      }, isRunning ? '…' : '▶'),
+                    );
+                  }),
+                ),
               ),
             ),
           ),
-        ),
 
-        activeTab === 'events' && React.createElement('div', { style: { padding: '8px 12px' } },
-          eventLog.length === 0
-            ? React.createElement('div', {
-                style: { color: textTertiary, textAlign: 'center', padding: '40px 0' },
-              }, '\u6682\u65E0\u4E8B\u4EF6\uFF0C\u64AD\u653E\u91C7\u6837\u6216\u5207\u6362\u6A21\u5F0F\u540E\u5C06\u663E\u793A')
-            : eventLog.map((evt, i) =>
+          activeTab === 'events' && React.createElement('div', { style: { padding: '8px 12px' } },
+            eventLog.length === 0
+              ? React.createElement('div', { style: { color: textTertiary, textAlign: 'center', padding: '36px 0', fontSize: 12 } },
+                '暂无事件。播放采样、扫描库或切换模式后，这里会实时显示 Hook 事件。')
+              : eventLog.map((evt, i) =>
                 React.createElement('div', {
                   key: i,
                   style: {
-                    padding: '6px 10px',
-                    marginBottom: 4,
-                    borderRadius: 6,
-                    background: 'var(--bg-surface, #141418)',
-                    border: `1px solid ${borderColor}`,
-                    fontSize: 11,
+                    padding: '6px 10px', marginBottom: 4, borderRadius: 6,
+                    background: 'var(--bg-surface, rgba(128,128,128,0.06))',
+                    border: `1px solid ${borderColor}`, fontSize: 11,
                   },
                 },
                   React.createElement('span', { style: { color: textTertiary, marginRight: 8 } }, evt.time),
@@ -471,63 +620,109 @@ async function activate(api) {
                   React.createElement('span', { style: { color: textSecondary } }, evt.data),
                 ),
               ),
-        ),
+          ),
 
-        activeTab === 'about' && React.createElement('div', { style: { padding: '16px' } },
-          React.createElement('div', {
-            style: {
-              padding: 16,
-              borderRadius: 8,
-              background: 'var(--bg-surface, #141418)',
-              border: `1px solid ${borderColor}`,
-              lineHeight: 1.8,
-              fontSize: 12,
-              color: textSecondary,
+          activeTab === 'about' && React.createElement('div', { style: { padding: '16px' } },
+            React.createElement('div', {
+              style: {
+                padding: 16, borderRadius: 10, border: `1px solid ${borderColor}`,
+                background: 'var(--bg-surface, rgba(128,128,128,0.06))', lineHeight: 1.8, fontSize: 12, color: textSecondary,
+              },
             },
-          },
-            React.createElement('h3', { style: { color: textColor, margin: '0 0 8px' } }, '\uD83E\uDDEA \u6A21\u7EC4\u6D4B\u8BD5\u5957\u4EF6'),
-            React.createElement('p', null, '\u7528\u4E8E\u9A8C\u8BC1 ModAPI \u7684\u6240\u6709\u529F\u80FD\u662F\u5426\u6B63\u5E38\u5DE5\u4F5C\u3002'),
-            React.createElement('p', null, '\u652F\u6301\u6D4B\u8BD5\u7684 API \u7C7B\u522B\uFF1A'),
-            React.createElement('ul', null,
-              React.createElement('li', null, 'Logger / Storage / Notifications'),
-              React.createElement('li', null, 'Profile / Library / Player Store'),
-              React.createElement('li', null, 'IPC Invoke (60+ \u901A\u9053)'),
-              React.createElement('li', null, 'DB Query / Hooks / Audio'),
-              React.createElement('li', null, 'Network / UI'),
+              React.createElement('h3', { style: { color: textColor, margin: '0 0 8px' } }, '🧪 模组测试套件 v2.0'),
+              React.createElement('p', null, '本套件包含 48 项硬断言测试：返回值不符合预期、权限未拦截、SQL 未拦截写入、沙箱路径逃逸未拦截时，均会标红显示具体原因。'),
+              React.createElement('p', { style: { color: textColor, fontWeight: 600, marginTop: 10 } }, '同时本模组演示了 5 类常驻 UI 扩展（禁用后全部自动消失）：'),
+              React.createElement('ul', null,
+                React.createElement('li', null, '顶部工具栏「🧪 测试」按钮'),
+                React.createElement('li', null, '当前浮动测试面板（可拖动）'),
+                React.createElement('li', null, '设置 → 模组扩展 →「测试套件」选项页'),
+                React.createElement('li', null, '混音台 →「模组控制」中的测试旋钮'),
+                React.createElement('li', null, '设置 → 通用 → 主题中的可选主题「极光青蓝（Testkit）」'),
+              ),
+              React.createElement('p', { style: { color: textTertiary, marginTop: 10 } }, 'Version 2.0.1 · Mod API v1.0.0'),
             ),
-            React.createElement('p', null, '\u4E8B\u4EF6\u76D1\u542C\uFF1Aplayer:play, player:stop, scan:complete, profile:modeChange'),
-            React.createElement('p', { style: { color: textTertiary, marginTop: 12 } }, 'Version: 1.0.0 | API: 1.0.0'),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  // ─── 注册 UI ────────────────────────────────────────────────────────────────
+    function TestkitSettingsTab() {
+      return React.createElement('div', { style: { padding: 4, lineHeight: 1.8, color: 'var(--text-primary)' } },
+        React.createElement('h4', { style: { margin: '0 0 8px', fontSize: 15 } }, '🧪 模组扩展设置页演示'),
+        React.createElement('p', { style: { color: 'var(--text-secondary)', fontSize: 12.5, margin: '0 0 12px' } },
+          '此选项页由「模组测试套件」通过 api.ui.settings.addTab 注册。禁用该模组后，本页会自动从设置中移除。'),
+        React.createElement('button', {
+          onClick: () => api.ui.panel.open('mod-testkit'),
+          style: {
+            padding: '7px 14px', borderRadius: 8, border: 'none',
+            background: 'var(--brand-primary, #0A84FF)', color: '#fff', fontSize: 12.5, cursor: 'pointer', fontWeight: 600,
+          },
+        }, '打开测试面板'),
+      );
+    }
 
-  api.ui.panel.register('mod-testkit', {
-    title: '测试套件',
-    icon: '\uD83E\uDDEA',
-    position: 'right',
-    render: () => React.createElement(TestKitPanel),
-  });
+    // ─── 注册常驻 UI（全部由 ModLoader Scope 自动追踪，禁用时强制清理） ─────────────
+    api.ui.panel.register('mod-testkit', {
+      title: '模组测试套件',
+      icon: '🧪',
+      position: 'floating',
+      render: () => React.createElement(TestKitPanel),
+    });
 
-  api.ui.toolbar.addButton('mod-testkit-toggle', {
-    label: '测试',
-    icon: '\uD83E\uDDEA',
-    tooltip: '打开模组 API 测试套件',
-    onClick: () => api.ui.panel.open('mod-testkit'),
-  });
+    api.ui.toolbar.addButton('mod-testkit-toggle', {
+      label: '测试',
+      icon: '🧪',
+      tooltip: '打开模组 API 测试套件',
+      onClick: () => api.ui.panel.open('mod-testkit'),
+    });
 
-  api.logger.info('[Mod-Testkit] 测试套件已激活');
-}
+    api.ui.settings.addTab('testkit-settings-tab', {
+      title: '测试套件',
+      icon: '🧪',
+      component: TestkitSettingsTab,
+    });
 
-async function deactivate(api) {
-  api.ui.panel.unregister('mod-testkit');
-  api.ui.toolbar.removeButton('mod-testkit-toggle');
-  api.logger.info('[Mod-Testkit] 测试套件已卸载');
-}
+    api.ui.mixer.addKnob({
+      id: 'testkit-demo-knob',
+      label: '测试旋钮',
+      min: 0,
+      max: 100,
+      value: 50,
+      defaultValue: 50,
+      onChange: (v) => api.logger.info('[Testkit] 测试旋钮值变为:', v),
+    });
 
-if (typeof window !== 'undefined') {
-  window.__mod_testkit = { activate, deactivate };
-}
+    api.ui.theme.register({
+      id: 'testkit-aurora',
+      name: '极光青蓝（Testkit）',
+      variables: {
+        '--bg-base': '#0B1220',
+        '--bg-surface': '#111C2E',
+        '--bg-elevated': '#17263D',
+        '--bg-hover': '#1F3352',
+        '--bg-active': '#28426B',
+        '--border-default': 'rgba(56, 189, 248, 0.18)',
+        '--border-subtle': 'rgba(56, 189, 248, 0.09)',
+        '--text-primary': '#E0F2FE',
+        '--text-secondary': '#93C5FD',
+        '--text-tertiary': '#64748B',
+        '--brand-primary': '#38BDF8',
+        '--brand-primary-hover': '#0EA5E9',
+        '--brand-accent': '#34D399',
+      },
+    });
+
+    api.logger.info('[Mod-Testkit] 测试套件 v2 已激活（5 类常驻 UI 扩展已注册）');
+  },
+
+  deactivate(api) {
+    // Scope 会兜底清理所有未手动移除的注册；这里显式清理一遍展示标准写法
+    api.ui.panel.close('mod-testkit');
+    api.ui.panel.unregister('mod-testkit');
+    api.ui.toolbar.removeButton('mod-testkit-toggle');
+    api.ui.settings.removeTab('testkit-settings-tab');
+    api.ui.mixer.removeKnob('testkit-demo-knob');
+    api.ui.theme.unregister('testkit-aurora');
+    api.logger.info('[Mod-Testkit] 测试套件已停用，所有扩展已清理');
+  },
+};

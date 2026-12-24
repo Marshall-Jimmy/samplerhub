@@ -191,3 +191,59 @@
   color: var(--text-tertiary);
   margin-left: auto;
 }
+
+.timbreBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(120, 120, 128, 0.065);
+  border: 0.5px solid rgba(120, 120, 128, 0.1);
+}
+.timbreBarLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+.selectWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.timbreSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 24px;
+  padding: 0 24px 0 9px;
+  border-radius: 7px;
+  border: 0.5px solid rgba(120, 120, 128, 0.22);
+  background: var(--bg-elevated, rgba(255,255,255,0.85));
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: var(--font-sans, inherit);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.timbreSelect:hover { border-color: color-mix(in srgb, var(--brand-primary) 45%, transparent); }
+.timbreSelect:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 16%, transparent); }
+.selectChevron {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--text-tertiary);
+}
+.activeTimbreHint {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.activeTimbreHint b { color: var(--brand-primary); font-weight: 600; }
