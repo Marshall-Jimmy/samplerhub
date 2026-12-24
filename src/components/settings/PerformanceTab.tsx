@@ -53,13 +53,7 @@ const PerformancePanel: React.FC = () => {
                   <span>Heap Total: {memory.heapTotal} MB</span>
                 </div>
                 <div className={s.c13}>
-                  <div style={{
-                    width: `${Math.min((memory.heapUsed / memory.heapTotal) * 100, 100)}%`,
-                    height: '100%',
-                    background: 'linear-gradient(90deg, #6366f1, #22d3ee)',
-                    borderRadius: 2,
-                    transition: 'width 0.3s ease',
-                  }} />
+                  <div className={s.p1} style={{ width: `${Math.min((memory.heapUsed / memory.heapTotal) * 100, 100)}%` }} />
                 </div>
               </div>
             </div>

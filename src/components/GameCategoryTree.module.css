@@ -86,3 +86,31 @@
   flex-direction: column;
   gap: 4px;
 }
+
+/* lines: 112 */
+.p1 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+/* lines: 125 */
+.p2 {
+  font-size: 10px;
+  width: 14px;
+  text-align: center;
+  transition: transform 0.2s;
+}
+
+/* lines: 148 */
+.p3 {
+  padding: 4px 8px 4px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 0.15s;
+}

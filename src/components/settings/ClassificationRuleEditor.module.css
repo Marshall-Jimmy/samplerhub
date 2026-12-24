@@ -185,3 +185,35 @@
   align-items: center;
   flex-shrink: 0;
 }
+
+/* lines: 229 */
+.p1 {
+  height: 44px;
+  background: var(--bg-active);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+/* lines: 273 */
+.p2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+/* lines: 294 */
+.p3 {
+  background: var(--bg-base);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+/* lines: 326 */
+.p4 {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}

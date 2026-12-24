@@ -30,19 +30,7 @@ const AppLoader: React.FC<AppLoaderProps> = ({ visible, onFadeOut }) => {
   if (!mounted) return null;
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 9999,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--bg-primary, #141417)',
-      opacity: visible ? 1 : 0,
-      transition: 'opacity 0.4s ease-out',
-      pointerEvents: visible ? 'auto' : 'none',
-    }}>
+    <div className={s.p1} style={{ opacity: visible ? 1 : 0, pointerEvents: visible ? 'auto' : 'none' }}>
       <LoaderContent />
     </div>
   );
@@ -69,13 +57,7 @@ const LoaderContent: React.FC = () => (
       {[0, 1, 2].map(i => (
         <div
           key={i}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            background: '#6366F1',
-            animation: `apploader-dot 1.4s ease-in-out ${i * 0.2}s infinite`,
-          }}
+          className={s.p2} style={{ animation: `apploader-dot 1.4s ease-in-out ${i * 0.2}s infinite` }}
         />
       ))}
     </div>

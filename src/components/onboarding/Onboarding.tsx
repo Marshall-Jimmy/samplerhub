@@ -301,20 +301,7 @@ const LanguageStep: React.FC<{
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => onSelect(lang.code)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '12px 14px',
-                fontSize: 14,
-                color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)',
-                background: isSelected ? 'var(--brand-soft)' : 'var(--bg-surface)',
-                border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}`,
-                borderRadius: 10,
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                textAlign: 'left',
-              }}
+              className={sInline.p1} style={{ color: isSelected ? 'var(--brand-primary)' : 'var(--text-primary)', background: isSelected ? 'var(--brand-soft)' : 'var(--bg-surface)', border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}` }}
             >
               <span className={sInline.c17}>{lang.short}</span>
               <span style={{ fontWeight: isSelected ? 600 : 400 }}>{lang.label}</span>
@@ -353,32 +340,9 @@ const ModeStep: React.FC<{
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
               onClick={() => onSelect(mode.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-                padding: '18px 20px',
-                background: isSelected ? 'var(--bg-elevated)' : 'var(--bg-surface)',
-                border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}`,
-                borderRadius: 14,
-                cursor: 'pointer',
-                textAlign: 'left',
-                transition: 'all 0.2s',
-                boxShadow: isSelected ? '0 4px 20px color-mix(in srgb, var(--brand-primary) 12%, transparent)' : 'none',
-              }}
+              className={sInline.p2} style={{ background: isSelected ? 'var(--bg-elevated)' : 'var(--bg-surface)', border: `1.5px solid ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}`, boxShadow: isSelected ? '0 4px 20px color-mix(in srgb, var(--brand-primary) 12%, transparent)' : 'none' }}
             >
-              <div style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                background: `linear-gradient(135deg, ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}, ${isSelected ? 'var(--brand-accent)' : 'var(--border-subtle)'})`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 24,
-                flexShrink: 0,
-                transition: 'all 0.3s',
-              }}>
+              <div className={sInline.p3} style={{ background: `linear-gradient(135deg, ${isSelected ? 'var(--brand-primary)' : 'var(--border-default)'}, ${isSelected ? 'var(--brand-accent)' : 'var(--border-subtle)'})` }}>
                 <span className={sInline.c19}>{mode.icon}</span>
               </div>
               <div className={sInline.c20}>
@@ -431,22 +395,7 @@ const FolderStep: React.FC<{
         whileTap={{ scale: 0.99 }}
         onClick={onAdd}
         disabled={isAdding}
-        style={{
-          width: '100%',
-          padding: '20px',
-          border: '2px dashed var(--border-default)',
-          borderRadius: 14,
-          background: 'transparent',
-          color: 'var(--text-secondary)',
-          fontSize: 14,
-          cursor: isAdding ? 'wait' : 'pointer',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 8,
-          marginBottom: 16,
-          transition: 'all 0.2s',
-        }}
+        className={sInline.p4} style={{ cursor: isAdding ? 'wait' : 'pointer' }}
       >
         <span className={sInline.c24}><FolderOpenOutlined /></span>
         <span>

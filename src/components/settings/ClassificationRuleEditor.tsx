@@ -226,13 +226,7 @@ const ClassificationRuleEditor: React.FC = () => {
         </div>
         <div className={s.c6} />
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} style={{
-            height: 44,
-            background: 'var(--bg-active)',
-            borderRadius: 8,
-            marginBottom: 8,
-            animation: `pulse 1.5s ease-in-out ${i * 0.1}s infinite`,
-          }} />
+          <div key={i} className={s.p1} style={{ animation: `pulse 1.5s ease-in-out ${i * 0.1}s infinite` }} />
         ))}
       </div>
     );
@@ -270,11 +264,7 @@ const ClassificationRuleEditor: React.FC = () => {
       {testResult && (
         <div className={s.c10}>
           {testResult.map(({ rule, matched }, i) => (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '4px 0', fontSize: 12,
-              color: matched ? 'var(--text-primary)' : 'var(--text-tertiary)',
-            }}>
+            <div key={i} className={s.p2} style={{ color: matched ? 'var(--text-primary)' : 'var(--text-tertiary)' }}>
               {matched ? <CheckCircleOutlined className={s.c11} /> : <CloseCircleOutlined className={s.c12} />}
               <span>{rule.name}</span>
               <span className={s.c12}>→</span>
@@ -291,13 +281,7 @@ const ClassificationRuleEditor: React.FC = () => {
           const isEditing = editingId === rule.id;
 
           return (
-            <div key={rule.id} style={{
-              background: 'var(--bg-base)',
-              borderRadius: 10,
-              padding: '10px 12px',
-              border: isEditing ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
-              opacity: rule.isActive ? 1 : 0.5,
-            }}>
+            <div key={rule.id} className={s.p3} style={{ border: isEditing ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)', opacity: rule.isActive ? 1 : 0.5 }}>
               {isEditing ? (
                 <div className={s.c13}>
                   <div className={s.c4}>
@@ -323,7 +307,7 @@ const ClassificationRuleEditor: React.FC = () => {
                     <Switch size="small" checked={rule.isActive} onChange={() => handleToggleActive(rule.id, rule.isActive)} />
                   </div>
                   <span className={s.c17}>
-                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: rule.typeColor, display: 'inline-block' }} />
+                    <span className={s.p4} style={{ background: rule.typeColor }} />
                     {rule.typeLabel}
                   </span>
                   <span title={rule.name} className={s.c18}>

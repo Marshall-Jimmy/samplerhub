@@ -234,7 +234,7 @@ const AnalysisPlanDialog: React.FC<AnalysisPlanDialogProps> = ({
               >
                 {/* 标题行 */}
                 <div className={s.presetHeader}>
-                  <span style={{ fontSize: 18, color: selectedPreset === key ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}>
+                  <span className={sInline.p1} style={{ color: selectedPreset === key ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}>
                     {PRESET_ICONS[key]}
                   </span>
                   <span className={s.presetTitle}>{t(`preset${key.charAt(0).toUpperCase() + key.slice(1)}`)}</span>

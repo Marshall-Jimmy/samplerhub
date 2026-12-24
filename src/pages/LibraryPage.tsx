@@ -1334,7 +1334,7 @@ const LibraryPage: React.FC = () => {
                   key: String(tag.id),
                   label: (
                     <span className={sInline.c16}>
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: tag.color || '#6366F1', display: 'inline-block' }} />
+                      <span className={sInline.p1} style={{ background: tag.color || '#6366F1' }} />
                       {tag.name}
                     </span>
                   ),

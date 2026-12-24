@@ -1036,7 +1036,7 @@ const OnlineSampleBrowser: React.FC = () => {
                 <div className={s.skeletonThumb} />
                 <div className={s.skeletonLines}>
                   <div className={s.skeletonLine} style={{ width: `${54 + (i % 3) * 12}%` }} />
-                  <div className={s.skeletonLine} style={{ width: `${30 + (i % 4) * 9}%`, height: 8 }} />
+                  <div className={`${s.skeletonLine} ${sInline.p1}`} style={{ width: `${30 + (i % 4) * 9}%` }} />
                 </div>
               </div>
             ))}
@@ -1269,16 +1269,8 @@ const OnlineKeyPitchTrigger: React.FC<{
         role="button"
         tabIndex={0}
         data-pitch-trigger={sample.id}
-        className={hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag}
-        style={{
-          cursor: 'pointer',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          fontFamily: 'var(--font-sans)',
-          fontWeight: pitchSemis !== 0 ? 600 : 500,
-          ...(pitchSemis !== 0 ? { color: 'var(--brand-primary)', background: 'var(--brand-soft)', boxShadow: 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' } : {}),
-        }}
+        className={`${hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag} ${sInline.p2}`}
+        style={{ fontWeight: pitchSemis !== 0 ? 600 : 500, ...(pitchSemis !== 0 ? { color: 'var(--brand-primary)', background: 'var(--brand-soft)', boxShadow: 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' } : {}) }}
         title="点击变调（支持拖到 DAW 并自动改文件名调性）"
         onClick={(e) => { e.stopPropagation(); }}
       >

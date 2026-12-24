@@ -99,14 +99,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
           if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); onChange(clamp(value - range * 0.04)); }
           if (e.key === 'Home') { e.preventDefault(); onChange(defaultValue); }
         }}
-        style={{
-          width: size,
-          height: size,
-          cursor: 'ns-resize',
-          touchAction: 'none',
-          outline: 'none',
-          flexShrink: 0,
-        }}
+        className={s.p1} style={{ width: size, height: size }}
       >
         <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
           <defs>

@@ -305,26 +305,14 @@ const PostSceneEditor: React.FC = () => {
             <div
               key={scene.id}
               onClick={() => setSelectedScene(scene.id === selectedScene ? null : scene.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '5px 8px',
-                borderRadius: 6,
-                cursor: 'pointer',
-                background: selectedScene === scene.id ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent',
-                color: selectedScene === scene.id ? 'var(--text-primary)' : 'var(--text-secondary)',
-                fontWeight: selectedScene === scene.id ? 600 : 400,
-                transition: 'background 0.15s',
-                marginBottom: 1,
-              }}
+              className={sInline.p1} style={{ background: selectedScene === scene.id ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: selectedScene === scene.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selectedScene === scene.id ? 600 : 400 }}
             >
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: scene.color, flexShrink: 0 }} />
+              <span className={sInline.p2} style={{ background: scene.color }} />
               <span className={sInline.c9}>{scene.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteScene(scene.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-disabled)', cursor: 'pointer', fontSize: 11, padding: 0, lineHeight: 1, visibility: selectedScene === scene.id ? 'visible' : 'hidden' }}
+                  className={sInline.p3} style={{ visibility: selectedScene === scene.id ? 'visible' : 'hidden' }}
                 >
                   <DeleteOutlined />
                 </button>
@@ -361,26 +349,14 @@ const PostSceneEditor: React.FC = () => {
             <div
               key={char.id}
               onClick={() => setSelectedChar(char.id === selectedChar ? null : char.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 8px',
-                borderRadius: 4,
-                cursor: 'pointer',
-                color: selectedChar === char.id ? char.color : 'var(--text-tertiary)',
-                fontWeight: selectedChar === char.id ? 500 : 400,
-                fontSize: 12,
-                transition: 'color 0.15s',
-                marginBottom: 1,
-              }}
+              className={sInline.p4} style={{ color: selectedChar === char.id ? char.color : 'var(--text-tertiary)', fontWeight: selectedChar === char.id ? 500 : 400 }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: char.color, flexShrink: 0 }} />
+              <span className={sInline.p5} style={{ background: char.color }} />
               <span className={sInline.c9}>{char.name}</span>
               <Popconfirm title={t('post.deleteConfirm', '确定删除？')} onConfirm={(e) => { e?.stopPropagation(); handleDeleteChar(char.id); }} onCancel={(e) => e?.stopPropagation()}>
                 <button
                   onClick={e => e.stopPropagation()}
-                  style={{ background: 'none', border: 'none', color: 'var(--text-disabled)', cursor: 'pointer', fontSize: 11, padding: 0, lineHeight: 1, visibility: selectedChar === char.id ? 'visible' : 'hidden' }}
+                  className={sInline.p3} style={{ visibility: selectedChar === char.id ? 'visible' : 'hidden' }}
                 >
                   <DeleteOutlined />
                 </button>
@@ -425,38 +401,12 @@ const PostSceneEditor: React.FC = () => {
               >
                 <div
                   onClick={() => toggleCategory(cat.key)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '4px 10px',
-                    borderRadius: 6,
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: isActive ? 600 : 400,
-                    border: `1px solid ${isActive ? cat.color : 'var(--border-secondary, rgba(255,255,255,0.1))'}`,
-                    background: isActive ? `${cat.color}18` : 'transparent',
-                    color: isActive ? cat.color : 'var(--text-secondary)',
-                    transition: 'all 0.15s',
-                    userSelect: 'none',
-                  }}
+                  className={sInline.p6} style={{ fontWeight: isActive ? 600 : 400, border: `1px solid ${isActive ? cat.color : 'var(--border-secondary, rgba(255,255,255,0.1))'}`, background: isActive ? `${cat.color}18` : 'transparent', color: isActive ? cat.color : 'var(--text-secondary)' }}
                 >
                   <span className={sInline.c14}>{cat.icon}</span>
                   <span>{t(cat.labelKey, cat.fallback)}</span>
                   {isActive && (
-                    <span style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      width: 14,
-                      height: 14,
-                      borderRadius: '50%',
-                      background: cat.color,
-                      color: '#fff',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      lineHeight: 1,
-                    }}>
+                    <span className={sInline.p7} style={{ background: cat.color }}>
                       &#10003;
                     </span>
                   )}
@@ -608,10 +558,7 @@ const PostSceneEditor: React.FC = () => {
               <button
                 key={c}
                 onClick={() => setSceneForm(f => ({ ...f, color: c }))}
-                style={{
-                  width: 24, height: 24, borderRadius: 4, border: sceneForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent',
-                  background: c, cursor: 'pointer', outline: 'none',
-                }}
+                className={sInline.p8} style={{ border: sceneForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent', background: c }}
               />
             ))}
           </div>
@@ -641,10 +588,7 @@ const PostSceneEditor: React.FC = () => {
               <button
                 key={c}
                 onClick={() => setCharForm(f => ({ ...f, color: c }))}
-                style={{
-                  width: 24, height: 24, borderRadius: 4, border: charForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent',
-                  background: c, cursor: 'pointer', outline: 'none',
-                }}
+                className={sInline.p8} style={{ border: charForm.color === c ? '2px solid var(--text-primary)' : '2px solid transparent', background: c }}
               />
             ))}
           </div>

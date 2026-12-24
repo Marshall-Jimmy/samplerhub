@@ -71,26 +71,18 @@ const CustomThemeEditor: React.FC<{
       </div>
 
       {/* 预览 */}
-      <div style={{
-        display: 'flex',
-        gap: 8,
-        marginBottom: 12,
-        padding: 10,
-        borderRadius: 'var(--radius-md)',
-        background: colors.bgBase,
-        border: `1px solid ${colors.borderDefault}`,
-      }}>
+      <div className={s.p1} style={{ background: colors.bgBase, border: `1px solid ${colors.borderDefault}` }}>
         <span className={s.c4}>
-          <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgBase, border: `1px solid ${colors.borderSubtle}` }} />
-          <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgSurface, border: `1px solid ${colors.borderSubtle}` }} />
-          <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.bgElevated, border: `1px solid ${colors.borderDefault}` }} />
-          <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.brandPrimary }} />
-          <span style={{ width: 24, height: 24, borderRadius: 4, background: colors.brandAccent }} />
+          <span className={s.p2} style={{ background: colors.bgBase, border: `1px solid ${colors.borderSubtle}` }} />
+          <span className={s.p2} style={{ background: colors.bgSurface, border: `1px solid ${colors.borderSubtle}` }} />
+          <span className={s.p2} style={{ background: colors.bgElevated, border: `1px solid ${colors.borderDefault}` }} />
+          <span className={s.p2} style={{ background: colors.brandPrimary }} />
+          <span className={s.p2} style={{ background: colors.brandAccent }} />
         </span>
         <div className={s.c5}>
-          <span style={{ fontSize: 11, color: colors.textPrimary, fontWeight: 600 }}>Aa {t('settings.themePreviewTextPrimary')}</span>
-          <span style={{ fontSize: 10, color: colors.textSecondary }}>Aa {t('settings.themePreviewTextSecondary')}</span>
-          <span style={{ fontSize: 9, color: colors.textTertiary }}>Aa {t('settings.themePreviewTextTertiary')}</span>
+          <span className={s.p3} style={{ color: colors.textPrimary }}>Aa {t('settings.themePreviewTextPrimary')}</span>
+          <span className={s.p4} style={{ color: colors.textSecondary }}>Aa {t('settings.themePreviewTextSecondary')}</span>
+          <span className={s.p5} style={{ color: colors.textTertiary }}>Aa {t('settings.themePreviewTextTertiary')}</span>
         </div>
       </div>
 

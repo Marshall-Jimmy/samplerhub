@@ -168,7 +168,7 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
 
   if (allNotes.length === 0) {
     return (
-      <div style={{ width, height, background: '#1a1a2e', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666', fontSize: 13 }}>
+      <div className={s.p1} style={{ width, height }}>
         No notes
       </div>
     );

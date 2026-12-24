@@ -1,0 +1,11 @@
+/* lines: 36 */
+.p1 {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* lines: 46 */
+.p2 {
+  display: inline-block;
+  border-radius: 50%;
+}

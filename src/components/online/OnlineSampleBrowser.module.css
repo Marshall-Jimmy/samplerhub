@@ -35,3 +35,17 @@
 .c7 {
   width: 292px;
 }
+
+/* lines: 1039 */
+.p1 {
+  height: 8px;
+}
+
+/* lines: 1273 */
+.p2 {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+}

@@ -103,3 +103,17 @@
   color: var(--text-tertiary);
   font-size: 13px;
 }
+
+/* lines: 51 */
+.p1 {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* lines: 83 */
+.p2 {
+  flex-shrink: 0;
+}

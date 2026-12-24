@@ -62,49 +62,35 @@ const ThemeSwatchCard: React.FC<{ bg: string; primary: string; accent: string; l
   return (
     <button
       type="button"
-      className={`ui-swatch glass-theme-swatch ${isActive ? 'ui-swatch--active glass-swatch-active' : ''}`}
+      className={`ui-swatch glass-theme-swatch${isActive ? ' ui-swatch--active glass-swatch-active' : ''} ${s.p1}`}
       onClick={onClick}
-      style={{
-        display: 'flex', flexDirection: 'column', gap: 7, padding: 6,
-        borderRadius: 12,
-        border: isActive ? `1.5px solid ${primary}` : '1px solid var(--border-subtle)',
-        background: isActive ? `${primary}12` : 'var(--bg-base)',
-        cursor: 'pointer', transition: 'all 0.16s ease', outline: 'none',
-        boxShadow: isActive ? `0 0 0 3px ${primary}1f` : 'none',
-        textAlign: 'left',
-      }}
+      style={{ border: isActive ? `1.5px solid ${primary}` : '1px solid var(--border-subtle)', background: isActive ? `${primary}12` : 'var(--bg-base)', boxShadow: isActive ? `0 0 0 3px ${primary}1f` : 'none' }}
     >
-      <div style={{
-        width: '100%', height: 58, borderRadius: 7, background: bg,
-        border: '1px solid rgba(128,128,128,0.2)', overflow: 'hidden', display: 'flex', position: 'relative',
-      }}>
-        <div style={{ width: '24%', height: '100%', background: sideBg, borderRight: `1px solid rgba(128,128,128,0.15)`, padding: '6px 4px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ width: 14, height: 4, borderRadius: 2, background: primary, opacity: 0.85 }} />
-          <div style={{ width: '80%', height: 3, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)' }} />
-          <div style={{ width: '65%', height: 3, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)' }} />
+      <div className={s.p2} style={{ background: bg }}>
+        <div className={s.p3} style={{ background: sideBg }}>
+          <div className={s.p4} style={{ background: primary }} />
+          <div className={s.p5} style={{ background: isLight ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)' }} />
+          <div className={s.p6} style={{ background: isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)' }} />
         </div>
         <div className={s.c1}>
           <div className={s.c2}>
-            <div style={{ width: 26, height: 5, borderRadius: 2, background: isLight ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.5)' }} />
-            <div style={{ width: 14, height: 7, borderRadius: 3, background: primary }} />
+            <div className={s.p7} style={{ background: isLight ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.5)' }} />
+            <div className={s.p8} style={{ background: primary }} />
           </div>
-          <div style={{ height: 13, borderRadius: 3, background: cardBg, display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px' }}>
+          <div className={s.p9} style={{ background: cardBg }}>
             {[0.4, 0.9, 0.6, 1, 0.5, 0.8, 0.45, 0.7, 0.3].map((v, i) => (
-              <span key={i} style={{ width: 2, height: `${Math.round(v * 100)}%`, borderRadius: 1, background: i < 5 ? primary : accent, opacity: 0.85 }} />
+              <span key={i} className={s.p10} style={{ height: `${Math.round(v * 100)}%`, background: i < 5 ? primary : accent }} />
             ))}
           </div>
-          <div style={{ height: 9, borderRadius: 3, background: cardBg, opacity: 0.8 }} />
+          <div className={s.p11} style={{ background: cardBg }} />
         </div>
         {isActive && (
-          <span style={{
-            position: 'absolute', top: 4, right: 4, width: 15, height: 15, borderRadius: '50%',
-            background: primary, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9,
-          }}>
+          <span className={s.p12} style={{ background: primary }}>
             <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
           </span>
         )}
       </div>
-      <span style={{ fontSize: 12, fontWeight: isActive ? 600 : 500, color: isActive ? primary : 'var(--text-secondary)', paddingLeft: 2 }}>{label}</span>
+      <span className={s.p13} style={{ fontWeight: isActive ? 600 : 500, color: isActive ? primary : 'var(--text-secondary)' }}>{label}</span>
     </button>
   );
 };
@@ -260,32 +246,17 @@ const GeneralTab: React.FC = () => {
               <button
                 key={mode}
                 onClick={() => setAppMode(mode)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  border: isActive
+                className={s.p14} style={{ border: isActive
                     ? '1.5px solid var(--brand-primary)'
-                    : '1px solid var(--border-default)',
-                  background: isActive
+                    : '1px solid var(--border-default)', background: isActive
                     ? 'var(--bg-active, rgba(99,102,241,0.12))'
-                    : 'var(--bg-elevated, #1C1C21)',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  outline: 'none',
-                }}
+                    : 'var(--bg-elevated, #1C1C21)' }}
               >
-                <span style={{ fontSize: 17, color: isActive ? 'var(--brand-primary)' : 'var(--text-tertiary)', display: 'inline-flex' }}>
+                <span className={s.p15} style={{ color: isActive ? 'var(--brand-primary)' : 'var(--text-tertiary)' }}>
                   {mode === 'music' ? <CustomerServiceOutlined /> : mode === 'game' ? <AppstoreOutlined /> : <VideoCameraOutlined />}
                 </span>
                 <div className={s.c18}>
-                  <span style={{
-                    fontSize: 13,
-                    fontWeight: isActive ? 600 : 400,
-                    color: isActive ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)',
-                  }}>
+                  <span className={s.p16} style={{ fontWeight: isActive ? 600 : 400, color: isActive ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)' }}>
                     {cfg.label}
                   </span>
                   <span className={s.c19}>
@@ -330,33 +301,18 @@ const GeneralTab: React.FC = () => {
               <button
                 key={ct.id}
                 onClick={() => setTheme(`custom-${ct.id}`)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '7px 10px',
-                  borderRadius: 10,
-                  border: isActive
+                className={s.p17} style={{ border: isActive
                     ? `1.5px solid ${ct.colors.brandPrimary}`
-                    : '1px solid var(--border-default)',
-                  background: isActive
+                    : '1px solid var(--border-default)', background: isActive
                     ? `${ct.colors.brandPrimary}15`
-                    : 'var(--bg-elevated)',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  outline: 'none',
-                }}
+                    : 'var(--bg-elevated)' }}
               >
                 <span className={s.c22}>
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: ct.colors.bgBase, border: '1px solid rgba(128,128,128,0.3)' }} />
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: ct.colors.brandPrimary }} />
-                  <span style={{ width: 16, height: 16, borderRadius: 3, background: ct.colors.brandAccent }} />
+                  <span className={s.p18} style={{ background: ct.colors.bgBase }} />
+                  <span className={s.p19} style={{ background: ct.colors.brandPrimary }} />
+                  <span className={s.p19} style={{ background: ct.colors.brandAccent }} />
                 </span>
-                <span style={{
-                  fontSize: 12,
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 600 : 400,
-                }}>
+                <span className={s.p20} style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: isActive ? 600 : 400 }}>
                   {ct.name}
                 </span>
                 <Popconfirm title={t('settings.deleteTheme')} onConfirm={(e) => { e?.stopPropagation(); removeCustomTheme(ct.id); }} onCancel={(e) => e?.stopPropagation()}>

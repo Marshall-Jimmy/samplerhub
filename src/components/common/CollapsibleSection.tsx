@@ -15,25 +15,11 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({ title, icon, ch
     <section>
       <div
         onClick={() => setOpen(!open)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          marginBottom: open ? 12 : 0,
-          cursor: 'pointer',
-          userSelect: 'none',
-          padding: '4px 0',
-        }}
+        className={s.p1} style={{ marginBottom: open ? 12 : 0 }}
       >
         {icon}
         <span className={s.c1}>{title}</span>
-        <span style={{
-          fontSize: 10,
-          color: 'var(--text-tertiary)',
-          transition: 'transform 0.2s',
-          transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
-          display: 'inline-block',
-        }}>
+        <span className={s.p2} style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }}>
           {'\u25B6'}
         </span>
       </div>

@@ -97,13 +97,7 @@ export const AiSettingsTab: React.FC = () => {
                 key={p.id}
                 type="button"
                 onClick={() => handlePresetChange(p.id)}
-                style={{
-                  height: 30, padding: '0 12px', borderRadius: 7, border: 'none', cursor: 'pointer',
-                  fontSize: 12, fontWeight: active ? 600 : 500, fontFamily: 'var(--font-sans)',
-                  background: active ? 'var(--brand-soft)' : 'rgba(120,120,128,0.09)',
-                  color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                  boxShadow: active ? 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' : 'none',
-                }}
+                className={sInline.p1} style={{ fontWeight: active ? 600 : 500, fontFamily: 'var(--font-sans)', background: active ? 'var(--brand-soft)' : 'rgba(120,120,128,0.09)', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)', boxShadow: active ? 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' : 'none' }}
               >
                 {p.label}
               </button>
@@ -170,11 +164,7 @@ export const AiSettingsTab: React.FC = () => {
             onClick={handleTestConnection}
             disabled={testing}
             data-ai-test-connection
-            style={{
-              height: 32, padding: '0 18px', borderRadius: 8, border: 'none', cursor: testing ? 'default' : 'pointer',
-              background: 'var(--brand-primary)', color: '#fff', fontSize: 12.5, fontWeight: 500,
-              fontFamily: 'var(--font-sans)', opacity: testing ? 0.65 : 1,
-            }}
+            className={sInline.p2} style={{ cursor: testing ? 'default' : 'pointer', fontFamily: 'var(--font-sans)', opacity: testing ? 0.65 : 1 }}
           >
             {testing ? '正在连接测试…' : '测试连接'}
           </button>
@@ -184,12 +174,7 @@ export const AiSettingsTab: React.FC = () => {
         {testResult && (
           <div
             data-ai-test-result
-            style={{
-              padding: '9px 12px', borderRadius: 8, fontSize: 12, lineHeight: 1.5,
-              background: testResult.ok ? 'rgba(48,209,88,0.11)' : 'rgba(255,69,58,0.1)',
-              color: testResult.ok ? '#248a3d' : '#d70015',
-              wordBreak: 'break-all',
-            }}
+            className={sInline.p3} style={{ background: testResult.ok ? 'rgba(48,209,88,0.11)' : 'rgba(255,69,58,0.1)', color: testResult.ok ? '#248a3d' : '#d70015' }}
           >
             {testResult.text}
           </div>

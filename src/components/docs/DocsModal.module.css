@@ -185,3 +185,17 @@
   overflow-y: auto;
   background: var(--bg-surface);
 }
+
+/* lines: 451 */
+.p1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  transition: all 0.14s ease;
+}

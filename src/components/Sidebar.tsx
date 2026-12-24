@@ -346,7 +346,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                   onClick={() => handleSelectSmartFolder(folder.id)}
                   className={`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`}
                 >
-                  <SearchOutlined style={{ fontSize: 12, color: folder.color || '#10B981' }} />
+                  <SearchOutlined className={sInline.p1} style={{ color: folder.color || '#10B981' }} />
                   <span className={s.playlistName}>{folder.name}</span>
                   <div className={s.playlistActions}>
                     <button

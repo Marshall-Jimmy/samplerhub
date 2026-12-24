@@ -91,30 +91,11 @@ const ShortcutsPanel: React.FC<{
         {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key, label]) => (
           <div
             key={key}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 12px',
-              borderRadius: 'var(--radius-sm)',
-              background: recordingKey === key ? 'var(--brand-soft)' : 'var(--bg-base)',
-              border: recordingKey === key ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
+            className={s.p1} style={{ background: recordingKey === key ? 'var(--brand-soft)' : 'var(--bg-base)', border: recordingKey === key ? '1px solid var(--brand-primary)' : '1px solid var(--border-subtle)' }}
             onClick={() => setRecordingKey(recordingKey === key ? null : key)}
           >
             <span className={s.c8}>{label}</span>
-            <span style={{
-              fontSize: 12,
-              fontFamily: 'monospace',
-              color: recordingKey === key ? 'var(--brand-primary)' : 'var(--text-primary)',
-              fontWeight: 600,
-              padding: '2px 8px',
-              borderRadius: 4,
-              background: recordingKey === key ? 'var(--brand-primary)15' : 'var(--bg-active)',
-              border: '1px solid var(--border-default)',
-            }}>
+            <span className={s.p2} style={{ color: recordingKey === key ? 'var(--brand-primary)' : 'var(--text-primary)', background: recordingKey === key ? 'var(--brand-primary)15' : 'var(--bg-active)' }}>
               {recordingKey === key ? t('settings.pressKey') : formatShortcut(shortcuts[key])}
             </span>
           </div>

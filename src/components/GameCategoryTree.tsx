@@ -109,27 +109,9 @@ const GameCategoryTree: React.FC = () => {
             <div key={cat.id} className={s.c6}>
               <div
                 onClick={() => { toggleExpand(cat.id); handleSelectCat(cat.id); }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  padding: '5px 8px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  background: isSelected ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent',
-                  color: isSelected ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)',
-                  fontWeight: isSelected ? 600 : 500,
-                  transition: 'background 0.15s',
-                }}
+                className={s.p1} style={{ background: isSelected ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: isSelected ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)', fontWeight: isSelected ? 600 : 500 }}
               >
-                <span style={{
-                  fontSize: 10,
-                  width: 14,
-                  textAlign: 'center',
-                  transition: 'transform 0.2s',
-                  transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                  opacity: cat.subCount > 0 ? 1 : 0,
-                }}>
+                <span className={s.p2} style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', opacity: cat.subCount > 0 ? 1 : 0 }}>
                   {'\u25B6'}
                 </span>
                 <span className={s.c7}>{isZh ? cat.cat_name_zh : cat.cat_name_en}</span>
@@ -145,15 +127,7 @@ const GameCategoryTree: React.FC = () => {
                       <div
                         key={sub.id}
                         onClick={(e) => { e.stopPropagation(); handleSelectSub(sub.id); }}
-                        style={{
-                          padding: '4px 8px 4px 12px',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                          color: isSubSelected ? 'var(--brand-primary, #6366F1)' : 'var(--text-tertiary, #71717A)',
-                          fontWeight: isSubSelected ? 500 : 400,
-                          fontSize: 12,
-                          transition: 'color 0.15s',
-                        }}
+                        className={s.p3} style={{ color: isSubSelected ? 'var(--brand-primary, #6366F1)' : 'var(--text-tertiary, #71717A)', fontWeight: isSubSelected ? 500 : 400 }}
                       >
                         {isZh ? sub.name_zh : sub.name_en}
                       </div>

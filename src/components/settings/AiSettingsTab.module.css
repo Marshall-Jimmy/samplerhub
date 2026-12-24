@@ -163,3 +163,34 @@
   padding-top: 8px;
   border-top: 0.5px solid var(--glass-separator, rgba(0,0,0,0.08));
 }
+
+/* lines: 100 */
+.p1 {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+/* lines: 173 */
+.p2 {
+  height: 32px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--brand-primary);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* lines: 187 */
+.p3 {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-all;
+}

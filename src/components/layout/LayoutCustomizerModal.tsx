@@ -350,8 +350,8 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                   {showDetailInPreview && (
                     <>
                       <div
-                        className={`${s.dragBarVertical} ${activeDrag === 'detailPanelWidth' ? s.dragBarActive : ''}`}
-                        style={{ right: detailPx - 5, left: 'auto' }}
+                        className={`${s.dragBarVertical}${activeDrag === 'detailPanelWidth' ? ` ${s.dragBarActive}` : ''} ${sInline.p1}`}
+                        style={{ right: detailPx - 5 }}
                         data-preview-handle="detailPanelWidth"
                         onPointerDown={e => startDrag(e, 'detailPanelWidth', detailPanelWidth, 240, 560)}
                         title={t('layoutCustomizer.dragDetail', '拖动调整详情面板宽度')}

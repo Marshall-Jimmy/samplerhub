@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import s from './InlineLoader.module.css';
 
 interface InlineLoaderProps {
   /** 尺寸：small(12px) | medium(18px) | large(24px) */
@@ -32,25 +33,13 @@ const InlineLoader: React.FC<InlineLoaderProps> = ({
 
   return (
     <div
-      className={className}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap,
-        ...style,
-      }}
+      className={className ? `${className} ${s.p1}` : s.p1}
+      style={{ gap, ...style }}
     >
       {[0, 1, 2].map(i => (
         <span
           key={i}
-          style={{
-            display: 'inline-block',
-            width: dot,
-            height: dot,
-            borderRadius: '50%',
-            background: color || 'var(--accent-primary, #6366F1)',
-            animation: `inlineloader-bounce 1.4s ease-in-out ${i * 0.16}s infinite`,
-          }}
+          className={s.p2} style={{ width: dot, height: dot, background: color || 'var(--accent-primary, #6366F1)', animation: `inlineloader-bounce 1.4s ease-in-out ${i * 0.16}s infinite` }}
         />
       ))}
       <style>{`

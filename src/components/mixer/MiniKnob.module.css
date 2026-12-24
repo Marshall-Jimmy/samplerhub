@@ -28,3 +28,11 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+/* lines: 102 */
+.p1 {
+  cursor: ns-resize;
+  touch-action: none;
+  outline: none;
+  flex-shrink: 0;
+}

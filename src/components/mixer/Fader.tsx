@@ -99,35 +99,11 @@ export const Fader: React.FC<FaderProps> = ({
         />
         {/* Active fill below cap */}
         <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: 6,
-            width: 2.5,
-            transform: 'translateX(-50%)',
-            height: `calc(${pct.toFixed(4)} * (100% - 12px))`,
-            borderRadius: 1.5,
-            background: 'var(--brand-primary)',
-            opacity: 0.55,
-            pointerEvents: 'none',
-          }}
+          className={s.p1} style={{ height: `calc(${pct.toFixed(4)} * (100% - 12px))` }}
         />
         {/* White hardware-style cap */}
         <div
-          style={{
-            position: 'absolute',
-            left: 1,
-            right: 1,
-            height: 14,
-            top: `calc(${(1 - pct).toFixed(4)} * (100% - 14px))`,
-            borderRadius: 3.5,
-            background: 'linear-gradient(180deg, #ffffff 0%, #f2f2f6 50%, #e6e6ec 100%)',
-            boxShadow: '0 1.5px 3px rgba(0,0,0,0.22), 0 0.5px 0.5px rgba(0,0,0,0.16), inset 0 0.5px 0 rgba(255,255,255,0.95)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-          }}
+          className={s.p2} style={{ top: `calc(${(1 - pct).toFixed(4)} * (100% - 14px))` }}
         >
           <div className={s.c4} />
         </div>

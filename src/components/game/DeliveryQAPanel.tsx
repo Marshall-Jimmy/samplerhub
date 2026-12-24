@@ -48,16 +48,7 @@ const DeliveryQAPanel: React.FC = () => {
         <button
           onClick={runCheck}
           disabled={running}
-          style={{
-            padding: '8px 20px',
-            borderRadius: 8,
-            border: 'none',
-            background: running ? 'var(--bg-active)' : 'var(--brand-primary)',
-            color: running ? 'var(--text-tertiary)' : '#fff',
-            fontSize: 13,
-            fontWeight: 500,
-            cursor: running ? 'not-allowed' : 'pointer',
-          }}
+          className={s.p1} style={{ background: running ? 'var(--bg-active)' : 'var(--brand-primary)', color: running ? 'var(--text-tertiary)' : '#fff', cursor: running ? 'not-allowed' : 'pointer' }}
         >
           {running ? '检查中...' : '运行质检'}
         </button>
@@ -80,7 +71,7 @@ const DeliveryQAPanel: React.FC = () => {
                 key={`${issue.ruleId}-${issue.sampleId}-${idx}`}
                 className={s.c10}
               >
-                <span style={{ color: severityColors[issue.severity], flexShrink: 0 }}>
+                <span className={s.p2} style={{ color: severityColors[issue.severity] }}>
                   {issue.severity === 'error' ? <CloseCircleFilled /> : issue.severity === 'warning' ? <WarningFilled /> : <InfoCircleFilled />}
                 </span>
                 <span className={s.c11}>{issue.message}</span>

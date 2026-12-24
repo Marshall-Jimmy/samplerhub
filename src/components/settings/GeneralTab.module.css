@@ -323,3 +323,174 @@
   color: var(--text-tertiary);
   margin: 4px 0 0;
 }
+
+/* lines: 67 */
+.p1 {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 6px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  outline: none;
+  text-align: left;
+}
+
+/* lines: 77 */
+.p2 {
+  width: 100%;
+  height: 58px;
+  border-radius: 7px;
+  border: 1px solid rgba(128,128,128,0.2);
+  overflow: hidden;
+  display: flex;
+  position: relative;
+}
+
+/* lines: 81 */
+.p3 {
+  width: 24%;
+  height: 100%;
+  border-right: 1px solid rgba(128,128,128,0.15);
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* lines: 82 */
+.p4 {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+
+/* lines: 83 */
+.p5 {
+  width: 80%;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* lines: 84 */
+.p6 {
+  width: 65%;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* lines: 88 */
+.p7 {
+  width: 26px;
+  height: 5px;
+  border-radius: 2px;
+}
+
+/* lines: 89 */
+.p8 {
+  width: 14px;
+  height: 7px;
+  border-radius: 3px;
+}
+
+/* lines: 91 */
+.p9 {
+  height: 13px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+/* lines: 93 */
+.p10 {
+  width: 2px;
+  border-radius: 1px;
+  opacity: 0.85;
+}
+
+/* lines: 96 */
+.p11 {
+  height: 9px;
+  border-radius: 3px;
+  opacity: 0.8;
+}
+
+/* lines: 99 */
+.p12 {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+}
+
+/* lines: 107 */
+.p13 {
+  font-size: 12px;
+  padding-left: 2px;
+}
+
+/* lines: 263 */
+.p14 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+/* lines: 280 */
+.p15 {
+  font-size: 17px;
+  display: inline-flex;
+}
+
+/* lines: 284 */
+.p16 {
+  font-size: 13px;
+}
+
+/* lines: 333 */
+.p17 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+/* lines: 351 */
+.p18 {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(128,128,128,0.3);
+}
+
+/* lines: 352, 353 */
+.p19 {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+/* lines: 355 */
+.p20 {
+  font-size: 12px;
+}

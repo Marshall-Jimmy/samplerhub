@@ -448,14 +448,7 @@ api.ui.theme.register({
               <button
                 key={section.key}
                 onClick={() => setActiveSection(section.key)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 9, textAlign: 'left',
-                  padding: '9px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 12.5,
-                  fontWeight: active ? 600 : 500,
-                  background: active ? 'var(--brand-soft)' : 'transparent',
-                  color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                  transition: 'all 0.14s ease',
-                }}
+                className={sInline.p1} style={{ fontWeight: active ? 600 : 500, background: active ? 'var(--brand-soft)' : 'transparent', color: active ? 'var(--brand-primary)' : 'var(--text-secondary)' }}
               >
                 <span className={sInline.c23}>{section.icon}</span>
                 <span>{section.label}</span>
