@@ -165,6 +165,7 @@ const ALLOWED_ON_CHANNELS = new Set<string>([
   'update-error',
   'download-progress',
   'update-downloaded',
+  'internal-drag:state',
 ])
 
 const ALLOWED_SEND_CHANNELS = new Set<string>([

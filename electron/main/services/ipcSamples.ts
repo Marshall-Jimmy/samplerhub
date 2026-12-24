@@ -50,7 +50,8 @@ function hashFileContents(filePath: string): Promise<string> {
 
 import { resetDatabase, getSqlite } from './database';
 import { handleFileAdd } from './fileWatcher';
-import { canonicalizeLibraryPath, getDescendantPathRange } from './scanFileSystem';
+import { canonicalizeLibraryPath, libraryPathKey, getDescendantPathRange } from './scanFileSystem';
+import { isInternalDragImportPaths } from './internalDragState';
 
 function collectCategorySubtreeIds(sqlite: any, rootIds: number[]): number[] {
   const out = new Set<number>();
@@ -872,16 +873,43 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 拖放导入：接收文件路径列表，逐个导入到数据库
   ipcMain.handle('samples:importFiles', async (_event, data: { filePaths: string[] }) => {
     try {
-      const filePaths = validateArray<string>(data?.filePaths, 'filePaths', (item) => validatePath(item));
-      if (filePaths.length === 0) return { success: false, error: 'No file paths provided' };
+      const rawPaths = validateArray<string>(data?.filePaths, 'filePaths', (item) => validatePath(item));
+      if (rawPaths.length === 0) return { success: false, error: 'No file paths provided' };
+
+      // 权威拦截：从库内拖出又落回本窗口的文件属于内部拖拽，绝不当作外部文件重复导入
+      if (isInternalDragImportPaths(rawPaths)) {
+        return { success: true, data: { imported: 0, skipped: rawPaths.length, internalIgnored: true } };
+      }
+
+      // 路径规范化 + 批次内去重（Windows 盘符/目录大小写不敏感）
+      const filePaths: string[] = [];
+      const seenBatch = new Set<string>();
+      let skipped = 0;
+      for (const p of rawPaths) {
+        const canonical = canonicalizeLibraryPath(p);
+        const key = libraryPathKey(canonical);
+        if (seenBatch.has(key)) { skipped++; continue; }
+        seenBatch.add(key);
+        filePaths.push(canonical);
+      }
+
+      const exactStmt = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?');
+      const ciStmt = process.platform === 'win32'
+        ? sqlite.prepare('SELECT id FROM samples WHERE file_path = ? COLLATE NOCASE')
+        : exactStmt;
+      const findExisting = (p: string) => ciStmt.get(p) as { id: number } | undefined;
 
       let imported = 0;
-      let skipped = 0;
-
       for (const filePath of filePaths) {
         try {
+          const existedBefore = findExisting(filePath);
+          if (existedBefore) { skipped++; continue; } // 已在库中：不重复入队元数据、不虚报 imported
+
           await handleFileAdd(filePath);
-          imported++;
+          // 只有数据库里确实新增了这一行才算 imported（handleFileAdd 内部 ON CONFLICT DO NOTHING 时不会多算）
+          const existsAfter = findExisting(filePath);
+          if (existsAfter) imported++;
+          else skipped++;
         } catch {
           skipped++;
         }

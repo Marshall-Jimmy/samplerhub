@@ -155,6 +155,93 @@ describe('分类型音色决策 (MIDI Timbre Resolver)', () => {
     expect(userOverride.events[0].timbre).toBe('mallet');
   });
 
+  it('音调踩镲识别：多音高变调 HH 自动映射 tonalhat，单音高 HH 保持普通闭镲', () => {
+    // 构造多音高 HH：20 个短音符在 45..65 之间跳跃（典型 FL Studio 变调滚镲）
+    const events: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const pitch = 45 + ((i * 7) % 21);
+      events.push(0x00, 0x90, pitch, 90, 0x18, 0x80, pitch, 0); // 间隔 24 ticks，短促音
+    }
+    const song = parseMidiFileData(buildSmf({ events }));
+    song.tracks[0].name = 'ill hi hat 17';
+    const plan = buildPlaybackPlan(song, { fileName: 'hh mid 1.mid', categoryName: 'MIDI Drum' });
+    expect(plan.timbresUsed).toContain('tonalhat');
+    expect(plan.events[0].timbre).toBe('tonalhat');
+    expect(plan.events[0].hatRefMidi).toBeTypeOf('number');
+    expect(plan.events.every(e => e.timbre === 'tonalhat')).toBe(true);
+    // 短音符应是紧收闭镲
+    expect(plan.events[0].drumVoice).toBe('chh');
+
+    // 单音高 HH（全部 pitch 60）保持普通 chh
+    const singleEvents: number[] = [];
+    for (let i = 0; i < 10; i++) singleEvents.push(0x00, 0x90, 60, 95, 0x30, 0x80, 60, 0);
+    const singleSong = parseMidiFileData(buildSmf({ events: singleEvents }));
+    singleSong.tracks[0].name = 'Fiji (Hi-Hat) 1';
+    const singlePlan = buildPlaybackPlan(singleSong, { fileName: 'Wolley HH MIDI 129.mid', categoryName: 'MIDI Drum' });
+    expect(singlePlan.events.every(e => e.timbre === 'drums' && e.drumVoice === 'chh')).toBe(true);
+
+    // 同一轨道内长音符自动给开镲尾音，短音符给闭镲
+    const mixed: number[] = [];
+    mixed.push(0x00, 0x90, 60, 90, 0x12, 0x80, 60, 0);   // 18 ticks 短音 -> chh
+    for (let i = 0; i < 8; i++) {
+      const p = 52 + i * 2;
+      mixed.push(0x00, 0x90, p, 90, 0x0c, 0x80, p, 0);   // 12 ticks 短音
+    }
+    mixed.push(0x00, 0x90, 60, 90, 0x83, 0x60, 0x80, 60, 0); // 480 ticks 长音 -> ohh
+    const mixSong = parseMidiFileData(buildSmf({ events: mixed }));
+    mixSong.tracks[0].name = 'HH roll';
+    const mixPlan = buildPlaybackPlan(mixSong, { fileName: 'hh.mid', categoryName: 'MIDI Drum' });
+    const longEv = mixPlan.events.find(e => e.dur >= 0.49);
+    expect(longEv?.timbre).toBe('tonalhat');
+    expect(longEv?.drumVoice).toBe('ohh');
+  });
+
+  it('OH / Open Hat 关键词与变调开镲识别正确，PERC 泛称让位于轨道具体乐器名', () => {
+    // 单音高 OH (10).mid -> ohh（而不是 perc）
+    const ohSong = parseMidiFileData(buildSmf({ events: [0x00, 0x90, 60, 100, 0x60, 0x80, 60, 0] }));
+    ohSong.tracks[0].name = 'OH - Wave 1';
+    const ohPlan = buildPlaybackPlan(ohSong, { fileName: 'OH (10).mid', categoryName: 'MIDI Drum' });
+    expect(ohPlan.events[0].timbre).toBe('drums');
+    expect(ohPlan.events[0].drumVoice).toBe('ohh');
+
+    // 多音高 oh mid 3.mid -> tonalhat，且长音符保持开镲 ohh
+    const evs: number[] = [];
+    for (const p of [40, 48, 55, 60, 64, 67, 52, 58]) {
+      evs.push(0x00, 0x90, p, 95, 0x60, 0x80, p, 0);
+    }
+    const ohMidSong = parseMidiFileData(buildSmf({ events: evs }));
+    ohMidSong.tracks[0].name = 'raygan open hat 1';
+    const ohMidPlan = buildPlaybackPlan(ohMidSong, { fileName: 'oh mid 3.mid', categoryName: 'MIDI Drum' });
+    expect(ohMidPlan.events[0].timbre).toBe('tonalhat');
+    expect(ohMidPlan.events.every(e => e.drumVoice === 'ohh')).toBe(true);
+
+    // PERC (41).mid 轨道名其实写着 Closed Hihat -> 按踩镲处理，不当泛称 perc
+    const percFileSong = parseMidiFileData(buildSmf({ events: [0x00, 0x90, 61, 100, 0x60, 0x80, 61, 0] }));
+    percFileSong.tracks[0].name = 'Cymatics - VYPR Modern Closed Hihat 12 1';
+    const percPlan = buildPlaybackPlan(percFileSong, { fileName: 'PERC (41).mid', categoryName: 'MIDI Drum' });
+    expect(percPlan.events[0].drumVoice).toBe('chh');
+  });
+
+  it('用户手动指定音调踩镲时任意 MIDI 都走 tonalhat；10 通道 GM 鼓轨不被误判为音调镲', () => {
+    const melodic = mkSongWith(64, 0, 'Piano Line');
+    const forced = buildPlaybackPlan(melodic, { fileName: 'x.mid', override: 'tonalhat' });
+    expect(forced.events[0].timbre).toBe('tonalhat');
+    expect(forced.timbresUsed).toEqual(['tonalhat']);
+
+    // 10 通道 GM 鼓：多个音高（36 kick / 38 snare / 42 chh）仍按 GM 鼓映射
+    const gmEv = [
+      0x00, 0x99, 36, 100, 0x18, 0x89, 36, 0,
+      0x00, 0x99, 38, 100, 0x18, 0x89, 38, 0,
+      0x00, 0x99, 42, 100, 0x18, 0x89, 42, 0,
+      0x00, 0x99, 46, 100, 0x18, 0x89, 46, 0,
+    ];
+    const gmSong = parseMidiFileData(buildSmf({ events: gmEv }));
+    gmSong.tracks[0].name = 'Kit HH';
+    const gmPlan = buildPlaybackPlan(gmSong, { fileName: 'hh.mid', categoryName: 'MIDI Drum' });
+    expect(gmPlan.events.every(e => e.timbre === 'drums')).toBe(true);
+    expect(gmPlan.events.map(e => e.drumVoice)).toEqual(['kick', 'snare', 'chh', 'ohh']);
+  });
+
   it('GM 乐器族与鼓号映射正确', () => {
     expect(gmProgramToTimbre(0)).toBe('piano');
     expect(gmProgramToTimbre(33)).toBe('bass');

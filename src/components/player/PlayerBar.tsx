@@ -19,6 +19,7 @@ import { midiSetInstrumentOverride } from '../../hooks/useMidiPreview';
 
 const SHORT_TIMBRE_LABELS: Record<string, string> = {
   auto: '智能音色',
+  tonalhat: '音调镲',
   piano: '钢琴',
   epiano: '电钢琴',
   bass: '贝斯',

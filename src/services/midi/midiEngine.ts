@@ -217,6 +217,7 @@ export class MidiPlaybackEngine {
     setupBus('mallet', 0.34, 0.1);
     setupBus('brass', 0.3, 0);
     setupBus('flute', 0.38, 0.08);
+    setupBus('tonalhat', 0.14, 0.05);
 
     const organBus = ctx.createGain();
     if (ctx.createStereoPanner) {
@@ -431,7 +432,8 @@ export class MidiPlaybackEngine {
     const dur = Math.max(0.025, durOverride ?? ev.dur);
     const vel = Math.max(0.03, Math.min(1, ev.vel));
 
-    if (ev.timbre === 'drums') return this.triggerDrum(ev.drumVoice, ev.midi, vel, t, ev.pan);
+    if (ev.timbre === 'tonalhat') return this.playTonalHat(ev, vel, t, dur);
+    if (ev.timbre === 'drums') return this.triggerDrum(ev.drumVoice, ev.midi, vel, t, ev.pan, ev.hatRefMidi);
 
     switch (ev.timbre) {
       case 'piano': {
@@ -655,6 +657,92 @@ export class MidiPlaybackEngine {
   }
 
   // ── 打击乐合成 ──
+  /**
+   * 音调 / 变调踩镲（Tonal / Pitched Hi-Hat）
+   *
+   * 还原钢琴窗里带音高踩镲（Melodic Hat / Pitch Roll）的听感：
+   * 1. 音调共鸣体：基音取 MIDI 音高 +2 个八度（严格保留音程与旋律关系，落在镲片清亮音区 280~4200Hz），
+   *    正弦基音 + 柔和三角波 + 八度泛音，短促衰减，让音高曲线清晰可辨；
+   * 2. 采样式金属噪声裙边：模拟采样变速播放（越高越亮越短促、越低越暗越松弛），保留“嚓”的踩镲空气感；
+   * 3. 开闭镲 choke：短音紧收（闭镲）、长音放开镲尾音，任何闭镲/新镲自动闷掉前一个开镲。
+   */
+  private playTonalHat(ev: PlayNoteEvent, vel: number, t: number, dur: number): void {
+    const ctx = this.ctx!;
+    const bus = this.getBus('tonalhat');
+    const isOpen = ev.drumVoice === 'ohh';
+    const pkV = 0.45 + vel * 0.55;
+
+    if (this.openHatVoice) {
+      try { this.openHatVoice.stopAt(t, 0.016); } catch { /* noop */ }
+      this.openHatVoice = null;
+    }
+
+    const fBody = Math.min(4200, Math.max(220, this.midiToFreq(ev.midi + 24)));
+    const ref = ev.hatRefMidi ?? 60;
+    const ratio = Math.min(2.4, Math.max(0.4, Math.pow(2, (ev.midi - ref) / 12)));
+
+    const tauBody = isOpen
+      ? Math.min(0.24, Math.max(0.08, dur * 0.65)) / Math.pow(ratio, 0.2)
+      : Math.min(0.075, Math.max(0.016, dur * 0.55)) / Math.pow(ratio, 0.2);
+
+    const out = ctx.createGain();
+    out.gain.value = 0.92;
+
+    // 1) 音调共鸣体
+    const bodyG = ctx.createGain();
+    const bodyPk = (isOpen ? 0.42 : 0.5) * pkV;
+    bodyG.gain.setValueAtTime(0.0001, t);
+    bodyG.gain.linearRampToValueAtTime(bodyPk, t + 0.0012);
+    bodyG.gain.setTargetAtTime(0.0001, t + 0.002, tauBody);
+
+    const b1 = ctx.createOscillator(); b1.type = 'sine'; b1.frequency.value = fBody;
+    const b1g = ctx.createGain(); b1g.gain.value = 0.65;
+    const b2 = ctx.createOscillator(); b2.type = 'triangle'; b2.frequency.value = fBody;
+    const b2g = ctx.createGain(); b2g.gain.value = 0.3;
+    const b3 = ctx.createOscillator(); b3.type = 'sine'; b3.frequency.value = fBody * 2;
+    const b3g = ctx.createGain(); b3g.gain.value = 0.16;
+    b1.connect(b1g); b1g.connect(bodyG);
+    b2.connect(b2g); b2g.connect(bodyG);
+    b3.connect(b3g); b3g.connect(bodyG);
+    bodyG.connect(out);
+
+    // 2) 变调金属镲噪声裙边
+    const hatG = ctx.createGain();
+    const hatPk = (isOpen ? 0.32 : 0.3) * pkV;
+    hatG.gain.setValueAtTime(0.0001, t);
+    hatG.gain.linearRampToValueAtTime(hatPk, t + 0.0012);
+    hatG.gain.setTargetAtTime(0.0001, t + 0.002, isOpen ? 0.085 : 0.014);
+
+    const metal = ctx.createOscillator(); metal.setPeriodicWave(this.waves.metal); metal.frequency.value = 420 * ratio;
+    const mf = ctx.createBiquadFilter(); mf.type = 'highpass';
+    mf.frequency.value = Math.min(13500, Math.max(4200, 7600 * Math.pow(ratio, 0.45)));
+    metal.connect(mf); mf.connect(hatG);
+
+    const nz = ctx.createBufferSource(); nz.buffer = this.whiteNoise!;
+    const nf = ctx.createBiquadFilter(); nf.type = 'highpass';
+    nf.frequency.value = Math.min(14000, Math.max(4600, 8600 * Math.pow(ratio, 0.4)));
+    nz.connect(nf); nf.connect(hatG);
+    hatG.connect(out);
+
+    const allNodes: AudioNode[] = [out, bodyG, b1g, b2g, b3g, hatG, mf, nf];
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = Math.max(-0.85, Math.min(0.85, ev.pan));
+      out.connect(p); p.connect(bus);
+      allNodes.push(p);
+    } else {
+      out.connect(bus);
+    }
+
+    const end = t + (isOpen ? Math.max(0.55, Math.min(1.4, dur + 0.4)) : 0.42);
+    const sources: AudioScheduledSourceNode[] = [b1, b2, b3, metal, nz];
+    for (const s of sources) {
+      try { s.start(t); s.stop(end); } catch { /* noop */ }
+    }
+    const v = this.trackVoice(sources, out, allNodes, end);
+    if (isOpen) this.openHatVoice = v;
+  }
+
   private noiseBurst(when: number, durSec: number, freq: number, type: BiquadFilterType, gainPeak: number, dest: AudioNode, pink = false): void {
     const ctx = this.ctx!;
     const t = Math.max(ctx.currentTime, when);
@@ -674,7 +762,7 @@ export class MidiPlaybackEngine {
     this.trackVoice([src], g, [src, flt, g], end);
   }
 
-  private triggerDrum(voiceName: DrumVoice, midi: number, vel: number, t: number, pan: number): void {
+  private triggerDrum(voiceName: DrumVoice, midi: number, vel: number, t: number, pan: number, hatRefMidi?: number): void {
     const ctx = this.ctx!;
     const dry = this.drumDryBus || this.mixBus!;
     const room = this.drumRoomBus || this.mixBus!;
@@ -747,22 +835,25 @@ export class MidiPlaybackEngine {
         }
         const isOpen = voiceName === 'ohh';
         const out = ctx.createGain();
+        // 按轨道主音高为基准做采样式变速变调：ratio=1（单音高标准镲）时参数与经典踩镲完全一致
+        const ref = hatRefMidi ?? (isOpen ? 46 : 42);
+        const ratio = Math.min(2.2, Math.max(0.45, Math.pow(2, (midi - ref) / 12)));
         const pk = (isOpen ? 0.42 : 0.36) * pkV;
-        const tau = isOpen ? 0.12 : 0.022;
+        const tau = (isOpen ? 0.12 : 0.022) / Math.pow(ratio, 0.35);
         out.gain.setValueAtTime(0.0001, t);
         out.gain.linearRampToValueAtTime(pk, t + 0.0015);
         out.gain.setTargetAtTime(0.0001, t + 0.003, tau);
 
-        const metal = ctx.createOscillator(); metal.setPeriodicWave(this.waves.metal); metal.frequency.value = 305;
-        const mf = ctx.createBiquadFilter(); mf.type = 'highpass'; mf.frequency.value = 6800;
+        const metal = ctx.createOscillator(); metal.setPeriodicWave(this.waves.metal); metal.frequency.value = 305 * ratio;
+        const mf = ctx.createBiquadFilter(); mf.type = 'highpass'; mf.frequency.value = Math.min(13500, 6800 * Math.pow(ratio, 0.55));
         metal.connect(mf); mf.connect(out);
 
         const nz = ctx.createBufferSource(); nz.buffer = this.whiteNoise!;
-        const nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 8000;
+        const nf = ctx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = Math.min(14000, 8000 * Math.pow(ratio, 0.5));
         nz.connect(nf); nf.connect(out);
 
         out.connect(isOpen ? room : dry);
-        const end = t + (isOpen ? 0.95 : 0.2);
+        const end = t + (isOpen ? Math.min(1.3, 0.95 / Math.pow(ratio, 0.3)) : 0.2);
         for (const s of [metal, nz]) { try { s.start(t); s.stop(end); } catch { /* noop */ } }
         const v = this.trackVoice([metal, nz], out, [metal, nz, mf, nf, out], end);
         if (isOpen) this.openHatVoice = v;

@@ -11,6 +11,7 @@ import { usePlayerStore } from './stores/playerStore';
 import { useLibraryStore } from './stores/libraryStore';
 import { useSettingsStore, ThemeName, THEME_COLORS, BuiltinThemeName } from './stores/settingsStore';
 import { initModLoader, modLoader } from './mods/modLoaderInstance';
+import { isInternalDragActive } from './utils/internalDragState';
 import { ipcClient } from './services/ipcClient';
 
 const PadPage = lazy(() => import('./pages/PadPage'));
@@ -209,6 +210,19 @@ const App: React.FC = () => {
     document.documentElement.setAttribute('data-theme', currentTheme);
   }
 
+  // 全局防浏览器默认导航兜底：文件拖放到非投放区空白处松手时，阻止窗口被导航成 file:///...
+  // （在 window 冒泡末端只 preventDefault、不 stopPropagation，不影响任何正常内部 drop 目标先执行自己的逻辑）
+  useEffect(() => {
+    const preventNavDrop = (e: DragEvent) => {
+      const t = e.target as HTMLElement | null;
+      // 输入框允许文本拖放默认行为；文件类型由各自业务处理，这里统一兜底防止导航
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
+    };
+    window.addEventListener('drop', preventNavDrop, false);
+    return () => window.removeEventListener('drop', preventNavDrop, false);
+  }, []);
+
   // 全局拖拽安装模组：支持把 .mod.js 或 .zip 直接拖到主窗口任意位置（不影响 .wav 等音频采样拖入）
   useEffect(() => {
     if (isToolWindow) return;
@@ -222,6 +236,7 @@ const App: React.FC = () => {
     };
 
     const onDrop = (e: DragEvent) => {
+      if (isInternalDragActive()) return; // 库内拖出的文件落回窗口不属于外部模组安装
       const files = Array.from(e.dataTransfer?.files || []);
       const modFiles = files.filter(f => isModFile(f.name));
       if (modFiles.length === 0) return; // 非模组文件交给页面原有拖放（如导入音频）

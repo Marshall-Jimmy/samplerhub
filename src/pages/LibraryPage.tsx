@@ -52,6 +52,7 @@ import { useContextMenu, type ContextMenuItem } from '../components/common/Conte
 import EmptyState from '../components/common/EmptyState';
 import SampleListSkeleton from '../components/common/SampleListSkeleton';
 import { getNativeDragSampleIds } from '../utils/nativeDrag';
+import { isInternalDragActive, subscribeInternalDrag } from '../utils/internalDragState';
 import { LineIcon } from '../components/common/LineIcon';
 import { startSmartLocalDrag } from '../utils/pitchedDrag';
 import s from '../styles/components/library-page.module.css';
@@ -936,17 +937,20 @@ const LibraryPage: React.FC = () => {
     const AUDIO_EXTENSIONS = new Set(['.wav', '.mp3', '.flac', '.ogg', '.aiff', '.aif', '.m4a', '.aac', '.wma', '.mid', '.midi']);
 
     const handleDragOver = (e: DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+      // 库内拖出的原生 OS 拖拽：不显示“释放以导入”蓝罩，也不拦截事件，让打击垫/分类等正常内部目标正常响应
+      if (isInternalDragActive()) {
+        setIsDragOver(false);
+        return;
+      }
       if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault();
+        e.stopPropagation();
         setIsDragOver(true);
         e.dataTransfer.dropEffect = 'copy';
       }
     };
 
     const handleDragLeave = (e: DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
       // 只在离开窗口时取消
       if (e.relatedTarget === null) {
         setIsDragOver(false);
@@ -954,11 +958,18 @@ const LibraryPage: React.FC = () => {
     };
 
     const handleDrop = async (e: DragEvent) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (isInternalDragActive()) {
+        // 必须 preventDefault 阻止 Chromium 默认把窗口导航到 file:// 文件；不 stopPropagation 以免妨碍内部投放目标
+        e.preventDefault();
+        setIsDragOver(false);
+        return; // 内部拖拽：不导入、不提示
+      }
+
       e.preventDefault();
       e.stopPropagation();
       setIsDragOver(false);
 
-      const files = Array.from(e.dataTransfer?.files || []);
       const audioFiles = files.filter(f => {
         const ext = '.' + f.name.split('.').pop()?.toLowerCase();
         return AUDIO_EXTENSIONS.has(ext);
@@ -967,20 +978,30 @@ const LibraryPage: React.FC = () => {
       if (audioFiles.length === 0) return;
 
       try {
-        const result = await ipcClient.importFiles(
-          audioFiles.map(file => window.electronAPI.getPathForFile(file))
-        );
-        toast.success(t('library.importSuccess', { imported: result.imported, skipped: result.skipped }));
-        queryClient.invalidateQueries({ queryKey: ['samples'] });
+        const paths = audioFiles.map(file => window.electronAPI.getPathForFile(file)).filter(Boolean);
+        if (!paths.length) return;
+        const result = await ipcClient.importFiles(paths) as { imported: number; skipped: number; internalIgnored?: boolean };
+        if (result.internalIgnored) return;
+        if (result.imported > 0) {
+          toast.success(t('library.importSuccess', { imported: result.imported, skipped: result.skipped }));
+          queryClient.invalidateQueries({ queryKey: ['samples'] });
+        } else {
+          toast.info(t('library.importAllSkipped', { skipped: result.skipped }));
+        }
       } catch (err) {
         handleIpcError(err);
       }
     };
 
+    const unsubInternalDrag = subscribeInternalDrag(() => {
+      if (isInternalDragActive()) setIsDragOver(false);
+    });
+
     document.addEventListener('dragover', handleDragOver);
     document.addEventListener('dragleave', handleDragLeave);
     document.addEventListener('drop', handleDrop);
     return () => {
+      unsubInternalDrag();
       document.removeEventListener('dragover', handleDragOver);
       document.removeEventListener('dragleave', handleDragLeave);
       document.removeEventListener('drop', handleDrop);

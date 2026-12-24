@@ -23,6 +23,7 @@ import {
   validateDragSampleRows,
   type DragSampleRow,
 } from './nativeDrag';
+import { runTrackedNativeDrag, setInternalDragBroadcaster } from './internalDragState';
 
 const FALLBACK_DRAG_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAACTSURBVHgBpZKBCYAgEEV/TeAIjuIIbdQIuUGt0CS1gW1iZ2jIVaTnhw+Cvs8/OYDJA4Y8kR3ZR2/kmazxJbpUEfQ/Dm/UG7wVwHkjlQdMFfDdJMFaACebnjJGyDWgcnZu1/lrCrl6NCoEHJBrDwEr5NrT6ko/UV8xdLAC2N49mlc5CylpYh8wCwqrvbBGLoKGvz8Bfq0QPWEUo/EAAAAASUVORK5CYII=';
 const approvedDownloadDirectories = new Set<string>();
@@ -63,6 +64,15 @@ function createDragIcon(): Electron.NativeImage | null {
 
 export function registerImportExportHandlers(ctx: IpcContext): void {
   const { db, sqlite } = ctx;
+
+  // 将内部原生拖拽的开始/结束广播到所有窗口（库窗口、独立打击垫窗口、音序器窗口等）
+  setInternalDragBroadcaster((payload) => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        try { win.webContents.send('internal-drag:state', payload); } catch { /* noop */ }
+      }
+    }
+  });
 
   // 导出 JSON
   ipcMain.handle(IPC_CHANNELS.EXPORT_SAMPLES_JSON, async (_event, data: { ids?: number[] }) => {
@@ -128,9 +138,11 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
       }
       if (event.sender.isDestroyed()) return;
 
-      event.sender.startDrag({
-        ...buildNativeDragFileFields(filePaths),
-        icon: dragIcon,
+      runTrackedNativeDrag(filePaths, 'library', () => {
+        event.sender.startDrag({
+          ...buildNativeDragFileFields(filePaths),
+          icon: dragIcon,
+        });
       });
       console.log(`[NativeDrag] startDrag(local): count=${filePaths.length} first=${path.basename(filePaths[0] || '')}`);
     } catch (error) {
@@ -161,9 +173,11 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
       if (!dragIcon) throw new Error('Unable to create native drag icon');
       if (event.sender.isDestroyed()) return;
       const fields = filePaths.length === 1 ? { file: filePaths[0] } : buildNativeDragFileFields(filePaths);
-      event.sender.startDrag({
-        ...fields,
-        icon: dragIcon,
+      runTrackedNativeDrag(filePaths, 'prepared', () => {
+        event.sender.startDrag({
+          ...fields,
+          icon: dragIcon,
+        });
       });
       console.log(filePaths.length === 1
         ? `[NativeDrag] startDrag(online-prepared): file=${filePaths[0]}`

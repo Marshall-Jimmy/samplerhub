@@ -46,6 +46,7 @@
     "aiFinder": "AI 选样"
   },
   "library": {
+    "importAllSkipped": "文件已在库中或格式不支持，已跳过（跳过 {{skipped}} 个）",
     "semanticSearch": "语义搜索",
     "search": "搜索采样名称、标签...",
     "searchHistory": "搜索历史",

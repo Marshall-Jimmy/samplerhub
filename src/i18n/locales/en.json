@@ -46,6 +46,7 @@
     "aiFinder": "AI Picks"
   },
   "library": {
+    "importAllSkipped": "Files are already in library or unsupported — skipped ({{skipped}} skipped)",
     "semanticSearch": "Semantic Search",
     "search": "Search samples, tags...",
     "searchHistory": "Search History",

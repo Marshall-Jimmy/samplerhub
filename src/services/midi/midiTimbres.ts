@@ -15,7 +15,7 @@ import type { ParsedMidiSong, ParsedMidiTrackInfo, RawNoteEvent } from './midiFi
 
 export type TimbreId =
   | 'piano' | 'epiano' | 'bass' | 'strings' | 'lead' | 'pad'
-  | 'pluck' | 'mallet' | 'organ' | 'brass' | 'flute' | 'drums';
+  | 'pluck' | 'mallet' | 'organ' | 'brass' | 'flute' | 'drums' | 'tonalhat';
 
 export type TimbreChoice = 'auto' | TimbreId;
 
@@ -38,6 +38,7 @@ export const TIMBRE_META: Record<TimbreId, { zh: string; en: string }> = {
   brass: { zh: '铜管组', en: 'Brass Section' },
   flute: { zh: '长笛/木管', en: 'Flute & Woodwind' },
   drums: { zh: '架子鼓组', en: 'Drum Kit' },
+  tonalhat: { zh: '音调踩镲', en: 'Tonal Hi-Hat' },
 };
 
 export const TIMBRE_OPTIONS: Array<{ value: TimbreChoice; zh: string; en: string }> = [
@@ -54,6 +55,7 @@ export const TIMBRE_OPTIONS: Array<{ value: TimbreChoice; zh: string; en: string
   { value: 'brass', zh: '铜管', en: 'Brass' },
   { value: 'flute', zh: '长笛木管', en: 'Flute' },
   { value: 'drums', zh: '鼓组', en: 'Drum Kit' },
+  { value: 'tonalhat', zh: '音调踩镲 (带音高)', en: 'Tonal Hi-Hat (Pitched)' },
 ];
 
 export function gmProgramToTimbre(prog: number): TimbreId {
@@ -103,7 +105,7 @@ export interface TrackTimbreDecision {
 
 const DRUM_WORD_RES: Array<{ re: RegExp; voice: DrumVoice }> = [
   { re: /clap/i, voice: 'clap' },
-  { re: /open[-_ ]?hat|\bohh\b/i, voice: 'ohh' },
+  { re: /open[-_ ]?hat|\bohh\b|\boh\b/i, voice: 'ohh' },
   { re: /\bhh\b|hi[-_ ]?hat|hihat|\bhats?\b|closed[-_ ]?hat/i, voice: 'chh' },
   { re: /kick|\b808\b(?!\s*bass)/i, voice: 'kick' },
   { re: /snare|\bsd\b/i, voice: 'snare' },
@@ -111,7 +113,49 @@ const DRUM_WORD_RES: Array<{ re: RegExp; voice: DrumVoice }> = [
   { re: /ride/i, voice: 'ride' },
   { re: /crash|cymbal/i, voice: 'crash' },
   { re: /tom/i, voice: 'tomM' },
+  // 泛称 PERC 放在最后：轨道名里的 Closed Hihat / Rim 等具体鼓件名优先于文件名里的 PERC 文件夹名
+  { re: /\bperc\b|percussion/i, voice: 'perc' },
 ];
+
+/** 轨道主音高（出现频次最高的音高，平局取最接近中位音高者），作为采样变调的基准零点 */
+export function computeTrackRefMidi(track: ParsedMidiTrackInfo): number {
+  const notes = track.notes || [];
+  if (!notes.length) return Math.round(track.meanPitch || 60);
+  const counts = new Map<number, number>();
+  const pitches: number[] = [];
+  for (const n of notes) {
+    const p = Math.round(n.midi);
+    counts.set(p, (counts.get(p) || 0) + 1);
+    pitches.push(p);
+  }
+  pitches.sort((a, b) => a - b);
+  const median = pitches[Math.floor(pitches.length / 2)];
+  let best = pitches[0];
+  let bestCount = -1;
+  for (const [p, c] of counts) {
+    if (c > bestCount || (c === bestCount && Math.abs(p - median) < Math.abs(best - median))) {
+      best = p;
+      bestCount = c;
+    }
+  }
+  return best;
+}
+
+const TONAL_HAT_NAME_RE = /melodic[-_ ]?(hat|hh)|tonal[-_ ]?(hat|hh)|pitched[-_ ]?(hat|hh)|旋律镲|音调镲|旋律踩镲|音调踩镲/;
+
+/** 判断踩镲轨道是否带有明显的音高/旋律变化（区别于单音高普通踩镲循环） */
+export function isPitchedHatTrack(track: ParsedMidiTrackInfo, drumHint: DrumVoice, textLower: string): boolean {
+  if (drumHint !== 'chh' && drumHint !== 'ohh') return false;
+  if (TONAL_HAT_NAME_RE.test(textLower)) return true;
+  if (track.noteCount < 4) return false;
+  const span = track.maxPitch - track.minPitch;
+  if (span >= 5) return true;
+  if (span >= 4) {
+    const distinct = new Set(track.notes.map(n => Math.round(n.midi))).size;
+    if (distinct >= 4) return true;
+  }
+  return false;
+}
 
 export function resolveTrackTimbre(opts: {
   track: ParsedMidiTrackInfo;
@@ -128,6 +172,10 @@ export function resolveTrackTimbre(opts: {
   // 1. 用户强制指定音色（auto 除外）
   if (override !== 'auto') {
     if (override === 'drums') return { timbre: 'drums', drumHint: 'gm', reason: '用户指定鼓组' };
+    if (override === 'tonalhat') {
+      const hatMatch = DRUM_WORD_RES.find(d => d.voice === 'ohh' && d.re.test(text));
+      return { timbre: 'tonalhat', drumHint: hatMatch ? 'ohh' : 'chh', reason: '用户指定音调踩镲' };
+    }
     return { timbre: override, drumHint: 'gm', reason: `用户指定音色` };
   }
 
@@ -142,6 +190,14 @@ export function resolveTrackTimbre(opts: {
 
   if (isDrumCat || matchedDrumWord) {
     if (matchedDrumWord) {
+      // 带音高/旋律变化的踩镲（变调滚镲、Melodic Hat）自动交给音调踩镲合成器，完整还原音高曲线
+      if (isPitchedHatTrack(track, matchedDrumWord.voice, text)) {
+        return {
+          timbre: 'tonalhat',
+          drumHint: matchedDrumWord.voice,
+          reason: `音高踩镲识别（${track.minPitch}-${track.maxPitch} 音区变调）`,
+        };
+      }
       // 明确写了“Clap / HH / Kick”等鼓件的 MIDI（往往音高恒为 60）-> 映射到对应鼓声！
       return { timbre: 'drums', drumHint: matchedDrumWord.voice, reason: `鼓件识别（${matchedDrumWord.voice}）` };
     }
@@ -201,8 +257,10 @@ export interface PlayNoteEvent {
   midi: number;
   vel: number;          // 0..1（含 CC7 音量系数）
   timbre: TimbreId;
-  drumVoice: DrumVoice; // timbre === 'drums' 时使用的具体鼓声
+  drumVoice: DrumVoice; // timbre === 'drums'（或 tonalhat 的开闭镲标记）时使用的鼓声
   pan: number;          // -1..1
+  /** 踩镲/开镲变调参考基准音高：采样变速变调比例 = 2^((midi - hatRefMidi)/12) */
+  hatRefMidi?: number;
 }
 
 export interface PlaybackPlan {
@@ -220,13 +278,25 @@ export function buildPlaybackPlan(
 ): PlaybackPlan {
   const override = opts.override || 'auto';
   const decisionByTrack = new Map<number, TrackTimbreDecision>();
+  const refMidiByTrack = new Map<number, number>();
+  const openThresholdByTrack = new Map<number, number>();
   for (const tr of song.tracks) {
-    decisionByTrack.set(tr.trackIndex, resolveTrackTimbre({
+    const dec = resolveTrackTimbre({
       track: tr,
       fileName: opts.fileName,
       categoryName: opts.categoryName,
       override,
-    }));
+    });
+    decisionByTrack.set(tr.trackIndex, dec);
+    refMidiByTrack.set(tr.trackIndex, computeTrackRefMidi(tr));
+    const avgDur = tr.notes.length ? tr.notes.reduce((s, n) => s + n.duration, 0) / tr.notes.length : 0.05;
+    // 开镲轨道默认开镲，只有极短顿音才收紧；闭镲轨道默认闭镲，明显拉长的音符给开镲尾音
+    openThresholdByTrack.set(
+      tr.trackIndex,
+      dec.drumHint === 'ohh'
+        ? Math.min(avgDur * 0.5, 0.045)
+        : Math.max(0.07, Math.min(0.24, avgDur * 1.75)),
+    );
   }
 
   const events: PlayNoteEvent[] = [];
@@ -237,22 +307,32 @@ export function buildPlaybackPlan(
     const dec = decisionByTrack.get(n.trackIndex) || { timbre: 'piano' as TimbreId, drumHint: 'gm' as DrumHint, reason: '' };
     let timbre: TimbreId = dec.timbre;
     let drumVoice: DrumVoice = 'kick';
+    let hatRefMidi: number | undefined;
 
-    if (override === 'auto') {
-      // 音符位于 10 通道 -> 永远按鼓组演奏
-      if (n.channel === 9) {
-        timbre = 'drums';
-        drumVoice = gmDrumVoice(n.midi);
-      } else if (timbre === 'drums') {
-        drumVoice = dec.drumHint === 'gm' ? gmDrumVoice(n.midi) : dec.drumHint;
-        // 闭镲轨道中特别长的音符自然变成开镲
-        if (dec.drumHint === 'chh' && n.duration > 0.24) drumVoice = 'ohh';
-      } else if (n.programExplicit && n.program !== (song.tracks.find(t => t.trackIndex === n.trackIndex)?.program ?? null)) {
-        // 曲目中途发生 Program Change 时跟随新音色（明确非鼓的情况下）
-        timbre = gmProgramToTimbre(n.program);
+    if (override === 'auto' && n.channel === 9) {
+      // 音符位于 10 通道 -> 永远按 GM 鼓组演奏（多音高 GM 鼓轨不受音调镲影响）
+      timbre = 'drums';
+      drumVoice = gmDrumVoice(n.midi);
+      if (drumVoice === 'chh' || drumVoice === 'ohh') {
+        hatRefMidi = drumVoice === 'chh' ? 42 : 46;
       }
+    } else if (timbre === 'tonalhat') {
+      // 音调/变调踩镲：长音符给开镲尾音，短促音符给紧闭镲，闭镲自动闷开镲
+      const th = openThresholdByTrack.get(n.trackIndex) ?? 0.1;
+      drumVoice = n.duration >= th || (n.duration >= 0.045 && dec.drumHint === 'ohh') ? 'ohh' : 'chh';
+      hatRefMidi = refMidiByTrack.get(n.trackIndex) ?? 60;
     } else if (timbre === 'drums') {
       drumVoice = dec.drumHint === 'gm' ? gmDrumVoice(n.midi) : dec.drumHint;
+      if (override === 'auto' && dec.drumHint === 'chh' && n.duration > 0.24) drumVoice = 'ohh';
+      if (drumVoice === 'chh' || drumVoice === 'ohh') {
+        const fallbackRef = drumVoice === 'chh' ? 42 : 46;
+        hatRefMidi = dec.drumHint === 'chh' || dec.drumHint === 'ohh'
+          ? (refMidiByTrack.get(n.trackIndex) ?? fallbackRef)
+          : fallbackRef;
+      }
+    } else if (override === 'auto' && n.programExplicit && n.program !== (song.tracks.find(t => t.trackIndex === n.trackIndex)?.program ?? null)) {
+      // 曲目中途发生 Program Change 时跟随新音色（明确非鼓的情况下）
+      timbre = gmProgramToTimbre(n.program);
     }
 
     let pan = n.pan;
@@ -270,6 +350,7 @@ export function buildPlaybackPlan(
       timbre,
       drumVoice,
       pan,
+      ...(hatRefMidi !== undefined ? { hatRefMidi } : {}),
     });
   }
 
