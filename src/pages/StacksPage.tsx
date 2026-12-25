@@ -745,10 +745,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
             </div>
 
             <div className={s.metaLinksRow} data-ui={u(s.metaLinksRow)}>
-              <Button type="link" size="small" onClick={() => setAdvOpen(v => !v)}>
+              <Button type="link" size="small" className={s.metaLinkBtn} onClick={() => setAdvOpen(v => !v)}>
                 {advOpen ? '收起高级选项' : '渠道与层数设置'}
               </Button>
-              <Button type="link" size="small" onClick={() => { setAddTab('search'); setAddOpen(true); }}>
+              <Button type="link" size="small" className={s.metaLinkBtn} onClick={() => { setAddTab('search'); setAddOpen(true); }}>
                 从在线 Loop 开始 →
               </Button>
             </div>
@@ -758,7 +758,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 <div className={s.advItem} data-ui={u(s.advItem)}>
                   <span>在线渠道</span>
                   <div className={s.chSelect} data-ui={u(s.chSelect)}>
-                    <NiceSelect value={channelMode}
+                    <NiceSelect size="md" className={s.select32} value={channelMode}
                       options={[
                         { value: 'auto', label: '自动（优先可用渠道）' },
                         { value: 'splice', label: `Splice${avail?.spliceAccepted ? '' : '（需同意协议）'}` },
@@ -778,7 +778,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 <div className={s.advItem} data-ui={u(s.advItem)}>
                   <span>层数</span>
                   <div className={s.countSelect} data-ui={u(s.countSelect)}>
-                    <NiceSelect value={layerCount} options={['4', '6', '8'].map(n => ({ value: n, label: `${n} 层` }))} onChange={setLayerCount} aria-label="生成层数" />
+                    <NiceSelect size="md" className={s.select32} value={layerCount} options={['4', '6', '8'].map(n => ({ value: n, label: `${n} 层` }))} onChange={setLayerCount} aria-label="生成层数" />
                   </div>
                 </div>
                 <Checkbox checked={harmonicMode} onChange={(e) => setHarmonicMode(e.target.checked)}>调性优先</Checkbox>
@@ -793,7 +793,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   <div className={s.dropSub} data-ui={u(s.dropSub)}>WAV / MP3 / FLAC / OGG · 30 秒以内 · 点击也可选择文件</div>
                 </div>
               </div>
-              <Button size="small">选择文件</Button>
+              <Button>选择文件</Button>
             </div>
           </div>
         </div>
@@ -841,28 +841,21 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           <div className={s.transportBtns} data-ui={u(s.transportBtns)}>
             <Button
               type="primary"
-              shape="circle"
-              size="large"
+              className={s.transportBtn}
               onClick={() => stacksEngine.toggle()}
-              icon={<LineIcon name={engine.playing ? 'pause' : 'play'} size={16} />}
+              icon={<LineIcon name={engine.playing ? 'pause' : 'play'} size={14} />}
               title={engine.playing ? '暂停 (空格)' : '播放 (空格)'}
               aria-label={engine.playing ? '暂停' : '播放'}
               data-playing={engine.playing ? 'true' : 'false'}
               data-testid="stacks-play-btn"
             />
-            <Button icon={<LineIcon name="stop" size={12} />} onClick={() => stacksEngine.stop()} title="停止并回到开头" aria-label="停止" data-testid="stacks-stop-btn" />
+            <Button className={s.transportBtn} icon={<LineIcon name="stop" size={13} />} onClick={() => stacksEngine.stop()} title="停止并回到开头" aria-label="停止" data-testid="stacks-stop-btn" />
           </div>
 
-          <div className={s.nameBlock} data-ui={u(s.nameBlock)}>
-            <Input variant="borderless" className={s.nameInput} value={project.name}
-              onChange={(e) => useStacksStore.getState().setProjectName(e.target.value)}
-              onBlur={() => { if (dirty) useStacksStore.getState().saveCurrent(); }}
-              aria-label="Stack 名称" data-ui={u(s.nameInput)} />
-            <div className={s.headerMeta} data-ui={u(s.headerMeta)}>
-              <span>{dirty ? '未保存更改（失焦自动保存）' : '已自动保存'}</span>
-              <span>· {project.layers.length}/{MAX_STACK_LAYERS} 层</span>
-            </div>
-          </div>
+          <Input className={`${s.nameInput} ui-search-field`} value={project.name}
+            onChange={(e) => useStacksStore.getState().setProjectName(e.target.value)}
+            onBlur={() => { if (dirty) useStacksStore.getState().saveCurrent(); }}
+            aria-label="Stack 名称" data-ui={u(s.nameInput, 'ui-search-field')} />
 
           <div className={s.actionsRow} data-ui={u(s.actionsRow)}>
             <Dropdown
@@ -949,7 +942,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
         <div className={s.subBar} data-ui={u(s.subBar)}>
           <span className={s.subLeft} data-ui={u(s.subLeft)}>
-            {Math.max(1, Math.round(cycleBeats / 4))} 小节循环{project.seedId ? ' · 种子层已默认锁定防误改' : ''}
+            {dirty ? '未保存更改（失焦自动保存）' : '已自动保存'} · {project.layers.length}/{MAX_STACK_LAYERS} 层 · {Math.max(1, Math.round(cycleBeats / 4))} 小节循环
           </span>
           <div className={s.subRight} data-ui={u(s.subRight)}>
             {engine.syncedPreview && (
@@ -970,9 +963,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       </div>
 
       <div className={s.listArea} role="list" data-ui={u(s.listArea)}>
-        <div className={s.listHead} data-ui={u(s.listHead)}>
-          <span>音色 / 采样</span>
-          <span>音量 · 独奏 · 换层</span>
+        <div className={`${s.listHead} ${s.listGrid}`} data-ui={u(s.listHead, s.listGrid)}>
+          <span>角色</span>
+          <span>采样</span>
+          <span>波形</span>
+          <span className={s.headCtrlText}>音量 · 独奏 · 换层</span>
         </div>
 
         {project.layers.map(layer => {
@@ -992,6 +987,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               loadError={engine.loadErrors[layer.uid]}
               locked={locked}
               isSeed={isSeed}
+              gridClassName={s.listGrid}
               onToggleSeedLock={() => useStacksStore.getState().setSeedLocked(!locked)}
               onRetryLoad={() => stacksEngine.retryLayer(layer.uid)}
               onSwap={() => void handleSwapLayer(layer.uid)}
@@ -1011,7 +1007,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               {kindBusy === 'auto' ? '正在挑 Loop…' : 'AI 推荐加一层'}
             </Button>
             <div className={s.kindBox} data-ui={u(s.kindBox)}>
-              <NiceSelect value="" placeholder={kindBusy && kindBusy !== 'auto' ? '加层中…' : '按乐器加一层…'}
+              <NiceSelect size="md" className={s.select32} value="" placeholder={kindBusy && kindBusy !== 'auto' ? '加层中…' : '按乐器加一层…'}
                 options={STACK_KINDS.map(k => ({ value: k, label: stackTargetLabel(k) }))}
                 onChange={(v) => { if (v) void handleAddKind(v as StackTargetKind, false); }}
                 aria-label="按乐器加层" />
@@ -1059,7 +1055,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               <div className={s.fieldRow} data-ui={u(s.fieldRow)}>
                 <Input className={`${s.flexInput} ui-search-field`} prefix={<LineIcon name="search" size={14} />} value={searchQ} onChange={(e) => setSearchQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void runOnlineSearch(); }} placeholder="搜在线 Loop，如：dark bass loop…" allowClear data-ui={uiClassTokens([s], `${s.flexInput} ui-search-field`)} />
                 <div className={s.chSmallBox} data-ui={u(s.chSmallBox)}>
-                  <NiceSelect value={searchCh} options={[{ value: 'auto', label: '自动渠道' }, { value: 'splice', label: 'Splice' }, { value: 'lotsofsounds', label: 'LotsOfSounds' }, { value: 'freesound', label: 'Freesound' }]} onChange={(v) => setSearchCh(v as 'auto' | OnlineChannelId)} aria-label="搜索渠道" />
+                  <NiceSelect size="md" className={s.select32} value={searchCh} options={[{ value: 'auto', label: '自动渠道' }, { value: 'splice', label: 'Splice' }, { value: 'lotsofsounds', label: 'LotsOfSounds' }, { value: 'freesound', label: 'Freesound' }]} onChange={(v) => setSearchCh(v as 'auto' | OnlineChannelId)} aria-label="搜索渠道" />
                 </div>
                 <Button type="primary" onClick={() => void runOnlineSearch()} loading={searching}>搜索</Button>
               </div>
@@ -1104,7 +1100,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               <div className={`${s.fieldRow} ${s.mt16mb0}`} data-ui={u(s.fieldRow)}>
                 <span className={s.flexBold} data-ui={u(s.flexBold)}>麦克风录音叠一层</span>
                 <div className={s.countSelect} data-ui={u(s.countSelect)}>
-                  <NiceSelect value={recBars} options={['1', '2', '4'].map(n => ({ value: n, label: `${n} 小节` }))} onChange={setRecBars} aria-label="录音小节数" />
+                  <NiceSelect size="md" className={s.select32} value={recBars} options={['1', '2', '4'].map(n => ({ value: n, label: `${n} 小节` }))} onChange={setRecBars} aria-label="录音小节数" />
                 </div>
                 <Button danger={recording} type={recording ? 'primary' : 'default'} icon={<LineIcon name="mic" size={13} />} onClick={() => void handleToggleRecording()}>
                   {recording ? `停止（${recRemain}s）` : '开始录音'}

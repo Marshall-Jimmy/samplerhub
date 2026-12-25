@@ -1,15 +1,14 @@
-/* StackRow — CSS Module 只负责布局与尺寸；外观与颜色消费 --ui-* 语义令牌与全局基元 */
+/* StackRow — CSS Module 只负责布局与尺寸；外观与颜色消费 --ui-* 语义令牌与全局基元
+   display / grid 轨道 / 水平内边距由 StacksPage 传入的共享网格类 listGrid 提供，避免表头与行出现 1px 盒模型差 */
+
 .row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 58px;
-  padding: 0 10px;
+  width: 100%;
+  height: 52px;
+  padding: 0 12px;
+  box-sizing: border-box;
   border-radius: var(--ui-radius-lg, 8px);
   background: transparent;
   border: 1px solid transparent;
-  box-sizing: border-box;
-  width: 100%;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -24,33 +23,13 @@
 
 .rowInactive .info,
 .rowInactive .waveArea {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
-.roleIcon {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ui-brand);
-}
-
-.info {
-  flex: 0 1 270px;
-  min-width: 160px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
-
-.nameRow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+.roleCell {
   min-width: 0;
+  display: flex;
+  align-items: center;
 }
 
 .roleTag {
@@ -58,8 +37,18 @@
   flex-shrink: 0;
 }
 
+.info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
 .sampleName {
+  display: block;
   font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   color: var(--ui-text-primary);
   white-space: nowrap;
@@ -69,6 +58,7 @@
 
 .metaRow {
   font-size: 11px;
+  line-height: 15px;
   color: var(--ui-text-tertiary);
   white-space: nowrap;
   overflow: hidden;
@@ -76,8 +66,7 @@
 }
 
 .waveArea {
-  flex: 1 1 auto;
-  min-width: 60px;
+  min-width: 0;
   height: 32px;
   position: relative;
   display: flex;
@@ -107,17 +96,32 @@
 }
 
 .controls {
+  width: 256px;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+}
+
+.lockSlot {
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .soloBtn {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1;
   padding: 0;
   border: none;
   cursor: pointer;
@@ -126,6 +130,10 @@
 .iconBtn {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   border: none;
   cursor: pointer;

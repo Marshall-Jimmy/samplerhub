@@ -77,7 +77,16 @@
 .metaLinksRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
+}
+
+.metaLinkBtn {
+  padding-inline: 0;
+}
+
+.select32 {
+  width: 100%;
+  height: 32px;
 }
 
 .advRow {
@@ -99,11 +108,11 @@
 }
 
 .chSelect {
-  width: 185px;
+  width: 200px;
 }
 
 .countSelect {
-  width: 86px;
+  width: 96px;
 }
 
 .dropBox {
@@ -150,11 +159,12 @@
 /* ── 编辑态：曲库式页头 + 透明紧凑行列表 ── */
 .header {
   flex-shrink: 0;
-  padding: 18px 22px 10px;
+  padding: 16px 27px 8px;
   background: var(--bg-base);
 }
 
 .headerTop {
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -167,27 +177,17 @@
   flex-shrink: 0;
 }
 
-.nameBlock {
-  flex: 1 1 auto;
-  min-width: 90px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.transportBtn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
 }
 
 .nameInput {
-  padding: 0 6px;
-  font-size: 15px;
+  flex: 1 1 auto;
+  min-width: 120px;
   font-weight: 600;
-}
-
-.headerMeta {
-  font-size: 11.5px;
-  color: var(--ui-text-tertiary);
-  padding-left: 6px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .actionsRow {
@@ -198,12 +198,12 @@
 }
 
 .subBar {
-  margin-top: 10px;
+  margin-top: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 4px 8px;
+  padding: 0 0 8px;
   border-bottom: 0.5px solid var(--ui-hairline);
 }
 
@@ -227,39 +227,53 @@
 }
 
 .progressWrap {
-  padding: 8px 26px 0;
+  padding: 8px 27px 0;
+  line-height: 0;
 }
 
 .listArea {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px 14px 16px;
+  padding: 4px 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   box-sizing: border-box;
 }
 
+.listGrid {
+  display: grid;
+  grid-template-columns: 64px 236px minmax(0, 1fr) 256px;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+}
+
 .listHead {
-  display: flex;
-  justify-content: space-between;
+  height: 30px;
+  box-sizing: border-box;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ui-text-tertiary);
-  padding: 2px 12px 8px;
-  border-bottom: 0.5px solid var(--ui-hairline-soft);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--ui-hairline-soft);
   margin-bottom: 4px;
 }
 
+.headCtrlText {
+  text-align: right;
+}
+
 .addLine {
-  margin-top: 8px;
+  margin: 8px 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: var(--ui-radius-lg);
   background: transparent;
   border: 1px dashed var(--ui-hairline);
@@ -267,14 +281,16 @@
 }
 
 .kindBox {
-  width: 156px;
+  width: 176px;
+  flex-shrink: 0;
 }
 
 .shortcutLine {
   text-align: center;
   font-size: 11px;
+  letter-spacing: 0;
   color: var(--ui-text-tertiary);
-  padding-top: 6px;
+  padding-top: 8px;
 }
 
 /* ── Dropdown 面板 / Modal 内容（只写布局与 --ui-* 令牌） ── */
