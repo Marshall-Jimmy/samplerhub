@@ -96,11 +96,11 @@
 }
 
 .controls {
-  width: 256px;
+  width: 326px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 6px;
 }
 
 .lockSlot {
@@ -112,14 +112,43 @@
   justify-content: center;
 }
 
-.soloBtn {
+.volBox {
+  width: 156px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volMuted {
+  opacity: 0.55;
+}
+
+.volSlider.volSlider {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.volNum {
+  width: 28px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+.msBtn {
   width: 28px;
   height: 28px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1;
   padding: 0;

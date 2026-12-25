@@ -17,6 +17,7 @@ import { useStacksStore, serializeStackRecipeJson } from '../services/stacks/sta
 import { addOnlineSampleToStacks, getStacksSyncedPreviewEnabled, setStacksSyncedPreviewEnabled } from '../services/stacks/onlinePreviewBridge';
 import {
   MAX_STACK_LAYERS,
+  getStackLayerColor,
   sourceBadgeLabel,
   type OnlineChannelId,
   type OnlineSampleItem,
@@ -967,10 +968,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           <span>角色</span>
           <span>采样</span>
           <span>波形</span>
-          <span className={s.headCtrlText}>音量 · 独奏 · 换层</span>
+          <span className={s.headCtrlText}>音量 · M / S</span>
         </div>
 
-        {project.layers.map(layer => {
+        {project.layers.map((layer, layerIndex) => {
           const isSeed = Boolean(project.seedId && layer.sample.id === project.seedId);
           const locked = Boolean(project.seedLocked && isSeed);
           const audible = !layer.muted && (!anySolo || layer.solo);
@@ -987,6 +988,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               loadError={engine.loadErrors[layer.uid]}
               locked={locked}
               isSeed={isSeed}
+              layerColor={getStackLayerColor(layerIndex)}
               gridClassName={s.listGrid}
               onToggleSeedLock={() => useStacksStore.getState().setSeedLocked(!locked)}
               onRetryLoad={() => stacksEngine.retryLayer(layer.uid)}

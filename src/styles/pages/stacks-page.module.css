@@ -244,7 +244,7 @@
 
 .listGrid {
   display: grid;
-  grid-template-columns: 64px 236px minmax(0, 1fr) 256px;
+  grid-template-columns: 60px 212px minmax(0, 1fr) 326px;
   column-gap: 12px;
   align-items: center;
   width: 100%;

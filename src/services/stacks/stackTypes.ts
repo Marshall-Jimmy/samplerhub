@@ -87,6 +87,23 @@ export interface OnlineGroupMatch {
 export const MAX_STACK_LAYERS = 8;
 export const DEFAULT_STACK_BARS = 4;
 
+/** 每层音量滑条低饱和柔色轨道色（按槽位 1..8 分配，标签/背景/按钮保持中性，不做彩色块） */
+export const STACK_LAYER_COLORS = [
+  '#B9747C', // 珊瑚粉
+  '#A69353', // 橄榄金
+  '#7F74B5', // 雾紫
+  '#5B8DBE', // 雾蓝
+  '#579D96', // 青绿
+  '#6A9A68', // 鼠尾草绿
+  '#B88352', // 暖杏
+  '#A675A8', // 藕荷
+] as const;
+
+export function getStackLayerColor(index: number): string {
+  const n = STACK_LAYER_COLORS.length;
+  return STACK_LAYER_COLORS[((index % n) + n) % n];
+}
+
 export const STACK_ROLE_LABELS: Record<GroupRole, string> = {
   kick: '底鼓 Kick',
   snare: '军鼓 / 拍手',

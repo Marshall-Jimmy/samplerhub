@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uiClassTokens } from '../../utils/uiClassTokens';
-import { Tag } from 'antd';
+import { Slider, Tag } from 'antd';
 import { LineIcon } from '../common/LineIcon';
-import VolumeControl from '../player/VolumeControl';
 import { computeLayerSemitones, getLayerLoopBeats, parseSampleBpm } from '../../services/stacks/stackTheory';
 import { fetchOnlineAudioBuffer } from '../../services/stacks/onlineStacksSource';
 import { sourceBadgeLabel, type StackLayer } from '../../services/stacks/stackTypes';
@@ -44,6 +43,8 @@ export interface StackRowProps {
   loadError?: string;
   locked: boolean;
   isSeed: boolean;
+  /** 本层音量滑条轨道的低饱和柔色 */
+  layerColor: string;
   /** 与表头共享的网格布局类（定义于 stacks-page.module.css，保证列 x 坐标零偏差） */
   gridClassName?: string;
   onToggleSeedLock: () => void;
@@ -68,6 +69,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
   loadError,
   locked,
   isSeed,
+  layerColor,
   gridClassName,
   onToggleSeedLock,
   onRetryLoad,
@@ -215,26 +217,48 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           )}
         </div>
 
-        <VolumeControl
-          value={layer.volume}
-          onChange={onVolume}
-          muted={layer.muted}
-          onToggleMute={onToggleMute}
-          muteDisabled={anySolo && !layer.solo}
-          compact
-          exposeMuteAttr
-          ariaLabel={`${displayRole} 音量`}
-        />
+        <div className={`${s.volBox} ${layer.muted ? s.volMuted : ''}`} data-ui={u(s.volBox, layer.muted && s.volMuted)}>
+          <Slider
+            className={s.volSlider}
+            min={0}
+            max={150}
+            step={1}
+            value={Math.round(layer.volume * 100)}
+            onChange={(v) => onVolume(Number(v) / 100)}
+            styles={{
+              track: { background: layerColor },
+              rail: { background: `color-mix(in srgb, ${layerColor} 22%, transparent)` },
+            }}
+            tooltip={{ formatter: (v) => `${v ?? 0}%` }}
+            ariaLabelForHandle={`${displayRole} 音量`}
+          />
+          <span className={s.volNum} aria-hidden="true" data-ui={u(s.volNum)}>{Math.round(layer.volume * 100)}</span>
+        </div>
 
         <button
           type="button"
-          className={`${s.soloBtn} ui-icon-btn ${layer.solo ? 'ui-icon-btn--active' : ''}`}
+          className={`${s.msBtn} ui-icon-btn ${layer.muted ? 'ui-icon-btn--active' : ''}`}
+          onClick={onToggleMute}
+          disabled={anySolo && !layer.solo}
+          title={anySolo && !layer.solo ? '已有独奏层，取消独奏后可静音' : (layer.muted ? '取消静音 (M)' : '静音 (M)')}
+          aria-label="静音"
+          aria-pressed={layer.muted}
+          data-mute-btn
+          data-mute-toggle
+          data-ui={u(s.msBtn)}
+        >
+          M
+        </button>
+
+        <button
+          type="button"
+          className={`${s.msBtn} ui-icon-btn ${layer.solo ? 'ui-icon-btn--active' : ''}`}
           onClick={onToggleSolo}
           title={layer.solo ? '取消独奏 (S)' : '独奏这一层 (S)'}
           aria-label="独奏"
           aria-pressed={layer.solo}
           data-solo-btn
-          data-ui={u(s.soloBtn)}
+          data-ui={u(s.msBtn)}
         >
           S
         </button>
