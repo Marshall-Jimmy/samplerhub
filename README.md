@@ -27,6 +27,13 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 ### Highlights
 
+**Stacks 灵感叠层（面向在线采样的灵感起稿机） & AI 在线选样**
+- **AI 选样支持在线采样**：来源可切「本地曲库 / 在线采样 / 本地 + 在线」，渠道支持 Splice（直连带协议门禁）/ LotsOfSounds / Freesound / Pixabay；在线卡片可直接试听（Stack 播放中自动随节拍/调性同步）、拖入 DAW、下载入库或 `+ Stacks`
+- **两种开局**：选风格/自然语言生成（复用 LLM + 22 曲风知识库，自动锁调锁 BPM，最多 8 层），或从任意在线 Loop 起步围绕其 BPM/调性补层；支持单个换同类型、整套重生成、mute / solo / 音量 / 手动转调与 undo/redo
+- **边放边逛 + 录音叠层**：Stack 播放中离开页面有浮动控制条，在在线采样库点试听会按下一拍量化叠入试听；支持麦克风按小节自动录音叠成新层
+- **本地免费导出**（无需订阅 / credits）：Stems 分轨 ZIP（已对齐 BPM/调性、带清单与授权说明）/ Original 原始采样 / Stereo Mix 立体声混音 WAV；支持本地多 Stack 保存与 `.json` 分享配方导入导出（不直接手写不可靠的 `.als`）
+
+
 **Native Rust Accelerator**
 - Parallel directory scanning, hashing, decoding, waveform/peak generation, spectral features, BPM & key extraction
 - Supports real-world formats: WAV (8/16/24/32-bit), MP3 (CBR/VBR), FLAC (16/24-bit), OGG, M4A, AIFF — with ID3 / Vorbis tag parsing (BPM, TKEY) and key normalization (`Am` → `Amin`)
@@ -43,7 +50,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 **Global PlayerBar for Local & Online Audio**
 - Online samples play directly through the **bottom global PlayerBar**, showing the online badge, track name, equalizer, **real decoded waveform**, and live progress
-- Full transport control from the bar: play/pause, click-waveform seeking, volume, playback rate, loop, and A-B loop
+- Full transport control from the bar: play/pause, click-waveform seeking, volume, playback rate, and loop toggle
 - **Keeps playing when you switch back to your local library**, and cleanly hands over to local playback when you play a local sample (no overlapping audio)
 - Generation-based request guards and automatic cleanup of stale audio instances
 
@@ -139,7 +146,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (221 tests)
+pnpm test        # Vitest unit tests (234 tests)
 pnpm test:e2e    # Playwright Electron E2E tests (run after `pnpm exec vite build`)
 ```
 
@@ -284,7 +291,7 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（221 项）
+pnpm test        # Vitest 单元测试（234 项）
 pnpm test:e2e    # Playwright Electron 端到端测试（需先执行 `pnpm exec vite build`）
 ```
 

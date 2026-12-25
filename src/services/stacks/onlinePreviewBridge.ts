@@ -1,0 +1,104 @@
+/**
+ * 在线采样试听与下载共享桥接：
+ * - Stack 正在播放且开启“同步试听”时，试听自动走 Stacks 引擎（对齐 BPM/拍点/调性）
+ * - 否则回退到应用标准 Howler 在线试听（完全保持原有行为）
+ */
+import { toast } from 'sonner';
+import { ipcClient } from '../ipcClient';
+import { usePlayerStore } from '../../stores/playerStore';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { stacksEngine } from './stacksEngine';
+import { useStacksStore, type AddLayerResult } from './stacksStore';
+import type { OnlineSampleItem } from './stackTypes';
+
+let syncedPreviewEnabled = true;
+export function setStacksSyncedPreviewEnabled(v: boolean): void {
+  syncedPreviewEnabled = v;
+  if (!v) stacksEngine.stopSyncedPreview();
+}
+export function getStacksSyncedPreviewEnabled(): boolean {
+  return syncedPreviewEnabled;
+}
+
+export async function previewOnlineSampleStandard(sample: OnlineSampleItem): Promise<void> {
+  const store = usePlayerStore.getState();
+  if (store.currentOnlineKey === sample.id && !stacksEngine.isPlaying()) {
+    if (store.isPlaying) store.pause(); else store.resume();
+    return;
+  }
+  const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+  usePlayerStore.getState().playExternal({
+    key: sample.id,
+    url: previewUrl,
+    fileName: sample.name,
+    source: sample.source,
+  });
+}
+
+/** 返回 'synced'（随 Stack 同步播放）或 'normal'（标准播放器） */
+export async function previewOnlineSampleSmart(sample: OnlineSampleItem): Promise<'synced' | 'normal'> {
+  if (stacksEngine.isPlaying() && syncedPreviewEnabled) {
+    try {
+      const ok = await stacksEngine.playSyncedPreview(sample);
+      if (ok) return 'synced';
+    } catch (err) {
+      toast.warning(`同步试听失败（${(err as Error).message}），已改用普通试听`);
+    }
+  }
+  await previewOnlineSampleStandard(sample);
+  return 'normal';
+}
+
+export function isOnlineSampleNormallyPlaying(sampleId: string, currentOnlineKey: string | null, isPlaying: boolean): boolean {
+  return currentOnlineKey === sampleId && isPlaying;
+}
+
+export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: import('../aiMusicAdvisor').GroupRole): AddLayerResult {
+  const res = useStacksStore.getState().addSampleLayer(sample, roleHint);
+  if (res.ok) {
+    stacksEngine.stopSyncedPreview();
+
+  } else if (res.reason === 'full') {
+    toast.warning('Stacks 最多叠 8 层，请先删掉一层再加');
+  } else if (res.reason === 'duplicate') {
+    toast.info('这层已经在当前 Stack 里了');
+  }
+  return res;
+}
+
+export function requestOpenStacksPage(): void {
+  window.dispatchEvent(new CustomEvent('samplerhub:open-stacks'));
+}
+
+export async function downloadOnlineSampleWithToast(sample: OnlineSampleItem): Promise<boolean> {
+  const st = useSettingsStore.getState();
+  const rawUrl = sample.downloadUrl || sample.previewUrl;
+  if (!rawUrl) {
+    toast.warning('该采样没有可下载地址');
+    return false;
+  }
+  const base = sample.name.replace(/[<>:"/\\|?*]/g, '_').slice(0, 80);
+  const hasExt = /\.(wav|mp3|ogg|flac|aiff?|m4a)$/i.test(base);
+  const ext = sample.source === 'splice' ? '.wav' : hasExt ? '' : '.mp3';
+  const fileName = hasExt && sample.source !== 'splice' ? base : `${base.replace(/\.[a-z0-9]+$/i, '')}${ext}`;
+  const headers: Record<string, string> = {};
+  if (sample.source === 'freesound' && st.freesoundApiKey) {
+    headers.Authorization = `Token ${st.freesoundApiKey}`;
+  }
+  try {
+    const result = await ipcClient.onlineDownload(
+      rawUrl,
+      fileName,
+      headers,
+      st.onlineDownloadFolder || undefined,
+      sample.source,
+    );
+    toast.success('采样已下载并导入曲库', { description: result.path, duration: 5000 });
+    return true;
+  } catch (err) {
+    const msg = (err as Error)?.message || '下载失败';
+    if (msg.includes('文件已存在')) toast.info('该采样已在下载目录中存在');
+    else toast.error(msg);
+    return false;
+  }
+}

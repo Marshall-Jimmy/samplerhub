@@ -1,0 +1,556 @@
+/**
+ * Stacks（灵感叠层）状态存储：当前 Stack、历史撤销/重做、本地多 Stack 库持久化、分享配方导入导出。
+ * 仅保存可序列化的采样描述与混音参数；解码后的 AudioBuffer 由 onlineStacksSource / 引擎内存缓存管理。
+ */
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { toCompactKey } from '@shared/audio/keyTheory';
+import {
+  DEFAULT_STACK_BARS,
+  MAX_STACK_LAYERS,
+  type OnlineSampleItem,
+  type StackLayer,
+  type StackProject,
+} from './stackTypes';
+import { inferRoleFromSample, makeStackLayer } from './stackTheory';
+import type { GroupRole } from '../aiMusicAdvisor';
+
+export interface StackSnapshot {
+  bpm: number;
+  targetKey: string;
+  layers: StackLayer[];
+}
+
+export interface AddLayerResult {
+  ok: boolean;
+  reason?: 'full' | 'duplicate' | 'invalid';
+}
+
+interface StacksStoreState {
+  activeProject: StackProject;
+  savedProjects: StackProject[];
+  dirty: boolean;
+  past: StackSnapshot[];
+  future: StackSnapshot[];
+  /** 每次结构性替换工程递增，用于引擎强制重置循环相位/缓存 */
+  revision: number;
+
+  snapshotForUndo: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+
+  applyProject: (project: StackProject) => void;
+  replaceGeneratedLayers: (opts: { name: string; prompt: string; bpm: number; targetKey: string; layers: StackLayer[] }) => void;
+  addSampleLayer: (sample: OnlineSampleItem, role?: GroupRole, keepPausedLayers?: boolean) => AddLayerResult;
+  removeLayer: (uid: string) => void;
+  swapLayerSample: (uid: string, sample: OnlineSampleItem) => void;
+  setLayerVolume: (uid: string, volume: number) => void;
+  setLayerPan: (uid: string, pan: number) => void;
+  setLayerMuted: (uid: string, muted: boolean) => void;
+  toggleMute: (uid: string) => void;
+  toggleSolo: (uid: string) => void;
+  toggleAutoPitch: (uid: string) => void;
+  adjustPitchOffset: (uid: string, delta: number) => void;
+  setBpm: (bpm: number) => void;
+  resetBpm: () => void;
+  setTargetKey: (key: string) => void;
+  setProjectName: (name: string) => void;
+
+  saveCurrent: (name?: string) => string;
+  loadSaved: (id: string) => boolean;
+  duplicateSaved: (id: string) => string | null;
+  renameSaved: (id: string, name: string) => void;
+  deleteSaved: (id: string) => void;
+  importRecipeJson: (text: string) => { ok: boolean; error?: string; skippedRecordings?: number };
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const nowMs = () => Date.now();
+
+function cloneLayers(layers: StackLayer[]): StackLayer[] {
+  return layers.map(l => ({ ...l, sample: { ...l.sample, extras: l.sample.extras ? { ...l.sample.extras } : undefined } }));
+}
+
+function snapshotOf(s: { bpm: number; targetKey: string; layers: StackLayer[] }): StackSnapshot {
+  return { bpm: s.bpm, targetKey: s.targetKey, layers: cloneLayers(s.layers) };
+}
+
+export function createEmptyProject(name = '我的第一个 Stack'): StackProject {
+  const t = nowMs();
+  return {
+    id: `stack-${t.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    prompt: '',
+    bpm: 120,
+    baseBpm: 120,
+    targetKey: 'Cmin',
+    bars: DEFAULT_STACK_BARS,
+    layers: [],
+    createdAt: t,
+    updatedAt: t,
+  };
+}
+
+/** 清洗在线采样描述对象，防止分享 JSON 注入异常结构 */
+export function sanitizeSampleDescriptor(raw: unknown): OnlineSampleItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== 'string' || typeof r.name !== 'string') return null;
+  if (!r.id || r.id.length > 200) return null;
+  const cleanStr = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+  const tags = Array.isArray(r.tags) ? r.tags.filter(t => typeof t === 'string').slice(0, 16).map(t => (t as string).slice(0, 60)) : [];
+  const extras: Record<string, string> = {};
+  if (r.extras && typeof r.extras === 'object') {
+    for (const [k, v] of Object.entries(r.extras as Record<string, unknown>).slice(0, 20)) {
+      if (typeof k === 'string' && k.length <= 40 && (typeof v === 'string' || typeof v === 'number')) {
+        extras[k.slice(0, 40)] = String(v).slice(0, 500);
+      }
+    }
+  }
+  return {
+    id: r.id.slice(0, 200),
+    name: r.name.slice(0, 240),
+    tags,
+    duration: Number.isFinite(Number(r.duration)) ? clamp(Number(r.duration), 0, 3600) : 0,
+    previewUrl: cleanStr(r.previewUrl, 1000) || '',
+    downloadUrl: cleanStr(r.downloadUrl, 1000),
+    source: cleanStr(r.source, 40) || 'lotsofsounds',
+    license: cleanStr(r.license, 200),
+    description: cleanStr(r.description, 400),
+    extras,
+  };
+}
+
+const VALID_ROLES: GroupRole[] = ['kick', 'snare', 'perc', 'hat', 'bass', 'melody', 'vocal', 'fx', 'pad'];
+
+export function parseStackRecipeJson(text: string): { project: StackProject; skippedRecordings: number } | null {
+  try {
+    const raw = JSON.parse(text);
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.format !== 'samplerhub-stack') return null;
+    const p = raw.project;
+    if (!p || typeof p !== 'object') return null;
+    const bpm = clamp(Number(p.bpm) || 120, 40, 240);
+    const targetKey = toCompactKey(String(p.targetKey || 'Cmin')) || 'Cmin';
+    const layers: StackLayer[] = [];
+    let skippedRecordings = 0;
+    const rawLayers = Array.isArray(p.layers) ? p.layers.slice(0, MAX_STACK_LAYERS) : [];
+    for (const rl of rawLayers) {
+      const sample = sanitizeSampleDescriptor(rl?.sample);
+      if (!sample) continue;
+      if (sample.source === 'recording') {
+        // 录音文件仅存于创建者本机，跨设备分享时不伪造本地录音
+        skippedRecordings++;
+        continue;
+      }
+      const role: GroupRole = VALID_ROLES.includes(rl.role) ? rl.role : inferRoleFromSample(sample);
+      const base = makeStackLayer(sample, role);
+      layers.push({
+        ...base,
+        slotLabel: typeof rl.slotLabel === 'string' ? rl.slotLabel.slice(0, 40) : base.slotLabel,
+        volume: clamp(Number(rl.volume ?? 0.85), 0, 1.5),
+        pan: clamp(Number(rl.pan ?? 0), -1, 1),
+        muted: Boolean(rl.muted),
+        solo: Boolean(rl.solo),
+        autoPitch: typeof rl.autoPitch === 'boolean' ? rl.autoPitch : base.autoPitch,
+        pitchOffset: clamp(Math.round(Number(rl.pitchOffset) || 0), -12, 12),
+      });
+    }
+    const t = nowMs();
+    return {
+      skippedRecordings,
+      project: {
+        id: createEmptyProject().id,
+        name: String(p.name || '分享的 Stack').slice(0, 60),
+        prompt: String(p.prompt || '').slice(0, 300),
+        bpm,
+        baseBpm: clamp(Number(p.baseBpm) || bpm, 40, 240),
+        targetKey,
+        bars: clamp(Math.round(Number(p.bars) || DEFAULT_STACK_BARS), 1, 16),
+        layers,
+        createdAt: t,
+        updatedAt: t,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeStackRecipeJson(project: StackProject): string {
+  const cleanLayers = project.layers.map(l => ({
+    role: l.role,
+    slotLabel: l.slotLabel,
+    volume: l.volume,
+    pan: l.pan,
+    muted: l.muted,
+    solo: l.solo,
+    autoPitch: l.autoPitch,
+    pitchOffset: l.pitchOffset,
+    sample: sanitizeSampleDescriptor(l.sample),
+  }));
+  return JSON.stringify({
+    format: 'samplerhub-stack',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    project: {
+      name: project.name,
+      prompt: project.prompt,
+      bpm: project.bpm,
+      baseBpm: project.baseBpm,
+      targetKey: project.targetKey,
+      bars: project.bars,
+      layers: cleanLayers,
+    },
+  }, null, 2);
+}
+
+export const useStacksStore = create<StacksStoreState>()(
+  persist(
+    (set, get) => ({
+      activeProject: createEmptyProject(),
+      savedProjects: [],
+      dirty: false,
+      past: [],
+      future: [],
+      revision: 0,
+
+      snapshotForUndo: () => {
+        const st = get();
+        set({ past: [...st.past.slice(-49), snapshotOf(st.activeProject)], future: [] });
+      },
+
+      undo: () => {
+        const st = get();
+        if (!st.past.length) return;
+        const prev = st.past[st.past.length - 1];
+        const current = snapshotOf(st.activeProject);
+        set({
+          past: st.past.slice(0, -1),
+          future: [current, ...st.future].slice(0, 50),
+          activeProject: {
+            ...st.activeProject,
+            bpm: prev.bpm,
+            targetKey: prev.targetKey,
+            layers: cloneLayers(prev.layers),
+            updatedAt: nowMs(),
+          },
+          dirty: true,
+        });
+      },
+
+      redo: () => {
+        const st = get();
+        if (!st.future.length) return;
+        const next = st.future[0];
+        const current = snapshotOf(st.activeProject);
+        set({
+          past: [...st.past.slice(-49), current],
+          future: st.future.slice(1),
+          activeProject: {
+            ...st.activeProject,
+            bpm: next.bpm,
+            targetKey: next.targetKey,
+            layers: cloneLayers(next.layers),
+            updatedAt: nowMs(),
+          },
+          dirty: true,
+        });
+      },
+
+      canUndo: () => get().past.length > 0,
+      canRedo: () => get().future.length > 0,
+
+      applyProject: (project) => {
+        set(st => ({
+          activeProject: { ...project, layers: cloneLayers(project.layers), updatedAt: nowMs() },
+          past: [],
+          future: [],
+          dirty: false,
+          revision: st.revision + 1,
+        }));
+      },
+
+      replaceGeneratedLayers: ({ name, prompt, bpm, targetKey, layers }) => {
+        set(st => {
+          const cleanBpm = Math.round(clamp(bpm, 40, 240));
+          return {
+            past: [...st.past.slice(-49), snapshotOf(st.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...st.activeProject,
+              name: name.slice(0, 60) || st.activeProject.name,
+              prompt: prompt.slice(0, 300),
+              bpm: cleanBpm,
+              baseBpm: cleanBpm,
+              targetKey: toCompactKey(targetKey) || targetKey || 'Cmin',
+              layers: cloneLayers(layers).slice(0, MAX_STACK_LAYERS),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      addSampleLayer: (sample, role, keepPausedLayers = true) => {
+        const st = get();
+        void keepPausedLayers;
+        if (!sample || !sample.id) return { ok: false, reason: 'invalid' };
+        if (st.activeProject.layers.some(l => l.sample.source === sample.source && l.sample.id === sample.id)) {
+          return { ok: false, reason: 'duplicate' };
+        }
+        if (st.activeProject.layers.length >= MAX_STACK_LAYERS) return { ok: false, reason: 'full' };
+        const layer = makeStackLayer(sample, role);
+        set(s => ({
+          past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+          future: [],
+          dirty: true,
+          activeProject: {
+            ...s.activeProject,
+            layers: [...s.activeProject.layers, layer],
+            updatedAt: nowMs(),
+          },
+        }));
+        return { ok: true };
+      },
+
+      removeLayer: (uid) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.filter(l => l.uid !== uid),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      swapLayerSample: (uid, sample) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          const layers = s.activeProject.layers.map(l => l.uid === uid
+            ? { ...l, sample, pitchOffset: 0 }
+            : l);
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: { ...s.activeProject, layers, updatedAt: nowMs() },
+          };
+        });
+      },
+
+      setLayerVolume: (uid, volume) => {
+        const v = clamp(volume, 0, 1.5);
+        set(s => ({
+          dirty: true,
+          activeProject: {
+            ...s.activeProject,
+            layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, volume: v } : l)),
+            updatedAt: nowMs(),
+          },
+        }));
+      },
+
+      setLayerPan: (uid, pan) => {
+        const p = clamp(pan, -1, 1);
+        set(s => ({
+          dirty: true,
+          activeProject: {
+            ...s.activeProject,
+            layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, pan: p } : l)),
+            updatedAt: nowMs(),
+          },
+        }));
+      },
+
+      setLayerMuted: (uid, muted) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, muted } : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      toggleMute: (uid) => get().setLayerMuted(uid, !get().activeProject.layers.find(l => l.uid === uid)?.muted),
+
+      toggleSolo: (uid) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, solo: !l.solo } : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      toggleAutoPitch: (uid) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, autoPitch: !l.autoPitch } : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      adjustPitchOffset: (uid, delta) => {
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.map(l => (l.uid === uid
+                ? { ...l, pitchOffset: clamp(Math.round(l.pitchOffset + delta), -12, 12) }
+                : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      setBpm: (bpm) => {
+        const clean = Math.round(clamp(bpm, 40, 240) * 10) / 10;
+        set(s => ({
+          dirty: true,
+          activeProject: { ...s.activeProject, bpm: clean, updatedAt: nowMs() },
+        }));
+      },
+
+      resetBpm: () => {
+        set(s => ({
+          dirty: true,
+          activeProject: { ...s.activeProject, bpm: s.activeProject.baseBpm, updatedAt: nowMs() },
+        }));
+      },
+
+      setTargetKey: (key) => {
+        const k = toCompactKey(key) || key;
+        if (!k) return;
+        set(s => ({
+          past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+          future: [],
+          dirty: true,
+          activeProject: { ...s.activeProject, targetKey: k, updatedAt: nowMs() },
+        }));
+      },
+
+      setProjectName: (name) => {
+        set(s => ({
+          dirty: true,
+          activeProject: { ...s.activeProject, name: name.trim().slice(0, 60) || s.activeProject.name },
+        }));
+      },
+
+      saveCurrent: (name) => {
+        const st = get();
+        const proj: StackProject = {
+          ...st.activeProject,
+          name: (name || st.activeProject.name).trim().slice(0, 60) || st.activeProject.name,
+          layers: cloneLayers(st.activeProject.layers),
+          updatedAt: nowMs(),
+        };
+        const existing = st.savedProjects.filter(p => p.id !== proj.id);
+        set(s => ({
+          activeProject: { ...proj, name: proj.name },
+          savedProjects: [proj, ...existing].slice(0, 60),
+          dirty: false,
+        }));
+        return proj.id;
+      },
+
+      loadSaved: (id) => {
+        const found = get().savedProjects.find(p => p.id === id);
+        if (!found) return false;
+        get().applyProject(found);
+        return true;
+      },
+
+      duplicateSaved: (id) => {
+        const src = get().savedProjects.find(p => p.id === id);
+        if (!src) return null;
+        const copy: StackProject = {
+          ...src,
+          id: createEmptyProject().id,
+          name: `${src.name} 副本`.slice(0, 60),
+          layers: cloneLayers(src.layers),
+          createdAt: nowMs(),
+          updatedAt: nowMs(),
+        };
+        set(s => ({ savedProjects: [copy, ...s.savedProjects].slice(0, 60) }));
+        get().applyProject(copy);
+        return copy.id;
+      },
+
+      renameSaved: (id, name) => {
+        const clean = name.trim().slice(0, 60);
+        if (!clean) return;
+        set(s => ({
+          savedProjects: s.savedProjects.map(p => (p.id === id ? { ...p, name: clean, updatedAt: nowMs() } : p)),
+          activeProject: s.activeProject.id === id ? { ...s.activeProject, name: clean } : s.activeProject,
+        }));
+      },
+
+      deleteSaved: (id) => {
+        set(s => {
+          const remaining = s.savedProjects.filter(p => p.id !== id);
+          const active = s.activeProject.id === id
+            ? { ...s.activeProject, id: createEmptyProject().id, updatedAt: nowMs() }
+            : s.activeProject;
+          return {
+            savedProjects: remaining,
+            activeProject: active,
+            dirty: s.activeProject.id === id ? true : s.dirty,
+          };
+        });
+      },
+
+      importRecipeJson: (text) => {
+        const parsed = parseStackRecipeJson(text);
+        if (!parsed) return { ok: false, error: '不是有效的 Stacks 分享文件（缺少 samplerhub-stack 标识）' };
+        get().applyProject(parsed.project);
+        set({ dirty: true });
+        return { ok: true, skippedRecordings: parsed.skippedRecordings };
+      },
+    }),
+    {
+      name: 'samplerhub-stacks-v1',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: state => ({
+        activeProject: state.activeProject,
+        savedProjects: state.savedProjects,
+      }) as unknown as StacksStoreState,
+    },
+  ),
+);

@@ -1,0 +1,142 @@
+/**
+ * Stacks（灵感叠层）共享类型与常量。
+ * 面向在线采样渠道（Splice / LotsOfSounds / Freesound / Pixabay / SND.dev）+ 本地麦克风录音层。
+ * 所有导出均为本地离线渲染，不涉及订阅 / credits 门槛。
+ */
+import type { GroupRole } from '../aiMusicAdvisor';
+
+export type OnlineChannelId = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
+
+export interface OnlineSampleItem {
+  id: string;
+  name: string;
+  tags: string[];
+  duration: number;
+  previewUrl: string;
+  downloadUrl?: string;
+  source: string;
+  license?: string;
+  description?: string;
+  extras?: Record<string, string>;
+}
+
+export interface StackLayer {
+  uid: string;
+  role: GroupRole;
+  /** 生成槽位展示名（如“和弦 / 键盘 Loop”），不传时回退角色名 */
+  slotLabel?: string;
+  sample: OnlineSampleItem;
+  /** 0..1.5 */
+  volume: number;
+  /** -1..1 */
+  pan: number;
+  muted: boolean;
+  solo: boolean;
+  /** 是否自动按 Stack 目标调转调（鼓组默认关闭，贝斯/旋律默认开启） */
+  autoPitch: boolean;
+  /** 手动附加半音偏移（-12..+12），叠加在自动转调之后 */
+  pitchOffset: number;
+}
+
+export interface StackProject {
+  id: string;
+  name: string;
+  prompt: string;
+  /** 当前播放目标 BPM */
+  bpm: number;
+  /** 参考 BPM，BPM 滑块在其 ±20% 内变化 */
+  baseBpm: number;
+  /** 目标调（compact 格式，如 Cmin / F） */
+  targetKey: string;
+  /** 循环周期小节数（4/4 拍），默认 4 小节 */
+  bars: number;
+  layers: StackLayer[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StackCandidate {
+  sample: OnlineSampleItem;
+  score: number;
+  kwScore: number;
+  bpmScore: number;
+  keyKind: string;
+  sourceBpm: number | null;
+  sourceKey: string | null;
+}
+
+export interface OnlineGroupMatch {
+  group: import('../aiMusicAdvisor').AiPlanGroup;
+  pool: StackCandidate[];
+  totalMatched: number;
+  relaxedKeywords?: boolean;
+  sourcesUsed: string[];
+  errors?: string[];
+}
+
+export const MAX_STACK_LAYERS = 8;
+export const DEFAULT_STACK_BARS = 4;
+
+export const STACK_ROLE_LABELS: Record<GroupRole, string> = {
+  kick: '底鼓 Kick',
+  snare: '军鼓 / 拍手',
+  hat: 'Hi-Hat',
+  perc: '打击乐 Perc',
+  bass: '贝斯 Bass',
+  melody: '旋律 Keys / Lead',
+  pad: '铺底 Pad',
+  vocal: '人声 Vocal',
+  fx: '氛围 FX',
+};
+
+export const STACK_ROLE_SHORT_LABELS: Record<GroupRole, string> = {
+  kick: 'Kick',
+  snare: 'Snare',
+  hat: 'Hat',
+  perc: 'Perc',
+  bass: 'Bass',
+  melody: 'Melody',
+  pad: 'Pad',
+  vocal: 'Vocal',
+  fx: 'FX',
+};
+
+export const STACK_CHANNEL_META: Record<OnlineChannelId, { label: string; shortLabel: string; needsKey?: string; description: string }> = {
+  splice: {
+    label: 'Splice 在线目录',
+    shortLabel: 'Splice',
+    description: '直连公共目录，自带 BPM / 调性 / Loop 元数据，适合无缝叠层（需先同意渠道使用协议）',
+  },
+  lotsofsounds: {
+    label: 'LotsOfSounds',
+    shortLabel: 'LOS',
+    description: '免费免登录音效与采样搜索',
+  },
+  freesound: {
+    label: 'Freesound',
+    shortLabel: 'Freesound',
+    needsKey: 'freesoundApiKey',
+    description: '需在设置中填写 Freesound API Key；注意各采样的 CC 授权条款',
+  },
+  pixabay: {
+    label: 'Pixabay 音效',
+    shortLabel: 'Pixabay',
+    needsKey: 'pixabayApiKey',
+    description: '需在设置中填写 Pixabay API Key',
+  },
+  snddev: {
+    label: 'SND.dev',
+    shortLabel: 'SND.dev',
+    description: '按分类浏览的免费音效库',
+  },
+};
+
+export function sourceBadgeLabel(source: string): string {
+  if (source === 'splice') return 'Splice';
+  if (source === 'lotsofsounds') return 'LOS';
+  if (source === 'freesound') return 'Freesound';
+  if (source === 'pixabay') return 'Pixabay';
+  if (source === 'snddev') return 'SND.dev';
+  if (source === 'recording') return '录音';
+  return source;
+}

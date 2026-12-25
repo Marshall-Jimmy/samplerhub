@@ -29,14 +29,17 @@ interface SidebarProps {
   collapsed?: boolean;
   onOpenOnline?: () => void;
   onOpenAi?: () => void;
+  onOpenStacks?: () => void;
   onNavigateLibrary?: () => void;
+  activeSectionKey?: string;
 }
 
 const COMPACT_HEIGHT = 720; // 低于此高度进入紧凑模式
 
-const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOpenAi, onNavigateLibrary }) => {
+const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOpenAi, onOpenStacks, onNavigateLibrary, activeSectionKey }) => {
   const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState<string>('all');
+  useEffect(() => { if (activeSectionKey) setActiveSection(activeSectionKey); }, [activeSectionKey]);
   const [isCompact, setIsCompact] = useState(false);
   const onlineSampleEnabled = useSettingsStore(s => s.onlineSampleEnabled);
   const appMode = useProfileStore(s => s.appMode);
@@ -110,6 +113,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
       onOpenOnline?.();
     } else if (key === 'ai') {
       onOpenAi?.();
+    } else if (key === 'stacks') {
+      onOpenStacks?.();
     } else if (key.startsWith('folder:')) {
       // 文件夹选择已由 CategoryTree 内部通过 setActiveFolder 处理
       onNavigateLibrary?.();
@@ -119,7 +124,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
     } else {
       onNavigateLibrary?.();
     }
-  }, [setStoreSection, setActivePlaylist, onOpenOnline, onNavigateLibrary]);
+  }, [setStoreSection, setActivePlaylist, onOpenOnline, onOpenAi, onOpenStacks, onNavigateLibrary]);
 
   const handleCreatePlaylist = useCallback(async () => {
     const name = t('sidebar.playlistName', { index: playlists.length + 1 });
@@ -214,6 +219,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
   if (onlineSampleEnabled) {
     sections.push({ key: 'online', icon: <LineIcon name="cloud" size={16} />, label: t('sidebar.onlineSample'), color: 'var(--brand-primary)' });
   }
+  sections.push({ key: 'stacks', icon: <LineIcon name="stack" size={16} />, label: t('sidebar.stacks', 'Stacks 灵感叠层'), color: 'var(--brand-primary)' });
   sections.push({ key: 'ai', icon: <LineIcon name="sparkles" size={16} />, label: t('sidebar.aiFinder', 'AI 选样'), color: 'var(--brand-primary)' });
 
   // Collapsed mode: icon-only sidebar

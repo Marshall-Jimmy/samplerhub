@@ -16,6 +16,7 @@ import { registerAudioHandlers } from './ipcAudio';
 import { registerImportExportHandlers } from './ipcImportExport';
 import { registerBackupConfigHandlers } from './ipcBackupConfig';
 import { registerModHostHandlers } from './modHost';
+import { registerStacksHandlers } from './ipcStacks';
 import { perfMonitor } from './performanceMonitor';
 
 // JSON 子查询解码器：列表接口用一条 SQL 带出用户标签数组与分类对象，
@@ -125,6 +126,7 @@ export async function registerIpcHandlers(): Promise<void> {
   registerModHostHandlers(ctx);
   registerAnalysisIpcHandlers();
   registerPitchAiHandlers();
+  registerStacksHandlers();
 }
 
 // Re-export window handlers for main entry

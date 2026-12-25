@@ -43,7 +43,8 @@
     "defaultPlaylist": "Default List",
     "playlistName": "Playlist {{index}}",
     "onlineSample": "Online Samples",
-    "aiFinder": "AI Picks"
+    "aiFinder": "AI Picks",
+    "stacks": "Stacks"
   },
   "library": {
     "importAllSkipped": "Files are already in library or unsupported — skipped ({{skipped}} skipped)",

@@ -309,6 +309,15 @@ export const ipcClient = {
     invoke<Array<{ term: string; autocompleteUuid: string }>>(IPC_CHANNELS.ONLINE_SPLICE_AUTOCOMPLETE, { term }),
   onlinePrepareDrag: (data: { url: string; previewUrl?: string; downloadUrl?: string; fileName: string; source?: string; headers?: Record<string, string> }) =>
     invoke<{ token: string; filePath: string; fileName: string; format: string; cached: boolean }>(IPC_CHANNELS.ONLINE_PREPARE_DRAG, data),
+  stacksSaveExport: (data: { data: Uint8Array; fileName: string; extension: 'wav' | 'zip' | 'json'; filterName?: string }) =>
+    invoke<{ saved: boolean; filePath?: string; bytes?: number }>(IPC_CHANNELS.STACKS_SAVE_EXPORT, data),
+  stacksSaveRecording: (data: { data: Uint8Array; recordingId: string }) =>
+    invoke<{ filePath: string; bytes: number }>(IPC_CHANNELS.STACKS_SAVE_RECORDING, data),
+  stacksReadRecording: async (filePath: string): Promise<ArrayBuffer> => {
+    const data = await invoke<ArrayBuffer | Uint8Array>(IPC_CHANNELS.STACKS_READ_RECORDING, { filePath });
+    if (data instanceof Uint8Array) return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+    return data as ArrayBuffer;
+  },
   startPreparedDrag: (token: string) => {
     window.electronAPI.send('drag:start-prepared', { token });
   },

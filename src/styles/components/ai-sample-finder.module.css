@@ -765,3 +765,144 @@ html[data-theme="glass-dark"] .statusBadgeOn {
   color: var(--text-secondary);
   line-height: 1.65;
 }
+
+/* ── AI 选样：在线采样来源模式（令牌驱动，无 !important） ── */
+.sourceBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.sourceSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ui-fill-2, var(--bg-base));
+}
+
+.sourceSwitchItem {
+  height: 27px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.sourceSwitchItemActive {
+  background: var(--ui-segment-active-bg, var(--bg-elevated));
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--ui-segment-active-shadow);
+}
+
+.channelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.channelSelectWrap {
+  width: 236px;
+}
+
+.sourceHint {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+.subGroupLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 8px 0 9px;
+}
+
+.onlineSourceBadge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--ui-fill-2, var(--bg-hover));
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.scoreBadge {
+  font-size: 10.5px;
+  color: var(--brand-primary);
+  background: var(--brand-soft);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-weight: 600;
+}
+
+.onlineFooterBtns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.onlineBtn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-card-border, var(--border-default));
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.onlineBtn:hover {
+  background: var(--ui-fill-2, var(--bg-hover));
+  color: var(--text-primary);
+}
+
+.onlineBtnAccent {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 140ms ease;
+}
+
+.onlineBtnAccent:hover {
+  background: var(--brand-soft-hover);
+}
+
+.onlineBtnAccent:disabled,
+.onlineBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

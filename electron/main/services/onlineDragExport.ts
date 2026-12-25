@@ -126,7 +126,9 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
   if (!candidateUrl || (!candidateUrl.startsWith('https:') && !candidateUrl.startsWith('http:'))) {
     throw new Error('Invalid download URL for online drag');
   }
-  const parsed = new URL(candidateUrl);
+  const { resolveOnlineMediaUrl } = await import('./onlineSampleApi');
+  const resolvedCandidateUrl = await resolveOnlineMediaUrl(candidateUrl, params.headers);
+  const parsed = new URL(resolvedCandidateUrl);
   let referer = `${parsed.origin}/`;
   try { if (params.source === 'pixabay') referer = 'https://pixabay.com/'; } catch { /* ignore */ }
 
@@ -147,7 +149,7 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
   let cached = true;
   if (!fs.existsSync(targetPath) || fs.statSync(targetPath).size < 1024) {
     cached = false;
-    const response = await net.fetch(candidateUrl, {
+    const response = await net.fetch(resolvedCandidateUrl, {
       headers: {
         Referer: referer,
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',

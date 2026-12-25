@@ -181,6 +181,150 @@ export function pitchShiftMultiChannel(
 }
 
 /**
+ * WSOLA time-stretch to an exact output sample count without changing pitch.
+ * Used by Stacks to lock online loops to the project's BPM and bar length.
+ *
+ * Unlike pitchShiftMultiChannel (which stretches then resamples back to N to change pitch),
+ * this function keeps spectral pitch unchanged and only adjusts frame spacing.
+ */
+export function timeStretchToLengthMultiChannel(
+  channels: Float32Array[],
+  targetLength: number,
+  sampleRate: number,
+): Float32Array[] {
+  if (!channels.length || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    return channels.map(c => c.slice());
+  }
+  const n = channels[0].length;
+  const mLen = Math.max(16, Math.round(targetLength));
+  if (n === 0) return channels.map(() => new Float32Array(mLen));
+  if (n === mLen) return channels.map(c => c.slice());
+  // Tiny difference (<0.15%) — linear interpolation is cheaper and artifact-free
+  if (Math.abs(mLen - n) / n < 0.0015) {
+    return channels.map((src) => {
+      const out = new Float32Array(mLen);
+      const scale = (n - 1) / Math.max(1, mLen - 1);
+      for (let i = 0; i < mLen; i++) {
+        const p = i * scale;
+        const idx = Math.min(n - 1, Math.floor(p));
+        const frac = p - idx;
+        const a = src[idx] || 0;
+        const b = src[Math.min(n - 1, idx + 1)] || 0;
+        out[i] = a + (b - a) * frac;
+      }
+      return out;
+    });
+  }
+
+  const ratio = mLen / n; // output / input duration ratio
+  const winSize = Math.max(512, Math.round(sampleRate * 0.045)); // 45 ms window
+  const hopOut = Math.max(64, Math.round(winSize / 5)); // ~9 ms synthesis hop
+  const hopIn = hopOut / ratio; // analysis hop Ha = Hs / stretch
+  const overlap = winSize - hopOut;
+  const corrLen = Math.max(64, Math.min(overlap - 16, Math.round(sampleRate * 0.014)));
+  const searchRadius = Math.max(32, Math.round(sampleRate * 0.008));
+
+  const numFrames = Math.max(1, Math.ceil(mLen / hopOut));
+  const positions = new Int32Array(numFrames);
+
+  const hann = new Float32Array(winSize);
+  for (let i = 0; i < winSize; i++) {
+    hann[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, winSize - 1));
+  }
+
+  const mono = new Float32Array(n);
+  for (const src of channels) {
+    for (let i = 0; i < n; i++) mono[i] += src[i];
+  }
+  const invC = 1 / channels.length;
+  for (let i = 0; i < n; i++) mono[i] *= invC;
+
+  const padLeft = winSize + searchRadius + 64;
+  const padRight = winSize + searchRadius + Math.ceil(Math.abs(n - mLen)) + 64;
+  const totalPad = padLeft + n + padRight;
+  const padChannel = (src: Float32Array) => {
+    const padded = new Float32Array(totalPad);
+    for (let i = 0; i < totalPad; i++) padded[i] = src[reflectIndex(i - padLeft, n)];
+    return padded;
+  };
+  const monoPad = padChannel(mono);
+  const readMono = (idx: number) => monoPad[idx + padLeft];
+
+  // Phase-align candidate input frames against the ALREADY SYNTHESIZED output overlap
+  // (identical principle to pitchShiftMultiChannel so pitch is preserved exactly).
+  const stretchedMono = new Float32Array(mLen);
+  const wRef = new Float32Array(mLen);
+  const scoreCandidate = (cand: number, outStart: number): number => {
+    let sumXY = 0, sumXX = 0, sumYY = 0;
+    for (let j = 0; j < corrLen; j++) {
+      const xv = readMono(cand + j);
+      const yv = stretchedMono[outStart + j];
+      sumXY += xv * yv;
+      sumXX += xv * xv;
+      sumYY += yv * yv;
+    }
+    if (sumYY < 1e-11) return 0;
+    return sumXY / (Math.sqrt(sumXX * sumYY) + 1e-12);
+  };
+
+  for (let k = 0; k < numFrames; k++) {
+    const outStart = k * hopOut;
+    const center = Math.round(k * hopIn);
+
+    if (k === 0 || outStart + corrLen > mLen) {
+      positions[k] = center;
+    } else {
+      let bestPos = center;
+      let bestScore = -Infinity;
+      const lo = center - searchRadius;
+      const hi = center + searchRadius;
+      for (let c = lo; c <= hi; c += 4) {
+        const s = scoreCandidate(c, outStart);
+        if (s > bestScore) { bestScore = s; bestPos = c; }
+      }
+      for (let c = bestPos - 6; c <= bestPos + 6; c++) {
+        const s = scoreCandidate(c, outStart);
+        if (s >= bestScore) { bestScore = s; bestPos = c; }
+      }
+      positions[k] = bestPos;
+    }
+
+    const cand = positions[k];
+    for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+      const w = hann[j];
+      stretchedMono[outStart + j] += readMono(cand + j) * w;
+      wRef[outStart + j] += w * w;
+    }
+    const normEnd = Math.min(mLen, outStart + hopOut);
+    for (let i = outStart; i < normEnd; i++) {
+      if (wRef[i] > 1e-6) stretchedMono[i] /= wRef[i];
+    }
+  }
+
+  const perChPadded = channels.map(padChannel);
+  return perChPadded.map((srcPad) => {
+    const out = new Float32Array(mLen);
+    const wSum = new Float32Array(mLen);
+    for (let k = 0; k < numFrames; k++) {
+      const outStart = k * hopOut;
+      const cand = positions[k] + padLeft;
+      for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+        const w = hann[j];
+        out[outStart + j] += srcPad[cand + j] * w;
+        wSum[outStart + j] += w * w;
+      }
+    }
+    for (let i = 0; i < mLen; i++) out[i] = wSum[i] > 1e-6 ? out[i] / wSum[i] : 0;
+    const edge = Math.max(1, Math.round(sampleRate * 0.002));
+    for (let i = 0; i < edge && i < mLen; i++) {
+      out[i] *= i / edge;
+      out[mLen - 1 - i] *= i / edge;
+    }
+    return out;
+  });
+}
+
+/**
  * Encode float32 channels (range -1..1, clipped) into a standard 16-bit PCM WAV file.
  */
 export function encodeWavPcm16(channels: Float32Array[], sampleRate: number): Uint8Array {

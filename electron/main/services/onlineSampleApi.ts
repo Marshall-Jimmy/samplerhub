@@ -92,35 +92,88 @@ function cleanPreviewCache() {
  * 预下载音频到缓存，返回可用于 online-preview:// 协议的 URL
  * URL 格式: online-preview://cache/<hexToken>（纯十六进制 token，避免路径分隔符被 URL 规范化改写）
  */
+const losStreamUrlCache = new Map<string, { resolved: string; ts: number }>();
+const LOS_STREAM_CACHE_TTL = 10 * 60 * 1000;
+
+/** 把 API 流端点（如 LOS /stream 返回 JSON 包装）解析为真实可下载的音频 URL */
+export async function resolveOnlineMediaUrl(rawUrl: string, extraHeaders?: Record<string, string>): Promise<string> {
+  let fullUrl = rawUrl;
+  if (fullUrl.startsWith('/')) fullUrl = `${PIXABAY_BASE}${fullUrl}`;
+  let host = '';
+  let pathname = '';
+  try {
+    const u = new URL(fullUrl);
+    host = u.hostname;
+    pathname = u.pathname;
+  } catch {
+    return fullUrl;
+  }
+  if (host === 'api.lotsofsounds.com' && pathname.endsWith('/stream')) {
+    const hit = losStreamUrlCache.get(fullUrl);
+    if (hit && Date.now() - hit.ts < LOS_STREAM_CACHE_TTL) return hit.resolved;
+    const json = await fetchJSON(fullUrl, {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      'Accept': 'application/json',
+      ...extraHeaders,
+    });
+    const candidate = json?.data?.stream_url || json?.stream_url;
+    if (typeof candidate === 'string' && (candidate.startsWith('https:') || candidate.startsWith('http:'))) {
+      losStreamUrlCache.set(fullUrl, { resolved: candidate, ts: Date.now() });
+      return candidate;
+    }
+    throw new Error('无法解析 LotsOfSounds 音频流地址');
+  }
+  return fullUrl;
+}
+
+function extractNestedStreamUrl(buf: Buffer): string | null {
+  if (buf.length < 20 || buf[0] !== 0x7b) return null;
+  try {
+    const j = JSON.parse(buf.toString('utf-8'));
+    const cand = j?.data?.stream_url || j?.stream_url || j?.data?.url;
+    return typeof cand === 'string' && cand.startsWith('http') ? cand : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function cachePreviewAudio(url: string): Promise<string> {
   cleanPreviewCache();
 
   const cacheKey = createHash('sha256').update(url).digest('hex').slice(0, 32);
-
-  // 如果已缓存且未过期，直接返回
   const cached = previewCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < PREVIEW_CACHE_TTL) {
     return `online-preview://cache/${cacheKey}`;
   }
 
-  // Referer 按目标域名生成（避免把 Pixabay Referer 带给 Splice 等其他渠道）
-  let referer = `${PIXABAY_BASE}/`;
-  try { referer = `${new URL(url).origin}/`; } catch { /* keep default */ }
-  const audioHeaders: Record<string, string> = {
-    'Referer': referer,
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-    'Accept': 'audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,*/*;q=0.8',
+  let resolvedUrl = await resolveOnlineMediaUrl(url);
+
+  const buildHeaders = (u: string) => {
+    let ref = `${PIXABAY_BASE}/`;
+    try { ref = `${new URL(u).origin}/`; } catch { /* keep default */ }
+    return {
+      'Referer': ref,
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      'Accept': 'audio/webm,audio/ogg,audio/wav,audio/*;q=0.9,*/*;q=0.8',
+    };
   };
 
-  const buffer = await fetchBuffer(url, audioHeaders, 30000);
-
-  // 检测 content type
-  let contentType = 'audio/mpeg';
-  if (!url.includes('/api/audio/')) {
-    if (/\.wav($|\?)/i.test(url)) contentType = 'audio/wav';
-    else if (/\.ogg($|\?)/i.test(url)) contentType = 'audio/ogg';
-    else if (/\.flac($|\?)/i.test(url)) contentType = 'audio/flac';
+  let buffer = await fetchBuffer(resolvedUrl, buildHeaders(resolvedUrl), 30000);
+  // 兜底：个别 API 仍返回 JSON { stream_url } 包装
+  const nested = extractNestedStreamUrl(buffer);
+  if (nested && nested !== resolvedUrl) {
+    resolvedUrl = nested;
+    buffer = await fetchBuffer(resolvedUrl, buildHeaders(resolvedUrl), 30000);
   }
+
+  let contentType = 'audio/mpeg';
+  try {
+    const uObj = new URL(resolvedUrl);
+    const pathLower = uObj.pathname.toLowerCase();
+    if (pathLower.endsWith('.wav')) contentType = 'audio/wav';
+    else if (pathLower.endsWith('.ogg')) contentType = 'audio/ogg';
+    else if (pathLower.endsWith('.flac')) contentType = 'audio/flac';
+  } catch { /* keep mp3 */ }
 
   previewCache.set(cacheKey, { buffer, contentType, timestamp: Date.now() });
   return `online-preview://cache/${cacheKey}`;
@@ -214,16 +267,21 @@ export async function searchLotsofsounds(query: string, page: number = 1): Promi
   const url = `${LOTSOFSOUNDS_BASE}/sounds/sample?${params}`;
   const data = await fetchJSON(url);
 
-  const samples: OnlineSample[] = (data.data || []).map((item: any) => ({
+  const samples: OnlineSample[] = (data.data || []).map((item: any) => {
+    const rawStream = String(item.stream_url || '');
+    const origin = new URL(LOTSOFSOUNDS_BASE).origin;
+    const streamUrl = rawStream.startsWith('http') ? rawStream : (rawStream ? `${origin}${rawStream}` : '');
+    return {
     id: `los-${item.id}`,
     name: item.name,
     tags: item.tags || [],
     duration: item.duration || 0,
-    previewUrl: `${LOTSOFSOUNDS_BASE}${item.stream_url}`,
-    downloadUrl: `${LOTSOFSOUNDS_BASE}${item.stream_url}`,
+    previewUrl: streamUrl,
+    downloadUrl: streamUrl,
     source: 'lotsofsounds' as const,
     description: item.description,
-  }));
+    };
+  });
 
   return {
     samples,
@@ -576,6 +634,7 @@ export async function downloadOnlineSample(
     fullUrl = `${PIXABAY_BASE}${url}`;
   }
 
+  fullUrl = await resolveOnlineMediaUrl(fullUrl, headers);
   let referer = `${PIXABAY_BASE}/`;
   try { referer = `${new URL(fullUrl).origin}/`; } catch { /* keep default */ }
   const downloadHeaders: Record<string, string> = {

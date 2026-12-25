@@ -43,7 +43,8 @@
     "defaultPlaylist": "默认列表",
     "playlistName": "播放列表 {{index}}",
     "onlineSample": "在线采样",
-    "aiFinder": "AI 选样"
+    "aiFinder": "AI 选样",
+    "stacks": "Stacks 灵感叠层"
   },
   "library": {
     "importAllSkipped": "文件已在库中或格式不支持，已跳过（跳过 {{skipped}} 个）",

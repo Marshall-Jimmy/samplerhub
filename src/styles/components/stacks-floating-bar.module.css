@@ -1,0 +1,86 @@
+/* 离开 Stacks 页面后的全局迷你播放胶囊（边放 Stack 边逛在线采样库） */
+.bar {
+  position: fixed;
+  right: 22px;
+  bottom: 96px;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: var(--ui-surface-popup, var(--bg-elevated));
+  border: 1px solid var(--ui-brand-border, var(--brand-border));
+  box-shadow: var(--ui-shadow-menu);
+  backdrop-filter: blur(20px);
+  max-width: min(620px, calc(100vw - 44px));
+  font-family: var(--ui-font-sans);
+}
+
+.pulseDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.pulseDotOn {
+  background: var(--brand-primary);
+  box-shadow: 0 0 0 4px var(--brand-soft);
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 230px;
+}
+
+.title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ui-fill-2, var(--bg-hover));
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background-color 140ms ease;
+}
+
+.btn:hover {
+  background: var(--ui-fill-3, var(--bg-active));
+}
+
+.btnPrimary {
+  background: var(--brand-primary);
+  color: #fff;
+}
+
+.btnPrimary:hover {
+  background: var(--brand-primary-hover, var(--brand-primary));
+}

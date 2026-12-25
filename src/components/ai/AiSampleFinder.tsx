@@ -19,6 +19,21 @@ import {
 import { getWaveformOrFallback, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { startSmartLocalDrag, getLocalSamplePitch } from '../../utils/pitchedDrag';
 import { keyCompatibility } from '../../services/aiMusicAdvisor';
+import { NiceSelect } from '../common/NiceSelect';
+import OnlineAiCard from './OnlineAiCard';
+import ChannelAgreementModal from '../online/ChannelAgreementModal';
+import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
+import { toCompactKey } from '@shared/audio/keyTheory';
+import {
+  getOnlineChannelAvailability,
+  sanitizeChannelsForRun,
+  searchOnlineGroupsForPlan,
+  type OnlineChannelAvailability,
+} from '../../services/stacks/onlineStacksSource';
+import type { OnlineChannelId, OnlineGroupMatch } from '../../services/stacks/stackTypes';
+import { useStacksStore } from '../../services/stacks/stacksStore';
+import { stacksEngine } from '../../services/stacks/stacksEngine';
+import { buildManualLayerFromSample, defaultVolumeForRole, generateStackFromPrompt } from '../../services/stacks/stackGenerator';
 import s from '../../styles/components/ai-sample-finder.module.css';
 
 const QUICK_GENRES = ['Afrobeat', 'Amapiano', 'Trap', 'Drill', 'Lofi', 'House', 'Techno', 'Drum & Bass', 'Jersey Club', 'Phonk', 'R&B'];
@@ -27,6 +42,7 @@ const PAGE_SIZE = 4;
 interface AiSampleFinderProps {
   onBrowseLibrary?: () => void;
   onOpenAiSettings?: () => void;
+  onOpenGeneralSettings?: () => void;
 }
 
 const MiniWave: React.FC<{ sample: Sample; active: boolean }> = ({ sample, active }) => {
@@ -146,7 +162,7 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
   );
 };
 
-export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary, onOpenAiSettings }) => {
+export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary, onOpenAiSettings, onOpenGeneralSettings }) => {
   const { t } = useTranslation();
   const aiConfig = useSettingsStore(st => st.aiConfig);
   const aiReady = isAiConfigured(aiConfig);
@@ -159,21 +175,65 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
   const [strictKeys, setStrictKeys] = useState(true);
   const [packing, setPacking] = useState(false);
   const [packedCount, setPackedCount] = useState<number | null>(null);
+  const [sourceMode, setSourceMode] = useState<'local' | 'online' | 'mixed'>('local');
+  const [onlineChannelMode, setOnlineChannelMode] = useState<'auto' | OnlineChannelId>('auto');
+  const [avail, setAvail] = useState<OnlineChannelAvailability | null>(null);
+  const [onlineMatches, setOnlineMatches] = useState<OnlineGroupMatch[]>([]);
+  const [onlinePages, setOnlinePages] = useState<Record<number, number>>({});
+  const [agreementOpen, setAgreementOpen] = useState(false);
+  const [agreementBusy, setAgreementBusy] = useState(false);
+  const [stacking, setStacking] = useState(false);
 
-  const runSearch = useCallback(async (plan: ResolvedPlan, strict: boolean) => {
+  useEffect(() => {
+    void getOnlineChannelAvailability().then(setAvail).catch(() => {});
+  }, []);
+
+  const runSearch = useCallback(async (
+    plan: ResolvedPlan,
+    strict: boolean,
+    modeOverride?: 'local' | 'online' | 'mixed',
+    chansOverride?: 'auto' | OnlineChannelId,
+  ) => {
+    const effMode = modeOverride ?? sourceMode;
+    const effChans = chansOverride ?? onlineChannelMode;
     setPhase('searching');
     try {
-      const results = await searchGroupsForPlan(plan.plan, { strictKeys: strict });
-      setMatches(results);
+      const tasks: Array<Promise<void>> = [];
+      if (effMode !== 'online') {
+        tasks.push(searchGroupsForPlan(plan.plan, { strictKeys: strict })
+          .then(r => { setMatches(r); })
+          .catch(err => { toast.error(`曲库匹配失败：${(err as Error).message}`); }));
+      } else {
+        setMatches([]);
+      }
+      if (effMode !== 'local') {
+        tasks.push((async () => {
+          const a = await getOnlineChannelAvailability();
+          setAvail(a);
+          const { channels, spliceBlocked } = sanitizeChannelsForRun(effChans === 'auto' ? 'auto' : [effChans], a);
+          if (spliceBlocked) toast.info('Splice 渠道尚未同意协议，本次已自动改用其它在线渠道');
+          const res = await searchOnlineGroupsForPlan(plan.plan, {
+            channels,
+            strictKeys: strict,
+            randomSeed: String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)),
+            maxCandidates: 48,
+          });
+          setOnlineMatches(res);
+        })().catch(err => {
+          toast.error(`在线采样搜索失败：${(err as Error).message}`);
+          setOnlineMatches([]);
+        }));
+      } else {
+        setOnlineMatches([]);
+      }
+      await Promise.all(tasks);
       setPages({});
+      setOnlinePages({});
       setPackedCount(null);
-    } catch (err) {
-      toast.error(`曲库匹配失败：${(err as Error).message}`);
-      setMatches([]);
     } finally {
       setPhase('idle');
     }
-  }, []);
+  }, [sourceMode, onlineChannelMode]);
 
   const handleAnalyze = useCallback(async (overridePrompt?: string) => {
     const text = (overridePrompt !== undefined ? overridePrompt : prompt).trim();
@@ -238,6 +298,101 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
     onBrowseLibrary?.();
   };
 
+  const handleSwitchSourceMode = (next: 'local' | 'online' | 'mixed') => {
+    setSourceMode(next);
+    if (next === 'online' && onlineChannelMode === 'splice' && avail && !avail.spliceAccepted) {
+      setAgreementOpen(true);
+    }
+    if (resolved && next !== sourceMode) {
+      void runSearch(resolved, strictKeys, next, onlineChannelMode);
+    }
+  };
+
+  const handleChangeOnlineChannel = (v: string) => {
+    const next = v as 'auto' | OnlineChannelId;
+    if (next === 'splice' && avail && !avail.spliceAccepted) setAgreementOpen(true);
+    setOnlineChannelMode(next);
+    if (resolved && sourceMode !== 'local') {
+      void runSearch(resolved, strictKeys, sourceMode, next);
+    }
+  };
+
+  const handleAgreementAccept = async () => {
+    setAgreementBusy(true);
+    try {
+      await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
+      setAvail(await getOnlineChannelAvailability());
+      setAgreementOpen(false);
+      toast.success('已同意协议，Splice 渠道已启用');
+      if (sourceMode !== 'local' && resolved) {
+        const nextChans = onlineChannelMode === 'auto' ? 'splice' : onlineChannelMode;
+        setOnlineChannelMode(nextChans);
+        void runSearch(resolved, strictKeys, sourceMode, nextChans);
+      }
+    } catch (err) {
+      toast.error(`启用失败：${(err as Error).message}`);
+    } finally {
+      setAgreementBusy(false);
+    }
+  };
+
+  const handleGoStacksGenerate = () => {
+    window.dispatchEvent(new CustomEvent('samplerhub:open-stacks'));
+    window.dispatchEvent(new CustomEvent('samplerhub:stacks-generate', {
+      detail: { prompt: prompt.trim() || plan?.genreZh || plan?.genre || 'House' },
+    }));
+  };
+
+  const handleComposeOnlineStacks = async () => {
+    if (!resolved || stacking) return;
+    setStacking(true);
+    try {
+      const bpm = resolved.plan.bpm || 120;
+      const targetKey = toCompactKey(resolved.plan.keys[0] || 'Cmin') || 'Cmin';
+      let layers = [];
+      if (onlineMatches.length > 0) {
+        const used = new Set<string>();
+        for (const m of onlineMatches) {
+          if (layers.length >= 8) break;
+          const c = m.pool.find(x => !used.has(x.sample.id));
+          if (!c) continue;
+          used.add(c.sample.id);
+          const l = buildManualLayerFromSample(c.sample, m.group.role);
+          l.volume = defaultVolumeForRole(m.group.role);
+          layers.push(l);
+        }
+      }
+      if (layers.length === 0) {
+        const generated = await generateStackFromPrompt(prompt.trim() || resolved.plan.genreZh || resolved.plan.genre, {
+          channels: onlineChannelMode === 'auto' ? 'auto' : [onlineChannelMode],
+          layerCount: 6,
+        });
+        useStacksStore.getState().replaceGeneratedLayers({
+          name: generated.name,
+          prompt: generated.prompt,
+          bpm: generated.bpm,
+          targetKey: generated.targetKey,
+          layers: generated.layers,
+        });
+      } else {
+        useStacksStore.getState().replaceGeneratedLayers({
+          name: `${resolved.plan.genreZh || resolved.plan.genre} AI Stack`,
+          prompt: prompt.trim() || resolved.plan.genreZh || resolved.plan.genre,
+          bpm,
+          targetKey,
+          layers,
+        });
+      }
+      stacksEngine.stop();
+      window.dispatchEvent(new CustomEvent('samplerhub:open-stacks'));
+      toast.success('已把在线推荐组成 Stack，进入 Stacks 页播放微调');
+    } catch (err) {
+      toast.error(`组成 Stacks 失败：${(err as Error).message}`);
+    } finally {
+      setStacking(false);
+    }
+  };
+
   const busy = phase !== 'idle';
   const plan = resolved?.plan;
 
@@ -250,7 +405,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             <span className={s.heroIcon} data-ui={uiClassTokens([s], (s.heroIcon))}><LineIcon name="sparkles" size={20} /></span>
             <div>
               <h1 className={s.heroTitle} data-ui={uiClassTokens([s], (s.heroTitle))}>AI 选样</h1>
-              <p className={s.heroSub} data-ui={uiClassTokens([s], (s.heroSub))}>说出你想做的音乐，自动分析曲风、BPM、调性与配器，从你的曲库挑出能直接搭的一套采样</p>
+              <p className={s.heroSub} data-ui={uiClassTokens([s], (s.heroSub))}>{sourceMode === 'local' ? '说出你想做的音乐，自动分析曲风、BPM、调性与配器，从你的曲库挑出能直接搭的一套采样' : '说出你想做的音乐，自动分析曲风、BPM、调性与配器，去在线采样库（含 Splice 在线目录）挑一套兼容 Loop，可直接叠成 Stacks'}</p>
             </div>
           </div>
 
@@ -292,7 +447,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             data-ai-analyze-btn
            data-ui={uiClassTokens([s], (s.analyzeBtn))}>
             <LineIcon name="sparkles" size={15} />
-            <span>{phase === 'thinking' ? 'AI 分析风格中…' : phase === 'searching' ? '曲库匹配中…' : '分析并推荐'}</span>
+            <span>{phase === 'thinking' ? 'AI 分析风格中…' : phase === 'searching' ? (sourceMode === 'local' ? '曲库匹配中…' : '在线采样匹配中…') : '分析并推荐'}</span>
           </button>
         </div>
 
@@ -310,6 +465,67 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             </button>
           ))}
         </div>
+
+        {/* 选样来源：本地 / 在线 / 混合 */}
+        <div className={s.sourceBar} data-testid="ai-source-bar" data-ui={uiClassTokens([s], (s.sourceBar))}>
+          <div className={s.sourceSwitch} role="tablist" aria-label="AI 选样来源" data-ui={uiClassTokens([s], (s.sourceSwitch))}>
+            {([
+              { key: 'local', label: '本地曲库' },
+              { key: 'online', label: '在线采样' },
+              { key: 'mixed', label: '本地 + 在线' },
+            ] as const).map(opt => (
+              <button
+                key={opt.key}
+                type="button"
+                role="tab"
+                aria-selected={sourceMode === opt.key}
+                className={`${s.sourceSwitchItem} ${sourceMode === opt.key ? s.sourceSwitchItemActive : ''}`}
+                onClick={() => handleSwitchSourceMode(opt.key)}
+                disabled={busy}
+                data-ai-source={opt.key}
+                data-ui={uiClassTokens([s], (`${s.sourceSwitchItem} ${sourceMode === opt.key ? s.sourceSwitchItemActive : ''}`))}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {sourceMode !== 'local' && (
+            <div className={s.channelRow} data-ui={uiClassTokens([s], (s.channelRow))}>
+              <span data-ui={uiClassTokens([s], (s.channelRow))}>在线渠道：</span>
+              <div className={s.channelSelectWrap} data-ui={uiClassTokens([s], (s.channelSelectWrap))}>
+                <NiceSelect
+                  value={onlineChannelMode}
+                  options={[
+                    { value: 'auto', label: '自动（优先 Splice + 免费渠道）' },
+                    { value: 'splice', label: `Splice 在线目录${avail?.spliceAccepted ? '' : '（需同意协议）'}` },
+                    { value: 'lotsofsounds', label: 'LotsOfSounds（免费）' },
+                    { value: 'freesound', label: `Freesound${avail?.freesoundConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.freesoundConfigured },
+                    { value: 'pixabay', label: `Pixabay${avail?.pixabayConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.pixabayConfigured },
+                  ]}
+                  onChange={handleChangeOnlineChannel}
+                  aria-label="AI 在线选样渠道"
+                  data-testid="ai-online-channel-select"
+                />
+              </div>
+              {onlineChannelMode === 'auto' && avail && !avail.spliceAccepted && (
+                <button type="button" className={s.secondaryBtn} onClick={() => setAgreementOpen(true)} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
+                  启用 Splice
+                </button>
+              )}
+              {(!avail?.freesoundConfigured || !avail?.pixabayConfigured) && onOpenGeneralSettings && (
+                <button type="button" className={s.textBtn} onClick={onOpenGeneralSettings} title="在设置 → 常规中填写 Freesound / Pixabay API Key" data-ui={uiClassTokens([s], (s.textBtn))}>
+                  配置更多渠道 Key
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {sourceMode !== 'local' && (
+          <div className={s.sourceHint} data-ui={uiClassTokens([s], (s.sourceHint))}>
+            在线推荐卡片支持：点 ▶ 试听（若 Stacks 正在播放会自动跟节拍/调性同步）· 按住拖到 DAW ·「+ Stacks」加入叠层 · 下载到本地曲库。
+          </div>
+        )}
       </div>
 
       {/* Plan Summary */}
@@ -362,16 +578,42 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
               <input type="checkbox" checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)} />
               <span>优先同调 / 近关系调旋律</span>
             </label>
-            <button
-              type="button"
-              className={s.packBtn}
-              onClick={handlePackPlaylist}
-              disabled={packing || busy || matches.every(m => m.pool.length === 0)}
-              data-ai-pack-playlist
-             data-ui={uiClassTokens([s], (s.packBtn))}>
-              <LineIcon name="plus" size={14} />
-              <span>{packing ? '打包中…' : packedCount ? `已打包 ${packedCount} 个到列表` : '一键打包成播放列表'}</span>
-            </button>
+            {sourceMode !== 'online' && (
+              <button
+                type="button"
+                className={s.packBtn}
+                onClick={handlePackPlaylist}
+                disabled={packing || busy || matches.every(m => m.pool.length === 0)}
+                title={sourceMode === 'mixed' ? '仅将下方本地曲库推荐打包为播放列表' : undefined}
+                data-ai-pack-playlist
+               data-ui={uiClassTokens([s], (s.packBtn))}>
+                <LineIcon name="plus" size={14} />
+                <span>{packing ? '打包中…' : packedCount ? `已打包 ${packedCount} 个到列表` : '一键打包成播放列表'}</span>
+              </button>
+            )}
+            {sourceMode === 'local' ? (
+              <button
+                type="button"
+                className={s.secondaryBtn}
+                onClick={handleGoStacksGenerate}
+                disabled={busy}
+                title="跳到 Stacks 用在线采样按此风格生成最多 8 层 Loop 叠层"
+                data-ai-goto-stacks
+               data-ui={uiClassTokens([s], (s.secondaryBtn))}>
+                去 Stacks 在线叠层
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={s.packBtn}
+                onClick={() => void handleComposeOnlineStacks()}
+                disabled={stacking || busy}
+                data-ai-compose-stacks
+               data-ui={uiClassTokens([s], (s.packBtn))}>
+                <LineIcon name="stack" size={14} />
+                <span>{stacking ? '组成中…' : '将在线推荐组成 Stacks'}</span>
+              </button>
+            )}
             <button type="button" className={s.secondaryBtn} onClick={() => { void handleAnalyze(); }} disabled={busy} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
               重新生成方案
             </button>
@@ -386,63 +628,108 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       {phase === 'searching' && (
         <div className={s.loadingBanner} data-ui={uiClassTokens([s], (s.loadingBanner))}>
           <span className={s.spinner}  data-ui={uiClassTokens([s], (s.spinner))}/>
-          正在曲库中按分层关键词、BPM 与调性关系智能检索匹配采样…
+          {sourceMode === 'online' ? '正在在线采样库按分层关键词、BPM 与调性关系智能检索…' : sourceMode === 'mixed' ? '正在同时检索本地曲库与在线采样库…' : '正在曲库中按分层关键词、BPM 与调性关系智能检索匹配采样…'}
         </div>
       )}
 
       {/* Grouped sample recommendations */}
-      {matches.length > 0 && (
+      {((sourceMode !== 'online' && matches.length > 0) || (sourceMode !== 'local' && onlineMatches.length > 0)) && (
         <div className={s.groupsContainer} data-ui={uiClassTokens([s], (s.groupsContainer))}>
-          {matches.map((m, gi) => {
-            const page = pages[gi] || 0;
-            const shown = getVisibleSlice(m, page);
-            const canRotate = m.pool.length > PAGE_SIZE;
+          {Array.from({ length: plan?.groups.length || Math.max(matches.length, onlineMatches.length) }).map((_, gi) => {
+            const group = plan?.groups[gi] || matches[gi]?.group || onlineMatches[gi]?.group;
+            if (!group) return null;
+            const localM = matches[gi];
+            const onlineM = onlineMatches[gi];
+            const localPage = pages[gi] || 0;
+            const onlinePage = onlinePages[gi] || 0;
+            const localShown = localM ? getVisibleSlice(localM, localPage) : [];
+            const onlinePool = onlineM?.pool || [];
+            const onlineShown = onlinePool.length ? (() => {
+              const start = (onlinePage * PAGE_SIZE) % onlinePool.length;
+              const out = [];
+              for (let k = 0; k < Math.min(PAGE_SIZE, onlinePool.length); k++) out.push(onlinePool[(start + k) % onlinePool.length]);
+              return out;
+            })() : [];
+            const localTotal = sourceMode !== 'online' ? (localM?.totalMatched || 0) : 0;
+            const onlineTotal = sourceMode !== 'local' ? (onlineM?.totalMatched || 0) : 0;
+            const canRotate = (sourceMode !== 'online' && (localM?.pool.length || 0) > PAGE_SIZE) || (sourceMode !== 'local' && onlinePool.length > PAGE_SIZE);
+            const hasAnything = (sourceMode !== 'online' && localShown.length > 0) || (sourceMode !== 'local' && onlineShown.length > 0);
+
             return (
-              <section key={m.group.title + gi} className={s.groupSection} data-ai-group={gi} data-ui={uiClassTokens([s], (s.groupSection))}>
+              <section key={group.title + gi} className={s.groupSection} data-ai-group={gi} data-ui={uiClassTokens([s], (s.groupSection))}>
                 <div className={s.groupHeader} data-ui={uiClassTokens([s], (s.groupHeader))}>
                   <div className={s.groupTitleWrap} data-ui={uiClassTokens([s], (s.groupTitleWrap))}>
-                    <h3 className={s.groupTitle} data-ui={uiClassTokens([s], (s.groupTitle))}>{m.group.title}</h3>
+                    <h3 className={s.groupTitle} data-ui={uiClassTokens([s], (s.groupTitle))}>{group.title}</h3>
                     <span className={s.groupMeta} data-ui={uiClassTokens([s], (s.groupMeta))}>
-                      {m.group.type === 'oneshot' ? 'One-shot' : m.group.type === 'loop' ? 'Loop' : '采样'}
-                      {m.group.pitchMatched ? ' · 按调性搭配' : ''}
-                      {` · 库内匹配 ${m.totalMatched} 个`}
-                      {m.relaxedKeywords ? ' · 已放宽关键词' : ''}
+                      {group.type === 'oneshot' ? 'One-shot' : group.type === 'loop' ? 'Loop' : '采样'}
+                      {group.pitchMatched ? ' · 按调性搭配' : ''}
+                      {sourceMode !== 'online' ? ` · 库内 ${localTotal}` : ''}
+                      {sourceMode !== 'local' ? ` · 在线 ${onlineTotal}` : ''}
+                      {((localM?.relaxedKeywords && sourceMode !== 'online') || (onlineM?.relaxedKeywords && sourceMode !== 'local')) ? ' · 已放宽筛选' : ''}
                     </span>
                   </div>
                   {canRotate ? (
                     <button
                       type="button"
                       className={s.rotateBtn}
-                      onClick={() => setPages(p => ({ ...p, [gi]: (p[gi] || 0) + 1 }))}
+                      onClick={() => {
+                        setPages(p => ({ ...p, [gi]: (p[gi] || 0) + 1 }));
+                        setOnlinePages(p => ({ ...p, [gi]: (p[gi] || 0) + 1 }));
+                      }}
                      data-ui={uiClassTokens([s], (s.rotateBtn))}>
                       换一批
                     </button>
-                  ) : m.pool.length > 0 ? (
-                    <span className={s.allShownLabel} data-ui={uiClassTokens([s], (s.allShownLabel))}>已展示全部匹配</span>
+                  ) : hasAnything ? (
+                    <span className={s.allShownLabel} data-ui={uiClassTokens([s], (s.allShownLabel))}>已展示当前候选</span>
                   ) : null}
                 </div>
 
-                {shown.length > 0 ? (
-                  <div className={s.cardGrid} data-ui={uiClassTokens([s], (s.cardGrid))}>
-                    {shown.map(sample => (
-                      <AiSampleCard
-                        key={sample.id}
-                        sample={sample}
-                        planKeys={plan?.keys || []}
-                        pitchMatched={m.group.pitchMatched}
-                        onInspect={() => {
-                          useLibraryStore.getState().setSelectedSample(sample.id);
-                          onBrowseLibrary?.();
-                          setTimeout(() => {
-                            window.dispatchEvent(new CustomEvent('samplerhub:open-sample-detail', { detail: { sampleId: sample.id } }));
-                          }, 180);
-                        }}
-                      />
-                    ))}
-                  </div>
-                ) : (
+                {sourceMode !== 'online' && localShown.length > 0 && (
+                  <>
+                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>本地曲库推荐</div>}
+                    <div className={s.cardGrid} data-ui={uiClassTokens([s], (s.cardGrid))}>
+                      {localShown.map(sample => (
+                        <AiSampleCard
+                          key={sample.id}
+                          sample={sample}
+                          planKeys={plan?.keys || []}
+                          pitchMatched={group.pitchMatched}
+                          onInspect={() => {
+                            useLibraryStore.getState().setSelectedSample(sample.id);
+                            onBrowseLibrary?.();
+                            setTimeout(() => {
+                              window.dispatchEvent(new CustomEvent('samplerhub:open-sample-detail', { detail: { sampleId: sample.id } }));
+                            }, 180);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {sourceMode !== 'local' && onlineShown.length > 0 && (
+                  <>
+                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>在线采样推荐</div>}
+                    <div className={s.cardGrid} data-online-cards data-ui={uiClassTokens([s], (s.cardGrid))}>
+                      {onlineShown.map(c => (
+                        <OnlineAiCard
+                          key={`${c.sample.source}-${c.sample.id}`}
+                          sample={c.sample}
+                          score={c.score}
+                          planKeys={plan?.keys || []}
+                          pitchMatched={group.pitchMatched}
+                          groupRole={group.role}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {!hasAnything && (
                   <div className={s.emptyGroup} data-ui={uiClassTokens([s], (s.emptyGroup))}>
-                    本地曲库暂未找到该分层匹配的采样，可换用更宽泛的关键词或在设置中导入更多采样包。
+                    {sourceMode === 'local'
+                      ? '本地曲库暂未找到该分层匹配的采样，可换用更宽泛的关键词、切换上方「在线采样」模式或导入更多采样包。'
+                      : '在线渠道暂未找到该分层的匹配采样，可换更宽泛的描述、勾选「配置更多渠道 Key」或启用 Splice 渠道后重试。'}
                   </div>
                 )}
               </section>
@@ -457,7 +744,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           {[
             { title: '1. 描述你的想法', desc: '直接说曲风（如 afrobeat、drill），也可以描述场景、情绪或想要的律动感觉（需配置 AI API）。' },
             { title: '2. 智能搭配推荐', desc: '自动计算配器分层、BPM 区间和调性组合，优先推荐同调 / 关系大小调的和弦、贝斯与旋律 Loop。' },
-            { title: '3. 试听并拖入 DAW', desc: '每组推荐卡片直接点击试听，按住即可拖进你的 DAW 轨道，还能一键打包成播放列表慢慢挑。' },
+            { title: '3. 在线叠成 Stacks', desc: '切到「在线采样」可跨渠道搜兼容 Loop，一键组成 Stacks 在线叠层试听与导出 Stems。' },
           ].map(item => (
             <div key={item.title} className={s.guideCard} data-ui={uiClassTokens([s], (s.guideCard))}>
               <div className={s.guideTitle} data-ui={uiClassTokens([s], (s.guideTitle))}>{item.title}</div>
@@ -466,6 +753,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           ))}
         </div>
       )}
+
+      <ChannelAgreementModal
+        open={agreementOpen}
+        agreement={SPLICE_AGREEMENT}
+        busy={agreementBusy}
+        onAccept={handleAgreementAccept}
+        onDecline={() => setAgreementOpen(false)}
+      />
     </div>
   );
 };

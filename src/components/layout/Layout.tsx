@@ -30,6 +30,8 @@ const HelpModal = lazy(() => import('../help/HelpModal'));
 const DocsModal = lazy(() => import('../docs/DocsModal'));
 const OnlineSampleBrowser = lazy(() => import('../online/OnlineSampleBrowser'));
 const AiSampleFinder = lazy(() => import('../ai/AiSampleFinder'));
+const StacksPage = lazy(() => import('../../pages/StacksPage'));
+import StacksFloatingBar from '../stacks/StacksFloatingBar';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useProfileStore } from '../../stores/profileStore';
 import { Modal } from 'antd';
@@ -74,6 +76,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [showOnline, setShowOnline] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const [showStacks, setShowStacks] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'general' | 'ai'>('general');
   const [closeDialogVisible, setCloseDialogVisible] = useState(false);
   const layoutRef = useRef<HTMLDivElement>(null);
@@ -154,6 +157,38 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     setOverlayOpen(false);
   }, []);
 
+  const openStacks = useCallback(() => {
+    setShowOnline(false);
+    setShowAi(false);
+    setShowStacks(true);
+    setOverlayOpen(false);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('samplerhub:open-stacks', openStacks);
+    return () => window.removeEventListener('samplerhub:open-stacks', openStacks);
+  }, [openStacks]);
+
+  const openOnlineView = useCallback(() => {
+    setShowAi(false);
+    setShowStacks(false);
+    setShowOnline(true);
+    setOverlayOpen(false);
+  }, []);
+
+  const openAiView = useCallback(() => {
+    setShowOnline(false);
+    setShowStacks(false);
+    setShowAi(true);
+    setOverlayOpen(false);
+  }, []);
+
+  const openLibraryView = useCallback(() => {
+    setShowOnline(false);
+    setShowAi(false);
+    setShowStacks(false);
+  }, []);
+
   const openDocs = useCallback((initialTab?: string) => {
     setDocsInitialTab(initialTab || 'tutorial');
     setDocsOpen(true);
@@ -197,7 +232,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                   transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                   className={s.sidebarOverlay}
                 >
-                  <Sidebar collapsed={false} onOpenOnline={() => { setShowAi(false); setShowOnline(true); }} onOpenAi={() => { setShowOnline(false); setShowAi(true); }} onNavigateLibrary={() => { setShowOnline(false); setShowAi(false); }} />
+                  <Sidebar collapsed={false} onOpenOnline={openOnlineView} onOpenAi={openAiView} onOpenStacks={openStacks} onNavigateLibrary={openLibraryView} activeSectionKey={showOnline ? 'online' : showAi ? 'ai' : showStacks ? 'stacks' : undefined} />
                 </motion.div>
               </>
             )}
@@ -205,7 +240,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         ) : (
           sidebarVisible && (
             <div className={s.sidebarWrapper} style={{ width: effectiveWidth }} data-ui={uiClassTokens([s, sInline], (s.sidebarWrapper))}>
-              <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={() => { setShowAi(false); setShowOnline(true); }} onOpenAi={() => { setShowOnline(false); setShowAi(true); }} onNavigateLibrary={() => { setShowOnline(false); setShowAi(false); }} />
+              <Sidebar collapsed={sidebarMode === 'collapsed'} onOpenOnline={openOnlineView} onOpenAi={openAiView} onOpenStacks={openStacks} onNavigateLibrary={openLibraryView} activeSectionKey={showOnline ? 'online' : showAi ? 'ai' : showStacks ? 'stacks' : undefined} />
             </div>
           )
         )}
@@ -221,6 +256,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               <Suspense fallback={null}>
                 <AiSampleFinder
                   onBrowseLibrary={() => setShowAi(false)}
+                  onOpenAiSettings={() => { setSettingsInitialTab('ai'); setSettingsOpen(true); }}
+                  onOpenGeneralSettings={() => { setSettingsInitialTab('general'); setSettingsOpen(true); }}
+                />
+              </Suspense>
+            ) : showStacks ? (
+              <Suspense fallback={null}>
+                <StacksPage
+                  onOpenOnline={openOnlineView}
+                  onOpenGeneralSettings={() => { setSettingsInitialTab('general'); setSettingsOpen(true); }}
                   onOpenAiSettings={() => { setSettingsInitialTab('ai'); setSettingsOpen(true); }}
                 />
               </Suspense>
@@ -265,6 +309,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           </Modal>
         )}
       </Suspense>
+
+      <StacksFloatingBar visible={!showStacks} onOpen={openStacks} />
 
       {/* 自定义关闭确认弹窗 */}
       <AnimatePresence>

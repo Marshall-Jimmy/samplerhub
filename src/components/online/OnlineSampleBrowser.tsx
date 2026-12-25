@@ -37,6 +37,9 @@ import { usePitchStore } from '../../stores/pitchStore';
 import { startSmartOnlineDrag, getOnlineSamplePitch, buildOnlinePitchDescriptor } from '../../utils/pitchedDrag';
 import { preparePitchedDragToken } from '../../services/pitchService';
 import { transposeMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
+import { stacksEngine } from '../../services/stacks/stacksEngine';
+import { useStacksEngineState } from '../../hooks/useStacksEngine';
+import { addOnlineSampleToStacks, getStacksSyncedPreviewEnabled } from '../../services/stacks/onlinePreviewBridge';
 import sInline from './OnlineSampleBrowser.module.css';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
@@ -536,8 +539,27 @@ const OnlineSampleBrowser: React.FC = () => {
     return undefined;
   }, [freesoundApiKey]);
 
+  const stacksEngineState = useStacksEngineState();
+
   const handlePreview = useCallback(async (sample: OnlineSampleItem) => {
     if (loadingPreviewId === sample.id) return;
+    // Stack 正在播放且开启同步试听：外部 Loop 自动对齐当前 BPM / 拍点 / 调性叠进来听
+    if (stacksEngine.isPlaying() && getStacksSyncedPreviewEnabled()) {
+      if (stacksEngine.getSnapshot().syncedPreview?.id === sample.id) {
+        stacksEngine.stopSyncedPreview();
+        return;
+      }
+      setLoadingPreviewId(sample.id);
+      try {
+        const ok = await stacksEngine.playSyncedPreview(sample);
+        if (ok) return;
+      } catch (err: any) {
+        toast.warning(`${err?.message || '同步试听失败'}，已改用普通试听`);
+      } finally {
+        setLoadingPreviewId(null);
+      }
+    }
+    stacksEngine.stopSyncedPreview();
     const store = usePlayerStore.getState();
     if (currentOnlineKey === sample.id) {
       if (store.isPlaying) store.pause(); else store.resume();
@@ -1054,7 +1076,7 @@ const OnlineSampleBrowser: React.FC = () => {
             <div className={s.sampleList} ref={listRef} data-ui={uiClassTokens([s, sInline], (s.sampleList))}>
               {samples.map(sample => {
                 const isCurrentOnlineTrack = currentOnlineKey === sample.id;
-                const playing = isCurrentOnlineTrack && globalIsPlaying;
+                const playing = (isCurrentOnlineTrack && globalIsPlaying) || stacksEngineState.syncedPreview?.id === sample.id;
                 const loadingPreview = loadingPreviewId === sample.id;
                 const progressPct = getProgressPercent(sample.id, sample.duration);
                 const cover = sample.extras?.cover || sample.extras?.thumbnailUrl || '';
@@ -1163,6 +1185,21 @@ const OnlineSampleBrowser: React.FC = () => {
                       <span className={s.dragGrip} data-drag-grip aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.dragGrip))}>
                         <HolderOutlined />
                       </span>
+                    </Tooltip>
+
+                    {/* Add to Stacks */}
+                    <Tooltip title="加入 Stacks（随当前调性/速度叠层试听）">
+                      <button
+                        type="button"
+                        onClick={() => addOnlineSampleToStacks(sample as never)}
+                        className={s.downloadBtn}
+                        data-add-stacks-btn={sample.id}
+                        title="加入 Stacks"
+                        aria-label="加入 Stacks"
+                        data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}
+                      >
+                        <LineIcon name="plus" size={14} />
+                      </button>
                     </Tooltip>
 
                     {/* Download */}

@@ -33,7 +33,10 @@ export type LineIconName =
   | 'download'
   | 'pin'
   | 'lock'
-  | 'trash';
+  | 'trash'
+  | 'stack'
+  | 'mic'
+  | 'refresh';
 
 interface LineIconProps {
   name: LineIconName;
@@ -171,6 +174,27 @@ const STROKED: Record<Exclude<LineIconName, 'play' | 'pause' | 'backward' | 'for
     </>
   ),
   trash: <path d="M4 6.5h16M9 6.5V4.8A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8v1.7m3 0-.8 12.3a1.8 1.8 0 0 1-1.8 1.7H8.6a1.8 1.8 0 0 1-1.8-1.7L6 6.5M10 10.5v6m4-6v6" />,
+  stack: (
+    <>
+      <path d="M12 3.2 21 7.6l-9 4.4-9-4.4 9-4.4Z" />
+      <path d="m3 12 9 4.4 9-4.4" />
+      <path d="m3 16.2 9 4.4 9-4.4" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3.2" width="6" height="11" rx="3" />
+      <path d="M5.8 11a6.2 6.2 0 0 0 12.4 0M12 17.2v3.6M8.5 20.8h7" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 11.2a8 8 0 0 0-13.8-4.6L4 8.8" />
+      <path d="M4 4.4v4.4h4.4" />
+      <path d="M4 12.8a8 8 0 0 0 13.8 4.6L20 15.2" />
+      <path d="M20 19.6v-4.4h-4.4" />
+    </>
+  ),
 };
 
 export const LineIcon: React.FC<LineIconProps> = ({ name, size = 16, strokeWidth = 1.6, className, style }) => {

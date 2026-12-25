@@ -124,6 +124,11 @@ export const IPC_CHANNELS = {
   ONLINE_CHANNEL_AGREEMENT_REVOKE: 'online:channelAgreementRevoke',
   SELECT_ONLINE_DOWNLOAD_FOLDER: 'online:selectDownloadFolder',
 
+  // Stacks 灵感叠层
+  STACKS_SAVE_EXPORT: 'stacks:saveExport',
+  STACKS_SAVE_RECORDING: 'stacks:saveRecording',
+  STACKS_READ_RECORDING: 'stacks:readRecording',
+
   // 智能推荐
   GET_SIMILAR_SAMPLES: 'recommend:similar',
   TEXT_SIMILARITY_SEARCH: 'samples:textSimilaritySearch',
