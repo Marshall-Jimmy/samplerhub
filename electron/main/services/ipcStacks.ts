@@ -5,6 +5,7 @@
  * - stacks:readRecording   仅从上述目录读取录音 WAV（严格目录沙箱）
  */
 import { app, dialog, ipcMain } from 'electron';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
@@ -12,6 +13,7 @@ import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 const ALLOWED_EXPORT_EXT = new Set(['wav', 'zip', 'json']);
 const MAX_EXPORT_BYTES = 512 * 1024 * 1024; // 512 MB
 const MAX_RECORDING_BYTES = 100 * 1024 * 1024; // 100 MB
+const ALLOWED_LOOP_EXT = new Set(['.wav', '.mp3', '.flac', '.ogg', '.m4a', '.aiff', '.aif']);
 
 function recordingsDir(): string {
   return path.join(app.getPath('userData'), 'stacks-recordings');
@@ -119,7 +121,7 @@ export function registerStacksHandlers(): void {
       if (!rawPath) return { success: false, error: '缺少录音文件路径' };
       const dir = path.resolve(recordingsDir());
       const resolved = path.resolve(rawPath);
-      if (path.dirname(resolved) !== dir || path.extname(resolved).toLowerCase() !== '.wav') {
+      if (path.dirname(resolved) !== dir || !ALLOWED_LOOP_EXT.has(path.extname(resolved).toLowerCase())) {
         return { success: false, error: '录音路径不在允许的目录内' };
       }
       if (!fs.existsSync(resolved)) {
@@ -128,6 +130,29 @@ export function registerStacksHandlers(): void {
       const buf = fs.readFileSync(resolved);
       const view = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
       return { success: true, data: view };
+    } catch (err) {
+      return { success: false, error: (err as Error).message };
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STACKS_IMPORT_LOCAL_AUDIO, async (_event, payload: {
+    data: unknown;
+    fileName: string;
+  }) => {
+    try {
+      const ext = path.extname(String(payload?.fileName || '')).toLowerCase();
+      if (!ALLOWED_LOOP_EXT.has(ext)) {
+        return { success: false, error: `不支持的音频格式（支持 WAV / MP3 / FLAC / OGG / M4A / AIFF）` };
+      }
+      const buf = toBuffer(payload?.data);
+      if (!buf.length) return { success: false, error: '音频文件为空' };
+      if (buf.length > MAX_RECORDING_BYTES) return { success: false, error: '音频文件超过 100MB 上限' };
+      const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
+      const dir = recordingsDir();
+      fs.mkdirSync(dir, { recursive: true });
+      const filePath = path.join(dir, `local_${hash}${ext}`);
+      if (!fs.existsSync(filePath)) fs.writeFileSync(filePath, buf);
+      return { success: true, data: { filePath, bytes: buf.length } };
     } catch (err) {
       return { success: false, error: (err as Error).message };
     }

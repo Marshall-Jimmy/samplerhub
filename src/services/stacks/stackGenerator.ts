@@ -14,18 +14,12 @@ import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type Onl
 
 /** 各分层的默认起始音量，让刚生成的 Stack 不用手动压 pad / fx */
 export function defaultVolumeForRole(role: GroupRole): number {
-  switch (role) {
-    case 'bass': return 0.8;
-    case 'kick': return 0.85;
-    case 'snare': return 0.7;
-    case 'hat': return 0.62;
-    case 'perc': return 0.75;
-    case 'melody': return 0.78;
-    case 'pad': return 0.58;
-    case 'vocal': return 0.62;
-    case 'fx': return 0.45;
-    default: return 0.75;
-  }
+  // 对齐官方非种子层默认线性音量 ×0.5 的克制混音平衡：叠 8 层也不糊、不靠母线猛压
+  const m: Partial<Record<GroupRole, number>> = {
+    kick: 0.5, snare: 0.42, hat: 0.3, perc: 0.46, bass: 0.46,
+    melody: 0.38, pad: 0.3, vocal: 0.34, fx: 0.24,
+  };
+  return m[role] ?? 0.4;
 }
 
 export interface StackChannelPref {
@@ -70,6 +64,7 @@ async function searchSlotsParallel(
 }
 
 export interface GeneratedStackResult {
+  seedId?: string;
   name: string;
   prompt: string;
   bpm: number;
@@ -173,6 +168,7 @@ export async function generateStackFromSeed(
   const seedRole: GroupRole = inferRoleFromSample(seed);
   const seedLayer = makeStackLayer(seed, seedRole);
   seedLayer.slotLabel = '种子 Loop';
+  seedLayer.volume = 0.8;
   seedLayer.autoPitch = false;
   seedLayer.volume = defaultVolumeForRole(seedRole);
 
@@ -195,6 +191,8 @@ export async function generateStackFromSeed(
     sourceLabel: '种子对齐',
     warnings,
     sourcesUsed: Array.from(new Set([seed.source, ...layers.map(l => l.sample.source)])),
+  
+    seedId: seed.id,
   };
 }
 
@@ -396,6 +394,7 @@ export async function flipStackStyle(
     layerCount: seedLayer ? 5 : 6,
   });
   if (seedLayer) {
+    gen.seedId = seedLayer.sample.id;
     const rest = gen.layers.filter(l => l.sample.id !== seedLayer.sample.id).slice(0, 7);
     gen.layers = [seedLayer, ...rest];
     gen.bpm = currentProject.bpm;

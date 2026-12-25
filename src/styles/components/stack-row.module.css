@@ -1,0 +1,259 @@
+.accentPerc { --row-accent: #ff5a36; }
+.accentHat { --row-accent: #d99000; }
+.accentBass { --row-accent: #8b5cf6; }
+.accentMelody { --row-accent: #007aff; }
+.accentPad { --row-accent: #00a6a6; }
+.accentVocal { --row-accent: #ec4899; }
+.accentFx { --row-accent: #64748b; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 66px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--ui-surface-card, var(--bg-elevated));
+  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.08));
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+  font-family: var(--ui-font-sans, inherit);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.row:hover {
+  border-color: color-mix(in srgb, var(--row-accent) 36%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+}
+
+.rowDim {
+  background: color-mix(in srgb, var(--ui-surface-card, var(--bg-elevated)) 72%, transparent);
+}
+
+.roleTile {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--row-accent);
+  background: color-mix(in srgb, var(--row-accent) 13%, transparent);
+}
+
+.info {
+  flex: 0 1 256px;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.roleLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.roleName {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--row-accent);
+}
+
+.seedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 15px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 0;
+  font-size: 9.5px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--ui-fill-2, rgba(120, 130, 140, 0.12));
+  color: var(--text-secondary);
+  padding-bottom: 0;
+}
+
+.seedBadge:hover {
+  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.2));
+}
+
+.seedBadgeLocked {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.13);
+}
+
+.pitchTag {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  background: var(--ui-fill-1, rgba(120, 130, 140, 0.1));
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.sampleName {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.005em;
+}
+
+.metaLine {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.warnText {
+  color: #d97706;
+}
+
+.waveArea {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+}
+
+.waveCanvas {
+  width: 100%;
+  height: 36px;
+  display: block;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.volRange {
+  width: 72px;
+  height: 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--row-accent);
+}
+
+.volRange::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--row-accent) 26%, rgba(148, 163, 184, 0.3));
+}
+
+.volRange::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--row-accent);
+  margin-top: -3.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.volNum {
+  width: 22px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  text-align: right;
+  margin-right: 4px;
+}
+
+.msBtn {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.09));
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.msBtn:hover:not(:disabled) {
+  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.12));
+  color: var(--text-primary);
+}
+
+.msBtn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.muteOn {
+  background: #f59e0b;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.muteOn:hover:not(:disabled) {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.soloOn {
+  background: var(--brand-primary);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.soloOn:hover:not(:disabled) {
+  background: var(--brand-primary);
+  color: #ffffff;
+  opacity: 0.88;
+}
+
+.iconBtn {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.14));
+  color: var(--text-primary);
+}
+
+.iconBtn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.iconBtnBusy svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

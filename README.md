@@ -29,7 +29,8 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 **Stacks 灵感叠层（面向在线采样的灵感起稿机） & AI 在线选样**
 - **AI 选样支持在线采样**：来源可切「本地曲库 / 在线采样 / 本地 + 在线」，渠道支持 Splice（直连带协议门禁）/ LotsOfSounds / Freesound / Pixabay；在线卡片可直接试听（Stack 播放中自动随节拍/调性同步）、拖入 DAW、下载入库或 `+ Stacks`
-- **两种开局**：选风格/自然语言生成（复用 LLM + 22 曲风知识库，自动锁调锁 BPM，最多 8 层），或从任意在线 Loop 起步围绕其 BPM/调性补层；支持单个换同类型、整套重生成、mute / solo / 音量 / 手动转调与 undo/redo
+- **极简编辑器（对齐 Splice 官方 Stacks 界面哲学）**：空状态只保留「曲风胶囊 + 一句描述」与「本地 Loop 拖放框」；生成后是一屏看全的 8 行紧凑层列表（乐器专属色相位波形 + M/S/换/删），BPM 与调性收进顶部胶囊浮层，加层/导出/保存/智能改栈全部按需弹窗，绝不堆砌面板
+- **官方手感规则**：种子层默认锁定防误换（可解锁）、单 Solo 排他且 Solo 时禁 Mute、音量归零自动静音、BPM 拖动一次会话只记一步撤销、非种子层 ×0.5 默认混音平衡
 - **边放边逛 + 录音叠层**：Stack 播放中离开页面有浮动控制条，在在线采样库点试听会按下一拍量化叠入试听；支持麦克风按小节自动录音叠成新层
 - **本地免费导出**（无需订阅 / credits）：Stems 分轨 ZIP（已对齐 BPM/调性、带清单与授权说明）/ Original 原始采样 / Stereo Mix 立体声混音 WAV；支持本地多 Stack 保存与 `.json` 分享配方导入导出（不直接手写不可靠的 `.als`）
 
@@ -146,7 +147,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (242 tests)
+pnpm test        # Vitest unit tests (246 tests)
 pnpm test:e2e    # Playwright Electron E2E tests (run after `pnpm exec vite build`)
 ```
 
@@ -291,7 +292,7 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（242 项）
+pnpm test        # Vitest 单元测试（246 项）
 pnpm test:e2e    # Playwright Electron 端到端测试（需先执行 `pnpm exec vite build`）
 ```
 

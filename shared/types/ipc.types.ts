@@ -128,6 +128,7 @@ export const IPC_CHANNELS = {
   STACKS_SAVE_EXPORT: 'stacks:saveExport',
   STACKS_SAVE_RECORDING: 'stacks:saveRecording',
   STACKS_READ_RECORDING: 'stacks:readRecording',
+  STACKS_IMPORT_LOCAL_AUDIO: 'stacks:importLocalAudio',
 
   // 智能推荐
   GET_SIMILAR_SAMPLES: 'recommend:similar',

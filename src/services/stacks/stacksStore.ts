@@ -12,13 +12,14 @@ import {
   type StackLayer,
   type StackProject,
 } from './stackTypes';
-import { inferRoleFromSample, makeStackLayer } from './stackTheory';
+import { inferRoleFromSample, isStackLayerLocked, makeStackLayer } from './stackTheory';
 import type { GroupRole } from '../aiMusicAdvisor';
 
 export interface StackSnapshot {
   bpm: number;
   targetKey: string;
   keyTranspose?: number;
+  kind?: 'user' | 'automated';
   layers: StackLayer[];
 }
 
@@ -36,14 +37,17 @@ interface StacksStoreState {
   /** 每次结构性替换工程递增，用于引擎强制重置循环相位/缓存 */
   revision: number;
 
-  snapshotForUndo: () => void;
+  snapshotForUndo: (kind?: 'user' | 'automated') => void;
+  beginBpmAdjust: () => void;
+  endBpmAdjust: () => void;
+  setSeedLocked: (locked: boolean) => void;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
   canRedo: () => boolean;
 
   applyProject: (project: StackProject) => void;
-  replaceGeneratedLayers: (opts: { name: string; prompt: string; bpm: number; targetKey: string; layers: StackLayer[] }) => void;
+  replaceGeneratedLayers: (opts: { name: string; prompt: string; bpm: number; targetKey: string; layers: StackLayer[]; seedId?: string }) => void;
   addSampleLayer: (sample: OnlineSampleItem, role?: GroupRole, keepPausedLayers?: boolean) => AddLayerResult;
   removeLayer: (uid: string) => void;
   swapLayerSample: (uid: string, sample: OnlineSampleItem) => void;
@@ -76,8 +80,14 @@ function cloneLayers(layers: StackLayer[]): StackLayer[] {
   return layers.map(l => ({ ...l, sample: { ...l.sample, extras: l.sample.extras ? { ...l.sample.extras } : undefined } }));
 }
 
-function snapshotOf(s: { bpm: number; targetKey: string; keyTranspose?: number; layers: StackLayer[] }): StackSnapshot {
-  return { bpm: s.bpm, targetKey: s.targetKey, keyTranspose: (s as StackProject).keyTranspose || 0, layers: cloneLayers(s.layers) };
+function snapshotOf(s: { bpm: number; targetKey: string; keyTranspose?: number; layers: StackLayer[] }, kind: 'user' | 'automated' = 'user'): StackSnapshot {
+  return { bpm: s.bpm, targetKey: s.targetKey, keyTranspose: (s as StackProject).keyTranspose || 0, kind, layers: cloneLayers(s.layers) };
+}
+
+let bpmSessionActive = false;
+function withUserPast(past: StackSnapshot[], proj: StackProject, kind: 'user' | 'automated' = 'user'): StackSnapshot[] {
+  if (kind === 'automated') return past;
+  return [...past.slice(-29), snapshotOf(proj, 'user')];
 }
 
 export function createEmptyProject(name = '我的第一个 Stack'): StackProject {
@@ -90,6 +100,7 @@ export function createEmptyProject(name = '我的第一个 Stack'): StackProject
     baseBpm: 120,
     targetKey: 'Cmin',
     bars: DEFAULT_STACK_BARS,
+    seedLocked: false,
     layers: [],
     createdAt: t,
     updatedAt: t,
@@ -223,19 +234,37 @@ export const useStacksStore = create<StacksStoreState>()(
       future: [],
       revision: 0,
 
-      snapshotForUndo: () => {
+      snapshotForUndo: (kind: 'user' | 'automated' = 'user') => {
         const st = get();
-        set({ past: [...st.past.slice(-29), snapshotOf(st.activeProject)], future: [] });
+        set({ past: withUserPast(st.past, st.activeProject, kind), future: kind === 'user' ? [] : st.future });
+      },
+
+      beginBpmAdjust: () => {
+        if (bpmSessionActive) return;
+        bpmSessionActive = true;
+        const st = get();
+        set({ past: withUserPast(st.past, st.activeProject, 'user'), future: [] });
+      },
+
+      endBpmAdjust: () => {
+        bpmSessionActive = false;
+      },
+
+      setSeedLocked: (locked: boolean) => {
+        set(s => ({ activeProject: { ...s.activeProject, seedLocked: locked }, dirty: true }));
       },
 
       undo: () => {
         const st = get();
         if (!st.past.length) return;
-        const prev = st.past[st.past.length - 1];
+        // 官方 rewind：Undo 只回退到最近一个用户主动操作的快照（跳过其间的自动状态）
+        let idx = st.past.length - 1;
+        while (idx > 0 && st.past[idx].kind === 'automated') idx--;
+        const prev = st.past[idx];
         const current = snapshotOf(st.activeProject);
         set({
-          past: st.past.slice(0, -1),
-          future: [current, ...st.future].slice(0, 50),
+          past: st.past.slice(0, idx),
+          future: [current, ...st.future].slice(0, 30),
           activeProject: {
             ...st.activeProject,
             bpm: prev.bpm,
@@ -281,11 +310,11 @@ export const useStacksStore = create<StacksStoreState>()(
         }));
       },
 
-      replaceGeneratedLayers: ({ name, prompt, bpm, targetKey, layers }) => {
+      replaceGeneratedLayers: ({ name, prompt, bpm, targetKey, layers, seedId }) => {
         set(st => {
           const cleanBpm = Math.round(clamp(bpm, 40, 300));
           return {
-            past: [...st.past.slice(-29), snapshotOf(st.activeProject)],
+            past: withUserPast(st.past, st.activeProject),
             future: [],
             dirty: true,
             activeProject: {
@@ -297,6 +326,8 @@ export const useStacksStore = create<StacksStoreState>()(
               targetKey: toCompactKey(targetKey) || targetKey || 'Cmin',
               baseTargetKey: toCompactKey(targetKey) || targetKey || 'Cmin',
               keyTranspose: 0,
+              seedId: seedId || undefined,
+              seedLocked: Boolean(seedId),
               layers: cloneLayers(layers).slice(0, MAX_STACK_LAYERS),
               updatedAt: nowMs(),
             },
@@ -328,13 +359,16 @@ export const useStacksStore = create<StacksStoreState>()(
 
       removeLayer: (uid) => {
         set(s => {
-          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          const target = s.activeProject.layers.find(l => l.uid === uid);
+          if (!target || isStackLayerLocked(s.activeProject, target)) return s;
+          const clearsSeed = Boolean(s.activeProject.seedId && target.sample.id === s.activeProject.seedId);
           return {
-            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            past: withUserPast(s.past, s.activeProject),
             future: [],
             dirty: true,
             activeProject: {
               ...s.activeProject,
+              seedId: clearsSeed ? undefined : s.activeProject.seedId,
               layers: s.activeProject.layers.filter(l => l.uid !== uid),
               updatedAt: nowMs(),
             },
@@ -344,15 +378,17 @@ export const useStacksStore = create<StacksStoreState>()(
 
       swapLayerSample: (uid, sample) => {
         set(s => {
-          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          const target = s.activeProject.layers.find(l => l.uid === uid);
+          if (!target || isStackLayerLocked(s.activeProject, target)) return s;
+          const clearsSeed = Boolean(s.activeProject.seedId && target.sample.id === s.activeProject.seedId);
           const layers = s.activeProject.layers.map(l => l.uid === uid
-            ? { ...l, sample, pitchOffset: 0 }
+            ? { ...l, sample, pitchOffset: 0, numBars: makeStackLayer(sample, l.role).numBars }
             : l);
           return {
-            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            past: withUserPast(s.past, s.activeProject),
             future: [],
             dirty: true,
-            activeProject: { ...s.activeProject, layers, updatedAt: nowMs() },
+            activeProject: { ...s.activeProject, seedId: clearsSeed ? undefined : s.activeProject.seedId, layers, updatedAt: nowMs() },
           };
         });
       },
@@ -363,7 +399,7 @@ export const useStacksStore = create<StacksStoreState>()(
           dirty: true,
           activeProject: {
             ...s.activeProject,
-            layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, volume: v } : l)),
+            layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, volume: v, ...(v === 0 ? { muted: true } : {}) } : l)),
             updatedAt: nowMs(),
           },
         }));
@@ -383,14 +419,17 @@ export const useStacksStore = create<StacksStoreState>()(
 
       setLayerMuted: (uid, muted) => {
         set(s => {
+          if (muted && s.activeProject.layers.some(l => l.solo)) return s; // 官方：Solo 激活时禁止 Mute
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            past: withUserPast(s.past, s.activeProject),
             future: [],
             dirty: true,
             activeProject: {
               ...s.activeProject,
-              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, muted } : l)),
+              layers: s.activeProject.layers.map(l => (l.uid === uid
+                ? { ...l, muted, ...( !muted && l.volume === 0 ? { volume: 0.5 } : {} ) }
+                : l)),
               updatedAt: nowMs(),
             },
           };
@@ -401,14 +440,17 @@ export const useStacksStore = create<StacksStoreState>()(
 
       toggleSolo: (uid) => {
         set(s => {
-          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          const target = s.activeProject.layers.find(l => l.uid === uid);
+          if (!target) return s;
+          const nextSolo = !target.solo;
           return {
-            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            past: withUserPast(s.past, s.activeProject),
             future: [],
             dirty: true,
+            // 官方排他 Solo：同时只 Solo 一层（r === e && t）
             activeProject: {
               ...s.activeProject,
-              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, solo: !l.solo } : l)),
+              layers: s.activeProject.layers.map(l => ({ ...l, solo: l.uid === uid ? nextSolo : false })),
               updatedAt: nowMs(),
             },
           };
@@ -452,16 +494,15 @@ export const useStacksStore = create<StacksStoreState>()(
       setBpm: (bpm) => {
         const clean = Math.round(clamp(bpm, 40, 300) * 10) / 10;
         set(s => ({
+          past: bpmSessionActive ? s.past : withUserPast(s.past, s.activeProject),
+          future: bpmSessionActive ? s.future : [],
           dirty: true,
           activeProject: { ...s.activeProject, bpm: clean, updatedAt: nowMs() },
         }));
       },
 
       resetBpm: () => {
-        set(s => ({
-          dirty: true,
-          activeProject: { ...s.activeProject, bpm: s.activeProject.baseBpm, updatedAt: nowMs() },
-        }));
+        get().setBpm(get().activeProject.baseBpm);
       },
 
       setTargetKey: (key) => {

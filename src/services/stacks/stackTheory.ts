@@ -89,7 +89,7 @@ export function makeStackLayer(sample: OnlineSampleItem, role?: GroupRole): Stac
     uid: `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     role: r,
     sample,
-    volume: 0.85,
+    volume: 0.5,
     pan: 0,
     muted: false,
     solo: false,
@@ -579,4 +579,9 @@ export function keywordsForTargetKind(kind: StackTargetKind): string[] {
     fx: ['fx loop', 'ambient texture loop'],
   };
   return map[kind];
+}
+
+/** 官方 seedLocked：锁定状态下的种子层禁止换层/删除 */
+export function isStackLayerLocked(project: { seedId?: string; seedLocked?: boolean }, layer: StackLayer): boolean {
+  return Boolean(project.seedLocked && project.seedId && layer.sample.id === project.seedId);
 }

@@ -311,6 +311,8 @@ export const ipcClient = {
     invoke<{ token: string; filePath: string; fileName: string; format: string; cached: boolean }>(IPC_CHANNELS.ONLINE_PREPARE_DRAG, data),
   stacksSaveExport: (data: { data: Uint8Array; fileName: string; extension: 'wav' | 'zip' | 'json'; filterName?: string }) =>
     invoke<{ saved: boolean; filePath?: string; bytes?: number }>(IPC_CHANNELS.STACKS_SAVE_EXPORT, data),
+  stacksImportLocalAudio: (data: { data: Uint8Array; fileName: string }) =>
+    invoke<{ filePath: string; bytes: number }>(IPC_CHANNELS.STACKS_IMPORT_LOCAL_AUDIO, data),
   stacksSaveRecording: (data: { data: Uint8Array; recordingId: string }) =>
     invoke<{ filePath: string; bytes: number }>(IPC_CHANNELS.STACKS_SAVE_RECORDING, data),
   stacksReadRecording: async (filePath: string): Promise<ArrayBuffer> => {

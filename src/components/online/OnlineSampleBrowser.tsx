@@ -561,6 +561,7 @@ const OnlineSampleBrowser: React.FC = () => {
       }
     }
     stacksEngine.stopSyncedPreview();
+    window.dispatchEvent(new CustomEvent('samplerhub:pause-stacks'));
     const store = usePlayerStore.getState();
     if (currentOnlineKey === sample.id) {
       if (store.isPlaying) store.pause(); else store.resume();

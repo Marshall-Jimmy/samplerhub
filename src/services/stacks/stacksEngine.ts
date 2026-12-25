@@ -21,6 +21,7 @@ interface LayerRuntime {
   panner: StereoPannerNode;
   analyser: AnalyserNode;
   loopSrc: AudioBufferSourceNode | null;
+  loopSrcGain: GainNode | null;
   oneShotSources: Set<AudioBufferSourceNode>;
   buffer: AudioBuffer | null;
   warpedBpm: number;
@@ -90,7 +91,14 @@ class StacksEngine {
       this.onProjectChange(proj, prevProj, state.revision !== prev.revision);
     });
     this.syncProject(this.currentProject);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('samplerhub:pause-stacks', this.handleExternalPlay);
+    }
   }
+
+  private handleExternalPlay = (): void => {
+    if (this.playing) this.pause();
+  };
 
   private ensureAudio(): AudioContext {
     if (!this.ctx || !this.mixGain) {
@@ -247,6 +255,7 @@ class StacksEngine {
       panner: (panner || ({} as StereoPannerNode)),
       analyser,
       loopSrc: null,
+      loopSrcGain: null,
       oneShotSources: new Set(),
       buffer: null,
       warpedBpm: this.bpm,
@@ -300,29 +309,35 @@ class StacksEngine {
   /** BPM 稳定后精确重 warp 所有 Loop，并在音频时钟上无缝切换播放缓冲 */
   private async rewarpLoopsForCurrentBpm(): Promise<void> {
     const proj = this.currentProject;
-    if (!proj) return;
+    if (!proj || !this.ctx) return;
     const targetBpm = proj.bpm;
-    await Promise.all(proj.layers.map(async (layer) => {
+    // 先把所有层的新 buffer 全部 warp 出来，再在同一音频时钟时刻统一切换（避免各层不同时刻切换造成短暂错位）
+    const prepared = await Promise.all(proj.layers.map(async (layer) => {
       const rt = this.runtimes.get(layer.uid);
-      if (!rt || rt.isOneShot) return;
+      if (!rt || rt.isOneShot) return null;
       const spec = this.computeLayerLoopSpec(layer, targetBpm, proj.targetKey);
       const sampleKey = layer.sample.source === 'recording'
         ? `rec:${layer.sample.extras?.filePath || layer.sample.id}`
         : `${layer.sample.source}:${layer.sample.id}:${layer.sample.previewUrl}`;
       const jobId = rt.jobId;
-      rt.loading = true;
       try {
         const buf = await this.loadAndPrepareLayer(layer, false, spec.semis, spec.loopBeats, targetBpm, proj.targetKey, sampleKey);
-        if (rt.jobId !== jobId || this.currentProject?.bpm !== targetBpm) return;
-        rt.buffer = buf;
-        rt.warpedBpm = targetBpm;
-        rt.loading = false;
-        if (this.playing) this.startLoopSourceForRuntime(rt, layer, targetBpm);
+        if (rt.jobId !== jobId || this.currentProject?.bpm !== targetBpm) return null;
+        return { rt, buf, layer };
       } catch {
-        rt.loading = false;
+        return null;
       }
-      this.notify(true);
     }));
+    if (!this.playing || this.currentProject?.bpm !== targetBpm) return;
+    const tSwitch = this.ctx.currentTime + 0.04;
+    for (const item of prepared) {
+      if (!item) continue;
+      item.rt.buffer = item.buf;
+      item.rt.warpedBpm = targetBpm;
+      item.rt.loading = false;
+      this.startLoopSourceForRuntime(item.rt, item.layer, targetBpm, tSwitch);
+    }
+    this.notify(true);
   }
 
   // ── Loop 相位对齐播放 ───────────────────────────────────────────────────────
@@ -338,34 +353,56 @@ class StacksEngine {
     return Math.min(Math.max(0, offset), Math.max(0, buf.duration - 0.001));
   }
 
-  private startLoopSourceForRuntime(rt: LayerRuntime, layer: StackLayer, explicitBpm?: number): void {
+  private startLoopSourceForRuntime(rt: LayerRuntime, layer: StackLayer, explicitBpm?: number, tSwitchAt?: number): void {
     if (!this.ctx || !rt.buffer) return;
     void layer;
     const ctx = this.ctx;
     const bpm = explicitBpm ?? this.bpm;
-    const tSwitch = ctx.currentTime + 0.035;
+    const now = ctx.currentTime;
+    const xf = 0.012; // 12ms 交叉淡化，消除换源/重 warp 硬切爆音且相位零偏移
+    const tSwitch = Math.max(now + 0.006, tSwitchAt ?? (now + 0.025));
+    const tStart = Math.max(now, tSwitch - xf);
 
-    // 精确交接：旧源在 tSwitch 停止，新源在 tSwitch 以正确相位启动（零重叠、零空隙）
-    const old = rt.loopSrc;
-    if (old) {
-      try { old.stop(tSwitch); } catch { /* noop */ }
-      setTimeout(() => { try { old.disconnect(); } catch { /* noop */ } }, 120);
-    }
-
+    // 新源在 [tStart, tSwitch] 淡入，在 tSwitch 精确走到目标相位
     const src = ctx.createBufferSource();
     src.buffer = rt.buffer;
     src.loop = true;
     src.loopStart = 0;
     src.loopEnd = rt.buffer.duration;
     src.playbackRate.value = bpm / Math.max(1, rt.warpedBpm);
-    src.connect(rt.gain);
-    src.onended = () => { try { src.disconnect(); } catch { /* noop */ } };
+    const srcGain = ctx.createGain();
+    srcGain.gain.setValueAtTime(0, tStart);
+    srcGain.gain.linearRampToValueAtTime(1, tStart < tSwitch ? tSwitch : tStart + 0.008);
+    src.connect(srcGain);
+    srcGain.connect(rt.gain);
+    src.onended = () => {
+      try { src.disconnect(); } catch { /* noop */ }
+      try { srcGain.disconnect(); } catch { /* noop */ }
+    };
 
-    const posAtSwitch = this.posBeatsAtTime(tSwitch);
-    const offset = this.loopOffsetSec(rt.buffer, rt.warpedBpm, posAtSwitch);
+    const posAtStart = this.posBeatsAtTime(tStart);
+    const offset = this.loopOffsetSec(rt.buffer, rt.warpedBpm, posAtStart);
+    const old = rt.loopSrc;
+    const oldGain = rt.loopSrcGain;
+    if (old) {
+      try {
+        if (oldGain) {
+          oldGain.gain.cancelScheduledValues(now);
+          oldGain.gain.setValueAtTime(oldGain.gain.value || 1, tStart);
+          oldGain.gain.linearRampToValueAtTime(0, tSwitch);
+        }
+        old.stop(tSwitch + 0.005);
+      } catch { /* noop */ }
+      setTimeout(() => {
+        try { old.disconnect(); } catch { /* noop */ }
+        try { oldGain?.disconnect(); } catch { /* noop */ }
+      }, 150);
+    }
+
     rt.loopSrc = src;
+    rt.loopSrcGain = srcGain;
     rt.warpedBpm = bpm;
-    src.start(tSwitch, offset);
+    src.start(tStart, offset);
   }
 
   private disposeRuntime(rt: LayerRuntime, now: number): void {
@@ -376,6 +413,10 @@ class StacksEngine {
       const old = rt.loopSrc;
       setTimeout(() => { try { old.disconnect(); } catch { /* noop */ } }, 120);
       rt.loopSrc = null;
+    }
+    if (rt.loopSrcGain) {
+      try { rt.loopSrcGain.disconnect(); } catch { /* noop */ }
+      rt.loopSrcGain = null;
     }
     for (const s of rt.oneShotSources) {
       try { s.stop(now); } catch { /* noop */ }
@@ -534,6 +575,7 @@ class StacksEngine {
         try { rt.loopSrc.stop(now); } catch { /* noop */ }
         try { rt.loopSrc.disconnect(); } catch { /* noop */ }
         rt.loopSrc = null;
+        rt.loopSrcGain = null;
       }
       for (const s of rt.oneShotSources) {
         try { s.stop(now); } catch { /* noop */ }

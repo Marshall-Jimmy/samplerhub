@@ -54,6 +54,10 @@ export interface StackProject {
   baseTargetKey?: string;
   /** 相对基准调的半音移调量（-24..+24，不改 BPM） */
   keyTranspose?: number;
+  /** 种子采样的 sample.id（从种子开局时存在） */
+  seedId?: string;
+  /** 种子层默认锁定，禁止误换/误删（官方 seedLocked） */
+  seedLocked?: boolean;
   /** 循环周期小节数（4/4 拍），默认 4 小节 */
   bars: number;
   layers: StackLayer[];

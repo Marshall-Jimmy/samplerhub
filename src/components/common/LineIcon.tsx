@@ -36,7 +36,12 @@ export type LineIconName =
   | 'trash'
   | 'stack'
   | 'mic'
-  | 'refresh';
+  | 'refresh'
+  | 'more'
+  | 'swap'
+  | 'stop'
+  | 'undo'
+  | 'redo';
 
 interface LineIconProps {
   name: LineIconName;
@@ -195,7 +200,20 @@ const STROKED: Record<Exclude<LineIconName, 'play' | 'pause' | 'backward' | 'for
       <path d="M20 19.6v-4.4h-4.4" />
     </>
   ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.35" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.35" fill="currentColor" stroke="none" />
+    </>
+  ),
+  swap: <path d="M4.5 8.5h14l-3.5-3.5m3.5 10.5h-14l3.5 3.5" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor" stroke="none" />,
+  undo: <path d="M9 13.5 4 8.5l5-5M4.5 8.5H14a5.5 5.5 0 0 1 0 11H9.5" />,
+  redo: <path d="m15 13.5 5-5-5-5M19.5 8.5H10a5.5 5.5 0 0 0 0 11h4.5" />,
 };
+
+
 
 export const LineIcon: React.FC<LineIconProps> = ({ name, size = 16, strokeWidth = 1.6, className, style }) => {
   if (name === 'play') {

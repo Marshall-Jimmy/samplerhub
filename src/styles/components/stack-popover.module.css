@@ -1,0 +1,20 @@
+.panel {
+  position: fixed;
+  z-index: 9998;
+  background: var(--ui-surface-popup, var(--bg-elevated));
+  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+  box-shadow: var(--ui-shadow-menu, 0 16px 40px rgba(0, 0, 0, 0.16)), 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 14px;
+  color: var(--text-primary);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top center;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-family: var(--ui-font-sans, inherit);
+}
+
+.panelOpen {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}

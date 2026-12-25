@@ -196,6 +196,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   clearRecent: () => set({ recentSamples: [] }),
 
   play: (sampleId, filePath, fileName) => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('samplerhub:pause-stacks'));
     const { playQueue, playbackRate, isPlaying, currentSampleId } = get();
     stopMidiUiClock();
 
