@@ -164,6 +164,8 @@ const ALLOWED_ON_CHANNELS = new Set<string>([
   'window:close-requested',
   'metadata-job:progress',
   'metadata-job:complete',
+  'waveforms:updated',
+  'mod:scan:complete',
   'analysis:progress',
   'update-can-available',
   'update-error',
@@ -179,6 +181,7 @@ const ALLOWED_SEND_CHANNELS = new Set<string>([
   'window:minimize-to-tray',
   'window:force-quit',
   'perf:metric',
+  'error:report',
 ])
 
 // --------- Expose electronAPI to the Renderer process ---------

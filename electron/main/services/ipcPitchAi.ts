@@ -1,4 +1,4 @@
-import { ipcMain, dialog, net, BrowserWindow } from 'electron';
+import { app, ipcMain, dialog, net, BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
@@ -203,8 +203,7 @@ export function registerPitchAiHandlers(): void {
 
 function appDownloads(): string {
   try {
-    // Lazy import to keep top-level lightweight
-    const { app } = require('electron');
+    // ESM 主进程没有 require；使用顶部已导入的 app（旧实现在这里 require('electron') 必然抛错并被吞掉）
     return app.getPath('downloads');
   } catch {
     return '';

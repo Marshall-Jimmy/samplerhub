@@ -1,6 +1,15 @@
 import { IPC_CHANNELS } from '@shared/types/ipc.types';
 import type { IpcResponse } from '@shared/types/ipc.types';
 import type { Sample, Category, SearchFilters, ScanProgress, SearchResult, WatchedFolder, ClassificationRule, Tag, Playlist, PlaylistItem, FolderNode } from '@shared/types/sample.types';
+import { buildConfigExport, applyConfigImport, type ConfigStorage } from '../utils/configPort';
+
+function getConfigStorage(): ConfigStorage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
 
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   const response = await window.electronAPI.invoke(channel, ...args) as IpcResponse<T>;
@@ -363,11 +372,24 @@ export const ipcClient = {
   listBackups: () =>
     invoke<Array<{ name: string; size: number; createdAt: string }>>(IPC_CHANNELS.BACKUP_LIST),
 
-  // 配置导入/导出
-  exportConfig: () =>
-    invoke<{ path: string } | null>(IPC_CHANNELS.CONFIG_EXPORT),
-  importConfig: () =>
-    invoke<{ imported: boolean; count?: number }>(IPC_CHANNELS.CONFIG_IMPORT),
+  // 配置导入/导出：主进程只负责选文件与读写 JSON，快照来自/回写到真实的 localStorage 持久化层。
+  exportConfig: async () => {
+    const payload = buildConfigExport(getConfigStorage());
+    const result = await invoke<{ path: string; count?: number } | null>(IPC_CHANNELS.CONFIG_EXPORT, { data: payload });
+    return result;
+  },
+  importConfig: async () => {
+    const result = await invoke<{ data: unknown } | null>(IPC_CHANNELS.CONFIG_IMPORT);
+    if (!result || !result.data) return { imported: false };
+    const stats = applyConfigImport(getConfigStorage(), result.data);
+    if (stats.imported > 0 && typeof window !== 'undefined') {
+      // zustand persist 仅在 store 初始化时读取 localStorage，重载后导入的配置才真正生效。
+      window.setTimeout(() => {
+        try { window.location.reload(); } catch { /* noop */ }
+      }, 600);
+    }
+    return { imported: stats.imported > 0, count: stats.imported };
+  },
 
   // 数据库重置（初始化）
   resetDatabase: () =>

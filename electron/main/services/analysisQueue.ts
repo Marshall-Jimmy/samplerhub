@@ -3,7 +3,8 @@
  *
  * 管理音频采样的后台分析任务（CLAP embedding、PANNs SED、Essentia 特征提取）。
  * 支持创建分析会话、暂停/恢复/取消、断点续传、进度追踪等功能。
- * processFile 目前是占位实现（模拟耗时），后续对接 Python sidecar 时替换。
+ * 实际分析与入库在 processFile 中完成：CLAP / PANNs 走 Python sidecar（analyzerSidecar），
+ * Essentia 走主进程 WebAudio/WASM 分析；任何启用的引擎不可用或分析失败都会把该队列项标记为 failed。
  */
 
 import { getDatabase, getSqlite } from './database';
@@ -624,7 +625,9 @@ export class AnalysisQueueManager {
 
   /**
    * 处理单个文件的分析任务
-   * 目前是占位实现，模拟分析耗时，后续对接 Python sidecar 时替换
+   *
+   * 失败语义：启用的引擎不可用（sidecar 未就绪）或分析返回失败时抛出异常，
+   * 由外层 catch 将该队列项记为 failed 并累加 session.failedFiles，不虚报 completed。
    * @param queueItemId 队列项 ID
    */
   private async processFile(queueItemId: number): Promise<void> {
@@ -680,25 +683,22 @@ export class AnalysisQueueManager {
       let durationMs = 0;
 
       if (config.enableCLAP && (queueItem.taskType === 'clap' || queueItem.taskType === 'full')) {
-        // 确保 sidecar 已启动
+        // 确保 sidecar 已启动；未就绪直接判失败（不静默跳过）
         if (!analyzerSidecar.isReady) {
           await analyzerSidecar.start();
         }
-
-        if (analyzerSidecar.isReady) {
-          const result = await analyzerSidecar.analyzeClap(sample.filePath);
-          if (result.success && result.embedding_b64) {
-            // 将 CLAP embedding 写入 samples 表
-            await db
-              .update(samples)
-              .set({ clapEmbedding: result.embedding_b64 })
-              .where(eq(samples.id, sample.id));
-          } else {
-            console.warn(`[AnalysisQueue] CLAP 分析失败: ${result.error}`);
-          }
-        } else {
-          console.warn('[AnalysisQueue] Sidecar 不可用，跳过 CLAP 分析');
+        if (!analyzerSidecar.isReady) {
+          throw new Error('CLAP 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖');
         }
+        const result = await analyzerSidecar.analyzeClap(sample.filePath);
+        if (!result.success || !result.embedding_b64) {
+          throw new Error(`CLAP 分析失败: ${result.error || '未返回 embedding'}`);
+        }
+        // 将 CLAP embedding 写入 samples 表
+        await db
+          .update(samples)
+          .set({ clapEmbedding: result.embedding_b64 })
+          .where(eq(samples.id, sample.id));
       }
 
       // PANNs SED 分析
@@ -706,42 +706,41 @@ export class AnalysisQueueManager {
         if (!analyzerSidecar.isReady) {
           await analyzerSidecar.start();
         }
+        if (!analyzerSidecar.isReady) {
+          throw new Error('PANNs 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖');
+        }
 
-        if (analyzerSidecar.isReady && sample) {
-          const pannsResult = await analyzerSidecar.analyzePanns(sample.filePath, {
-            threshold: 0.3,
-            minDuration: 0.25,
-            maxSegments: 20,
-          });
+        const pannsResult = await analyzerSidecar.analyzePanns(sample.filePath, {
+          threshold: 0.3,
+          minDuration: 0.25,
+          maxSegments: 20,
+        });
+        if (!pannsResult.success) {
+          throw new Error(`PANNs 分析失败: ${pannsResult.error || '未知错误'}`);
+        }
+        if (pannsResult.segments && pannsResult.segments.length > 0) {
+          // 删除旧的事件段
+          await db
+            .delete(audioSegments)
+            .where(eq(audioSegments.sampleId, sample.id));
 
-          if (pannsResult.success && pannsResult.segments && pannsResult.segments.length > 0) {
-            // 删除旧的事件段
-            await db
-              .delete(audioSegments)
-              .where(eq(audioSegments.sampleId, sample.id));
+          // 插入新的事件段
+          const currentSampleId = sample.id;
+          const segmentValues = pannsResult.segments.map((seg) => ({
+            sampleId: currentSampleId,
+            label: seg.label,
+            displayLabel: seg.display_label,
+            startTime: seg.start_time,
+            endTime: seg.end_time,
+            peakProb: seg.peak_prob,
+            createdAt: new Date(),
+          }));
 
-            // 插入新的事件段
-            const currentSampleId = sample.id;
-            const segmentValues = pannsResult.segments.map((seg) => ({
-              sampleId: currentSampleId,
-              label: seg.label,
-              displayLabel: seg.display_label,
-              startTime: seg.start_time,
-              endTime: seg.end_time,
-              peakProb: seg.peak_prob,
-              createdAt: new Date(),
-            }));
-
-            // 分批插入
-            const INSERT_BATCH = 50;
-            for (let i = 0; i < segmentValues.length; i += INSERT_BATCH) {
-              await db.insert(audioSegments).values(segmentValues.slice(i, i + INSERT_BATCH));
-            }
-          } else if (!pannsResult.success) {
-            console.warn(`[AnalysisQueue] PANNs 分析失败: ${pannsResult.error}`);
+          // 分批插入
+          const INSERT_BATCH = 50;
+          for (let i = 0; i < segmentValues.length; i += INSERT_BATCH) {
+            await db.insert(audioSegments).values(segmentValues.slice(i, i + INSERT_BATCH));
           }
-        } else {
-          console.warn('[AnalysisQueue] Sidecar 不可用，跳过 PANNs 分析');
         }
       }
 

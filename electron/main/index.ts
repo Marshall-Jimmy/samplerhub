@@ -10,7 +10,11 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import log from 'electron-log'
 
-// 启动错误捕获（延迟初始化路径，避免 app ready 前调用 getPath）
+// 进程级异常兜底（全应用仅此一处注册）：
+// - 在 app ready 之前也能安全落盘到 userData/startup-error.log；
+// - 只记录、不弹窗也不强制退出，避免后台 IPC/定时器里的单次非致命异常直接杀掉应用；
+// - 绝不再注册第二个 uncaughtException 处理器（旧实现底部还有一处会弹框并 1s 后 app.quit()，
+//   与这里的处理叠加后每个未捕获异常都会走「双写日志 + 弹框 + 退出」）。
 let startupLogPath: string | null = null
 function getStartupLogPath(): string {
   if (!startupLogPath) {
@@ -18,15 +22,22 @@ function getStartupLogPath(): string {
   }
   return startupLogPath
 }
+function appendStartupError(kind: string, detail: string): void {
+  try {
+    fs.appendFileSync(getStartupLogPath(), `[${new Date().toISOString()}] ${kind}: ${detail}\n\n`)
+  } catch { /* 磁盘不可写时静默降级，绝不在异常处理里再抛异常 */ }
+}
 process.on('uncaughtException', (err) => {
   try {
-    fs.appendFileSync(getStartupLogPath(), `[${new Date().toISOString()}] UNCAUGHT: ${err.message}\n${err.stack}\n\n`)
-  } catch {}
+    const detail = err instanceof Error ? `${err.message}\n${err.stack ?? ''}` : String(err)
+    appendStartupError('UNCAUGHT', detail)
+  } catch { /* 异常处理器自身绝不抛出 */ }
 })
 process.on('unhandledRejection', (reason) => {
   try {
-    fs.appendFileSync(getStartupLogPath(), `[${new Date().toISOString()}] UNHANDLED: ${reason}\n\n`)
-  } catch {}
+    const detail = reason instanceof Error ? `${reason.message}\n${reason.stack ?? ''}` : String(reason)
+    appendStartupError('UNHANDLED', detail)
+  } catch { /* 异常处理器自身绝不抛出 */ }
 })
 
 // Polyfill __dirname 和 __filename 用于 ESM 环境
@@ -709,19 +720,4 @@ app.whenReady().then(async () => {
     dialog.showErrorBox('Startup Error', (err as Error).message)
     app.quit()
   }
-})
-
-process.on('uncaughtException', (err) => {
-  log.error('Uncaught Exception:', err)
-  try {
-    dialog.showErrorBox('Uncaught Exception', err.message)
-  } catch {
-    // dialog may not be available
-  }
-  // 避免应用处于不可预测状态，延迟退出
-  setTimeout(() => { app.quit() }, 1000)
-})
-
-process.on('unhandledRejection', (reason) => {
-  log.error('Unhandled Rejection:', reason)
 })

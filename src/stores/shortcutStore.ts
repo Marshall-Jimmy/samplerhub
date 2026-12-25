@@ -33,6 +33,25 @@ export const DEFAULT_SHORTCUTS: ShortcutConfig = {
   escape: 'Escape',
 };
 
+/**
+ * 合并持久化的快捷键配置：缺失/非法的键回退到默认键位。
+ * 旧版本配置或手工编辑过的导入文件可能缺少部分键，绝不能让 undefined 流进 parseShortcut。
+ */
+export function mergePersistedShortcuts(persisted: unknown): ShortcutConfig {
+  const result: ShortcutConfig = { ...DEFAULT_SHORTCUTS };
+  const state = persisted && typeof persisted === 'object' && !Array.isArray(persisted)
+    ? (persisted as { shortcuts?: unknown }).shortcuts
+    : null;
+  if (state && typeof state === 'object' && !Array.isArray(state)) {
+    const saved = state as Record<string, unknown>;
+    for (const key of Object.keys(DEFAULT_SHORTCUTS) as Array<keyof ShortcutConfig>) {
+      const value = saved[key];
+      if (typeof value === 'string' && value.trim()) result[key] = value;
+    }
+  }
+  return result;
+}
+
 export const SHORTCUT_LABELS: Record<keyof ShortcutConfig, string> = {
   playPause: '播放/暂停',
   navigateUp: '上一个采样',
@@ -138,6 +157,10 @@ export const useShortcutStore = create<ShortcutState>()(
     }),
     {
       name: 'samplerhub-shortcuts',
+      merge: (persistedState: unknown, currentState) => ({
+        ...currentState,
+        shortcuts: mergePersistedShortcuts(persistedState),
+      }),
     }
   )
 );

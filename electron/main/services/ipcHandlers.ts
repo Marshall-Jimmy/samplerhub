@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import log from 'electron-log';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { getDatabase, getSqlite, initDatabase } from './database';
 
@@ -112,6 +113,24 @@ export async function registerIpcHandlers(): Promise<void> {
     if (typeof name !== 'string' || name.length === 0 || name.length > 64) return;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return;
     perfMonitor.recordMetric(`renderer:${name}`, value);
+  });
+
+  // 渲染进程全局错误上报（App.tsx / ErrorBoundary）落盘到主日志，避免静默丢失。
+  ipcMain.on('error:report', (_event, payload: unknown) => {
+    if (!payload || typeof payload !== 'object') return;
+    const p = payload as Record<string, unknown>;
+    const clip = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '');
+    const line = Number(p.lineno);
+    const col = Number(p.colno);
+    log.error('[RendererError]', JSON.stringify({
+      source: clip(p.source, 60),
+      message: clip(p.message, 1000),
+      stack: clip(p.stack, 4000),
+      filename: clip(p.filename, 300),
+      line: Number.isFinite(line) ? line : undefined,
+      col: Number.isFinite(col) ? col : undefined,
+      timestamp: clip(p.timestamp, 40),
+    }));
   });
 
   // Register all handler modules

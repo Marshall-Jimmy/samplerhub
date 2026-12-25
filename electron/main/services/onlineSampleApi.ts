@@ -684,184 +684,23 @@ export async function downloadOnlineSample(
 }
 
 
-// ===== Splice 在线渠道（第三方代理：splice.mahui.site） =====
-// 接口来自本地 ServerHub 上的 splice-web 服务：
-//   POST /api/search          { q, page, limit, sort, type, tag, key, min_bpm, max_bpm }
-//   GET  /api/audio/<id>      去扰后的 128kbps 预览 MP3
-//   GET  /api/download/<id>   同上，带 attachment 文件名
-//   GET  /api/waveform/<id>   JSON 数组（≤2000 点）
-//   GET  /api/cover/<token>   封面图
+// ===== 旧 Splice 第三方代理地址（仅保留协议门禁识别用） =====
+// 当前 Splice 检索/试听/导出已全部走 splicerrChannel.ts 的直连管线；
+// 这里仅保留旧代理地址识别（isSpliceApiUrl），让任何指向旧代理的遗留链接仍被
+// 协议门禁拦截（不能因为换了通道就绕过同意校验）。
 
 const DEFAULT_SPLICE_BASE = 'https://splice.mahui.site';
-const spliceSearchResultCache = new Map<string, { result: SearchResult; ts: number }>();
-const SPLICE_SEARCH_CACHE_TTL = 60 * 1000;
-const SPLICE_SEARCH_CACHE_MAX = 120;
 
-/** Base URL of the Splice proxy (override with SAMPLERHUB_SPLICE_BASE). */
+/** Base URL of the legacy Splice proxy (override with SAMPLERHUB_SPLICE_BASE). */
 export function getSpliceBaseUrl(): string {
   return (process.env.SAMPLERHUB_SPLICE_BASE || DEFAULT_SPLICE_BASE).replace(/\/+$/, '');
 }
 
-/** True when the URL points at the configured Splice proxy origin. */
+/** True when the URL points at the legacy Splice proxy origin (agreement gate helper). */
 export function isSpliceApiUrl(url: string): boolean {
   try {
     return new URL(url).origin === new URL(getSpliceBaseUrl()).origin;
   } catch {
     return false;
   }
-}
-
-export interface SpliceSearchOptions {
-  page?: number;
-  pageSize?: number;
-  /** relevance | popularity | random (unsupported values are coerced to relevance) */
-  sort?: string;
-  /** loop | oneshot */
-  type?: '' | 'loop' | 'oneshot';
-  tag?: string;
-  key?: string;
-  minBpm?: number;
-  maxBpm?: number;
-}
-
-export async function searchSplice(query: string, options: SpliceSearchOptions = {}): Promise<SearchResult> {
-  const base = getSpliceBaseUrl();
-  const page = Math.max(1, Math.trunc(Number(options.page) || 1));
-  const limit = Math.max(10, Math.min(50, Math.trunc(Number(options.pageSize) || 30)));
-
-  const body: Record<string, unknown> = { q: (query || '').trim(), page, limit };
-  // 上游仅支持 relevance / popularity / random（其余值会被静默回退，空查询回退 popularity 易 30s 超时）
-  const safeSort = options.sort === 'popularity' || options.sort === 'random' ? options.sort : 'relevance';
-  body.sort = safeSort;
-  if (options.type) body.type = options.type;
-  if (options.tag) body.tag = options.tag;
-  if (options.key) body.key = options.key;
-  if (Number.isFinite(options.minBpm)) body.min_bpm = Math.trunc(options.minBpm as number);
-  if (Number.isFinite(options.maxBpm)) body.max_bpm = Math.trunc(options.maxBpm as number);
-
-  // 上游有反代 + GraphQL 全局串行锁：偶发 30s 后返回 HTML 504 页面，随后释放锁即恢复。
-  // 客户端超时放宽到 40s，并对超时 / 502 / 503 / 504 / 非 JSON 响应最多静默重试 2 次。
-  const cacheKey = `${page}|${limit}|${JSON.stringify(body)}`;
-  const cachedSearch = spliceSearchResultCache.get(cacheKey);
-  if (cachedSearch && Date.now() - cachedSearch.ts < SPLICE_SEARCH_CACHE_TTL) {
-    return cachedSearch.result;
-  }
-
-  let data: any = null;
-  let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise(r => setTimeout(r, 800 * attempt));
-    let response: Response;
-    try {
-      response = await net.fetch(`${base}/api/search`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(40000),
-      });
-    } catch (err) {
-      const isTimeout = (err as Error).name === 'TimeoutError' || (err as Error).name === 'AbortError';
-      lastError = new Error(`无法连接 Splice 渠道服务（${base}）：${isTimeout ? '请求超时' : (err as Error).message}`);
-      continue;
-    }
-
-    try { data = await response.json(); } catch { data = null; }
-    if (response.ok && data && !data.error && Array.isArray(data.items)) { lastError = null; break; }
-
-    const nonJsonOrGateway = response.status === 502 || response.status === 503 || response.status === 504 || (!data && response.status >= 500);
-    lastError = new Error((data && data.message) || (nonJsonOrGateway ? '上游检索暂时繁忙，正在自动重试' : `Splice 渠道请求失败 (HTTP ${response.status})`));
-    if (!nonJsonOrGateway) break;
-  }
-  if (lastError) throw lastError;
-
-  const items: any[] = Array.isArray(data.items) ? data.items : [];
-  const samples: OnlineSample[] = [];
-  for (const item of items) {
-    const rawId = String(item?.id || '').trim();
-    if (!/^[a-zA-Z0-9:_-]{6,128}$/.test(rawId)) continue;
-    const title = String(item.title || 'Untitled');
-    const cover = item.cover ? `${base}${item.cover}` : '';
-    const pack = String(item.pack || '');
-    const bpm = item.bpm != null ? String(item.bpm) : '';
-    const key = item.key ? String(item.key) : '';
-    const category = item.category ? String(item.category) : '';
-    const previewAvailable = Boolean(item.preview);
-    const tags = Array.isArray(item.tags)
-      ? item.tags.map((t: any) => String(t?.label || '').trim()).filter(Boolean)
-      : [];
-    samples.push({
-      id: `sp-${rawId}`,
-      name: title,
-      tags,
-      duration: typeof item.duration === 'number' ? item.duration / 1000 : 0,
-      previewUrl: previewAvailable ? `${base}/api/audio/${rawId}` : '',
-      downloadUrl: previewAvailable ? `${base}/api/download/${rawId}` : undefined,
-      source: 'splice',
-      license: '128 kbps preview · 仅限个人试听/评估',
-      description: [pack, item.provider].filter(Boolean).join(' · '),
-      extras: {
-        pack,
-        provider: String(item.provider || ''),
-        bpm,
-        key,
-        category,
-        cover,
-        thumbnailUrl: cover,
-        waveformUrl: item.waveform ? `${base}/api/waveform/${rawId}` : '',
-        filename: title,
-        rawId,
-      },
-    });
-  }
-
-  const total = Number(data.records) || samples.length;
-  const currentPage = Number(data.page) || page;
-  const totalPages = Number(data.totalPages) || 0;
-  const result: SearchResult = {
-    samples,
-    total,
-    page: currentPage,
-    pageSize: limit,
-    hasMore: samples.length > 0 && currentPage < totalPages,
-  };
-  spliceSearchResultCache.set(cacheKey, { result, ts: Date.now() });
-  if (spliceSearchResultCache.size > SPLICE_SEARCH_CACHE_MAX) {
-    const oldest = spliceSearchResultCache.keys().next().value as string | undefined;
-    if (oldest !== undefined) spliceSearchResultCache.delete(oldest);
-  }
-  return result;
-}
-
-// 波形数据 LRU 缓存（每个约 2000 个数字）
-const spliceWaveformCache = new Map<string, number[]>();
-const SPLICE_WAVEFORM_CACHE_MAX = 400;
-
-export async function fetchSpliceWaveform(url: string): Promise<number[]> {
-  if (!isSpliceApiUrl(url)) throw new Error('Invalid waveform URL');
-  let parsed: URL;
-  try { parsed = new URL(url); } catch { throw new Error('Invalid waveform URL'); }
-  if (!/^\/api\/waveform\/[A-Za-z0-9:_-]{6,128}$/.test(parsed.pathname)) {
-    throw new Error('Invalid waveform path');
-  }
-  const cached = spliceWaveformCache.get(url);
-  if (cached) {
-    // refresh LRU position
-    spliceWaveformCache.delete(url);
-    spliceWaveformCache.set(url, cached);
-    return cached;
-  }
-  const response = await net.fetch(url, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Waveform HTTP ${response.status}`);
-  const data = await response.json();
-  if (!Array.isArray(data)) throw new Error('Malformed waveform data');
-  const values: number[] = data.slice(0, 2000).map((v: unknown) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
-  });
-  spliceWaveformCache.set(url, values);
-  if (spliceWaveformCache.size > SPLICE_WAVEFORM_CACHE_MAX) {
-    const oldest = spliceWaveformCache.keys().next().value as string | undefined;
-    if (oldest !== undefined) spliceWaveformCache.delete(oldest);
-  }
-  return values;
 }

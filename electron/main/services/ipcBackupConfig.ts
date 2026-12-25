@@ -2,7 +2,6 @@ import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import fs from 'node:fs';
-import path from 'node:path';
 import { createBackup, restoreBackup, listBackups } from './backupService';
 import { scheduleDatabaseRestart } from './database';
 
@@ -48,44 +47,44 @@ export function registerBackupConfigHandlers(ctx: IpcContext): void {
   });
 
   // ===== 配置导入/导出 =====
-  const CONFIG_FILE_NAMES = ['samplerhub-settings', 'samplerhub-shortcuts', 'samplerhub-library', 'samplerhub-playlist'];
+  // 快照由渲染进程从真实的 localStorage 持久化层采集/回写（见 src/utils/configPort.ts），
+  // 主进程只负责弹系统文件对话框并读写用户选中的 JSON 文件。
+  const MAX_CONFIG_FILE_BYTES = 5 * 1024 * 1024;
 
-  ipcMain.handle(IPC_CHANNELS.CONFIG_EXPORT, async () => {
+  ipcMain.handle(IPC_CHANNELS.CONFIG_EXPORT, async (_event, payload: { data?: unknown }) => {
     try {
-      const { app } = await import('electron');
-      const userDataPath = app.getPath('userData');
-      const configData: Record<string, unknown> = {};
-
-      for (const name of CONFIG_FILE_NAMES) {
-        const filePath = path.join(userDataPath, `${name}.json`);
-        if (fs.existsSync(filePath)) {
-          const content = fs.readFileSync(filePath, 'utf-8');
-          try {
-            configData[name] = JSON.parse(content);
-          } catch {
-            configData[name] = content;
-          }
-        }
+      const data = payload?.data;
+      if (!data || typeof data !== 'object') {
+        return { success: false, error: 'No configuration data to export' };
       }
-
-      const exportPayload = {
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        configs: configData,
-      };
+      let text: string;
+      try {
+        text = JSON.stringify(data, null, 2);
+      } catch {
+        return { success: false, error: 'Configuration data is not serializable' };
+      }
+      if (Buffer.byteLength(text, 'utf8') > MAX_CONFIG_FILE_BYTES) {
+        return { success: false, error: 'Configuration export exceeds the 5 MB limit' };
+      }
 
       const saveResult = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow()!, {
         title: '导出配置',
         defaultPath: `samplerhub-config-${Date.now()}.json`,
         filters: [{ name: 'JSON 配置', extensions: ['json'] }],
       });
-
-      if (!saveResult.filePath) {
+      if (saveResult.canceled || !saveResult.filePath) {
         return { success: true, data: null };
       }
 
-      fs.writeFileSync(saveResult.filePath, JSON.stringify(exportPayload, null, 2), 'utf-8');
-      return { success: true, data: { path: saveResult.filePath } };
+      fs.writeFileSync(saveResult.filePath, text, 'utf-8');
+      const configs = (data as { configs?: Record<string, unknown> }).configs;
+      return {
+        success: true,
+        data: {
+          path: saveResult.filePath,
+          count: configs && typeof configs === 'object' ? Object.keys(configs).length : 0,
+        },
+      };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
@@ -93,40 +92,37 @@ export function registerBackupConfigHandlers(ctx: IpcContext): void {
 
   ipcMain.handle(IPC_CHANNELS.CONFIG_IMPORT, async () => {
     try {
-      const { app } = await import('electron');
-      const userDataPath = app.getPath('userData');
-
       const openResult = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow()!, {
         title: '导入配置',
         properties: ['openFile'],
         filters: [{ name: 'JSON 配置', extensions: ['json'] }],
       });
-
       if (openResult.canceled || openResult.filePaths.length === 0) {
-        return { success: true, data: { imported: false } };
+        return { success: true, data: null };
       }
 
       const filePath = openResult.filePaths[0];
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const data = JSON.parse(content);
+      const stat = fs.statSync(filePath);
+      if (!stat.isFile() || stat.size > MAX_CONFIG_FILE_BYTES) {
+        return { success: false, error: '配置文件名无效或超过 5 MB 上限' };
+      }
 
-      if (!data.configs || typeof data.configs !== 'object') {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      } catch {
+        return { success: false, error: '配置文件不是合法的 JSON' };
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { success: false, error: 'Invalid config format' };
+      }
+      const configs = (parsed as { configs?: unknown }).configs;
+      if (!configs || typeof configs !== 'object' || Array.isArray(configs)) {
         return { success: false, error: 'Invalid config format' };
       }
 
-      let importedCount = 0;
-      for (const name of CONFIG_FILE_NAMES) {
-        if (data.configs[name] !== undefined) {
-          const targetPath = path.join(userDataPath, `${name}.json`);
-          const writeContent = typeof data.configs[name] === 'string'
-            ? data.configs[name]
-            : JSON.stringify(data.configs[name], null, 2);
-          fs.writeFileSync(targetPath, writeContent, 'utf-8');
-          importedCount++;
-        }
-      }
-
-      return { success: true, data: { imported: true, count: importedCount } };
+      // 校验通过后交给渲染进程按白名单键回写 localStorage（这里不再直接改用户数据目录）
+      return { success: true, data: { data: parsed } };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

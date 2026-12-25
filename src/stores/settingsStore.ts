@@ -80,48 +80,7 @@ export function clearCustomTheme() {
   customVars.forEach(v => root.style.removeProperty(v));
 }
 
-/** 快捷键配置 */
-export interface ShortcutConfig {
-  playPause: string;       // 播放/暂停
-  navigateUp: string;      // 上移
-  navigateDown: string;    // 下移
-  playSelected: string;    // 播放选中
-  toggleFavorite: string;  // 切换收藏
-  focusSearch: string;     // 聚焦搜索
-  toggleFilter: string;    // 切换筛选面板
-  selectAll: string;       // 全选
-  escape: string;          // 取消/关闭
-}
-
-export const DEFAULT_SHORTCUTS: ShortcutConfig = {
-  playPause: 'Space',
-  navigateUp: 'j',
-  navigateDown: 'k',
-  playSelected: 'Enter',
-  toggleFavorite: 'l',
-  focusSearch: 'Ctrl+f',
-  toggleFilter: 'Ctrl+Shift+f',
-  selectAll: 'Ctrl+a',
-  escape: 'Escape',
-};
-
-/** 解析快捷键字符串为匹配函数 */
-export function parseShortcut(shortcut: string): (e: KeyboardEvent) => boolean {
-  const parts = shortcut.toLowerCase().split('+').map(p => p.trim());
-  const key = parts[parts.length - 1];
-  const hasCtrl = parts.includes('ctrl') || parts.includes('cmd') || parts.includes('meta');
-  const hasShift = parts.includes('shift');
-  const hasAlt = parts.includes('alt');
-
-  return (e: KeyboardEvent) => {
-    const ctrlMatch = hasCtrl ? (e.ctrlKey || e.metaKey) : !e.ctrlKey && !e.metaKey;
-    const shiftMatch = hasShift ? e.shiftKey : !e.shiftKey;
-    const altMatch = hasAlt ? e.altKey : !e.altKey;
-    const keyMatch = e.key.toLowerCase() === key || e.code.toLowerCase() === key;
-    return ctrlMatch && shiftMatch && altMatch && keyMatch;
-  };
-}
-
+/** 页面布局偏好 */
 export interface LayoutPrefs {
   /** Electron native page zoom factor (0.8 - 1.25) */
   uiScale: number;
@@ -170,7 +129,6 @@ interface SettingsState extends LayoutPrefs {
   waveformDataEnabled: boolean;
   theme: ThemeName;
   customThemes: CustomTheme[];
-  shortcuts: ShortcutConfig;
   onlineSampleEnabled: boolean;
   freesoundApiKey: string;
   pixabayApiKey: string;
@@ -182,8 +140,6 @@ interface SettingsState extends LayoutPrefs {
   setAutoPlayNext: (enabled: boolean) => void;
   setWaveformDataEnabled: (enabled: boolean) => void;
   setTheme: (theme: ThemeName) => void;
-  setShortcuts: (shortcuts: Partial<ShortcutConfig>) => void;
-  resetShortcuts: () => void;
   addCustomTheme: (theme: CustomTheme) => void;
   removeCustomTheme: (id: string) => void;
   updateCustomTheme: (id: string, updates: Partial<CustomTheme>) => void;
@@ -209,7 +165,6 @@ export const useSettingsStore = create<SettingsState>()(
       waveformDataEnabled: true,
       theme: 'glass-light' as ThemeName,
       customThemes: [],
-      shortcuts: DEFAULT_SHORTCUTS,
       onlineSampleEnabled: false,
       freesoundApiKey: '',
       pixabayApiKey: '',
@@ -221,8 +176,6 @@ export const useSettingsStore = create<SettingsState>()(
       setMidiInstrument: (choice) => set({ midiInstrument: choice }),
       setAutoPlayNext: (enabled) => set({ autoPlayNext: enabled }),
       setWaveformDataEnabled: (enabled) => set({ waveformDataEnabled: enabled }),
-      setShortcuts: (updates) => set(s => ({ shortcuts: { ...s.shortcuts, ...updates } })),
-      resetShortcuts: () => set({ shortcuts: DEFAULT_SHORTCUTS }),
       setTheme: (theme) => {
         clearCustomTheme();
         if (theme.startsWith('custom-')) {

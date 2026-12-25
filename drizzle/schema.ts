@@ -36,6 +36,8 @@ export const samples = sqliteTable('samples', {
   bpm: real('bpm'),
   key: text('key'),
   categoryId: integer('category_id').references(() => categories.id),
+  /** 手动指定分类后锁定，避免后续扫描/重分类覆盖（由 classifier 的迁移 ALTER 添加） */
+  categoryLocked: integer('category_locked', { mode: 'boolean' }).notNull().default(false),
   waveformData: blob('waveform_data'),
   isCorrupted: integer('is_corrupted', { mode: 'boolean' }).notNull().default(false),
   isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
@@ -48,6 +50,8 @@ export const samples = sqliteTable('samples', {
   featureVector: text('feature_vector'),
   // CLAP 语义嵌入向量（base64 编码的 512 维 float32）
   clapEmbedding: text('clap_embedding'),
+  // 文本语义嵌入向量（384 维 float32 原始字节，all-MiniLM-L6-v2）
+  textEmbedding: blob('text_embedding'),
   // 评分和备注
   rating: integer('rating'), // 1-5 星
   notes: text('notes'), // 用户备注

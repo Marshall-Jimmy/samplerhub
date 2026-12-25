@@ -151,7 +151,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (246 tests)
+pnpm test        # Vitest unit tests (256 tests)
 pnpm test:e2e    # Playwright Electron E2E tests (run after `pnpm exec vite build`)
 ```
 
@@ -167,13 +167,18 @@ See `docs/PERFORMANCE_EVALUATION_2026-12-23.md` for historical measured benchmar
 | Shortcut | Action |
 |----------|--------|
 | `Space` | Play / Pause |
-| `Right Arrow` | Next sample |
-| `Left Arrow` | Previous sample |
+| `Up Arrow` / `Down Arrow` | Move list selection up / down |
+| `Enter` | Play selected sample |
 | `F` | Toggle favorite |
-| `Ctrl + F` | Focus search |
-| `Ctrl + 1~5` | Switch view mode |
-| `Ctrl + ,` | Open settings |
-| `Ctrl + Q` | Quit application |
+| `Ctrl + K` (or `Ctrl + F`) | Focus search |
+| `Ctrl + Shift + F` | Toggle filter panel |
+| `Ctrl + A` | Select all |
+| `Escape` | Close overlay / clear selection |
+| `Ctrl + ←` / `Ctrl + →` | Previous / next sample |
+| `Ctrl + ↑` / `Ctrl + ↓` | Volume up / down |
+| `Ctrl + Z` / `Ctrl + Shift + Z` (or `Ctrl + Y`) | Undo / Redo |
+
+All bindings except the built-in `Ctrl + F` / `Ctrl + ←→` / `Ctrl + ↑↓` navigation keys can be remapped in **Settings → Shortcuts**.
 
 ### Tech Stack
 
@@ -325,7 +330,7 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（246 项）
+pnpm test        # Vitest 单元测试（256 项）
 pnpm test:e2e    # Playwright Electron 端到端测试（需先执行 `pnpm exec vite build`）
 ```
 

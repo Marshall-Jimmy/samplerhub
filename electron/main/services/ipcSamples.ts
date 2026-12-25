@@ -7,7 +7,6 @@ import { samples, categories, sampleTags, audioSegments } from '../../../drizzle
 import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray, isNull } from 'drizzle-orm';
 import type { SearchFilters } from '../../../shared/types/sample.types';
 import { validatePath, validateString, validatePositiveInt, validateArray, validateNumber, sanitizeFtsQuery } from './ipcValidation';
-import { extractBPMAndKey } from './bpmKeyParser';
 import { cosineSimilarity } from './audioFeatureExtractor';
 import { getFileIOService } from './fileIOService';
 import { deleteSamplesAndArtifacts } from './sampleDeletion';
@@ -699,37 +698,6 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       }
 
       return { success: true, count: values.length };
-    } catch (error) {
-      return { success: false, error: (error as Error).message };
-    }
-  });
-
-  // 批量从文件名补充 BPM/Key（对已有采样中缺少 BPM/Key 的进行补充）
-  ipcMain.handle('samples:enrichBpmKey', async () => {
-    try {
-      // 查找缺少 BPM 和 Key 的采样
-      const missing = await db.select({
-        id: samples.id,
-        fileName: samples.fileName,
-      }).from(samples);
-
-      let enriched = 0;
-      for (const sample of missing) {
-        const parsed = extractBPMAndKey(sample.fileName);
-        if (parsed.bpm !== null || parsed.key !== null) {
-          const updates: Record<string, any> = {};
-          if (parsed.bpm !== null) updates.bpm = parsed.bpm;
-          if (parsed.key !== null) updates.key = parsed.key;
-
-          // 只更新当前为空的字段
-          await db.update(samples)
-            .set(updates)
-            .where(eq(samples.id, sample.id));
-          enriched++;
-        }
-      }
-
-      return { success: true, data: { enriched } };
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }
