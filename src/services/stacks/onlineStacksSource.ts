@@ -110,7 +110,7 @@ async function searchSingleChannel(
         order: 'DESC',
         randomSeed: opts.randomSeed,
         ...(group.type !== 'oneshot' && group.role !== 'kick' && group.role !== 'snare' && group.role !== 'hat'
-          ? { minBpm: Math.max(60, Math.round(plan.bpm - 26)), maxBpm: Math.min(210, Math.round(plan.bpm + 26)) }
+          ? { minBpm: Math.max(40, Math.round(plan.bpm * 0.85)), maxBpm: Math.min(240, Math.round(plan.bpm * 1.15)) }
           : {}),
       } : {}),
     });
@@ -202,14 +202,10 @@ export async function searchOnlineGroup(
 
   let filtered = scored;
   let relaxedKeywords = false;
-  if (opts.strictKeys && group.pitchMatched && group.keywords.length) {
-    const strong = scored.filter(c => c.keyKind === 'exact' || c.keyKind === 'relative' || c.keyKind === 'fifth');
-    if (strong.length >= 4) filtered = strong;
-    else if (strong.length > 0) {
-      // 少量同调结果排到前面，后面仍保留可转调候选
-      filtered = [...strong, ...scored.filter(c => !strong.includes(c))];
-      relaxedKeywords = true;
-    }
+  if (opts.strictKeys && group.pitchMatched) {
+    // CoSo 思路：同调/关系调/五度优先加分，但不把跨调候选直接砍光（后续由引擎转调到目标调收敛）
+    const keyBoost = (k: string) => (k === 'exact' ? 18 : k === 'relative' ? 13 : k === 'fifth' ? 7 : 0);
+    filtered = [...filtered].sort((a, b) => (b.score + keyBoost(b.keyKind)) - (a.score + keyBoost(a.keyKind)) || b.kwScore - a.kwScore);
   }
   const strongKw = filtered.filter(c => c.kwScore >= 8);
   if (strongKw.length >= 4) filtered = strongKw;

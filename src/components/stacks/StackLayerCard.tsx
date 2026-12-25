@@ -243,16 +243,16 @@ export const StackLayerCard: React.FC<StackLayerCardProps> = ({
           type="range"
           className={s.range}
           min={0}
-          max={1.5}
-          step={0.01}
-          value={layer.volume}
+          max={100}
+          step={1}
+          value={Math.min(100, Math.round(Math.sqrt(Math.max(0, layer.volume)) * 100))}
           onPointerDown={onVolumeStart}
-          onChange={(e) => onVolume(Number(e.target.value))}
+          onChange={(e) => onVolume(Math.pow(Number(e.target.value) / 100, 2))}
           aria-label={`${STACK_ROLE_SHORT_LABELS[layer.role]} 音量`}
           data-vol-slider={layer.uid}
           data-ui={u(s.range)}
         />
-        <span className={s.volLabel} data-ui={u(s.volLabel)}>{Math.round(layer.volume * 100)}%</span>
+        <span className={s.volLabel} data-ui={u(s.volLabel)}>{Math.round(Math.sqrt(Math.max(0, layer.volume)) * 100)}%</span>
         <button
           type="button"
           className={`${s.msBtn} ${layer.muted ? s.msBtnMuteOn : ''}`}

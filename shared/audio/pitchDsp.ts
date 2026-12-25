@@ -87,7 +87,7 @@ export function pitchShiftMultiChannel(
   const scoreCandidate = (cand: number, outStart: number): number => {
     let sumXY = 0, sumXX = 0, sumYY = 0;
     for (let j = 0; j < corrLen; j++) {
-      const xv = readMono(cand + j);
+      const xv = monoPad[cand + j + padLeft];
       const yv = stretchedMono[outStart + j];
       sumXY += xv * yv;
       sumXX += xv * xv;
@@ -131,7 +131,7 @@ export function pitchShiftMultiChannel(
     const cand = positions[k];
     for (let j = 0; j < winSize && outStart + j < mLen; j++) {
       const w = hann[j];
-      stretchedMono[outStart + j] += readMono(cand + j) * w;
+      stretchedMono[outStart + j] += monoPad[cand + padLeft + j] * w;
       wRef[outStart + j] += w * w;
     }
     // Normalize written prefix so subsequent correlation compares raw signal amplitudes
@@ -221,8 +221,8 @@ export function timeStretchToLengthMultiChannel(
   const hopOut = Math.max(64, Math.round(winSize / 5)); // ~9 ms synthesis hop
   const hopIn = hopOut / ratio; // analysis hop Ha = Hs / stretch
   const overlap = winSize - hopOut;
-  const corrLen = Math.max(64, Math.min(overlap - 16, Math.round(sampleRate * 0.014)));
-  const searchRadius = Math.max(32, Math.round(sampleRate * 0.008));
+  const corrLen = Math.max(64, Math.min(overlap - 16, Math.round(sampleRate * 0.012)));
+  const searchRadius = Math.max(32, Math.round(sampleRate * 0.006));
 
   const numFrames = Math.max(1, Math.ceil(mLen / hopOut));
   const positions = new Int32Array(numFrames);
@@ -256,8 +256,9 @@ export function timeStretchToLengthMultiChannel(
   const wRef = new Float32Array(mLen);
   const scoreCandidate = (cand: number, outStart: number): number => {
     let sumXY = 0, sumXX = 0, sumYY = 0;
+    const base = cand + padLeft;
     for (let j = 0; j < corrLen; j++) {
-      const xv = readMono(cand + j);
+      const xv = monoPad[base + j];
       const yv = stretchedMono[outStart + j];
       sumXY += xv * yv;
       sumXX += xv * xv;
@@ -278,7 +279,7 @@ export function timeStretchToLengthMultiChannel(
       let bestScore = -Infinity;
       const lo = center - searchRadius;
       const hi = center + searchRadius;
-      for (let c = lo; c <= hi; c += 4) {
+      for (let c = lo; c <= hi; c += 6) {
         const s = scoreCandidate(c, outStart);
         if (s > bestScore) { bestScore = s; bestPos = c; }
       }
@@ -292,7 +293,7 @@ export function timeStretchToLengthMultiChannel(
     const cand = positions[k];
     for (let j = 0; j < winSize && outStart + j < mLen; j++) {
       const w = hann[j];
-      stretchedMono[outStart + j] += readMono(cand + j) * w;
+      stretchedMono[outStart + j] += monoPad[cand + padLeft + j] * w;
       wRef[outStart + j] += w * w;
     }
     const normEnd = Math.min(mLen, outStart + hopOut);

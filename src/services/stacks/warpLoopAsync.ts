@@ -1,6 +1,7 @@
 /**
  * Warp 调度封装：优先用 Web Worker 后台计算并做 LRU 缓存；Worker 不可用时回退主线程。
  */
+import WarpWorkerInline from './warpWorker?worker&inline';
 import { computeWarpedLoopChannels, type WarpLoopOptions } from './warpDsp';
 import { audioBufferToChannels, channelsToAudioBuffer } from './onlineStacksSource';
 import { getSharedAudioContext } from '../audio/masterRack';
@@ -36,10 +37,9 @@ function getWorker(): Worker | null {
   if (worker) return worker;
   try {
     if (typeof Worker === 'undefined') {
-      workerFailed = true;
       return null;
     }
-    const w = new Worker(new URL('./warpWorker.ts', import.meta.url), { type: 'module' });
+    const w = new WarpWorkerInline();
     w.onmessage = (ev: MessageEvent<{ id: number; ok: boolean; channels?: Float32Array[]; error?: string }>) => {
       const msg = ev.data;
       const p = pending.get(msg.id);
@@ -50,8 +50,8 @@ function getWorker(): Worker | null {
       else p.reject(new Error(msg.error || 'warp failed'));
     };
     w.onerror = () => {
-      // Worker 运行时错误：终止并走主线程兜底，避免任务悬挂
-      workerFailed = true;
+      // 单次 Worker 异常：重建实例（不永久禁用 Worker 回退主线程）
+      workerFailed = false;
       try { w.terminate(); } catch { /* noop */ }
       worker = null;
       for (const [id, p] of pending.entries()) {

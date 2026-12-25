@@ -40,6 +40,7 @@ import { transposeMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
 import { stacksEngine } from '../../services/stacks/stacksEngine';
 import { useStacksEngineState } from '../../hooks/useStacksEngine';
 import { addOnlineSampleToStacks, getStacksSyncedPreviewEnabled } from '../../services/stacks/onlinePreviewBridge';
+import { isCompatibleLoopForStack } from '../../services/stacks/stackTheory';
 import sInline from './OnlineSampleBrowser.module.css';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
@@ -1187,20 +1188,33 @@ const OnlineSampleBrowser: React.FC = () => {
                       </span>
                     </Tooltip>
 
-                    {/* Add to Stacks */}
-                    <Tooltip title="加入 Stacks（随当前调性/速度叠层试听）">
-                      <button
-                        type="button"
-                        onClick={() => addOnlineSampleToStacks(sample as never)}
-                        className={s.downloadBtn}
-                        data-add-stacks-btn={sample.id}
-                        title="加入 Stacks"
-                        aria-label="加入 Stacks"
-                        data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}
-                      >
-                        <LineIcon name="plus" size={14} />
-                      </button>
-                    </Tooltip>
+                    {/* Add to Stacks（官方规则：Stack 播放时只对兼容 Loop 开放 +） */}
+                    {(() => {
+                      const compat = isCompatibleLoopForStack(sample as never, stacksEngineState.bpm);
+                      const blockedByCompat = stacksEngineState.playing && !compat.ok;
+                      const tip = blockedByCompat
+                        ? (compat.reason || '不兼容当前 Stack')
+                        : stacksEngineState.playing
+                          ? '加入当前 Stacks（已自动对齐速度与调性）'
+                          : '加入 Stacks（点击播放 Stack 时只显示兼容 Loop）';
+                      return (
+                        <Tooltip title={tip}>
+                          <button
+                            type="button"
+                            onClick={() => addOnlineSampleToStacks(sample as never)}
+                            disabled={blockedByCompat}
+                            className={s.downloadBtn}
+                            style={blockedByCompat ? { opacity: 0.32, cursor: 'not-allowed' } : undefined}
+                            data-add-stacks-btn={sample.id}
+                            data-stacks-compat={compat.ok ? 'true' : 'false'}
+                            aria-label="加入 Stacks"
+                            data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}
+                          >
+                            <LineIcon name="plus" size={14} />
+                          </button>
+                        </Tooltip>
+                      );
+                    })()}
 
                     {/* Download */}
                     <button

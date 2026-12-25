@@ -857,3 +857,30 @@
 .w180 { flex: 0 0 180px; }
 .nameInputBox { height: 32px; flex: 0 1 190px; min-width: 150px; }
 .inlineCheckLabel { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+.nlBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-card-border, var(--border-default));
+}
+
+.nlInputBox {
+  flex: 1 1 300px;
+  min-width: 240px;
+}
+
+.slotPickRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.slotSelectBox {
+  width: 190px;
+}

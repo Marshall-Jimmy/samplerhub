@@ -8,9 +8,9 @@ import { toCompactKey } from '@shared/audio/keyTheory';
 import { resolvePlan, type GroupRole } from '../aiMusicAdvisor';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { getOnlineChannelAvailability, sanitizeChannelsForRun, searchCompatibleLayersForSeed, searchOnlineGroup } from './onlineStacksSource';
-import { buildStackSlotPlan, inferRoleFromSample, makeStackLayer, parseSampleBpm, parseSampleKey, selectStackComposition, detectSimpleBpm, type StackSlotPlan } from './stackTheory';
+import { buildStackSlotPlan, inferRoleFromSample, isValidSeedLoop, keywordsForTargetKind, kindToRole, makeStackLayer, parseSampleBpm, parseSampleKey, selectStackComposition, stackTargetLabel, detectSimpleBpm, type StackSlotPlan, type StackTargetKind } from './stackTheory';
 import { fetchOnlineAudioBuffer } from './onlineStacksSource';
-import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type OnlineSampleItem, type StackLayer } from './stackTypes';
+import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type OnlineSampleItem, type StackCandidate, type StackLayer } from './stackTypes';
 
 /** 各分层的默认起始音量，让刚生成的 Stack 不用手动压 pad / fx */
 export function defaultVolumeForRole(role: GroupRole): number {
@@ -42,6 +42,7 @@ async function searchSlotsParallel(
   planParams: Parameters<typeof searchOnlineGroup>[1],
   channels: OnlineChannelId[],
   randomSeed: string,
+  harmonicMode = true,
 ): Promise<OnlineGroupMatch[]> {
   // 每槽位最多 2 槽并发，槽内渠道并发 <=3，控制上游 QPS
   const out: OnlineGroupMatch[] = new Array(slots.length);
@@ -55,10 +56,10 @@ async function searchSlotsParallel(
         role: slot.role,
         type: slot.type,
         keywords: slot.keywords,
-        pitchMatched: slot.pitchMatched,
+        pitchMatched: harmonicMode ? slot.pitchMatched : false,
       }, planParams, {
         channels,
-        strictKeys: true,
+        strictKeys: harmonicMode,
         randomSeed: `${randomSeed}-${slot.key}`,
         maxCandidates: 40,
       });
@@ -83,7 +84,7 @@ export interface GeneratedStackResult {
 /** 开局一：选风格 / 描述 → 自动挑一整套兼容 Loop（默认 6 层，最多 8 层） */
 export async function generateStackFromPrompt(
   promptText: string,
-  opts: { channels?: OnlineChannelId[] | 'auto'; layerCount?: number } = {},
+  opts: { channels?: OnlineChannelId[] | 'auto'; layerCount?: number; harmonicMode?: boolean } = {},
 ): Promise<GeneratedStackResult> {
   const prompt = promptText.trim() || 'House';
   const resolved = await resolvePlan(prompt, useSettingsStore.getState().aiConfig);
@@ -94,7 +95,7 @@ export async function generateStackFromPrompt(
 
   const slots = buildStackSlotPlan(plan, count);
   const randomSeed = String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER));
-  const matches = await searchSlotsParallel(slots, plan, channels, randomSeed);
+  const matches = await searchSlotsParallel(slots, plan, channels, randomSeed, opts.harmonicMode !== false);
 
   const slotPools = slots.map((slot, i) => ({ slot, pool: matches[i]?.pool || [] }));
   const picked = selectStackComposition(slotPools, { targetKey, maxLayers: MAX_STACK_LAYERS });
@@ -130,6 +131,9 @@ export async function generateStackFromSeed(
   seed: OnlineSampleItem,
   opts: { channels?: OnlineChannelId[] | 'auto' } = {},
 ): Promise<GeneratedStackResult> {
+  if (!isValidSeedLoop(seed)) {
+    throw new Error('ONE_SHOT_SEED: Stacks 只能以可循环的 Loop 作为种子，One-shot 单发音无法作为叠层种子');
+  }
   const { channels, spliceBlocked } = await resolveRunChannels(opts.channels || 'auto');
   let bpm = parseSampleBpm(seed);
   let key = parseSampleKey(seed);
@@ -168,6 +172,7 @@ export async function generateStackFromSeed(
 
   const seedRole: GroupRole = inferRoleFromSample(seed);
   const seedLayer = makeStackLayer(seed, seedRole);
+  seedLayer.slotLabel = '种子 Loop';
   seedLayer.autoPitch = false;
   seedLayer.volume = defaultVolumeForRole(seedRole);
 
@@ -194,52 +199,76 @@ export async function generateStackFromSeed(
 }
 
 /** 换一层：同角色、避开整套已用采样；优先挑新结果 */
+function hashStr(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+const swapPoolCache = new Map<string, { sig: string; pool: StackCandidate[] }>();
+const swapCursorByUid = new Map<string, number>();
+
+/**
+ * 换一层：对齐官方 swapStackLayerV2(stack, swapLayerIndex, topHitOffset)。
+ * 首次拉取该层的候选排名池并缓存；后续连点沿 topHitOffset 游标往下走（零网络延迟、不重复当前层与其它层）。
+ */
 export async function swapOneLayerCandidate(
   currentProjectLayers: StackLayer[],
   uid: string,
-  opts: { channels?: OnlineChannelId[] | 'auto'; bpm: number; targetKey: string } = { channels: 'auto', bpm: 120, targetKey: 'Cmin' },
+  opts: { channels?: OnlineChannelId[] | 'auto'; bpm: number; targetKey: string; extraKeywords?: string[]; kindHint?: StackTargetKind; harmonicMode?: boolean; topHitOffset?: number } = { channels: 'auto', bpm: 120, targetKey: 'Cmin' },
 ): Promise<OnlineSampleItem | null> {
   const layer = currentProjectLayers.find(l => l.uid === uid);
   if (!layer) return null;
-  const { channels } = await resolveRunChannels(opts.channels || 'auto');
   const used = new Set(currentProjectLayers.filter(l => l.uid !== uid).map(l => l.sample.id));
-  used.add(layer.sample.id);
+  const harmonic = opts.harmonicMode !== false;
+  const extra = opts.extraKeywords || [];
+  const kindKey = opts.kindHint || '';
+  const baseKws = opts.kindHint ? keywordsForTargetKind(opts.kindHint) : roleKeywordsForSwap(layer.role);
+  const sig = JSON.stringify({ k: kindKey || layer.role, bpm: opts.bpm, key: harmonic ? opts.targetKey : '', extra });
 
-  const planParams = {
-    bpm: opts.bpm,
-    bpmMin: Math.max(60, opts.bpm - 10),
-    bpmMax: opts.bpm + 10,
-    keys: [opts.targetKey],
-  };
-  const slot: StackSlotPlan = {
-    key: layer.uid,
-    title: layer.sample.name,
-    role: layer.role,
-    type: layer.sample.extras?.category === 'oneshot' ? 'oneshot' : 'loop',
-    pitchMatched: layer.autoPitch,
-    keywords: roleKeywordsForSwap(layer.role),
-  };
-  const match = await searchOnlineGroup({
-    title: slot.title,
-    role: slot.role,
-    type: slot.type,
-    keywords: slot.keywords,
-    pitchMatched: slot.pitchMatched,
-  }, {
-    genre: '', genreZh: '', summary: '', grooveTips: [], bpmMin: planParams.bpmMin, bpmMax: planParams.bpmMax, bpm: planParams.bpm, keys: planParams.keys, groups: [],
-  }, {
-    channels,
-    strictKeys: true,
-    randomSeed: String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)),
-    enforceType: slot.type !== 'loop' ? false : true,
-    maxCandidates: 40,
-  });
+  let pool: StackCandidate[] = [];
+  const cached = extra.length === 0 ? swapPoolCache.get(uid) : undefined;
+  if (cached && cached.sig === sig && cached.pool.length > 0) {
+    pool = cached.pool;
+  } else {
+    const { channels } = await resolveRunChannels(opts.channels || 'auto');
+    const searchRole = opts.kindHint ? kindToRole(opts.kindHint) : layer.role;
+    const kws = [...baseKws, ...extra].slice(0, 5);
+    const match = await searchOnlineGroup({
+      title: layer.sample.name,
+      role: searchRole,
+      type: layer.sample.extras?.category === 'oneshot' && !opts.kindHint ? 'oneshot' : 'loop',
+      keywords: kws,
+      pitchMatched: harmonic ? layer.autoPitch : false,
+    }, {
+      genre: '', genreZh: '', summary: '', grooveTips: [],
+      bpm: opts.bpm, bpmMin: Math.round(opts.bpm * 0.85), bpmMax: Math.round(opts.bpm * 1.15), keys: [opts.targetKey], groups: [],
+    }, {
+      channels,
+      strictKeys: harmonic,
+      // 稳定随机种子：同一层的排名顺序在换层会话内固定，方便按 topHitOffset 遍历
+      randomSeed: hashStr(sig + uid.slice(0, 4)),
+      enforceType: true,
+      maxCandidates: 40,
+    });
+    pool = match.pool;
+    if (extra.length === 0 && pool.length > 0) swapPoolCache.set(uid, { sig, pool });
+  }
+  if (!pool.length) return null;
 
-  const fresh = match.pool.find(c => !used.has(c.sample.id));
-  if (fresh) return fresh.sample;
-  // 兜底：从全局池再拿一个不同于当前层的
-  const any = match.pool.find(c => c.sample.id !== layer.sample.id);
-  return any?.sample || null;
+  const startOffset = opts.topHitOffset ?? (swapCursorByUid.get(uid) ?? 0);
+  for (let step = 0; step < pool.length; step++) {
+    const idx = (startOffset + step) % pool.length;
+    const cand = pool[idx];
+    if (used.has(cand.sample.id) || cand.sample.id === layer.sample.id) continue;
+    swapCursorByUid.set(uid, idx + 1);
+    return cand.sample;
+  }
+  // 池内都已经在栈里：绕回当前层在池中的下一位
+  const curIdx = pool.findIndex(c => c.sample.id === layer.sample.id);
+  const next = pool[(curIdx + 1) % pool.length];
+  swapCursorByUid.set(uid, (curIdx + 2) % pool.length);
+  return next?.sample || null;
 }
 
 function roleKeywordsForSwap(role: GroupRole): string[] {
@@ -298,4 +327,80 @@ export function buildManualLayerFromSample(sample: OnlineSampleItem, role?: Grou
   const l = makeStackLayer(sample, role);
   l.volume = defaultVolumeForRole(l.role);
   return l;
+}
+
+/** 官方规则：用户给的是 One-shot 时，不静默换种子，而是帮找风格/乐器相似的 Loop 供用户选择 */
+export async function findSimilarLoopSeeds(
+  oneShot: OnlineSampleItem,
+  channels: OnlineChannelId[] | 'auto' = 'auto',
+): Promise<OnlineSampleItem[]> {
+  const { channels: chs } = await resolveRunChannels(channels);
+  const role = inferRoleFromSample(oneShot);
+  const kindMap: Record<GroupRole, string[]> = {
+    kick: ['kick drum loop', 'kick groove loop'], snare: ['snare drum loop', 'snare groove loop'],
+    hat: ['hihat groove loop', 'hi hat loop'], perc: ['percussion groove loop', 'drum groove loop'],
+    bass: ['bass loop', 'bassline loop'], melody: ['melodic loop', 'synth melody loop'],
+    pad: ['pad loop', 'chord pad loop'], vocal: ['vocal loop', 'vocal chop loop'], fx: ['fx loop', 'ambient loop'],
+  };
+  const styleWord = (oneShot.tags || []).find(t => t.length >= 3 && !/loop|wav|mp3/i.test(t));
+  const kws = [...(kindMap[role] || ['loop']), ...(styleWord ? [`${styleWord} loop`] : [])].slice(0, 5);
+  const match = await searchOnlineGroup({
+    title: '相似 Loop', role, type: 'loop', keywords: kws, pitchMatched: false,
+  }, {
+    genre: '', genreZh: '', summary: '', grooveTips: [], bpm: parseSampleBpm(oneShot) || 120,
+    bpmMin: 70, bpmMax: 170, keys: [parseSampleKey(oneShot) || 'Cmin'], groups: [],
+  }, {
+    channels: chs,
+    strictKeys: false,
+    randomSeed: String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)),
+    maxCandidates: 16,
+  });
+  return match.pool.map(c => c.sample).filter(isValidSeedLoop).slice(0, 8);
+}
+
+/** 按指定乐器槽位智能补一层（官方：空层选乐器 → AI 根据栈内现有 Loop 补兼容层） */
+export async function suggestLayerForKind(
+  currentLayers: StackLayer[],
+  kind: StackTargetKind,
+  opts: { bpm: number; targetKey: string; channels?: OnlineChannelId[] | 'auto' },
+): Promise<OnlineSampleItem | null> {
+  const { channels } = await resolveRunChannels(opts.channels || 'auto');
+  const used = new Set(currentLayers.map(l => l.sample.id));
+  const role = kindToRole(kind);
+  const match = await searchOnlineGroup({
+    title: stackTargetLabel(kind),
+    role,
+    type: 'loop',
+    keywords: keywordsForTargetKind(kind),
+    pitchMatched: role === 'bass' || role === 'melody' || role === 'pad',
+  }, {
+    genre: '', genreZh: '', summary: '', grooveTips: [],
+    bpm: opts.bpm, bpmMin: Math.round(opts.bpm * 0.85), bpmMax: Math.round(opts.bpm * 1.15), keys: [opts.targetKey], groups: [],
+  }, {
+    channels,
+    strictKeys: true,
+    randomSeed: String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)),
+    maxCandidates: 30,
+  });
+  return match.pool.find(c => !used.has(c.sample.id))?.sample || null;
+}
+
+/** 官方 Flip Stack 概念：保留种子层，把整套翻成另一个曲风并重新围绕当前 BPM/调性搭配 */
+export async function flipStackStyle(
+  currentProject: { layers: StackLayer[]; bpm: number; targetKey: string; channels?: OnlineChannelId[] | 'auto' },
+  stylePrompt: string,
+): Promise<GeneratedStackResult> {
+  const seedLayer = currentProject.layers.find(l => l.slotLabel === '种子 Loop');
+  const gen = await generateStackFromPrompt(stylePrompt, {
+    channels: currentProject.channels || 'auto',
+    layerCount: seedLayer ? 5 : 6,
+  });
+  if (seedLayer) {
+    const rest = gen.layers.filter(l => l.sample.id !== seedLayer.sample.id).slice(0, 7);
+    gen.layers = [seedLayer, ...rest];
+    gen.bpm = currentProject.bpm;
+    gen.targetKey = currentProject.targetKey;
+  }
+  gen.name = `${stylePrompt.slice(0, 18)} ${seedLayer ? 'Flip' : 'Stack'}`;
+  return gen;
 }

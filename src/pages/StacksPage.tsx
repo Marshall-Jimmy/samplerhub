@@ -6,7 +6,7 @@ import { LineIcon } from '../components/common/LineIcon';
 import StackLayerCard from '../components/stacks/StackLayerCard';
 import ChannelAgreementModal from '../components/online/ChannelAgreementModal';
 import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
-import { NOTE_NAMES, parseMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
+import { toCompactKey } from '@shared/audio/keyTheory';
 import { encodeWavPcm16 } from '@shared/audio/pitchDsp';
 import { ipcClient } from '../services/ipcClient';
 import { stacksEngine } from '../services/stacks/stacksEngine';
@@ -24,9 +24,15 @@ import {
 } from '../services/stacks/stackTypes';
 import {
   estimateLoopBeats,
+  findLayerIndexForTarget,
   getLayerLoopBeats,
+  getProjectCycleBeats,
+  isValidSeedLoop,
   parseSampleBpm,
   parseSampleKey,
+  parseStackInstruction,
+  stackTargetLabel,
+  type StackTargetKind,
 } from '../services/stacks/stackTheory';
 import {
   decodeAudioArrayBuffer,
@@ -36,9 +42,12 @@ import {
 } from '../services/stacks/onlineStacksSource';
 import {
   defaultVolumeForRole,
+  findSimilarLoopSeeds,
+  flipStackStyle,
   generateStackFromPrompt,
   generateStackFromSeed,
   suggestCompatibleLayerForStack,
+  suggestLayerForKind,
   swapOneLayerCandidate,
 } from '../services/stacks/stackGenerator';
 import { exportStack, exportStackRecipe, type StackExportKind } from '../services/stacks/stacksExport';
@@ -54,7 +63,6 @@ import s from '../styles/pages/stacks-page.module.css';
 const u = (...cls: Array<string | false | undefined>) => uiClassTokens([s], cls.filter(Boolean).join(' '));
 
 const QUICK_STACK_GENRES = ['House', 'Lofi', 'Trap', 'Drum & Bass', 'Afrobeat', 'Amapiano', 'Drill', 'Techno', 'Phonk', 'R&B'];
-const TARGET_KEY_OPTIONS = NOTE_NAMES.map(n => ({ value: n, label: n }));
 
 type ChannelSelectMode = 'auto' | OnlineChannelId;
 type BusyKind = null | 'generate' | 'seed' | 'regen';
@@ -87,6 +95,7 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
   const [mode, setMode] = useState<'style' | 'seed'>('style');
   const [genrePrompt, setGenrePrompt] = useState('House');
   const [layerCount, setLayerCount] = useState('6');
+  const [harmonicMode, setHarmonicMode] = useState(true);
   const [channelMode, setChannelMode] = useState<ChannelSelectMode>('auto');
   const [avail, setAvail] = useState<OnlineChannelAvailability | null>(null);
   const [busy, setBusy] = useState<BusyKind>(null);
@@ -105,6 +114,12 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
   const [addResults, setAddResults] = useState<OnlineSampleItem[]>([]);
   const [addSearching, setAddSearching] = useState(false);
   const [addAutoBusy, setAddAutoBusy] = useState(false);
+  const [nlCmd, setNlCmd] = useState('');
+  const [nlBusy, setNlBusy] = useState(false);
+  const [flipStyle, setFlipStyle] = useState('House');
+  const [flipBusy, setFlipBusy] = useState(false);
+  const [emptyKinds, setEmptyKinds] = useState<Record<number, StackTargetKind>>({});
+  const [slotFilling, setSlotFilling] = useState<number | null>(null);
 
   // 本地库面板
   const [savedOpen, setSavedOpen] = useState(false);
@@ -220,6 +235,7 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
       const res = await generateStackFromPrompt(promptText, {
         channels: modeToChannelPref(channelMode),
         layerCount: Number(layerCount) || 6,
+        harmonicMode,
       });
       await applyGeneratedResult(res);
     } catch (err) {
@@ -293,6 +309,26 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
 
   const runSeedStack = async (sample: OnlineSampleItem) => {
     if (busy) return;
+    // 官方 create_stack 规则：种子必须是 Loop；是 One-shot 时明确说明原因并提供相似 Loop，绝不静默换种子
+    if (!isValidSeedLoop(sample)) {
+      toast.warning('One-shot 不能作为 Stacks 种子', {
+        description: 'Stacks 需要可循环的 Loop 才能无缝叠层。正在为你找风格/乐器相近的 Loop，挑一个再生成整套。',
+        duration: 6500,
+      });
+      setBusy('seed');
+      setBusyLabel('正在查找相似风格的 Loop 作种子…');
+      try {
+        const similar = await findSimilarLoopSeeds(sample, modeToChannelPref(channelMode));
+        setSeedResults(similar);
+        if (!similar.length) toast.info('暂时没找到相似的 Loop，请换更宽泛的 Loop 关键词搜索');
+      } catch (err) {
+        toast.error(`查找相似 Loop 失败：${(err as Error).message}`);
+      } finally {
+        setBusy(null);
+        setBusyLabel('');
+      }
+      return;
+    }
     setBusy('seed');
     setBusyLabel(`围绕「${sample.name.slice(0, 24)}」挑选兼容 Loop…`);
     try {
@@ -521,6 +557,105 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
 
   // ── 保存 / 分享 ─────────────────────────────────────────────────────────────
 
+  const handleFillSlot = async (slotIdx: number, kind: StackTargetKind) => {
+    if (slotFilling !== null) return;
+    setSlotFilling(slotIdx);
+    try {
+      const sample = await suggestLayerForKind(useStacksStore.getState().activeProject.layers, kind, {
+        bpm: project.bpm,
+        targetKey: project.targetKey,
+        channels: modeToChannelPref(channelMode),
+      });
+      if (!sample) toast.info('暂时没找到合适的 Loop，可换关键词在「从在线库加层」手动挑');
+      else {
+        addOnlineSampleToStacks(sample, kind === 'keys' || kind === 'pad' ? 'pad' : undefined);
+        // 指定槽位对应角色（和弦/铺底都映射为 pad）
+      }
+    } catch (err) {
+      toast.error(`补层失败：${(err as Error).message}`);
+    } finally {
+      setSlotFilling(null);
+    }
+  };
+
+  const handleNlCommand = async () => {
+    const text = nlCmd.trim();
+    if (!text || nlBusy) return;
+    const parsed = parseStackInstruction(text);
+    setNlBusy(true);
+    const done: string[] = [];
+    try {
+      if (parsed.bpm) {
+        useStacksStore.getState().setBpm(parsed.bpm);
+        done.push(`BPM 调至 ${parsed.bpm}`);
+      }
+      for (const kind of parsed.removeTargets) {
+        const st = useStacksStore.getState();
+        const idx = findLayerIndexForTarget(st.activeProject.layers, kind);
+        if (idx >= 0) {
+          const l = st.activeProject.layers[idx];
+          st.removeLayer(l.uid);
+          done.push(`已删除 ${stackTargetLabel(kind)}`);
+        }
+      }
+      for (const kind of parsed.swapTargets) {
+        const st = useStacksStore.getState();
+        const layersNow = st.activeProject.layers;
+        const idx = findLayerIndexForTarget(layersNow, kind);
+        if (idx < 0) {
+          // 没有这一乐器层但有空位时，直接按该乐器补一层（对标 update_stack 的 add_compatible_layers）
+          if (layersNow.length < MAX_STACK_LAYERS) {
+            const sample = await suggestLayerForKind(layersNow, kind, {
+              bpm: st.activeProject.bpm, targetKey: st.activeProject.targetKey, channels: modeToChannelPref(channelMode),
+            });
+            if (sample) { st.addSampleLayer(sample); done.push(`已补上 ${stackTargetLabel(kind)}`); }
+          }
+          continue;
+        }
+        const targetLayer = layersNow[idx];
+        const sample = await swapOneLayerCandidate(layersNow, targetLayer.uid, {
+          channels: modeToChannelPref(channelMode),
+          bpm: st.activeProject.bpm,
+          targetKey: st.activeProject.targetKey,
+          extraKeywords: parsed.keywords,
+          kindHint: kind,
+        });
+        if (sample) {
+          st.swapLayerSample(targetLayer.uid, sample);
+          done.push(`已更换 ${stackTargetLabel(kind)}`);
+        }
+      }
+      if (done.length) {
+        setNlCmd('');
+        toast.success(done.join('；'));
+      } else {
+        toast.info('没识别出要修改的项。试试：“BPM 调到 90”、“把鼓换得更有冲击力”、“换一个暖一点的贝斯”或“删了人声”');
+      }
+    } catch (err) {
+      toast.error(`修改失败：${(err as Error).message}`);
+    } finally {
+      setNlBusy(false);
+    }
+  };
+
+  const handleFlipStyle = async () => {
+    if (flipBusy) return;
+    setFlipBusy(true);
+    try {
+      const res = await flipStackStyle({
+        layers: project.layers,
+        bpm: project.bpm,
+        targetKey: project.targetKey,
+        channels: modeToChannelPref(channelMode),
+      }, flipStyle);
+      await applyGeneratedResult(res);
+    } catch (err) {
+      toast.error(`翻风格失败：${(err as Error).message}`);
+    } finally {
+      setFlipBusy(false);
+    }
+  };
+
   const handleSave = () => {
     useStacksStore.getState().saveCurrent();
     toast.success(`已保存到本地 Stacks（${project.name}）`);
@@ -647,19 +782,12 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
   };
 
   // 分层计算与派生状态
-  const targetParsed = parseMusicalKey(project.targetKey);
-  const targetRoot = NOTE_NAMES[targetParsed?.rootPc ?? 0];
-  const targetIsMinor = targetParsed?.minor ?? true;
-  const bpmMin = Math.round(project.baseBpm * 0.8);
-  const bpmMax = Math.round(project.baseBpm * 1.2);
+  const bpmMin = Math.max(40, Math.min(300, Math.ceil(project.baseBpm * 0.8)));
+  const bpmMax = Math.max(40, Math.min(300, Math.ceil(project.baseBpm * 1.2)));
   const anySolo = project.layers.some(l => l.solo);
-  const cycleBeats = project.bars * 4;
+  const cycleBeats = getProjectCycleBeats(project);
   const currentBeatIndex = ((Math.floor(engine.positionBeats) % cycleBeats) + cycleBeats) % cycleBeats;
 
-  const keyOptionsMode = useMemo(() => [
-    { value: 'minor', label: '小调 min' },
-    { value: 'major', label: '大调 Maj' },
-  ], []);
 
   const channelOptions = useMemo(() => [
     { value: 'auto', label: '自动（优先可用在线渠道）' },
@@ -773,6 +901,10 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
                   data-ui={u(s.textInput)}
                 />
               </div>
+              <label className={`${s.metaNote} ${s.inlineCheckLabel}`} data-ui={u(s.metaNote, s.inlineCheckLabel)} title="官方 harmonicMode：开启时优先同调/关系调匹配，关闭时更偏向跨调音色互补">
+                <input type="checkbox" checked={harmonicMode} onChange={(e) => setHarmonicMode(e.target.checked)} />
+                调性优先
+              </label>
               <div className={s.selectBoxSm} data-ui={u(s.selectBoxSm)}>
                 <NiceSelect
                   value={layerCount}
@@ -972,25 +1104,42 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
             </button>
           </div>
 
-          <div className={s.keyGroup} data-ui={u(s.keyGroup)}>
+          <div className={s.keyGroup} data-ui={u(s.keyGroup)} title="官方 Stacks 移调：按半音上下平移整套音高（不影响 BPM），点调名回到原始调">
             <span className={s.keyLabel} data-ui={u(s.keyLabel)}>调性</span>
-            <div className={`${s.selectBoxSm} ${s.w72}`} data-ui={u(s.selectBoxSm, s.w72)}>
-              <NiceSelect
-                value={targetRoot}
-                options={TARGET_KEY_OPTIONS}
-                onChange={(r) => useStacksStore.getState().setTargetKey(toCompactKey(`${r}${targetIsMinor ? 'min' : ''}`) || r)}
-                aria-label="Stack 目标根音"
-                data-testid="stacks-key-root"
-              />
-            </div>
-            <div className={`${s.selectBoxSm} ${s.w92}`} data-ui={u(s.selectBoxSm, s.w92)}>
-              <NiceSelect
-                value={targetIsMinor ? 'minor' : 'major'}
-                options={keyOptionsMode}
-                onChange={(m) => useStacksStore.getState().setTargetKey(toCompactKey(`${targetRoot}${m === 'minor' ? 'min' : ''}`) || targetRoot)}
-                aria-label="Stack 大小调"
-              />
-            </div>
+            <button
+              type="button"
+              className={s.btnAccentSoft}
+              onClick={() => useStacksStore.getState().resetKey()}
+              title={`Reset to Original（原始调 ${project.baseTargetKey || project.targetKey}）`}
+              data-testid="stacks-key-reset"
+              data-ui={u(s.btnAccentSoft)}
+            >
+              {project.targetKey}
+            </button>
+            <button
+              type="button"
+              className={s.btnIconSm}
+              onClick={() => useStacksStore.getState().transposeKey(-1)}
+              title="整套降半音（不变速）"
+              aria-label="整套降半音"
+              data-ui={u(s.btnIconSm)}
+            >
+              −
+            </button>
+            <span className={s.bpmSub} style={{ minWidth: 26, textAlign: 'center' }} data-ui={u(s.bpmSub)}>
+              {(project.keyTranspose || 0) > 0 ? `+${project.keyTranspose}` : (project.keyTranspose || 0)}
+            </span>
+            <button
+              type="button"
+              className={s.btnIconSm}
+              onClick={() => useStacksStore.getState().transposeKey(1)}
+              title="整套升半音（不变速）"
+              aria-label="整套升半音"
+              data-testid="stacks-key-up"
+              data-ui={u(s.btnIconSm)}
+            >
+              +
+            </button>
           </div>
 
           <div className={s.beatStrip} data-ui={u(s.beatStrip)} title={`循环周期 ${project.bars} 小节（4 拍 × ${project.bars}）`}>
@@ -1056,6 +1205,38 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
               分享配方
             </button>
           </div>
+        </div>
+
+        <div className={s.nlBar} data-ui={u(s.nlBar)}>
+          <div className={s.inputShell} style={{ height: 32 }} data-ui={u(s.inputShell, s.nlInputBox)}>
+            <span className={s.inputIcon} data-ui={u(s.inputIcon)}><LineIcon name="sparkles" size={14} /></span>
+            <input
+              type="text"
+              className={s.textInput}
+              value={nlCmd}
+              onChange={(e) => setNlCmd(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void handleNlCommand(); }}
+              placeholder="像 Splice update_stack 那样改：“BPM 调到 90”、“把鼓换得更有冲击力”、“换个暖一点的贝斯”…"
+              aria-label="自然语言改栈指令"
+              data-testid="stacks-nl-input"
+              data-ui={u(s.textInput)}
+            />
+          </div>
+          <button type="button" className={s.btnSecondary} onClick={() => void handleNlCommand()} disabled={nlBusy || !nlCmd.trim()} data-testid="stacks-nl-btn" data-ui={u(s.btnSecondary)}>
+            {nlBusy ? '改栈中…' : '智能改栈'}
+          </button>
+          <span className={s.hintText} data-ui={u(s.hintText)}>翻风格（保留种子 Loop）：</span>
+          <div className={`${s.selectBoxSm} ${s.w180}`} data-ui={u(s.selectBoxSm, s.w180)}>
+            <NiceSelect
+              value={flipStyle}
+              options={['House', 'Trap', 'Techno', 'Lofi', 'Drum & Bass', 'Drill', 'Afrobeat', 'Phonk', 'R&B'].map(g => ({ value: g, label: g }))}
+              onChange={setFlipStyle}
+              aria-label="翻成目标风格"
+            />
+          </div>
+          <button type="button" className={s.btnSecondary} onClick={() => void handleFlipStyle()} disabled={flipBusy} data-testid="stacks-flip-btn" data-ui={u(s.btnSecondary)}>
+            {flipBusy ? '翻转中…' : '保留种子翻风格'}
+          </button>
         </div>
       </div>
 
@@ -1194,35 +1375,42 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
           );
         })}
 
-        {project.layers.length === 0 && (
-          <>
-            <div className={s.emptySlot} data-testid="stacks-empty-state" data-ui={u(s.emptySlot)}>
-              <div className={s.heroIcon} data-ui={u(s.heroIcon)}><LineIcon name="stack" size={22} /></div>
-              <div className={s.emptyTitle} data-ui={u(s.emptyTitle)}>还没有叠层，开启你的第一套灵感</div>
+        {Array.from({ length: MAX_STACK_LAYERS - project.layers.length }).map((_, slotIdx) => {
+          const kind: StackTargetKind = emptyKinds[slotIdx] || (project.layers.length === 0 && slotIdx === 0 ? 'drums' : suggestDefaultSlotKind(project.layers, slotIdx));
+          return (
+            <div
+              key={`empty-${slotIdx}`}
+              className={s.emptySlot}
+              data-testid={project.layers.length === 0 && slotIdx === 0 ? 'stacks-empty-state' : undefined}
+              data-empty-slot={slotIdx}
+              data-ui={u(s.emptySlot)}
+            >
+              <div className={s.emptyTitle} data-ui={u(s.emptyTitle)}>空层 {project.layers.length + slotIdx + 1} · 选一个乐器让 AI 补兼容 Loop</div>
               <div className={s.emptyDesc} data-ui={u(s.emptyDesc)}>
-                上方选一个曲风点「AI 生成 Stack」，或切到「从单个 Loop 起步」搜索一个喜欢的在线 Loop 围绕它扩展。
+                官方空层机制：选定乐器后，AI 按当前 Stack 已有的 Loop 匹配兼容速度、调性的同类型 Loop。
+              </div>
+              <div className={s.slotPickRow} data-ui={u(s.slotPickRow)}>
+                <div className={s.slotSelectBox} data-ui={u(s.slotSelectBox)}>
+                  <NiceSelect
+                    value={kind}
+                    options={(['drums', 'hat', 'bass', 'melody', 'keys', 'pad', 'vocal', 'fx'] as StackTargetKind[]).map(k => ({ value: k, label: stackTargetLabel(k) }))}
+                    onChange={(v) => setEmptyKinds(prev => ({ ...prev, [slotIdx]: v as StackTargetKind }))}
+                    aria-label={`空层 ${slotIdx + 1} 乐器`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={s.btnAccentSoft}
+                  disabled={slotFilling !== null}
+                  onClick={() => void handleFillSlot(slotIdx, kind)}
+                  data-ui={u(s.btnAccentSoft)}
+                >
+                  {slotFilling === slotIdx ? '匹配中…' : '+ AI 补这层'}
+                </button>
               </div>
             </div>
-            <div className={s.emptySlot} data-ui={u(s.emptySlot)}>
-              <div className={s.emptyTitle} data-ui={u(s.emptyTitle)}>最多可叠 8 层 · 自动锁速锁调</div>
-              <div className={s.emptyDesc} data-ui={u(s.emptyDesc)}>
-                每层都能单独换同类型采样、静音/独奏、调音量与微调半音。边放 Stack 边去在线采样库点试听，外部 Loop 会跟着当前 BPM 和调性同步播放。
-              </div>
-            </div>
-          </>
-        )}
-
-        {project.layers.length > 0 && project.layers.length < MAX_STACK_LAYERS && (
-          <div className={s.emptySlot} data-ui={u(s.emptySlot)}>
-            <div className={s.emptyTitle} data-ui={u(s.emptyTitle)}>剩余 {MAX_STACK_LAYERS - project.layers.length} 个空槽位</div>
-            <div className={s.emptyDesc} data-ui={u(s.emptyDesc)}>
-              点上方「自动补一层」让 AI 挑缺失声部，或「从在线库加层」手动挑，也可以点「录音叠一层」录人声/乐器进去。
-            </div>
-            <button type="button" className={s.btnSecondary} onClick={() => void handleAutoAddLayer()} disabled={addAutoBusy} data-ui={u(s.btnSecondary)}>
-              + 自动补一层
-            </button>
-          </div>
-        )}
+          );
+        })}
       </div>
 
       {/* Export */}
@@ -1306,5 +1494,23 @@ const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline, onOpenGeneralSett
     </div>
   );
 };
+
+function suggestDefaultSlotKind(layers: StackLayer[], offset: number): StackTargetKind {
+  const present = new Set<string>();
+  for (const l of layers) {
+    if (l.role === 'perc') present.add('drums');
+    else if (l.role === 'hat') present.add('hat');
+    else if (l.role === 'bass') present.add('bass');
+    else if (l.role === 'melody') present.add('melody');
+    else if (l.role === 'vocal') present.add('vocal');
+    else if (l.role === 'fx') present.add('fx');
+    else if (l.slotLabel && l.slotLabel.includes('和弦')) present.add('keys');
+    else present.add('pad');
+  }
+  const all: StackTargetKind[] = ['drums', 'bass', 'melody', 'hat', 'keys', 'pad', 'vocal', 'fx'];
+  const missing = all.filter(k => !present.has(k));
+  const list = missing.length ? missing : all;
+  return list[offset % list.length];
+}
 
 export default StacksPage;

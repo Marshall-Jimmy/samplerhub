@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { toCompactKey } from '@shared/audio/keyTheory';
+import { toCompactKey, transposeMusicalKey } from '@shared/audio/keyTheory';
 import {
   DEFAULT_STACK_BARS,
   MAX_STACK_LAYERS,
@@ -18,12 +18,13 @@ import type { GroupRole } from '../aiMusicAdvisor';
 export interface StackSnapshot {
   bpm: number;
   targetKey: string;
+  keyTranspose?: number;
   layers: StackLayer[];
 }
 
 export interface AddLayerResult {
   ok: boolean;
-  reason?: 'full' | 'duplicate' | 'invalid';
+  reason?: 'full' | 'duplicate' | 'invalid' | 'incompatible';
 }
 
 interface StacksStoreState {
@@ -56,6 +57,8 @@ interface StacksStoreState {
   setBpm: (bpm: number) => void;
   resetBpm: () => void;
   setTargetKey: (key: string) => void;
+  transposeKey: (delta: number) => void;
+  resetKey: () => void;
   setProjectName: (name: string) => void;
 
   saveCurrent: (name?: string) => string;
@@ -73,8 +76,8 @@ function cloneLayers(layers: StackLayer[]): StackLayer[] {
   return layers.map(l => ({ ...l, sample: { ...l.sample, extras: l.sample.extras ? { ...l.sample.extras } : undefined } }));
 }
 
-function snapshotOf(s: { bpm: number; targetKey: string; layers: StackLayer[] }): StackSnapshot {
-  return { bpm: s.bpm, targetKey: s.targetKey, layers: cloneLayers(s.layers) };
+function snapshotOf(s: { bpm: number; targetKey: string; keyTranspose?: number; layers: StackLayer[] }): StackSnapshot {
+  return { bpm: s.bpm, targetKey: s.targetKey, keyTranspose: (s as StackProject).keyTranspose || 0, layers: cloneLayers(s.layers) };
 }
 
 export function createEmptyProject(name = '我的第一个 Stack'): StackProject {
@@ -168,6 +171,8 @@ export function parseStackRecipeJson(text: string): { project: StackProject; ski
         bpm,
         baseBpm: clamp(Number(p.baseBpm) || bpm, 40, 240),
         targetKey,
+        baseTargetKey: targetKey,
+        keyTranspose: 0,
         bars: clamp(Math.round(Number(p.bars) || DEFAULT_STACK_BARS), 1, 16),
         layers,
         createdAt: t,
@@ -202,6 +207,7 @@ export function serializeStackRecipeJson(project: StackProject): string {
       baseBpm: project.baseBpm,
       targetKey: project.targetKey,
       bars: project.bars,
+      baseTargetKey: project.baseTargetKey || project.targetKey,
       layers: cleanLayers,
     },
   }, null, 2);
@@ -219,7 +225,7 @@ export const useStacksStore = create<StacksStoreState>()(
 
       snapshotForUndo: () => {
         const st = get();
-        set({ past: [...st.past.slice(-49), snapshotOf(st.activeProject)], future: [] });
+        set({ past: [...st.past.slice(-29), snapshotOf(st.activeProject)], future: [] });
       },
 
       undo: () => {
@@ -234,6 +240,7 @@ export const useStacksStore = create<StacksStoreState>()(
             ...st.activeProject,
             bpm: prev.bpm,
             targetKey: prev.targetKey,
+            keyTranspose: prev.keyTranspose || 0,
             layers: cloneLayers(prev.layers),
             updatedAt: nowMs(),
           },
@@ -247,12 +254,13 @@ export const useStacksStore = create<StacksStoreState>()(
         const next = st.future[0];
         const current = snapshotOf(st.activeProject);
         set({
-          past: [...st.past.slice(-49), current],
+          past: [...st.past.slice(-29), current],
           future: st.future.slice(1),
           activeProject: {
             ...st.activeProject,
             bpm: next.bpm,
             targetKey: next.targetKey,
+            keyTranspose: next.keyTranspose || 0,
             layers: cloneLayers(next.layers),
             updatedAt: nowMs(),
           },
@@ -265,7 +273,7 @@ export const useStacksStore = create<StacksStoreState>()(
 
       applyProject: (project) => {
         set(st => ({
-          activeProject: { ...project, layers: cloneLayers(project.layers), updatedAt: nowMs() },
+          activeProject: { ...project, baseTargetKey: project.baseTargetKey || project.targetKey, keyTranspose: project.keyTranspose || 0, layers: cloneLayers(project.layers), updatedAt: nowMs() },
           past: [],
           future: [],
           dirty: false,
@@ -275,9 +283,9 @@ export const useStacksStore = create<StacksStoreState>()(
 
       replaceGeneratedLayers: ({ name, prompt, bpm, targetKey, layers }) => {
         set(st => {
-          const cleanBpm = Math.round(clamp(bpm, 40, 240));
+          const cleanBpm = Math.round(clamp(bpm, 40, 300));
           return {
-            past: [...st.past.slice(-49), snapshotOf(st.activeProject)],
+            past: [...st.past.slice(-29), snapshotOf(st.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -287,6 +295,8 @@ export const useStacksStore = create<StacksStoreState>()(
               bpm: cleanBpm,
               baseBpm: cleanBpm,
               targetKey: toCompactKey(targetKey) || targetKey || 'Cmin',
+              baseTargetKey: toCompactKey(targetKey) || targetKey || 'Cmin',
+              keyTranspose: 0,
               layers: cloneLayers(layers).slice(0, MAX_STACK_LAYERS),
               updatedAt: nowMs(),
             },
@@ -304,7 +314,7 @@ export const useStacksStore = create<StacksStoreState>()(
         if (st.activeProject.layers.length >= MAX_STACK_LAYERS) return { ok: false, reason: 'full' };
         const layer = makeStackLayer(sample, role);
         set(s => ({
-          past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+          past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
           future: [],
           dirty: true,
           activeProject: {
@@ -320,7 +330,7 @@ export const useStacksStore = create<StacksStoreState>()(
         set(s => {
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -339,7 +349,7 @@ export const useStacksStore = create<StacksStoreState>()(
             ? { ...l, sample, pitchOffset: 0 }
             : l);
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: { ...s.activeProject, layers, updatedAt: nowMs() },
@@ -375,7 +385,7 @@ export const useStacksStore = create<StacksStoreState>()(
         set(s => {
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -393,7 +403,7 @@ export const useStacksStore = create<StacksStoreState>()(
         set(s => {
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -409,7 +419,7 @@ export const useStacksStore = create<StacksStoreState>()(
         set(s => {
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -425,7 +435,7 @@ export const useStacksStore = create<StacksStoreState>()(
         set(s => {
           if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
           return {
-            past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
             future: [],
             dirty: true,
             activeProject: {
@@ -440,7 +450,7 @@ export const useStacksStore = create<StacksStoreState>()(
       },
 
       setBpm: (bpm) => {
-        const clean = Math.round(clamp(bpm, 40, 240) * 10) / 10;
+        const clean = Math.round(clamp(bpm, 40, 300) * 10) / 10;
         set(s => ({
           dirty: true,
           activeProject: { ...s.activeProject, bpm: clean, updatedAt: nowMs() },
@@ -458,11 +468,39 @@ export const useStacksStore = create<StacksStoreState>()(
         const k = toCompactKey(key) || key;
         if (!k) return;
         set(s => ({
-          past: [...s.past.slice(-49), snapshotOf(s.activeProject)],
+          past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
           future: [],
           dirty: true,
           activeProject: { ...s.activeProject, targetKey: k, updatedAt: nowMs() },
         }));
+      },
+
+      transposeKey: (delta) => {
+        set(s => {
+          const p = s.activeProject;
+          const baseKey = p.baseTargetKey || p.targetKey;
+          const nextT = clamp(Math.round((p.keyTranspose || 0) + delta), -24, 24);
+          const nextKey = transposeMusicalKey(baseKey, nextT) || p.targetKey;
+          return {
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: { ...p, baseTargetKey: baseKey, targetKey: nextKey, keyTranspose: nextT, updatedAt: nowMs() },
+          };
+        });
+      },
+
+      resetKey: () => {
+        set(s => {
+          const p = s.activeProject;
+          const baseKey = p.baseTargetKey || p.targetKey;
+          return {
+            past: [...s.past.slice(-29), snapshotOf(s.activeProject)],
+            future: [],
+            dirty: true,
+            activeProject: { ...p, targetKey: baseKey, keyTranspose: 0, updatedAt: nowMs() },
+          };
+        });
       },
 
       setProjectName: (name) => {

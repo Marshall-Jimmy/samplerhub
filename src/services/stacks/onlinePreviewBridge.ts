@@ -10,6 +10,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { stacksEngine } from './stacksEngine';
 import { useStacksStore, type AddLayerResult } from './stacksStore';
 import type { OnlineSampleItem } from './stackTypes';
+import { isCompatibleLoopForStack } from './stackTheory';
 
 let syncedPreviewEnabled = true;
 export function setStacksSyncedPreviewEnabled(v: boolean): void {
@@ -54,6 +55,13 @@ export function isOnlineSampleNormallyPlaying(sampleId: string, currentOnlineKey
 }
 
 export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: import('../aiMusicAdvisor').GroupRole): AddLayerResult {
+  if (stacksEngine.isPlaying()) {
+    const compat = isCompatibleLoopForStack(sample, stacksEngine.getSnapshot().bpm);
+    if (!compat.ok) {
+      toast.info('当前 Stack 播放中：仅兼容的 Loop 可一键加入', { description: compat.reason });
+      return { ok: false, reason: 'incompatible' };
+    }
+  }
   const res = useStacksStore.getState().addSampleLayer(sample, roleHint);
   if (res.ok) {
     stacksEngine.stopSyncedPreview();

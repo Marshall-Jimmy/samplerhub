@@ -11,7 +11,7 @@ import JSZip from 'jszip';
 import { encodeWavPcm16 } from '@shared/audio/pitchDsp';
 import { ipcClient } from '../ipcClient';
 import { fetchOnlineAudioBuffer } from './onlineStacksSource';
-import { computeLayerSemitones, getLayerLoopBeats, isOneShotLayer, oneShotStepPattern, parseSampleBpm } from './stackTheory';
+import { computeLayerSemitones, getLayerLoopBeats, getProjectCycleBeats, isOneShotLayer, oneShotStepPattern, parseSampleBpm } from './stackTheory';
 import { serializeStackRecipeJson, useStacksStore } from './stacksStore';
 import { getWarpedAudioBuffer } from './warpLoopAsync';
 import type { StackLayer, StackProject } from './stackTypes';
@@ -102,7 +102,7 @@ function buildReadme(project: StackProject, kind: StackExportKind, skipped: stri
     `导出类型：${kind === 'stems' ? 'Stems 分轨 WAV（已变速/变调对齐）' : kind === 'original' ? 'Original 原始采样 WAV（未变速/未转调）' : 'Stereo Mix 立体声混音 WAV'}`,
     `工程速度（BPM）：${project.bpm}`,
     `目标调性：${project.targetKey}`,
-    `循环周期：${project.bars} 小节（4/4，共 ${project.bars * 4} 拍）`,
+    `循环周期：${getProjectCycleBeats(project) / 4} 小节（共 ${getProjectCycleBeats(project)} 拍）`,
     `导出时间：${new Date().toLocaleString()}`,
     '',
     '【如何在 DAW 中使用】',
@@ -126,6 +126,15 @@ function buildReadme(project: StackProject, kind: StackExportKind, skipped: stri
       lines.push(`  ${String(idx).padStart(2, '0')}. [${STACK_ROLE_SHORT_LABELS[layer.role]}] ${layer.sample.name} — 音量 ${(layer.volume * 100).toFixed(0)}%`);
       idx++;
     }
+  }
+  if (kind === 'original') {
+    lines.push('', '手动对速 / 变调参数（Original 原采样对应 Stacks 当前状态）：');
+    project.layers.forEach((layer, i) => {
+      const bpm0 = parseSampleBpm(layer.sample);
+      const speed = bpm0 ? (project.bpm / bpm0).toFixed(3) : '1.000';
+      const semis = computeLayerSemitones(layer, project.targetKey);
+      lines.push(`  ${i + 1}. ${layer.sample.name} — 原速 ${bpm0 || '?'} BPM → 变速倍率 ×${speed}，音高偏移 ${semis >= 0 ? '+' : ''}${semis} 半音`);
+    });
   }
   if (skipped.length) {
     lines.push('', '以下层因在线源拉取失败（预览 404/超时）未包含在本次导出中：');
@@ -196,8 +205,12 @@ export async function exportStack(
   const project = explicitProject || ensureSavedBeforeExport();
   if (project.layers.length === 0) throw new Error('当前 Stack 还没有任何一层，请先添加或生成采样层');
 
-  const sampleRate = 44100;
-  const cycleSeconds = (project.bars * 4 * 60) / project.bpm;
+  // 官方源码限制：低于 60 BPM 不支持导出 Stems 与 Stereo mix（拉伸质量无法保证）
+  if ((kind === 'stems' || kind === 'mix') && project.bpm < 60) {
+    throw new Error('Stack must be at least 60 BPM in order to export stems. Please adjust BPM or choose a different export method.（官方规则：低于 60 BPM 请改导 Original 原始采样）');
+  }
+  const sampleRate = 48000; // 官方 Stacks 导出统一 16-bit / 48 kHz
+  const cycleSeconds = (getProjectCycleBeats(project) * 60) / project.bpm;
   const cycleSamples = Math.max(64, Math.round(cycleSeconds * sampleRate));
 
   if (kind === 'stems') {
@@ -373,6 +386,8 @@ function buildManifestJson(project: StackProject, kind: StackExportKind, skipped
         pan: kind === 'stems' ? 0 : l.pan,
         pitchSemitones: computeLayerSemitones(l, project.targetKey),
         originalDurationSec: l.sample.duration,
+        originalBpm: parseSampleBpm(l.sample) || null,
+        playbackRateMultiplier: parseSampleBpm(l.sample) ? Number((project.bpm / (parseSampleBpm(l.sample) as number)).toFixed(4)) : null,
       })),
   }, null, 2);
 }

@@ -36,6 +36,8 @@ export interface StackLayer {
   autoPitch: boolean;
   /** 手动附加半音偏移（-12..+12），叠加在自动转调之后 */
   pitchOffset: number;
+  /** Loop 小节数（官方 numBars：1/2/4/8，决定循环周期 maxBeat = max(numBars)*4） */
+  numBars?: number;
 }
 
 export interface StackProject {
@@ -48,6 +50,10 @@ export interface StackProject {
   baseBpm: number;
   /** 目标调（compact 格式，如 Cmin / F） */
   targetKey: string;
+  /** 原始基准调（用于官方 Reset to Original 重置移调） */
+  baseTargetKey?: string;
+  /** 相对基准调的半音移调量（-24..+24，不改 BPM） */
+  keyTranspose?: number;
   /** 循环周期小节数（4/4 拍），默认 4 小节 */
   bars: number;
   layers: StackLayer[];

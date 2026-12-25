@@ -95,16 +95,30 @@ export function makeStackLayer(sample: OnlineSampleItem, role?: GroupRole): Stac
     solo: false,
     autoPitch: isDefaultAutoPitchRole(r),
     pitchOffset: 0,
+    numBars: estimateNumBars(sample),
   };
 }
 
 /** 计算一个 Loop 在小节网格上占据的拍数（优先 1/2/4/8/16/32 拍等自然长度） */
+export function estimateNumBars(sample: Pick<OnlineSampleItem, 'duration' | 'extras' | 'tags' | 'name' | 'description'>): number {
+  const beats = estimateLoopBeats(sample.duration, parseSampleBpm(sample));
+  if (beats <= 4) return 1;
+  if (beats <= 8) return 2;
+  return 4;
+}
+
+export function getProjectCycleBeats(project: { layers: Array<{ numBars?: number }>; bars?: number }): number {
+  if (!project.layers.length) return (project.bars || 4) * 4;
+  const maxBars = Math.max(1, ...project.layers.map(l => (l.numBars && l.numBars > 0 ? Math.min(8, l.numBars) : 4)));
+  return maxBars * 4;
+}
+
 export function estimateLoopBeats(durationSec: number, bpm: number | null | undefined): number {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return 8;
   const tempo = bpm && bpm > 0 ? bpm : 120;
   const rawBeats = (durationSec * tempo) / 60;
   if (rawBeats < 0.75) return 1;
-  const candidates = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 64];
+  const candidates = [1, 2, 4, 8, 16];
   let best = 4;
   let bestCost = Infinity;
   for (const c of candidates) {
@@ -144,8 +158,11 @@ export function oneShotStepPattern(role: GroupRole): number[] {
 /** 当前 Layer 循环占多少拍（用于无缝循环偏移） */
 export function getLayerLoopBeats(layer: StackLayer): number {
   const extraBeats = Number(layer.sample.extras?.beats || 0);
-  if (Number.isFinite(extraBeats) && extraBeats >= 1 && extraBeats <= 64) {
+  if (Number.isFinite(extraBeats) && extraBeats >= 1 && extraBeats <= 32) {
     return extraBeats;
+  }
+  if (layer.numBars && layer.numBars > 0) {
+    return Math.min(32, Math.max(1, layer.numBars) * 4);
   }
   const bpm = parseSampleBpm(layer.sample);
   return estimateLoopBeats(layer.sample.duration, bpm);
@@ -206,8 +223,9 @@ export function scoreOnlineCandidate(
   let bpmScore = 14;
   if (!oneShot && sourceBpm) {
     const dMain = Math.abs(sourceBpm - plan.bpm);
-    const dHalf = Math.abs(sourceBpm / 2 - plan.bpm) * 1.15;
-    const dDouble = Math.abs(sourceBpm * 2 - plan.bpm) * 1.15;
+    // 官方 MCP BPM 指导：避免极端时间伸缩，半/倍速只作次选，优先原速接近
+    const dHalf = Math.abs(sourceBpm / 2 - plan.bpm) * 1.75;
+    const dDouble = Math.abs(sourceBpm * 2 - plan.bpm) * 1.75;
     const d = Math.min(dMain, dHalf, dDouble);
     const halfRange = Math.max(6, (plan.bpmMax - plan.bpmMin) / 2);
     bpmScore = d <= halfRange
@@ -235,6 +253,8 @@ export function scoreOnlineCandidate(
     if (sample.duration >= 0.5 && sample.duration <= 40) quality += 4;
   }
   if (sourceBpm) quality += 3;
+  // 官方鼓组 grooves 规则：鼓组律动槽优先完整 groove，而不是零散单击音色
+  if (group.role === 'perc' && group.type === 'loop' && /groove|grooves|beat loop|drum loop/.test(allText)) quality += 7;
   if (group.pitchMatched && sourceKey) quality += 3;
   // 非循环短音效用于旋律/贝斯槽位时降权
   if (cat === 'oneshot' && (group.role === 'melody' || group.role === 'bass' || group.role === 'pad') && group.type === 'loop') {
@@ -283,21 +303,21 @@ export function buildStackSlotPlan(plan: AiMusicPlan, count = 6): StackSlotPlan[
 
   const slots: StackSlotPlan[] = [
     { key: 'drums', title: '鼓组 Loop', role: 'perc', type: 'loop', pitchMatched: false,
-      keywords: kw(`${genreWord} drum loop`, ...byRole(['kick', 'perc']).map(k => `${k} loop`), 'drum loop') },
+      keywords: kw(`${genreWord} drum loop`, 'drum loop', 'drum groove') },
     { key: 'hat', title: '踩镲 / Perc Loop', role: 'hat', type: 'loop', pitchMatched: false,
-      keywords: kw('hi hat loop', ...byRole(['hat', 'perc']).map(k => `${k} loop`), 'shaker loop') },
+      keywords: kw('hi hat loop', 'hihat loop', 'perc loop') },
     { key: 'bass', title: '贝斯 Loop', role: 'bass', type: 'loop', pitchMatched: true,
-      keywords: kw(...byRole(['bass']).map(k => `${k} loop`), `${genreWord} bass loop`, 'bass loop') },
+      keywords: kw(`${genreWord} bass loop`, 'bass loop', ...byRole(['bass']).slice(0, 1)) },
     { key: 'melody', title: '旋律 Loop', role: 'melody', type: 'loop', pitchMatched: true,
-      keywords: kw(...byRole(['melody']).map(k => `${k} loop`), `${genreWord} melody loop`, 'melodic loop') },
+      keywords: kw(`${genreWord} melody loop`, 'melody loop', ...byRole(['melody']).slice(0, 1)) },
     { key: 'keys', title: '和弦 / 键盘 Loop', role: 'pad', type: 'loop', pitchMatched: true,
-      keywords: kw(`${genreWord} keys loop`, 'piano chord loop', 'rhodes loop', 'guitar loop') },
+      keywords: kw('rhodes loop', 'electric piano loop', 'keys loop') },
     { key: 'pad', title: '铺底 / 氛围 Loop', role: 'pad', type: 'loop', pitchMatched: true,
-      keywords: kw('pad loop', `${genreWord} pad loop`, 'ambient chord loop') },
+      keywords: kw('pad loop', 'ambient pad loop') },
     { key: 'vocal', title: '人声 Chop Loop', role: 'vocal', type: 'loop', pitchMatched: false,
-      keywords: kw(...byRole(['vocal']).map(k => `${k} loop`), `${genreWord} vocal chop`, 'vocal loop') },
+      keywords: kw('vocal chop loop', 'vocal loop') },
     { key: 'fx', title: '纹理 FX Loop', role: 'fx', type: 'loop', pitchMatched: false,
-      keywords: kw('fx loop', 'vinyl texture loop', ...byRole(['fx']).slice(0, 2)) },
+      keywords: kw('vinyl texture loop', 'texture loop') },
   ];
   return slots.slice(0, Math.max(1, Math.min(MAX_STACK_LAYERS, count))).map(s => ({
     key: s.key,
@@ -419,4 +439,146 @@ export function detectSimpleBpm(mono: Float32Array, sampleRate: number, maxSecon
   while (bpm < 80) bpm *= 2;
   while (bpm >= 170) bpm /= 2;
   return { bpm: Math.round(bpm * 10) / 10, confidence: Math.round(confidence * 100) / 100 };
+}
+
+// ── 官方规则对齐：兼容 Loop 判定、自然语言改栈（update_stack）────────────────────
+
+export type StackTargetKind = 'drums' | 'hat' | 'bass' | 'melody' | 'keys' | 'pad' | 'vocal' | 'fx';
+
+/** 判断是否为可作为 Stack 种子的 Loop（官方：种子必须是 loop，1/2/4/8 小节且 <30s） */
+export function isValidSeedLoop(sample: OnlineSampleItem): boolean {
+  if (sample.extras?.category === 'oneshot') return false;
+  if (sample.duration > 30.5) return false;
+  if (sample.extras?.category === 'loop') return sample.duration >= 0.8;
+  return sample.duration >= 1.6;
+}
+
+/**
+ * 边放边逛时的兼容加号规则（官方 FAQ：Stack 播放时，+ 只对兼容的 Loop 出现）。
+ * Loop 原速在目标 BPM ±20% 内（或半/倍速后落在 ±20% 内）视为节拍兼容；调性由引擎平滑转调。
+ */
+export function isCompatibleLoopForStack(
+  sample: OnlineSampleItem,
+  stackBpm: number,
+): { ok: boolean; reason?: string } {
+  if (sample.source === 'recording') return { ok: true };
+  if (sample.extras?.category === 'oneshot') return { ok: false, reason: 'Stacks 叠加的是 Loop；One-shot 单发音请用作鼓组触发或下载使用' };
+  const bpm = parseSampleBpm(sample);
+  if (bpm && stackBpm > 0) {
+    const candidates = [bpm, bpm * 2, bpm / 2];
+    const best = Math.min(...candidates.map(c => Math.abs(c - stackBpm)));
+    if (best / stackBpm > 0.2) {
+      return { ok: false, reason: `Loop 原速 ${bpm} BPM 超出当前 ${Math.round(stackBpm)} BPM 的 ±20% 兼容区间` };
+    }
+  }
+  if (!isValidSeedLoop(sample) && (sample.duration || 0) > 30.5) return { ok: false, reason: '采样超过 30 秒，不适合作为 Loop 叠层' };
+  return { ok: true };
+}
+
+export function stackTargetLabel(kind: StackTargetKind): string {
+  const m: Record<StackTargetKind, string> = {
+    drums: '鼓组 Loop', hat: '踩镲 / Perc Loop', bass: '贝斯 Loop', melody: '旋律 Loop',
+    keys: '和弦 / 键盘 Loop', pad: '铺底 / 氛围 Loop', vocal: '人声 Loop', fx: '纹理 FX Loop',
+  };
+  return m[kind];
+}
+
+export function kindToRole(kind: StackTargetKind): GroupRole {
+  const m: Record<StackTargetKind, GroupRole> = {
+    drums: 'perc', hat: 'hat', bass: 'bass', melody: 'melody',
+    keys: 'pad', pad: 'pad', vocal: 'vocal', fx: 'fx',
+  };
+  return m[kind];
+}
+
+/** 在现有层里找到某乐器槽位对应的层下标（区分和弦 Keys 与铺底 Pad） */
+export function findLayerIndexForTarget(layers: StackLayer[], kind: StackTargetKind): number {
+  const lbl = (l: StackLayer) => l.slotLabel || '';
+  if (kind === 'keys') {
+    const i = layers.findIndex(l => /和弦|键盘|Keys|keys/i.test(lbl(l)));
+    if (i >= 0) return i;
+    return layers.findIndex(l => l.role === 'pad');
+  }
+  if (kind === 'pad') {
+    const i = layers.findIndex(l => /铺底|氛围|Pad/i.test(lbl(l)));
+    if (i >= 0) return i;
+    return layers.findIndex(l => l.role === 'pad');
+  }
+  if (kind === 'drums') {
+    const i = layers.findIndex(l => l.role === 'perc' || /鼓组/i.test(lbl(l)));
+    if (i >= 0) return i;
+    return layers.findIndex(l => l.role === 'kick');
+  }
+  const role = kindToRole(kind);
+  return layers.findIndex(l => l.role === role);
+}
+
+export interface ParsedStackInstruction {
+  bpm?: number;
+  swapTargets: StackTargetKind[];
+  removeTargets: StackTargetKind[];
+  keywords: string[];
+}
+
+/** 把自然语言改栈指令解析为结构化操作（对标 Splice MCP update_stack 示例） */
+export function parseStackInstruction(text: string): ParsedStackInstruction {
+  const t = text.toLowerCase();
+  const out: ParsedStackInstruction = { swapTargets: [], removeTargets: [], keywords: [] };
+
+  const bpmMatch = text.match(/(\d{2,3}(?:\.\d+)?)\s*bpm/i) || text.match(/bpm\D{0,6}(\d{2,3})/i);
+  if (bpmMatch) {
+    const n = Number(bpmMatch[1]);
+    if (n >= 40 && n <= 240) out.bpm = Math.round(n);
+  }
+
+  const pairs: Array<[StackTargetKind, RegExp]> = [
+    ['drums', /(鼓组|鼓|drums?|groove)(?!.*踩镲)|底鼓|kick/],
+    ['hat', /(踩镲|hats?|hi[\s-]?hat|hh)/],
+    ['bass', /(贝斯|bass|808|sub)/],
+    ['melody', /(旋律|主奏|lead|melody)/],
+    ['keys', /(键盘|和弦|钢琴|keys?|piano|chords?|rhodes)/],
+    ['pad', /(铺底|氛围|pads?|ambient)/],
+    ['vocal', /(人声|vocal|vox|歌声)/],
+    ['fx', /(\bfx\b|音效|纹理|texture)/],
+  ];
+  const isRemoveIntent = /(删|去掉|移除|拿掉|remove|delete)/.test(t);
+  const isSwapIntent = /(换|替换|改成|swap|replace|change|换点|来点)/.test(t);
+  // 若含 BPM 修改且没有其他换/删动词，纯调速不改层
+  const hasVerb = isRemoveIntent || isSwapIntent || /(punchy|dark|warm|soft|bright|冲击力|暗|暖|亮|柔和)/.test(t);
+
+  for (const [kind, re] of pairs) {
+    if (!re.test(t)) continue;
+    if (isRemoveIntent && !isSwapIntent) out.removeTargets.push(kind);
+    else if (hasVerb || !out.bpm) out.swapTargets.push(kind);
+  }
+  // 去重保持顺序
+  out.swapTargets = Array.from(new Set(out.swapTargets));
+  out.removeTargets = Array.from(new Set(out.removeTargets));
+
+  const kwMap: Array<[RegExp, string[]]> = [
+    [/punchy|冲击|更有力|更重|heavy|hard/, ['punchy', 'hard']],
+    [/dark|更暗|暗黑|阴暗/, ['dark', 'moody']],
+    [/warm|更暖|温暖|暖一点/, ['warm', 'analog']],
+    [/soft|柔和|更柔|温柔|smooth/, ['soft', 'smooth']],
+    [/jazz|爵士/, ['jazz', 'jazzy']],
+    [/bright|更亮|明亮/, ['bright', 'sparkling']],
+  ];
+  for (const [re, kws] of kwMap) {
+    if (re.test(t)) out.keywords.push(...kws);
+  }
+  return out;
+}
+
+export function keywordsForTargetKind(kind: StackTargetKind): string[] {
+  const map: Record<StackTargetKind, string[]> = {
+    drums: ['drum groove loop', 'full drum loop grooves', 'drum loop'],
+    hat: ['hi hat loop', 'grooves hats', 'perc loop'],
+    bass: ['bass loop', 'bassline loop grooves'],
+    melody: ['melodic loop', 'synth melody loop'],
+    keys: ['keys loop', 'electric piano chords loop', 'rhodes loop'],
+    pad: ['pad loop', 'ambient synth pad loop'],
+    vocal: ['vocal chop loop', 'vocal loop'],
+    fx: ['fx loop', 'ambient texture loop'],
+  };
+  return map[kind];
 }
