@@ -17,7 +17,11 @@ export default defineConfig({
               // Keep Node/Electron-only packages out of the main bundle:
               // bundling electron-log resolves its `browser` (renderer) entry
               // and crashes startup (`log.transports.file` is undefined).
-              external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater'],
+              // chokidar is only lazily imported as the Linux watcher fallback;
+              // keep it external so Rollup never follows its optional `fsevents`
+              // dependency (native .node present only on macOS, which broke the
+              // macOS release build).
+              external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater', 'chokidar'],
             },
           },
         },
