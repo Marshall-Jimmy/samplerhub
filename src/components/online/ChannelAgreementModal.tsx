@@ -1,3 +1,4 @@
+import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalPresence } from '../../hooks/useModalPresence';
@@ -34,7 +35,7 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
   const backdropRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const checkRowRef = useRef<HTMLLabelElement>(null);
+  const checkRowRef = useRef<HTMLDivElement>(null);
   const acceptRef = useRef<HTMLButtonElement>(null);
 
   // Reset consent state every time the dialog opens
@@ -132,22 +133,22 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
 
         <div className={s.footer} data-ui={uiClassTokens([s], (s.footer))}>
           <p className={s.footerNote} data-agreement-footer data-ui={uiClassTokens([s], (s.footerNote))}>{t(agreement.footer)}</p>
-          <label
+          <div
             ref={checkRowRef}
             className={`${s.checkRow} ${invalid && !checked ? s.checkRowInvalid : ''}`}
             data-agreement-footer
            data-ui={uiClassTokens([s], (`${s.checkRow} ${invalid && !checked ? s.checkRowInvalid : ''}`))}>
-            <input
-              type="checkbox"
+            <Checkbox
               className={s.checkInput}
               checked={checked}
               onChange={(e) => {
                 setChecked(e.target.checked);
                 if (e.target.checked) setInvalid(false);
               }}
-             data-ui={uiClassTokens([s], (s.checkInput))}/>
-            <span className={s.checkLabel} data-ui={uiClassTokens([s], (s.checkLabel))}>{t(agreement.checkboxLabel)}</span>
-          </label>
+            >
+              <span className={s.checkLabel} data-ui={uiClassTokens([s], (s.checkLabel))}>{t(agreement.checkboxLabel)}</span>
+            </Checkbox>
+          </div>
           {invalid && !checked && (
             <div className={s.checkHint} role="alert" data-ui={uiClassTokens([s], (s.checkHint))}>
               {lang === 'zh' ? '请先勾选同意协议后再继续' : 'Please tick the checkbox to accept the terms first.'}

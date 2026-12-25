@@ -573,7 +573,7 @@ const OnlineSampleBrowser: React.FC = () => {
     }
     setLoadingPreviewId(sample.id);
     try {
-      const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+      const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source, sample.name);
       usePlayerStore.getState().playExternal({
         key: sample.id,
         url: previewUrl,
@@ -1272,7 +1272,7 @@ const OnlineKeyPitchTrigger: React.FC<{
   const transposedKey = pitchSemis !== 0 && effSourceKey ? transposeMusicalKey(effSourceKey, pitchSemis) : null;
 
   const fetchBytes = useCallback(async () => {
-    const { previewUrl: cachedPath } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+    const { previewUrl: cachedPath } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source, sample.name);
     return ipcClient.getAudioBuffer(cachedPath);
   }, [sample.previewUrl, sample.source]);
 

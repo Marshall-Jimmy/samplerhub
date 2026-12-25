@@ -1,3 +1,4 @@
+import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -574,10 +575,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           </div>
 
           <div className={s.planActions} data-ui={uiClassTokens([s], (s.planActions))}>
-            <label className={s.strictToggle} data-ui={uiClassTokens([s], (s.strictToggle))}>
-              <input type="checkbox" checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)} />
-              <span>优先同调 / 近关系调旋律</span>
-            </label>
+            <div className={s.strictToggle} data-ui={uiClassTokens([s], (s.strictToggle))}>
+              <Checkbox checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)}>优先同调 / 近关系调旋律</Checkbox>
+            </div>
             {sourceMode !== 'online' && (
               <button
                 type="button"

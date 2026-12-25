@@ -301,8 +301,8 @@ export const ipcClient = {
     invoke<{ path: string; saveDir: string; format?: string; bytes?: number }>(IPC_CHANNELS.ONLINE_DOWNLOAD, { url, fileName, headers, saveDir, source }),
   onlineGetSnddevCategories: () =>
     invoke<Record<string, string>>(IPC_CHANNELS.ONLINE_GET_SNDDEV_CATEGORIES),
-  onlineCachePreview: (url: string, source?: string) =>
-    invoke<{ previewUrl: string }>(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, { url, source }),
+  onlineCachePreview: (url: string, source?: string, assetName?: string) =>
+    invoke<{ previewUrl: string }>(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, { url, source, assetName }),
   onlineSpliceWaveform: (url: string) =>
     invoke<number[]>(IPC_CHANNELS.ONLINE_SPLICE_WAVEFORM, { url }),
   onlineSpliceAutocomplete: (term: string) =>

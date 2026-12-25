@@ -33,7 +33,7 @@ export function buildOnlinePitchDescriptor(sample: { id: string; name: string; p
     originalFileName: sample.name.toLowerCase().endsWith('.wav') || sample.name.toLowerCase().endsWith('.mp3') ? sample.name : sample.name + '.wav',
     sourceKey: custom || sample.extras?.key || null,
     fetchBytes: async () => {
-      const { previewUrl: cachedPath } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source || 'splice');
+      const { previewUrl: cachedPath } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source || 'splice', sample.name);
       return ipcClient.getAudioBuffer(cachedPath);
     },
   };

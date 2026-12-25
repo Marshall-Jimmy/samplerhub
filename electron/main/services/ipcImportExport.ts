@@ -654,14 +654,14 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
 
   // ===== 在线采样预览缓存 =====
   // 将远程音频下载到主进程缓存，返回 online-preview:// URL 供渲染进程播放
-  ipcMain.handle(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, async (_event, data: { url: string; source?: string }) => {
+  ipcMain.handle(IPC_CHANNELS.ONLINE_CACHE_PREVIEW, async (_event, data: { url: string; source?: string; assetName?: string }) => {
     try {
       const targetUrl = validateString(data?.url, 'url');
       if ((data?.source === 'splice' || isSpliceDirectUrl(targetUrl) || (targetUrl.startsWith('http') && isSpliceApiUrl(targetUrl))) && !hasAcceptedChannelAgreement('splice')) {
         return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能试听', code: 'AGREEMENT_REQUIRED' };
       }
       const previewUrl = isSpliceDirectUrl(targetUrl)
-        ? await prepareSpliceDirectPreview(targetUrl)
+        ? await prepareSpliceDirectPreview(targetUrl, typeof data?.assetName === 'string' ? data.assetName : undefined)
         : await cachePreviewAudio(targetUrl);
       return { success: true, data: { previewUrl } };
     } catch (error) {

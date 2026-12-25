@@ -343,27 +343,33 @@ export function fetchOnlineAudioBuffer(sample: OnlineSampleItem): Promise<AudioB
   const loadOnce = async (): Promise<ArrayBuffer> => {
     if (sample.source === 'recording') {
       const fp = sample.extras?.filePath;
-      if (!fp) throw new Error('录音文件路径丢失');
+      if (!fp) throw new Error('本地音频文件路径丢失');
       return ipcClient.stacksReadRecording(fp);
     }
     const sourceUrl = sample.previewUrl || sample.downloadUrl || '';
     if (!sourceUrl) throw new Error('该采样没有可播放的预览地址');
-    const { previewUrl } = await ipcClient.onlineCachePreview(sourceUrl, sample.source);
+    const { previewUrl } = await ipcClient.onlineCachePreview(sourceUrl, sample.source, sample.name);
     return ipcClient.getAudioBuffer(previewUrl);
   };
 
   const p = (async () => {
-    try {
-      const bytes = await loadOnce();
-      return await decodeAudioArrayBuffer(bytes);
-    } catch (firstErr) {
-      if (sample.source === 'recording') throw firstErr;
-      const msg = String((firstErr as Error)?.message || '');
-      // 4xx / 权限 / 协议类错误属确定性失败，不盲目重试放大无效请求
-      if (/HTTP 4\d\d|协议|API Key|未配置|不允许/i.test(msg)) throw firstErr;
-      const bytes = await loadOnce();
-      return decodeAudioArrayBuffer(bytes);
+    let lastErr: unknown = null;
+    // 最多尝试 3 次（首次 + 退避重试 2 次），网络抖动/超时/缓存过期自动恢复
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const bytes = await loadOnce();
+        return await decodeAudioArrayBuffer(bytes);
+      } catch (err) {
+        lastErr = err;
+        if (sample.source === 'recording') throw err;
+        const msg = String((err as Error)?.message || '');
+        if (/AGREEMENT|协议|API Key|未配置/i.test(msg)) throw err;
+        if (attempt < 2) {
+          await new Promise(r => setTimeout(r, attempt === 0 ? 500 : 1500));
+        }
+      }
     }
+    throw lastErr instanceof Error ? lastErr : new Error('在线音源拉取失败');
   })()
     .then((buf) => {
       resumeSharedAudio();

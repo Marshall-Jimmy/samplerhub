@@ -68,7 +68,7 @@ async function fetchText(url: string, headers?: Record<string, string>): Promise
 // ===== 预览音频缓存 =====
 // 缓存已下载的预览音频 Buffer，供 online-preview:// 协议使用
 const previewCache = new Map<string, { buffer: Buffer; contentType: string; timestamp: number }>();
-const PREVIEW_CACHE_TTL = 5 * 60 * 1000; // 5 分钟过期
+const PREVIEW_CACHE_TTL = 20 * 60 * 1000; // 20 分钟内存预览缓存（减少长时间编排中途过期）
 const PREVIEW_CACHE_MAX = 80; // 最多缓存 80 个
 
 function cleanPreviewCache() {
@@ -93,7 +93,7 @@ function cleanPreviewCache() {
  * URL 格式: online-preview://cache/<hexToken>（纯十六进制 token，避免路径分隔符被 URL 规范化改写）
  */
 const losStreamUrlCache = new Map<string, { resolved: string; ts: number }>();
-const LOS_STREAM_CACHE_TTL = 10 * 60 * 1000;
+const LOS_STREAM_CACHE_TTL = 90 * 1000; // CloudFront 签名有效期短，缓存 90 秒防止过期 403
 
 /** 把 API 流端点（如 LOS /stream 返回 JSON 包装）解析为真实可下载的音频 URL */
 export async function resolveOnlineMediaUrl(rawUrl: string, extraHeaders?: Record<string, string>): Promise<string> {
@@ -137,16 +137,27 @@ function extractNestedStreamUrl(buf: Buffer): string | null {
   }
 }
 
+/** 嗅探常见音频魔数，避免把 CDN/接口返回的 HTML 或 JSON 错误页写进预览缓存导致解码失败 */
+export function isLikelyAudioBuffer(buf: Buffer): boolean {
+  if (!buf || buf.length < 256) return false;
+  if (buf.toString('ascii', 0, 4) === 'RIFF') return true;
+  if (buf.toString('ascii', 0, 4) === 'OggS') return true;
+  if (buf.toString('ascii', 0, 4) === 'fLaC') return true;
+  if (buf.toString('ascii', 0, 4) === 'FORM') return true;
+  if (buf.toString('ascii', 0, 3) === 'ID3') return true;
+  if (buf.length > 12 && buf.toString('ascii', 4, 8) === 'ftyp') return true;
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true;
+  return false;
+}
+
 export async function cachePreviewAudio(url: string): Promise<string> {
   cleanPreviewCache();
 
   const cacheKey = createHash('sha256').update(url).digest('hex').slice(0, 32);
   const cached = previewCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < PREVIEW_CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < PREVIEW_CACHE_TTL && isLikelyAudioBuffer(cached.buffer)) {
     return `online-preview://cache/${cacheKey}`;
   }
-
-  let resolvedUrl = await resolveOnlineMediaUrl(url);
 
   const buildHeaders = (u: string) => {
     let ref = `${PIXABAY_BASE}/`;
@@ -158,17 +169,40 @@ export async function cachePreviewAudio(url: string): Promise<string> {
     };
   };
 
-  let buffer = await fetchBuffer(resolvedUrl, buildHeaders(resolvedUrl), 30000);
-  // 兜底：个别 API 仍返回 JSON { stream_url } 包装
-  const nested = extractNestedStreamUrl(buffer);
-  if (nested && nested !== resolvedUrl) {
-    resolvedUrl = nested;
-    buffer = await fetchBuffer(resolvedUrl, buildHeaders(resolvedUrl), 30000);
+  const fetchValidated = async (targetUrl: string): Promise<{ buffer: Buffer; finalUrl: string }> => {
+    let buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000);
+    const nested = extractNestedStreamUrl(buffer);
+    if (nested && nested !== targetUrl) {
+      targetUrl = nested;
+      buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000);
+    }
+    return { buffer, finalUrl: targetUrl };
+  };
+
+  let resolvedUrl = await resolveOnlineMediaUrl(url);
+  let result: { buffer: Buffer; finalUrl: string };
+  try {
+    result = await fetchValidated(resolvedUrl);
+  } catch (err) {
+    // LOS 签名 CDN 403：清除旧 resolve 缓存重取新签名再试一次
+    if (/HTTP 403/i.test(String((err as Error)?.message || '')) && url.includes('lotsofsounds.com')) {
+      losStreamUrlCache.delete(url);
+      resolvedUrl = await resolveOnlineMediaUrl(url);
+      result = await fetchValidated(resolvedUrl);
+    } else {
+      throw err;
+    }
+  }
+
+  const { buffer } = result;
+  if (!isLikelyAudioBuffer(buffer)) {
+    const head = buffer.subarray(0, 24).toString('utf-8').replace(/\s+/g, ' ');
+    throw new Error(`预览源未返回有效音频（大小 ${buffer.length}B，疑似失效链接或限流）: ${head.slice(0, 18)}`);
   }
 
   let contentType = 'audio/mpeg';
   try {
-    const uObj = new URL(resolvedUrl);
+    const uObj = new URL(result.finalUrl);
     const pathLower = uObj.pathname.toLowerCase();
     if (pathLower.endsWith('.wav')) contentType = 'audio/wav';
     else if (pathLower.endsWith('.ogg')) contentType = 'audio/ogg';

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uiClassTokens } from '../../utils/uiClassTokens';
+import { Tag } from 'antd';
 import { LineIcon, type LineIconName } from '../common/LineIcon';
+import VolumeControl from '../player/VolumeControl';
 import { computeLayerSemitones, getLayerLoopBeats, parseSampleBpm } from '../../services/stacks/stackTheory';
 import { fetchOnlineAudioBuffer } from '../../services/stacks/onlineStacksSource';
 import { sourceBadgeLabel, type StackLayer } from '../../services/stacks/stackTypes';
@@ -9,25 +11,19 @@ import s from '../../styles/components/stack-row.module.css';
 
 const u = (...cls: Array<string | false | undefined>) => uiClassTokens([s], cls.filter(Boolean).join(' '));
 
-interface RoleVisual {
-  short: string;
-  icon: LineIconName;
-  accentClass: string;
-}
-
-const ROLE_VISUAL: Record<GroupRole, RoleVisual> = {
-  perc: { short: '鼓组', icon: 'grid', accentClass: s.accentPerc },
-  kick: { short: '底鼓', icon: 'grid', accentClass: s.accentPerc },
-  snare: { short: '军鼓', icon: 'grid', accentClass: s.accentPerc },
-  hat: { short: '踩镲', icon: 'equalizer', accentClass: s.accentHat },
-  bass: { short: '贝斯', icon: 'waveform', accentClass: s.accentBass },
-  melody: { short: '旋律', icon: 'music', accentClass: s.accentMelody },
-  pad: { short: '键盘', icon: 'layout', accentClass: s.accentPad },
-  vocal: { short: '人声', icon: 'speaker', accentClass: s.accentVocal },
-  fx: { short: '纹理', icon: 'sparkles', accentClass: s.accentFx },
+const ROLE_META: Record<GroupRole, { short: string; icon: LineIconName }> = {
+  perc: { short: '鼓组', icon: 'grid' },
+  kick: { short: '底鼓', icon: 'grid' },
+  snare: { short: '军鼓', icon: 'grid' },
+  hat: { short: '踩镲', icon: 'equalizer' },
+  bass: { short: '贝斯', icon: 'waveform' },
+  melody: { short: '旋律', icon: 'music' },
+  pad: { short: '键盘', icon: 'layout' },
+  vocal: { short: '人声', icon: 'speaker' },
+  fx: { short: '纹理', icon: 'sparkles' },
 };
 
-const BUCKETS = 72;
+const BUCKETS = 64;
 
 export interface StackRowProps {
   layer: StackLayer;
@@ -41,6 +37,7 @@ export interface StackRowProps {
   locked: boolean;
   isSeed: boolean;
   onToggleSeedLock: () => void;
+  onRetryLoad: () => void;
   onSwap: () => void;
   swapping: boolean;
   onRemove: () => void;
@@ -62,6 +59,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
   locked,
   isSeed,
   onToggleSeedLock,
+  onRetryLoad,
   onSwap,
   swapping,
   onRemove,
@@ -73,7 +71,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<number[]>([]);
   const [peaksReady, setPeaksReady] = useState(false);
-  const visual = ROLE_VISUAL[layer.role] || ROLE_VISUAL.melody;
+  const meta = ROLE_META[layer.role] || ROLE_META.melody;
 
   const semis = useMemo(() => computeLayerSemitones(layer, targetKey), [layer, targetKey]);
   const srcBpm = useMemo(() => parseSampleBpm(layer.sample), [layer.sample]);
@@ -83,17 +81,16 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
     : 0;
 
   const displayRole = useMemo(() => {
-    if (layer.slotLabel && layer.slotLabel !== '种子 Loop') {
-      if (layer.slotLabel.includes('和弦')) return '和弦';
-      if (layer.slotLabel.includes('鼓组')) return '鼓组';
-      if (layer.slotLabel.includes('贝斯')) return '贝斯';
-      if (layer.slotLabel.includes('踩镲')) return '踩镲';
-      if (layer.slotLabel.includes('旋律')) return '旋律';
-      if (layer.slotLabel.includes('铺底')) return '铺底';
-      if (layer.slotLabel.includes('人声')) return '人声';
-    }
-    return visual.short;
-  }, [layer.slotLabel, visual.short]);
+    const lbl = layer.slotLabel || '';
+    if (lbl.includes('和弦')) return '和弦';
+    if (lbl.includes('鼓组')) return '鼓组';
+    if (lbl.includes('贝斯')) return '贝斯';
+    if (lbl.includes('踩镲')) return '踩镲';
+    if (lbl.includes('旋律')) return '旋律';
+    if (lbl.includes('铺底')) return '铺底';
+    if (lbl.includes('人声')) return '人声';
+    return meta.short;
+  }, [layer.slotLabel, meta.short]);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,7 +122,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth || 260;
-    const h = canvas.clientHeight || 36;
+    const h = canvas.clientHeight || 30;
     if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
     if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext('2d');
@@ -133,35 +130,28 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const rowEl = canvas.parentElement;
-    const accent = (rowEl ? getComputedStyle(rowEl).getPropertyValue('--row-accent') : '').trim() || '#007AFF';
+    // 与曲库波形一致的配色：单一品牌蓝已播段 + 中性灰未播段
+    const rootStyles = getComputedStyle(document.documentElement);
+    const brand = rootStyles.getPropertyValue('--brand-primary').trim() || '#007AFF';
     const peaks = peaksRef.current.length
       ? peaksRef.current
       : Array.from({ length: BUCKETS }, (_, i) => 0.2 + 0.15 * Math.abs(Math.sin(i * 0.8)));
     const gap = w / peaks.length;
-    const barW = Math.max(1.2, gap * 0.56);
-    ctx.globalAlpha = audible ? 1 : 0.48;
+    const barW = Math.max(1.2, gap * 0.58);
+    ctx.globalAlpha = audible ? 1 : 0.42;
     for (let i = 0; i < peaks.length; i++) {
       const x = i * gap + (gap - barW) / 2;
-      const bh = Math.max(2.5, peaks[i] * (h - 8));
+      const bh = Math.max(2, peaks[i] * (h - 4));
       const y = (h - bh) / 2;
-      ctx.fillStyle = i / peaks.length <= loopProgress && (playing || peaksReady) ? accent : 'rgba(148, 163, 184, 0.32)';
+      ctx.fillStyle = i / peaks.length <= loopProgress && (playing || peaksReady) ? brand : 'rgba(120, 120, 128, 0.26)';
       ctx.beginPath();
       ctx.roundRect ? ctx.roundRect(x, y, barW, bh, 1.5) : ctx.rect(x, y, barW, bh);
       ctx.fill();
     }
-    if (playing && audible) {
-      const px = loopProgress * w;
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = accent;
-      ctx.fillRect(px - 0.5, 2, 1.5, h - 4);
-    }
     ctx.globalAlpha = 1;
   }, [loopProgress, audible, playing, peaksReady]);
 
-  useEffect(() => {
-    draw();
-  }, [draw]);
+  useEffect(() => { draw(); }, [draw]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -171,15 +161,14 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
     return () => ro.disconnect();
   }, [draw]);
 
-  // 构建简洁元信息行
-  const metaPieces: string[] = [sourceBadgeLabel(layer.sample.source)];
-  if (srcBpm) metaPieces.push(`${srcBpm} BPM`);
-  if (loadError) metaPieces.push('源失效 · 可换层');
-  else if (loading || swapping) metaPieces.push('准备中…');
+  const metaText = loadError
+    ? '音源暂未加载成功'
+    : [sourceBadgeLabel(layer.sample.source), srcBpm ? `${srcBpm} BPM` : ''].filter(Boolean).join(' · ');
 
   return (
     <div
-      className={`${s.row} ${visual.accentClass} ${!audible && (layer.muted || anySolo) ? s.rowDim : ''}`}
+      role="listitem"
+      className={`${s.row} ${layer.solo ? s.rowSolo : ''} ${!audible ? s.rowInactive : ''}`}
       data-testid="stack-layer-row"
       data-layer-uid={layer.uid}
       data-muted={layer.muted ? 'true' : 'false'}
@@ -187,101 +176,74 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
       data-locked={locked ? 'true' : 'false'}
       onMouseEnter={() => onHover?.(layer.uid)}
       onMouseLeave={() => onHover?.(null)}
-      data-ui={u(s.row, visual.accentClass, (!audible && (layer.muted || anySolo)) && s.rowDim)}
+      data-ui={u(s.row, layer.solo && s.rowSolo, !audible && s.rowInactive)}
     >
-      <div className={s.roleTile} data-ui={u(s.roleTile)}>
-        <LineIcon name={visual.icon} size={16} />
+      <div className={s.roleIcon} data-ui={u(s.roleIcon)}>
+        <LineIcon name={meta.icon} size={15} />
       </div>
 
       <div className={s.info} data-ui={u(s.info)}>
-        <div className={s.roleLine} data-ui={u(s.roleLine)}>
-          <span className={s.roleName} data-ui={u(s.roleName)}>{displayRole}</span>
-          {isSeed && (
-            <button
-              type="button"
-              className={`${s.seedBadge} ${locked ? s.seedBadgeLocked : ''}`}
-              onClick={onToggleSeedLock}
-              title={locked ? '种子层已锁定（防止误换/误删），点击解锁' : '种子层已解锁，点击重新锁定'}
-              aria-label={locked ? '解锁种子层' : '锁定种子层'}
-              data-seed-lock-btn
-              data-ui={u(s.seedBadge, locked && s.seedBadgeLocked)}
-            >
-              <LineIcon name="lock" size={9} />
-              <span>{locked ? '种子' : '已解锁'}</span>
-            </button>
-          )}
-          {semis !== 0 && layer.autoPitch && (
-            <span className={s.pitchTag} title={`自动转调到当前调（${semis > 0 ? '+' : ''}${semis} 半音）`} data-ui={u(s.pitchTag)}>
-              {semis > 0 ? '+' : ''}{semis}st
-            </span>
-          )}
+        <div className={s.nameRow} data-ui={u(s.nameRow)}>
+          <Tag className={s.roleTag} data-ui={u(s.roleTag)}>{displayRole}</Tag>
+          <span className={s.sampleName} title={layer.sample.name} data-ui={u(s.sampleName)}>
+            {layer.sample.name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ')}
+          </span>
         </div>
-        <div className={s.sampleName} title={layer.sample.name} data-ui={u(s.sampleName)}>
-          {layer.sample.name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ')}
-        </div>
-        <div className={s.metaLine} data-ui={u(s.metaLine)}>
-          {loadError ? <span className={s.warnText} data-ui={u(s.warnText)}>源失效，点右侧换层</span> : metaPieces.join(' · ')}
+        <div className={s.metaRow} data-ui={u(s.metaRow)}>
+          {semis !== 0 && layer.autoPitch ? `${metaText} · 转调 ${semis > 0 ? '+' : ''}${semis}st` : metaText}
+          {(loading || swapping) ? ' · 准备中…' : ''}
         </div>
       </div>
 
       <div className={s.waveArea} data-ui={u(s.waveArea)}>
         <canvas ref={canvasRef} className={s.waveCanvas} data-ui={u(s.waveCanvas)} />
+        {loadError && (
+          <button type="button" className={s.retryChip} onClick={onRetryLoad} title="重新拉取这一层的音源" data-retry-load data-ui={u(s.retryChip)}>
+            重试加载
+          </button>
+        )}
       </div>
 
       <div className={s.controls} data-ui={u(s.controls)}>
-        <input
-          type="range"
-          className={s.volRange}
-          min={0}
-          max={100}
-          step={1}
-          value={Math.min(100, Math.round(Math.sqrt(Math.max(0, layer.volume)) * 100))}
-          onChange={(e) => onVolume(Math.pow(Number(e.target.value) / 100, 2))}
-          title={`音量 ${Math.min(100, Math.round(Math.sqrt(Math.max(0, layer.volume)) * 100))}%`}
-          aria-label={`${layer.sample.name} 音量`}
-          data-ui={u(s.volRange)}
+        <VolumeControl
+          value={layer.volume}
+          onChange={onVolume}
+          muted={layer.muted}
+          onToggleMute={onToggleMute}
+          muteDisabled={anySolo && !layer.solo}
+          compact
+          exposeMuteAttr
+          ariaLabel={`${displayRole} 音量`}
         />
-        <span className={s.volNum} data-ui={u(s.volNum)}>{Math.min(100, Math.round(Math.sqrt(Math.max(0, layer.volume)) * 100))}</span>
 
         <button
           type="button"
-          className={`${s.msBtn} ${layer.muted ? s.muteOn : ''}`}
-          onClick={onToggleMute}
-          disabled={anySolo && !layer.solo}
-          title={anySolo ? '有独奏层时不可静音（先取消 S）' : layer.muted ? '取消静音 (M)' : '静音 (M)'}
-          aria-label="静音"
-          data-mute-btn
-          data-ui={u(s.msBtn, layer.muted && s.muteOn)}
-        >
-          M
-        </button>
-        <button
-          type="button"
-          className={`${s.msBtn} ${layer.solo ? s.soloOn : ''}`}
+          className={`${s.soloBtn} ui-icon-btn ${layer.solo ? 'ui-icon-btn--active' : ''}`}
           onClick={onToggleSolo}
           title={layer.solo ? '取消独奏 (S)' : '独奏这一层 (S)'}
           aria-label="独奏"
+          aria-pressed={layer.solo}
           data-solo-btn
-          data-ui={u(s.msBtn, layer.solo && s.soloOn)}
+          data-ui={u(s.soloBtn)}
         >
           S
         </button>
 
         <button
           type="button"
-          className={`${s.iconBtn} ${swapping ? s.iconBtnBusy : ''}`}
+          className={`${s.iconBtn} ui-icon-btn`}
           onClick={onSwap}
           disabled={locked || swapping}
-          title={locked ? '种子层已锁定，先点左侧「种子」解锁' : '换同类型 Loop'}
+          title={locked ? '种子层已锁定，先点左侧锁图标解锁' : '换同类型 Loop'}
           aria-label="换同类型"
           data-swap-btn
-          data-ui={u(s.iconBtn, swapping && s.iconBtnBusy)}
+          data-ui={u(s.iconBtn)}
         >
-          <LineIcon name="swap" size={13} />
+          <LineIcon name="refresh" size={14} className={swapping ? s.spinIcon : undefined} />
         </button>
         <button
           type="button"
-          className={s.iconBtn}
+          className={`${s.iconBtn} ui-icon-btn`}
           onClick={onRemove}
           disabled={locked}
           title={locked ? '种子层已锁定，先解锁' : '删除这一层'}
@@ -289,8 +251,21 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           data-remove-btn
           data-ui={u(s.iconBtn)}
         >
-          <LineIcon name="xmark" size={12} />
+          <LineIcon name="xmark" size={13} />
         </button>
+        {isSeed && (
+          <button
+            type="button"
+            className={`${s.iconBtn} ui-icon-btn ${locked ? 'ui-icon-btn--active' : ''}`}
+            onClick={onToggleSeedLock}
+            title={locked ? '种子层已锁定（防止误换/误删），点击解锁' : '种子层已解锁，点击锁定'}
+            aria-label={locked ? '解锁种子层' : '锁定种子层'}
+            data-seed-lock-btn
+            data-ui={u(s.iconBtn)}
+          >
+            <LineIcon name="lock" size={13} />
+          </button>
+        )}
       </div>
     </div>
   );

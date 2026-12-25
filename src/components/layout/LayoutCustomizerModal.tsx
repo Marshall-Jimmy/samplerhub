@@ -1,3 +1,4 @@
+import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
@@ -252,14 +253,11 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
                 <DragOutlined className={sInline.c2} />
                 {t('layoutCustomizer.dragHint', '可直接拖动预览中的彩色手柄')}
               </span>
-              <label className={s.toggleLabel} data-ui={uiClassTokens([s, sInline], (s.toggleLabel))}>
-                <input
-                  type="checkbox"
-                  checked={showDetailInPreview}
-                  onChange={e => setShowDetailInPreview(e.target.checked)}
-                />
-                {t('layoutCustomizer.showDetailInPreview', '显示详情面板')}
-              </label>
+              <div className={s.toggleLabel} data-ui={uiClassTokens([s, sInline], (s.toggleLabel))}>
+                <Checkbox checked={showDetailInPreview} onChange={e => setShowDetailInPreview(e.target.checked)}>
+                  {t('layoutCustomizer.showDetailInPreview', '显示详情面板')}
+                </Checkbox>
+              </div>
             </div>
 
             <div className={s.previewOuter} ref={previewOuterRef} data-ui={uiClassTokens([s, sInline], (s.previewOuter))}>

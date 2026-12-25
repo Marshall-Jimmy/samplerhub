@@ -1,3 +1,4 @@
+/* StacksPage CSS Module — 仅布局/尺寸与 --ui-* 语义令牌；控件外观交给 .ui-* 基元与 antd 皮肤层 */
 .page {
   width: 100%;
   height: 100%;
@@ -5,623 +6,304 @@
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-base);
-  color: var(--text-primary);
-  font-family: var(--ui-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans);
   box-sizing: border-box;
 }
 
-.emptyScroll {
+/* ── 空状态：曲库式简洁居中引导 ── */
+.emptyWrap {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 54px 24px 40px;
+  padding: 56px 24px 32px;
   box-sizing: border-box;
 }
 
-.emptyHero {
+.emptyInner {
   width: 100%;
-  max-width: 640px;
+  max-width: 620px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 15px;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-primary);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  gap: 14px;
 }
 
 .emptyTitle {
-  margin: 2px 0 0;
-  font-size: 28px;
-  font-weight: 650;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+  color: var(--ui-text-primary);
 }
 
 .emptySub {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-  max-width: 490px;
-}
-
-.styleChips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 6px;
-  max-width: 560px;
-}
-
-.styleChip {
-  height: 31px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--ui-surface-card, var(--bg-elevated));
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.09));
-  color: var(--text-secondary);
   font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  color: var(--ui-text-secondary);
+  line-height: 1.55;
 }
 
-.styleChip:hover {
-  border-color: var(--brand-border, var(--brand-primary));
-  color: var(--text-primary);
-}
-
-.styleChipActive {
-  background: var(--brand-soft);
-  border-color: transparent;
-  color: var(--brand-primary);
-  font-weight: 600;
-}
-
-.promptBar {
-  width: 100%;
-  height: 52px;
+.genreTabs {
+  margin-right: 0;
   margin-top: 6px;
+  align-self: flex-start;
+}
+
+.promptRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 7px 0 16px;
-  border-radius: 16px;
-  background: var(--ui-surface-card, var(--bg-elevated));
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.12));
-  box-shadow: var(--ui-shadow-card, 0 2px 10px rgba(0, 0, 0, 0.04));
-  box-sizing: border-box;
-  color: var(--brand-primary);
-  transition: border-color 150ms ease;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.promptBar:focus-within {
-  border-color: var(--brand-primary);
-}
-
-.textInput {
+.promptInput {
   flex: 1;
   min-width: 0;
-  height: 100%;
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-size: 13.5px;
-  color: var(--text-primary);
 }
 
-.textInput::placeholder {
-  color: var(--text-tertiary);
-}
-
-.btnPrimary {
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 12px;
-  border: 0;
-  background: var(--brand-primary);
-  color: #ffffff;
+.promptInput input {
   font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+}
+
+.primaryGenBtn {
+  height: 32px;
   flex-shrink: 0;
-  transition: opacity 140ms ease;
+  padding: 0 18px;
 }
 
-.btnPrimary:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.btnPrimary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.linkRow {
+.metaLinksRow {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+}
+
+.advRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-fill-3);
   font-size: 12px;
-  color: var(--text-tertiary);
-  flex-wrap: wrap;
-}
-
-.linkBtn {
-  border: 0;
-  background: transparent;
-  color: var(--brand-primary);
-  font-size: 12px;
-  cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 5px;
-}
-
-.linkBtn:hover {
-  background: var(--brand-soft);
-}
-
-.advPanel {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--ui-surface-card, var(--bg-elevated));
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.07));
-  font-size: 12px;
-  color: var(--text-secondary);
-  box-sizing: border-box;
+  color: var(--ui-text-secondary);
 }
 
 .advItem {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
-.selectSm {
+.chSelect {
   width: 185px;
 }
 
-.selectXs {
-  width: 88px;
+.countSelect {
+  width: 86px;
 }
 
-.inlineCheck {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.dropZone {
-  width: 100%;
-  min-height: 82px;
+.dropBox {
   margin-top: 8px;
-  border-radius: 16px;
-  border: 1.5px dashed var(--ui-card-border, rgba(0, 0, 0, 0.2));
-  background: color-mix(in srgb, var(--ui-surface-card, var(--bg-elevated)) 60%, transparent);
+  min-height: 84px;
+  border-radius: var(--ui-radius-xl, 12px);
+  border: 1px dashed var(--ui-hairline);
+  background: transparent;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 14px 16px;
   gap: 12px;
   cursor: pointer;
-  color: var(--text-secondary);
-  padding: 14px;
   box-sizing: border-box;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.dropZone:hover,
-.dropZoneActive {
-  border-color: var(--brand-primary);
-  background: var(--brand-soft);
+.dropBox:hover,
+.dropBoxOn {
+  background: var(--ui-fill-hover);
+  border-color: var(--ui-brand);
 }
 
-.dropTextBox {
-  text-align: left;
+.dropLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ui-text-secondary);
 }
 
 .dropTitle {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--ui-text-primary);
 }
 
-.dropHint {
+.dropSub {
   font-size: 11.5px;
-  color: var(--text-tertiary);
+  color: var(--ui-text-tertiary);
   margin-top: 3px;
 }
 
-.topArea {
+/* ── 编辑态：曲库式页头 + 透明紧凑行列表 ── */
+.header {
   flex-shrink: 0;
-  padding: 13px 22px 10px;
-  border-bottom: 1px solid var(--ui-hairline, rgba(0, 0, 0, 0.06));
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 18px 22px 10px;
   background: var(--bg-base);
 }
 
-.topRow {
+.headerTop {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.transportGroup {
+.transportBtns {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
-}
-
-.playCircle {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 0;
-  background: var(--brand-primary);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--brand-primary) 28%, transparent);
-  transition: transform 140ms ease, opacity 140ms ease;
-  padding-left: 2px;
-}
-
-.playCirclePlaying {
-  padding-left: 0;
-}
-
-.playCircle:hover {
-  transform: scale(1.04);
-}
-
-.stopCircle {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 0;
-  background: var(--ui-fill-1, rgba(120, 130, 140, 0.07));
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.stopCircle:hover {
-  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.2));
-  color: var(--text-primary);
 }
 
 .nameBlock {
   flex: 1 1 auto;
-  min-width: 100px;
+  min-width: 90px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding-left: 2px;
+  gap: 2px;
 }
 
 .nameInput {
-  width: 100%;
-  border: 0;
-  background: transparent;
+  padding: 0 6px;
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-primary);
-  outline: none;
-  padding: 0;
-  border-bottom: 1px solid transparent;
-  box-sizing: border-box;
 }
 
-.nameInput:focus {
-  border-bottom-color: var(--brand-primary);
-}
-
-.subMeta {
-  font-size: 11px;
-  color: var(--text-tertiary);
+.headerMeta {
+  font-size: 11.5px;
+  color: var(--ui-text-tertiary);
+  padding-left: 6px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.dirtyDot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
-
-.pillRow {
+.actionsRow {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
 }
 
-.capsule {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--ui-fill-2, rgba(120, 130, 140, 0.11));
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
+.subBar {
+  margin-top: 10px;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  transition: background-color 120ms ease;
-  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 8px;
+  border-bottom: 0.5px solid var(--ui-hairline);
 }
 
-.capsule:hover {
-  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.19));
+.subLeft {
+  font-size: 11.5px;
+  color: var(--ui-text-tertiary);
 }
 
-.capsuleCaret {
-  font-size: 9px;
-  color: var(--text-tertiary);
-}
-
-.iconBtn {
-  width: 29px;
-  height: 29px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.iconBtn:hover:not(:disabled) {
-  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.14));
-  color: var(--text-primary);
-}
-
-.iconBtn:disabled {
-  opacity: 0.32;
-  cursor: not-allowed;
-}
-
-.btnSoftCapsule {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--brand-soft);
-  color: var(--brand-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.btnSoftCapsule:hover {
-  background: var(--brand-soft-hover, var(--brand-soft));
-}
-
-.btnSolidCapsule {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--brand-primary);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.btnSolidCapsule:hover {
-  opacity: 0.9;
-}
-
-.progressRow {
+.subRight {
   display: flex;
   align-items: center;
   gap: 12px;
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
 }
 
-.loopTrack {
-  flex: 1;
-  height: 3px;
-  border-radius: 99px;
-  background: var(--ui-fill-2, rgba(120, 130, 140, 0.14));
-  overflow: hidden;
-}
-
-.loopFill {
-  height: 100%;
-  background: var(--brand-primary);
-  border-radius: 99px;
-  transition: width 50ms linear;
-}
-
-.statusMeta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
-.syncLabel {
+.switchLine {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  cursor: pointer;
+  gap: 6px;
 }
 
-.syncBadge {
-  font-size: 11px;
-  color: var(--brand-primary);
-  background: var(--brand-soft);
-  border-radius: 5px;
-  padding: 1px 6px;
-  max-width: 220px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.progressWrap {
+  padding: 8px 26px 0;
 }
 
-.listScroll {
+.listArea {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 12px 22px 18px;
+  padding: 6px 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 1px;
   box-sizing: border-box;
 }
 
 .listHead {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 0 4px 2px;
   font-size: 11px;
-  color: var(--text-tertiary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ui-text-tertiary);
+  padding: 2px 12px 8px;
+  border-bottom: 0.5px solid var(--ui-hairline-soft);
+  margin-bottom: 4px;
 }
 
-.addRow {
-  min-height: 48px;
-  margin-top: 2px;
-  border: 1.5px dashed var(--ui-card-border, rgba(0, 0, 0, 0.15));
-  border-radius: 13px;
+.addLine {
+  margin-top: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
   gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--ui-radius-lg);
+  background: transparent;
+  border: 1px dashed var(--ui-hairline);
   box-sizing: border-box;
 }
 
-.addAutoBtn {
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 9px;
-  border: 0;
-  background: var(--brand-soft);
-  color: var(--brand-primary);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.addAutoBtn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.addKindBox {
+.kindBox {
   width: 156px;
 }
 
-.footerHint {
+.shortcutLine {
   text-align: center;
   font-size: 11px;
-  color: var(--text-tertiary);
-  padding-top: 4px;
+  color: var(--ui-text-tertiary);
+  padding-top: 6px;
 }
 
-.popTitleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+/* ── Dropdown 面板 / Modal 内容（只写布局与 --ui-* 令牌） ── */
+.panelBox {
+  background: var(--ui-surface-popup);
+  padding: 12px 14px;
+  border-radius: 10px;
+  box-shadow: var(--ui-shadow-menu);
+  min-width: 236px;
+  font-family: var(--ui-font-sans);
+  color: var(--ui-text-primary);
 }
 
-.popBigVal {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.popLabel {
-  font-size: 12px;
+.panelTitle {
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--ui-text-primary);
   margin-bottom: 10px;
 }
 
-.popSlider {
-  width: 100%;
-  accent-color: var(--brand-primary);
-  cursor: pointer;
-}
-
-.popScale {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10.5px;
-  color: var(--text-tertiary);
-  margin-top: 4px;
-}
-
-.popRowBtns {
+.panelRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 10px;
   gap: 8px;
+  margin-top: 10px;
 }
 
-.stepGroup {
+.keyStepRow {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -629,124 +311,36 @@
   margin-bottom: 10px;
 }
 
-.stepBtn {
-  width: 34px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.1));
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.stepOffset {
-  min-width: 44px;
+.keyOffset {
+  min-width: 36px;
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
-}
-
-.divider {
-  height: 1px;
-  background: var(--ui-hairline, rgba(0, 0, 0, 0.07));
-  margin: 8px -14px;
-}
-
-.menuItem {
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.menuItem:hover {
-  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.12));
-}
-
-.menuDanger {
-  color: #ef4444;
+  color: var(--ui-text-primary);
 }
 
 .modalBody {
-  color: var(--text-primary);
-  font-size: 13px;
+  color: var(--ui-text-primary);
+  font-size: 12.5px;
+  font-family: var(--ui-font-sans);
 }
 
-.segTabs {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--ui-fill-2, rgba(120, 130, 140, 0.12));
-  gap: 2px;
+.modalTabs {
   margin-bottom: 14px;
-}
-
-.segItem {
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.segItemOn {
-  background: var(--ui-segment-active-bg, var(--bg-elevated));
-  color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: var(--ui-segment-active-shadow, 0 1px 3px rgba(0, 0, 0, 0.1));
 }
 
 .hintText {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--ui-text-secondary);
   line-height: 1.55;
   margin: 0 0 12px;
 }
 
-.chipGrid {
-  display: flex;
-  flex-wrap: wrap;
+.kindBtnGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
-}
-
-.kindChip {
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 10px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.1));
-  background: var(--ui-surface-card, var(--bg-elevated));
-  color: var(--text-primary);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease;
-}
-
-.kindChip:hover:not(:disabled) {
-  border-color: var(--brand-primary);
-  color: var(--brand-primary);
-}
-
-.kindChip:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .fieldRow {
@@ -756,62 +350,14 @@
   margin-bottom: 12px;
 }
 
-.searchInputWrap {
+.flexInput {
   flex: 1;
   min-width: 0;
-  height: 33px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.12));
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  gap: 7px;
-  background: var(--bg-base);
-  box-sizing: border-box;
 }
 
-.channelBox {
-  width: 136px;
+.chSmallBox {
+  width: 132px;
   flex-shrink: 0;
-}
-
-.btnSm {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.12));
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 11.5px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  white-space: nowrap;
-}
-
-.btnSm:hover:not(:disabled) {
-  background: var(--ui-fill-hover, rgba(120, 130, 140, 0.14));
-}
-
-.btnSmPrimary {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 0;
-  background: var(--brand-soft);
-  color: var(--brand-primary);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.btnSmPrimary:disabled,
-.btnSm:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .resultList {
@@ -819,18 +365,22 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
-.resultItem {
-  padding: 8px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.08));
+.resultRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: var(--ui-surface-card, var(--bg-elevated));
+  padding: 8px 10px;
+  border-radius: var(--ui-radius-lg);
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.resultRow:hover {
+  background: var(--ui-fill-hover);
 }
 
 .resultInfo {
@@ -841,7 +391,7 @@
 .resultName {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--ui-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -849,100 +399,66 @@
 
 .resultMeta {
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--ui-text-tertiary);
   margin-top: 2px;
 }
 
-.resultBtns {
+.resultActions {
   display: flex;
   align-items: center;
   gap: 5px;
   flex-shrink: 0;
 }
 
-.exportOption {
-  width: 100%;
+.exportCard {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--ui-card-border, rgba(0, 0, 0, 0.1));
-  background: var(--ui-surface-card, var(--bg-elevated));
-  margin-bottom: 8px;
   gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-surface-card);
+  box-shadow: 0 0 0 0.5px var(--ui-card-border), var(--ui-shadow-card);
+  margin-bottom: 8px;
   box-sizing: border-box;
 }
 
-.exportOptTitle {
+.exportTitle {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--ui-text-primary);
 }
 
-.exportOptDesc {
+.exportDesc {
   font-size: 11.5px;
-  color: var(--text-tertiary);
+  color: var(--ui-text-tertiary);
   margin-top: 3px;
 }
 
-.progressTrack {
-  height: 4px;
-  border-radius: 99px;
-  background: var(--ui-fill-2, rgba(120, 130, 140, 0.15));
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.progressFill {
-  height: 100%;
-  background: var(--brand-primary);
-}
-
-.exportStatus {
+.statusLine {
   font-size: 11.5px;
-  color: var(--text-secondary);
+  color: var(--ui-text-secondary);
   margin-top: 8px;
-  min-height: 18px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 22px;
 }
 
-.exampleChips {
+.tagGroup {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 8px 0 14px;
+  margin-bottom: 12px;
 }
 
-.exChip {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--ui-fill-2, rgba(120, 130, 140, 0.12));
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  cursor: pointer;
-}
-
-.exChip:hover {
-  color: var(--brand-primary);
-  background: var(--brand-soft);
-}
-
-.recStatus {
-  font-size: 12px;
-  color: #ef4444;
-  font-weight: 600;
-}
-
-.fullWidth { width: 100%; }
-.btnField { height: 33px; border-radius: 9px; padding: 0 14px; }
-.dividerWide { margin: 14px -14px; }
-.mb0 { margin: 0; }
-.mt8mb0 { margin-top: 8px; margin-bottom: 0; }
-.mt8 { margin-top: 8px; }
-.flexLabel { flex: 1; font-size: 12.5px; font-weight: 600; }
+.mt0mb8 { margin-top: 0; margin-bottom: 8px; }
+.mb0 { margin-bottom: 0; }
+.mb8 { margin-bottom: 8px; }
+.mt16mb0 { margin-top: 16px; margin-bottom: 0; }
+.subLabel { font-size: 12px; color: var(--ui-text-secondary); }
+.m0Tag { margin: 0; }
+.flexBold { flex: 1; font-weight: 600; }
+.clickTag { cursor: pointer; padding: 3px 10px; }
+.hiddenInput { display: none; }

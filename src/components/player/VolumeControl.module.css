@@ -290,3 +290,12 @@
     font-size: 10px;
   }
 }
+
+/* 紧凑布局尺寸变体：仅调整宽度与内边距，外观/颜色/圆角/动效完全复用上方同一套 */
+.volumeCompact {
+  padding: 0 6px 0 2px;
+  gap: 5px;
+}
+.trackHitCompact {
+  width: 54px;
+}

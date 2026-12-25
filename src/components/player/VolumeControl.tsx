@@ -8,10 +8,38 @@ import s from './VolumeControl.module.css';
 const DEFAULT_VOLUME = 0.75;
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
-const VolumeControl: React.FC = () => {
+export interface VolumeControlProps {
+  /** 受控音量 0..1；不传时绑定全局播放器音量（默认行为） */
+  value?: number;
+  /** 受控音量回调；不传时调用全局播放器 setVolume */
+  onChange?: (v: number) => void;
+  /** 受控静音标记（不传时按音量是否为 0 判断） */
+  muted?: boolean;
+  /** 受控静音切换回调（传入时点喇叭直接调用它） */
+  onToggleMute?: () => void;
+  /** 禁用喇叭静音按钮（如外部已有 Solo 激活时） */
+  muteDisabled?: boolean;
+  /** 紧凑轨道宽度（仅缩窄滑轨布局尺寸，外观与动效完全一致） */
+  compact?: boolean;
+  ariaLabel?: string;
+  /** 兼容外部测试选择器时在喇叭按钮上附加 data-mute-btn */
+  exposeMuteAttr?: boolean;
+}
+
+const VolumeControl: React.FC<VolumeControlProps> = ({
+  value: valueProp,
+  onChange: onChangeProp,
+  muted: mutedProp,
+  onToggleMute: onToggleMuteProp,
+  muteDisabled = false,
+  compact = false,
+  ariaLabel,
+  exposeMuteAttr = false,
+}) => {
   const { t } = useTranslation();
-  const volume = usePlayerStore((st) => st.volume);
+  const storeVolume = usePlayerStore((st) => st.volume);
   const setPlayerVolume = usePlayerStore((st) => st.setVolume);
+  const volume = typeof valueProp === 'number' ? valueProp : storeVolume;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const trackHitRef = useRef<HTMLDivElement>(null);
@@ -35,7 +63,7 @@ const VolumeControl: React.FC = () => {
   volumeRef.current = volume;
   const ratio = clamp01(volume);
   const percent = Math.round(ratio * 100);
-  const muted = ratio <= 0.0001;
+  const muted = typeof mutedProp === 'boolean' ? mutedProp : ratio <= 0.0001;
 
   useEffect(() => {
     if (ratio > 0) lastAudibleRef.current = ratio;
@@ -72,11 +100,27 @@ const VolumeControl: React.FC = () => {
   const applyVolume = useCallback((next: number) => {
     const v = clamp01(next);
     volumeRef.current = v;
-    setPlayerVolume(v);
+    if (onChangeProp) onChangeProp(v);
+    else setPlayerVolume(v);
     return v;
-  }, [setPlayerVolume]);
+  }, [setPlayerVolume, onChangeProp]);
 
   const toggleMute = useCallback(() => {
+    if (onToggleMuteProp) {
+      onToggleMuteProp();
+      const nextMute = !muted;
+      const displayV = nextMute ? 0 : (volumeRef.current >= 0.05 ? volumeRef.current : DEFAULT_VOLUME);
+      const rect = trackHitRef.current?.getBoundingClientRect();
+      if (rect) {
+        clearBubbleTimer();
+        updateBubbleAtRatio(displayV, rect, true);
+        hideBubbleTimerRef.current = window.setTimeout(() => {
+          setBubble((b) => ({ ...b, visible: false }));
+          hideBubbleTimerRef.current = null;
+        }, 820);
+      }
+      return;
+    }
     if (volumeRef.current > 0.0001) {
       lastAudibleRef.current = volumeRef.current;
       const v = applyVolume(0);
@@ -86,7 +130,7 @@ const VolumeControl: React.FC = () => {
       const v = applyVolume(restored);
       showTransientBubble(v, 820);
     }
-  }, [applyVolume, showTransientBubble]);
+  }, [applyVolume, showTransientBubble, onToggleMuteProp, muted, clearBubbleTimer, updateBubbleAtRatio]);
 
   const getRatioFromClientX = useCallback((clientX: number, rect: DOMRect) => {
     if (rect.width <= 0) return ratio;
@@ -210,15 +254,17 @@ const VolumeControl: React.FC = () => {
   return (
     <div
       ref={wrapRef}
-      className={`${s.volumeControl} ${dragging ? s.isDragging : ''} ${hovered ? s.isHovered : ''}`}
+      className={`${s.volumeControl} ${dragging ? s.isDragging : ''} ${hovered ? s.isHovered : ''} ${compact ? s.volumeCompact : ''}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       data-testid="player-volume-control"
-     data-ui={uiClassTokens([s], (`${s.volumeControl} ${dragging ? s.isDragging : ''} ${hovered ? s.isHovered : ''}`))}>
+     data-ui={uiClassTokens([s], (`${s.volumeControl} ${dragging ? s.isDragging : ''} ${hovered ? s.isHovered : ''} ${compact ? s.volumeCompact : ''}`))}>
       <button
         type="button"
         className={`${s.muteBtn} ${muted ? s.muteBtnMuted : ''}`}
         onClick={toggleMute}
+        disabled={muteDisabled}
+        {...(exposeMuteAttr ? { 'data-mute-btn': true } : {})}
         onMouseDown={(e) => e.preventDefault()}
         title={muted
           ? t('player.unmute', '取消静音') + ' (M)'
@@ -242,10 +288,10 @@ const VolumeControl: React.FC = () => {
 
       <div
         ref={trackHitRef}
-        className={`${s.trackHit} ${kbFocus ? s.trackHitKb : ''}`}
+        className={`${s.trackHit} ${kbFocus ? s.trackHitKb : ''} ${compact ? s.trackHitCompact : ''}`}
         role="slider"
         tabIndex={0}
-        aria-label={t('player.volume', '音量')}
+        aria-label={ariaLabel || t('player.volume', '音量')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -261,7 +307,7 @@ const VolumeControl: React.FC = () => {
         onKeyDown={handleKeyDown}
         onBlur={() => { kbModeRef.current = false; setKbFocus(false); }}
         onContextMenu={(e) => e.preventDefault()}
-       data-ui={uiClassTokens([s], (`${s.trackHit} ${kbFocus ? s.trackHitKb : ''}`))}>
+       data-ui={uiClassTokens([s], (`${s.trackHit} ${kbFocus ? s.trackHitKb : ''} ${compact ? s.trackHitCompact : ''}`))}>
         <div className={s.rail} data-ui={uiClassTokens([s], (s.rail))}>
           <div className={s.fill} style={{ transform: `scaleX(${ratio})` }}  data-ui={uiClassTokens([s], (s.fill))}/>
           <div className={s.thumbPos} style={{ left: `${ratio * 100}%` }} data-ui={uiClassTokens([s], (s.thumbPos))}>

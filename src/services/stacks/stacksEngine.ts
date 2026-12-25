@@ -212,6 +212,12 @@ class StacksEngine {
           this.loadErrors[layer.uid] = (err as Error)?.message || '音源拉取失败';
           console.warn('[Stacks] layer prepare failed:', layer.sample.name, err);
           this.notify(true);
+          // 后台自动重试一次（3 秒后，避开网络瞬时抖动；期间 jobId 未变才生效）
+          setTimeout(() => {
+            if (rt!.jobId === jobId && this.loadErrors[layer.uid] && this.currentProject?.layers.some(l => l.uid === layer.uid)) {
+              this.retryLayer(layer.uid);
+            }
+          }, 3000);
         });
     }
 
@@ -509,6 +515,22 @@ class StacksEngine {
     osc.start(time);
     osc.stop(time + 0.06);
     osc.onended = () => { try { osc.disconnect(); g.disconnect(); } catch { /* noop */ } };
+  }
+
+  /** 手动/自动重试某一层原采样加载（不换采样）：清除错误与签名强制重新拉取并后台无缝接入 */
+  retryLayer(uid: string): void {
+    const proj = this.currentProject || useStacksStore.getState().activeProject;
+    const layer = proj.layers.find(l => l.uid === uid);
+    if (!layer) return;
+    const rt = this.runtimes.get(uid) || this.createRuntime(uid, this.ensureAudio());
+    delete this.loadErrors[uid];
+    rt.structSignature = '';
+    this.notify(true);
+    this.syncProject(proj);
+  }
+
+  retryAllFailed(): void {
+    for (const uid of Object.keys(this.loadErrors)) this.retryLayer(uid);
   }
 
   // ── 播放控制 ────────────────────────────────────────────────────────────────

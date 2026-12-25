@@ -83,6 +83,82 @@ interface SpliceDirectAsset {
 const assetStore = new Map<string, SpliceDirectAsset>();
 const ASSET_STORE_MAX = 4000;
 
+interface AssetMetaIndexEntry {
+  uuid: string;
+  rawPath: string;
+  fileName: string;
+  packName: string;
+  bpm: number | null;
+  key: string | null;
+  chordType: string | null;
+  durationMs: number;
+  category: string;
+  updatedAt: number;
+}
+
+let metaIndexLoaded = false;
+const assetMetaIndex = new Map<string, AssetMetaIndexEntry>();
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function indexFilePath(): string | null {
+  try {
+    const dp = splicePreviewDiskPath('__probe__');
+    if (!dp) return null;
+    return path.join(path.dirname(dp), 'asset-index.json');
+  } catch { return null; }
+}
+
+function ensureMetaIndexLoaded(): void {
+  if (metaIndexLoaded) return;
+  metaIndexLoaded = true;
+  try {
+    const fp = indexFilePath();
+    if (!fp || !fs.existsSync(fp)) return;
+    const raw = JSON.parse(fs.readFileSync(fp, 'utf-8'));
+    if (raw && typeof raw === 'object') {
+      for (const [k, v] of Object.entries(raw as Record<string, AssetMetaIndexEntry>)) {
+        if (v && typeof v.rawPath === 'string') assetMetaIndex.set(k, v);
+      }
+    }
+  } catch { /* ignore corrupt index */ }
+}
+
+function schedulePersistIndex(): void {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    try {
+      const fp = indexFilePath();
+      if (!fp) return;
+      const entries = [...assetMetaIndex.entries()].slice(-2000);
+      fs.writeFileSync(fp, JSON.stringify(Object.fromEntries(entries)));
+    } catch { /* best effort */ }
+  }, 2500);
+}
+
+function rememberMeta(a: SpliceDirectAsset): void {
+  ensureMetaIndexLoaded();
+  if (assetMetaIndex.has(a.uuid)) assetMetaIndex.delete(a.uuid);
+  assetMetaIndex.set(a.uuid, {
+    uuid: a.uuid,
+    rawPath: a.rawPath,
+    fileName: a.fileName,
+    packName: a.packName,
+    bpm: a.bpm,
+    key: a.key,
+    chordType: a.chordType,
+    durationMs: a.durationMs,
+    category: a.category,
+    updatedAt: Date.now(),
+  });
+  while (assetMetaIndex.size > 2000) {
+    const oldest = assetMetaIndex.keys().next().value as string | undefined;
+    if (!oldest) break;
+    assetMetaIndex.delete(oldest);
+  }
+  schedulePersistIndex();
+}
+
 function putAsset(a: SpliceDirectAsset): void {
   if (assetStore.has(a.uuid)) assetStore.delete(a.uuid);
   assetStore.set(a.uuid, a);
@@ -90,6 +166,85 @@ function putAsset(a: SpliceDirectAsset): void {
     const oldest = assetStore.keys().next().value as string | undefined;
     if (oldest === undefined) break;
     assetStore.delete(oldest);
+  }
+  rememberMeta(a);
+}
+
+function indexAssetToDirectAsset(entry: AssetMetaIndexEntry, previewS3Url = '', waveformS3Url = ''): SpliceDirectAsset {
+  return {
+    uuid: entry.uuid,
+    rawPath: entry.rawPath,
+    fileName: entry.fileName,
+    packName: entry.packName,
+    bpm: entry.bpm,
+    key: entry.key,
+    chordType: entry.chordType,
+    durationMs: entry.durationMs,
+    category: entry.category,
+    previewS3Url,
+    waveformS3Url,
+    coverUrl: '',
+    storedAt: Date.now(),
+  };
+}
+
+/** 用文件名经公共 assetsSearch 回查精确 uuid，拿到新的签名预览 URL（重启/签名过期自愈核心） */
+async function refreshAssetMetaByUuid(uuid: string, nameHint?: string, force = false): Promise<SpliceDirectAsset> {
+  ensureMetaIndexLoaded();
+  if (!force) {
+    const cached = assetStore.get(uuid);
+    if (cached && Date.now() - cached.storedAt < 5 * 60 * 60 * 1000) return cached;
+  }
+  const rawEntry = assetMetaIndex.get(uuid);
+  const fullRaw = nameHint || rawEntry?.rawPath || assetStore.get(uuid)?.rawPath || rawEntry?.fileName || '';
+  const rawFile = String(fullRaw).split('/').pop() || String(fullRaw);
+  const baseName = rawFile.replace(/\.[a-z0-9]{2,4}$/i, '').trim();
+  const queries = [
+    baseName,
+    baseName.split(/[_\s-]+/).filter(t => t.length >= 2).slice(0, 5).join(' '),
+  ].filter(q => q.length >= 3);
+
+  const findQuery = "query FindAsset($query: String, $random_seed: String) { assetsSearch(filter: {legacy: true, published: true, asset_type_slug: sample, query: $query}, pagination: {page: 1, limit: 30}, sort: {sort: relevance, order: DESC}) { items { ... on IAsset { uuid name files { asset_file_type_slug url } } ... on SampleAsset { bpm key duration asset_category_slug } } } }";
+
+  for (const q of Array.from(new Set(queries))) {
+    try {
+      const json = await spliceGraphql(findQuery, { query: q, random_seed: randomSpliceSeed() }, 18_000);
+      const items = (json?.data?.assetsSearch?.items || []).filter((x: any) => x && x.uuid);
+      const hit = items.find((x: any) => String(x.uuid) === uuid)
+        || (rawFile ? items.find((x: any) => String(x.name) === rawFile || String(x.name).endsWith('/' + rawFile)) : undefined);
+      if (hit) {
+        const previewFile = (hit.files || []).find((f: any) => f?.asset_file_type_slug === 'preview_mp3') || hit.files?.[0];
+        const waveFile = (hit.files || []).find((f: any) => f?.asset_file_type_slug === 'waveform');
+        if (previewFile?.url) {
+          const a: SpliceDirectAsset = {
+            uuid,
+            rawPath: String(hit.name || rawFile),
+            fileName: String(hit.name || rawFile).split('/').pop() || `${uuid}.wav`,
+            packName: assetMetaIndex.get(uuid)?.packName || assetStore.get(uuid)?.packName || '',
+            bpm: typeof hit.bpm === 'number' ? hit.bpm : (assetMetaIndex.get(uuid)?.bpm ?? null),
+            key: hit.key ? String(hit.key) : (assetMetaIndex.get(uuid)?.key ?? null),
+            chordType: assetMetaIndex.get(uuid)?.chordType ?? null,
+            durationMs: typeof hit.duration === 'number' ? hit.duration : (assetMetaIndex.get(uuid)?.durationMs ?? 0),
+            category: String(hit.asset_category_slug || assetMetaIndex.get(uuid)?.category || ''),
+            previewS3Url: String(previewFile.url),
+            waveformS3Url: waveFile?.url ? String(waveFile.url) : '',
+            coverUrl: '',
+            storedAt: Date.now(),
+          };
+          putAsset(a);
+          return a;
+        }
+      }
+    } catch { /* try next query */ }
+  }
+  throw new Error('无法刷新该 Splice 采样的试听链接（签名已过期或网络异常），可点重试或换层');
+}
+
+async function resolveAssetForFetch(uuid: string, nameHint?: string): Promise<SpliceDirectAsset> {
+  try {
+    return getAssetByUuid(uuid);
+  } catch {
+    return refreshAssetMetaByUuid(uuid, nameHint, false);
   }
 }
 
@@ -423,62 +578,110 @@ function prunePreviewDisk(dir: string): void {
   } catch { /* best effort */ }
 }
 
-async function getDescrambledMp3(asset: SpliceDirectAsset): Promise<Buffer> {
-  const hit = mp3Cache.get(asset.uuid);
-  if (hit) {
-    mp3Cache.delete(asset.uuid);
-    mp3Cache.set(asset.uuid, hit);
-    return hit.buffer;
-  }
+function isValidMp3Buffer(buf: Buffer): boolean {
+  if (!buf || buf.length < 256) return false;
+  return (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) || (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33);
+}
 
-  const diskPath = splicePreviewDiskPath(asset.uuid);
-  if (diskPath && fs.existsSync(diskPath)) {
-    try {
-      if (Date.now() - fs.statSync(diskPath).mtimeMs < 5.5 * 60 * 60 * 1000) {
-        const buf = fs.readFileSync(diskPath);
-        if (buf.length > 128 && (buf[0] === 0xff || (buf[0] === 0x49 && buf[1] === 0x44))) {
-          mp3Cache.set(asset.uuid, { buffer: buf, ts: Date.now() });
-          return buf;
-        }
-      }
-    } catch { /* fall through to network */ }
-  }
+function readDiskMp3(uuid: string): Buffer | null {
+  const diskPath = splicePreviewDiskPath(uuid);
+  if (!diskPath || !fs.existsSync(diskPath)) return null;
+  try {
+    // 本地已下载去扰的 MP3 不存在签名过期：保留 30 天（LRU 容量清理兜底）
+    if (Date.now() - fs.statSync(diskPath).mtimeMs > 30 * 24 * 60 * 60 * 1000) return null;
+    const buf = fs.readFileSync(diskPath);
+    if (!isValidMp3Buffer(buf)) {
+      try { fs.unlinkSync(diskPath); } catch { /* noop */ }
+      return null;
+    }
+    mp3Cache.set(uuid, { buffer: buf, ts: Date.now() });
+    while (mp3Cache.size > MP3_CACHE_MAX) {
+      const oldest = mp3Cache.keys().next().value as string | undefined;
+      if (!oldest) break;
+      mp3Cache.delete(oldest);
+    }
+    return buf;
+  } catch { return null; }
+}
 
-  if (!asset.previewS3Url) throw new Error('该采样暂无试听源');
-
-  const response = await net.fetch(asset.previewS3Url, {
-    headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': '*/*' },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    const hint = response.status === 403 ? '（S3 签名已过期，请重新搜索）' : '';
-    throw new Error(`下载 Splice 音频流失败 (HTTP ${response.status})${hint}`);
-  }
-  const raw = Buffer.from(await response.arrayBuffer());
-  const mp3 = descrambleSplicePreview(raw);
-
+function writeMp3Caches(uuid: string, mp3: Buffer): void {
+  const diskPath = splicePreviewDiskPath(uuid);
   if (diskPath) {
     try {
       fs.writeFileSync(diskPath, mp3);
       prunePreviewDisk(path.dirname(diskPath));
     } catch { /* disk cache optional */ }
   }
-
-  mp3Cache.set(asset.uuid, { buffer: mp3, ts: Date.now() });
+  mp3Cache.set(uuid, { buffer: mp3, ts: Date.now() });
   while (mp3Cache.size > MP3_CACHE_MAX) {
     const oldest = mp3Cache.keys().next().value as string | undefined;
-    if (oldest === undefined) break;
+    if (!oldest) break;
     mp3Cache.delete(oldest);
   }
+}
+
+async function downloadMp3ForAsset(asset: SpliceDirectAsset, forceRefresh = false): Promise<Buffer> {
+  const targetAsset = forceRefresh ? await refreshAssetMetaByUuid(asset.uuid, asset.fileName, true) : asset;
+  if (!targetAsset.previewS3Url) throw new Error('该采样暂无试听源');
+
+  const response = await net.fetch(targetAsset.previewS3Url, {
+    headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': '*/*' },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status === 403 || response.status === 401) {
+    // 签名提前过期：自动回查刷新签名重下一次
+    if (!forceRefresh) return downloadMp3ForAsset(targetAsset, true);
+    throw new Error(`下载 Splice 音频流失败 (HTTP ${response.status})（S3 签名自动刷新后仍被拒绝）`);
+  }
+  if (!response.ok) {
+    throw new Error(`下载 Splice 音频流失败 (HTTP ${response.status})`);
+  }
+  const raw = Buffer.from(await response.arrayBuffer());
+  const mp3 = descrambleSplicePreview(raw);
+  if (!isValidMp3Buffer(mp3)) {
+    throw new Error('Splice 返回的预览内容不是有效的 MP3 音频（可能被限流或链接失效）');
+  }
+  writeMp3Caches(asset.uuid, mp3);
   return mp3;
 }
 
-/** Prepare an instant MP3 preview via online-preview:// (Splicerr plays descrambled MP3 directly). */
-export async function prepareSpliceDirectPreview(assetUrl: string): Promise<string> {
+/** 统一按 uuid 获取去扰 MP3 与元数据：本地磁盘/内存优先 → 元数据回查 → 网络下载（签名过期自动刷新） */
+async function resolveMp3AndAssetByUuid(uuid: string, nameHint?: string): Promise<{ mp3: Buffer; asset: SpliceDirectAsset }> {
+  assertAgreement();
+  ensureMetaIndexLoaded();
+  const idx = assetMetaIndex.get(uuid);
+  const fallbackAsset = assetStore.get(uuid)
+    || (idx ? indexAssetToDirectAsset(idx) : null)
+    || ({ uuid, rawPath: nameHint || `${uuid}.wav`, fileName: nameHint || `${uuid}.wav`, packName: '', bpm: null, key: null, chordType: null, durationMs: 0, category: '', previewS3Url: '', waveformS3Url: '', coverUrl: '', storedAt: Date.now() } as SpliceDirectAsset);
+
+  // 1) 内存去扰 MP3 缓存
+  const memHit = mp3Cache.get(uuid);
+  if (memHit) return { mp3: memHit.buffer, asset: fallbackAsset };
+
+  // 2) 本地磁盘缓存（重启后依然可用，无需签名）
+  const diskHit = readDiskMp3(uuid);
+  if (diskHit) return { mp3: diskHit, asset: fallbackAsset };
+
+  // 3) 需要联网下载：内存无新鲜元数据时先按文件名回查新签名
+  let asset: SpliceDirectAsset;
+  try {
+    asset = getAssetByUuid(uuid);
+  } catch {
+    asset = await refreshAssetMetaByUuid(uuid, nameHint, true);
+  }
+  const mp3 = await downloadMp3ForAsset(asset);
+  return { mp3, asset: assetStore.get(uuid) || asset };
+}
+
+async function getDescrambledMp3(asset: SpliceDirectAsset): Promise<Buffer> {
+  const r = await resolveMp3AndAssetByUuid(asset.uuid, asset.fileName);
+  return r.mp3;
+}
+
+export async function prepareSpliceDirectPreview(assetUrl: string, assetNameHint?: string): Promise<string> {
   assertAgreement();
   const uuid = extractUuidFromDirectUrl(assetUrl);
-  const asset = getAssetByUuid(uuid);
-  const mp3 = await getDescrambledMp3(asset);
+  const { mp3 } = await resolveMp3AndAssetByUuid(uuid, assetNameHint);
   const key = createHash('sha256').update(`splice-direct-mp3:${uuid}`).digest('hex').slice(0, 32);
   return storePreviewInCache(key, mp3, 'audio/mpeg');
 }
@@ -537,7 +740,7 @@ export async function fetchSpliceDirectWaveform(inputUrl: string): Promise<numbe
   let s3Url = '';
   if (isSpliceDirectUrl(inputUrl)) {
     const uuid = extractUuidFromDirectUrl(inputUrl);
-    s3Url = getAssetByUuid(uuid).waveformS3Url;
+    try { s3Url = getAssetByUuid(uuid).waveformS3Url; } catch { const a = await resolveAssetForFetch(uuid); s3Url = a.waveformS3Url; }
     if (!s3Url) return [];
   } else {
     // Only allow known Splice waveform CDN hosts (SSRF guard)
@@ -589,8 +792,7 @@ export async function exportSpliceDirectSample(assetUrl: string, targetDir: stri
 }> {
   assertAgreement();
   const uuid = extractUuidFromDirectUrl(assetUrl);
-  const asset = getAssetByUuid(uuid);
-  const mp3 = await getDescrambledMp3(asset);
+  const { mp3, asset } = await resolveMp3AndAssetByUuid(uuid);
 
   const packDir = asset.packName ? path.join(targetDir, sanitizeSegment(asset.packName)) : targetDir;
   fs.mkdirSync(packDir, { recursive: true });

@@ -27,7 +27,7 @@ export async function previewOnlineSampleStandard(sample: OnlineSampleItem): Pro
     if (store.isPlaying) store.pause(); else store.resume();
     return;
   }
-  const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source);
+  const { previewUrl } = await ipcClient.onlineCachePreview(sample.previewUrl, sample.source, sample.name);
   usePlayerStore.getState().playExternal({
     key: sample.id,
     url: previewUrl,
