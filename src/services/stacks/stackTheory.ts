@@ -99,40 +99,37 @@ export function makeStackLayer(sample: OnlineSampleItem, role?: GroupRole): Stac
   };
 }
 
-/** 计算一个 Loop 在小节网格上占据的拍数（优先 1/2/4/8/16/32 拍等自然长度） */
+/** 计算一个 Loop 在小节网格上占据的拍数（已知 BPM 时按真实整数拍四舍五入，支持 1–64 拍含 12/24/32 拍） */
 export function estimateNumBars(sample: Pick<OnlineSampleItem, 'duration' | 'extras' | 'tags' | 'name' | 'description'>): number {
   const beats = estimateLoopBeats(sample.duration, parseSampleBpm(sample));
-  if (beats <= 4) return 1;
-  if (beats <= 8) return 2;
-  return 4;
+  return Math.max(1, Math.min(16, Math.round(beats / 4)));
 }
 
 export function getProjectCycleBeats(project: { layers: Array<{ numBars?: number }>; bars?: number }): number {
   if (!project.layers.length) return (project.bars || 4) * 4;
-  const maxBars = Math.max(1, ...project.layers.map(l => (l.numBars && l.numBars > 0 ? Math.min(8, l.numBars) : 4)));
+  const maxBars = Math.max(1, ...project.layers.map(l => (l.numBars && l.numBars > 0 ? Math.min(16, l.numBars) : 4)));
   return maxBars * 4;
 }
 
 export function estimateLoopBeats(durationSec: number, bpm: number | null | undefined): number {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return 8;
-  const tempo = bpm && bpm > 0 ? bpm : 120;
-  const rawBeats = (durationSec * tempo) / 60;
-  if (rawBeats < 0.75) return 1;
-  const candidates = [1, 2, 4, 8, 16];
-  let best = 4;
+  if (bpm && Number.isFinite(bpm) && bpm > 0) {
+    const rawBeats = (durationSec * bpm) / 60;
+    // 源时长扣除 MP3 编码器约 25ms 头尾零头后四舍五入到最近整数拍（不再局限于 1/2/4/8/16，32 拍等长 Loop 不再被腰斩）
+    const adjusted = Math.max(0.8, rawBeats - (durationSec > 3 ? 0.08 : 0));
+    return Math.max(1, Math.min(64, Math.round(adjusted)));
+  }
+  const rawBeats = (durationSec * 120) / 60;
+  const candidates = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+  let best = 8;
   let bestCost = Infinity;
   for (const c of candidates) {
-    const relErr = Math.abs(c - rawBeats) / c;
-    const cost = relErr + (c % 4 !== 0 && c % 2 !== 0 ? 0.05 : 0);
-    if (cost < bestCost) {
-      bestCost = cost;
-      best = c;
-    }
+    const cost = Math.abs(c - rawBeats) / c;
+    if (cost < bestCost) { bestCost = cost; best = c; }
   }
   return best;
 }
 
-/** 是否为短 One-shot（在 Stacks 里按角色编入节拍触发而非长 Loop 循环） */
 export function isOneShotLayer(layer: StackLayer): boolean {
   if (layer.sample.extras?.category === 'loop') return false;
   if (layer.sample.extras?.category === 'oneshot') {
@@ -158,13 +155,14 @@ export function oneShotStepPattern(role: GroupRole): number[] {
 /** 当前 Layer 循环占多少拍（用于无缝循环偏移） */
 export function getLayerLoopBeats(layer: StackLayer): number {
   const extraBeats = Number(layer.sample.extras?.beats || 0);
-  if (Number.isFinite(extraBeats) && extraBeats >= 1 && extraBeats <= 32) {
-    return extraBeats;
-  }
-  if (layer.numBars && layer.numBars > 0) {
-    return Math.min(32, Math.max(1, layer.numBars) * 4);
+  if (Number.isFinite(extraBeats) && extraBeats >= 1 && extraBeats <= 64) {
+    return Math.round(extraBeats);
   }
   const bpm = parseSampleBpm(layer.sample);
+  if (bpm) return estimateLoopBeats(layer.sample.duration, bpm);
+  if (layer.numBars && layer.numBars > 0) {
+    return Math.min(64, Math.max(1, layer.numBars) * 4);
+  }
   return estimateLoopBeats(layer.sample.duration, bpm);
 }
 

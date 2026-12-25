@@ -191,6 +191,7 @@ export function timeStretchToLengthMultiChannel(
   channels: Float32Array[],
   targetLength: number,
   sampleRate: number,
+  options?: { loopCrossfade?: boolean; loopCrossfadeMs?: number },
 ): Float32Array[] {
   if (!channels.length || !Number.isFinite(sampleRate) || sampleRate <= 0) {
     return channels.map(c => c.slice());
@@ -224,7 +225,10 @@ export function timeStretchToLengthMultiChannel(
   const corrLen = Math.max(64, Math.min(overlap - 16, Math.round(sampleRate * 0.012)));
   const searchRadius = Math.max(32, Math.round(sampleRate * 0.006));
 
-  const numFrames = Math.max(1, Math.ceil(mLen / hopOut));
+  const xfMsEarly = options?.loopCrossfadeMs && options.loopCrossfadeMs > 0 ? options.loopCrossfadeMs : 10;
+  const xfSamplesEarly = options?.loopCrossfade ? Math.min(Math.floor(mLen / 4), Math.max(32, Math.round((sampleRate * xfMsEarly) / 1000))) : 0;
+  const loopRenderLen = mLen + xfSamplesEarly;
+  const numFrames = Math.max(1, Math.ceil(loopRenderLen / hopOut));
   const positions = new Int32Array(numFrames);
 
   const hann = new Float32Array(winSize);
@@ -252,8 +256,8 @@ export function timeStretchToLengthMultiChannel(
 
   // Phase-align candidate input frames against the ALREADY SYNTHESIZED output overlap
   // (identical principle to pitchShiftMultiChannel so pitch is preserved exactly).
-  const stretchedMono = new Float32Array(mLen);
-  const wRef = new Float32Array(mLen);
+  const stretchedMono = new Float32Array(loopRenderLen);
+  const wRef = new Float32Array(loopRenderLen);
   const scoreCandidate = (cand: number, outStart: number): number => {
     let sumXY = 0, sumXX = 0, sumYY = 0;
     const base = cand + padLeft;
@@ -272,7 +276,7 @@ export function timeStretchToLengthMultiChannel(
     const outStart = k * hopOut;
     const center = Math.round(k * hopIn);
 
-    if (k === 0 || outStart + corrLen > mLen) {
+    if (k === 0 || outStart + corrLen > loopRenderLen) {
       positions[k] = center;
     } else {
       let bestPos = center;
@@ -283,45 +287,68 @@ export function timeStretchToLengthMultiChannel(
         const s = scoreCandidate(c, outStart);
         if (s > bestScore) { bestScore = s; bestPos = c; }
       }
-      for (let c = bestPos - 6; c <= bestPos + 6; c++) {
+      const fLo = bestPos - 6;
+      const fHi = bestPos + 6;
+      for (let c = fLo; c <= fHi; c++) {
         const s = scoreCandidate(c, outStart);
-        if (s >= bestScore) { bestScore = s; bestPos = c; }
+        if (s > bestScore) { bestScore = s; bestPos = c; }
       }
       positions[k] = bestPos;
     }
 
     const cand = positions[k];
-    for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+    for (let j = 0; j < winSize && outStart + j < loopRenderLen; j++) {
       const w = hann[j];
       stretchedMono[outStart + j] += monoPad[cand + padLeft + j] * w;
       wRef[outStart + j] += w * w;
     }
-    const normEnd = Math.min(mLen, outStart + hopOut);
+    const normEnd = Math.min(loopRenderLen, outStart + hopOut);
     for (let i = outStart; i < normEnd; i++) {
       if (wRef[i] > 1e-6) stretchedMono[i] /= wRef[i];
     }
   }
 
+  const loopMode = Boolean(options?.loopCrossfade);
+  // In loop mode, render C extra tail samples so we can fold them back over the head (overlap-add),
+  // keeping the exact target length while making sample N-1 flow seamlessly into sample 0.
+  const xfMs = options?.loopCrossfadeMs && options.loopCrossfadeMs > 0 ? options.loopCrossfadeMs : 10;
+  const xfSamples = loopMode ? Math.min(Math.floor(mLen / 4), Math.max(32, Math.round((sampleRate * xfMs) / 1000))) : 0;
+  const renderLen = mLen + xfSamples;
+
   const perChPadded = channels.map(padChannel);
   return perChPadded.map((srcPad) => {
-    const out = new Float32Array(mLen);
-    const wSum = new Float32Array(mLen);
+    const full = new Float32Array(renderLen);
+    const wSum = new Float32Array(renderLen);
     for (let k = 0; k < numFrames; k++) {
       const outStart = k * hopOut;
+      if (outStart >= renderLen) break;
       const cand = positions[k] + padLeft;
-      for (let j = 0; j < winSize && outStart + j < mLen; j++) {
+      for (let j = 0; j < winSize && outStart + j < renderLen; j++) {
         const w = hann[j];
-        out[outStart + j] += srcPad[cand + j] * w;
+        full[outStart + j] += srcPad[cand + j] * w;
         wSum[outStart + j] += w * w;
       }
     }
-    for (let i = 0; i < mLen; i++) out[i] = wSum[i] > 1e-6 ? out[i] / wSum[i] : 0;
+    for (let i = 0; i < renderLen; i++) full[i] = wSum[i] > 1e-6 ? full[i] / wSum[i] : 0;
+
+    if (loopMode) {
+      const out = new Float32Array(mLen);
+      out.set(full.subarray(0, mLen));
+      // Fold extra tail [mLen .. mLen+xf) onto head [0 .. xf): out[mLen-1] (= full[mLen-1]) flows into out[0] (≈ full[mLen])
+      for (let i = 0; i < xfSamples; i++) {
+        const w = (i + 1) / (xfSamples + 1); // 0 -> 1 smoothstep-ish linear ramp
+        const ws = w * w * (3 - 2 * w);
+        out[i] = full[mLen + i] * (1 - ws) + full[i] * ws;
+      }
+      return out;
+    }
+
     const edge = Math.max(1, Math.round(sampleRate * 0.002));
     for (let i = 0; i < edge && i < mLen; i++) {
-      out[i] *= i / edge;
-      out[mLen - 1 - i] *= i / edge;
+      full[i] *= i / edge;
+      full[mLen - 1 - i] *= i / edge;
     }
-    return out;
+    return full.slice(0, mLen);
   });
 }
 

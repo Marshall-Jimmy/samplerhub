@@ -8,6 +8,7 @@ export default defineConfig({
     exclude: ['test/e2e/**/*.spec.ts'],
     passWithNoTests: true,
     testTimeout: 1000 * 29,
+    cache: { dir: '.cache/vitest' },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'json-summary'],
