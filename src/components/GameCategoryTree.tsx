@@ -26,7 +26,7 @@ const ToolButton: React.FC<{ icon: React.ReactNode; label: string; onClick: () =
     onClick={onClick}
     className={s.c1}
     onMouseEnter={e => {
-      (e.target as HTMLElement).style.background = 'var(--bg-active, rgba(99,102,241,0.08))';
+      (e.target as HTMLElement).style.background = 'var(--bg-active)';
       (e.target as HTMLElement).style.color = 'var(--text-primary)';
     }}
     onMouseLeave={e => {
@@ -110,7 +110,7 @@ const GameCategoryTree: React.FC = () => {
             <div key={cat.id} className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
               <div
                 onClick={() => { toggleExpand(cat.id); handleSelectCat(cat.id); }}
-                className={s.p1} style={{ background: isSelected ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: isSelected ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)', fontWeight: isSelected ? 600 : 500 }}
+                className={s.p1} style={{ background: isSelected ? 'var(--bg-active)' : 'transparent', color: isSelected ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)', fontWeight: isSelected ? 600 : 500 }}
                data-ui={uiClassTokens([s], (s.p1))}>
                 <span className={s.p2} style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', opacity: cat.subCount > 0 ? 1 : 0 }} data-ui={uiClassTokens([s], (s.p2))}>
                   {'\u25B6'}
@@ -128,7 +128,7 @@ const GameCategoryTree: React.FC = () => {
                       <div
                         key={sub.id}
                         onClick={(e) => { e.stopPropagation(); handleSelectSub(sub.id); }}
-                        className={s.p3} style={{ color: isSubSelected ? 'var(--brand-primary, #6366F1)' : 'var(--text-tertiary, #71717A)', fontWeight: isSubSelected ? 500 : 400 }}
+                        className={s.p3} style={{ color: isSubSelected ? 'var(--brand-primary)' : 'var(--text-tertiary, #71717A)', fontWeight: isSubSelected ? 500 : 400 }}
                        data-ui={uiClassTokens([s], (s.p3))}>
                         {isZh ? sub.name_zh : sub.name_en}
                       </div>

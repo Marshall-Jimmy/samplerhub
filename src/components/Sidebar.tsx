@@ -263,7 +263,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                data-ui={uiClassTokens([s, sInline], (`${s.collapsedIconBtn} ${isActive ? s.collapsedIconBtnActive : ''}`))}>
                 <span
                   className={s.collapsedPlaylistDot}
-                  style={{ background: playlist.coverColor || '#6366F1' }}
+                  style={{ background: playlist.coverColor || 'var(--brand-primary)' }}
                  data-ui={uiClassTokens([s, sInline], (s.collapsedPlaylistDot))}/>
               </button>
             </Tooltip>
@@ -403,7 +403,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
                  data-ui={uiClassTokens([s, sInline], (`${s.playlistItem} ${isActive ? s.playlistItemActive : ''}`))}>
                   <span
                     className={s.playlistDot}
-                    style={{ background: playlist.coverColor || '#6366F1' }}
+                    style={{ background: playlist.coverColor || 'var(--brand-primary)' }}
                    data-ui={uiClassTokens([s, sInline], (s.playlistDot))}/>
 
                   {isEditing ? (

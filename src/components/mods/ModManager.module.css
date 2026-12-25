@@ -6,7 +6,7 @@
 
 /* lines: 168 */
 .c2 {
-  background: #6366f1;
+  background: var(--brand-primary);
   color: #fff;
 }
 

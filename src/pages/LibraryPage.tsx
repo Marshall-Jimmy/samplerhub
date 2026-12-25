@@ -1406,7 +1406,7 @@ const LibraryPage: React.FC = () => {
                   key: String(tag.id),
                   label: (
                     <span className={sInline.c16} data-ui={uiClassTokens([s, sInline], (sInline.c16))}>
-                      <span className={sInline.p1} style={{ background: tag.color || '#6366F1' }}  data-ui={uiClassTokens([s, sInline], (sInline.p1))}/>
+                      <span className={sInline.p1} style={{ background: tag.color || 'var(--brand-primary)' }}  data-ui={uiClassTokens([s, sInline], (sInline.p1))}/>
                       {tag.name}
                     </span>
                   ),

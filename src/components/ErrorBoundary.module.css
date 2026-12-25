@@ -61,7 +61,7 @@
   padding: 10px 32px;
   border-radius: 8px;
   border: none;
-  background: linear-gradient(135deg, #6366f1, #22d3ee);
+  background: var(--brand-primary);
   color: #fff;
   font-size: 14px;
   font-weight: 600;

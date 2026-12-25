@@ -8,7 +8,7 @@ export function highlightText(
   text: string,
   query: string,
   highlightStyle: React.CSSProperties = {
-    background: 'rgba(99, 102, 241, 0.25)',
+    background: 'var(--brand-soft-hover)',
     color: 'var(--text-primary)',
     borderRadius: 2,
     padding: '0 1px',

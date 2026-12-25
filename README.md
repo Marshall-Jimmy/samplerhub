@@ -27,12 +27,12 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 ### Highlights
 
-**Stacks 灵感叠层（面向在线采样的灵感起稿机） & AI 在线选样**
-- **AI 选样支持在线采样**：来源可切「本地曲库 / 在线采样 / 本地 + 在线」，渠道支持 Splice（直连带协议门禁）/ LotsOfSounds / Freesound / Pixabay；在线卡片可直接试听（Stack 播放中自动随节拍/调性同步）、拖入 DAW、下载入库或 `+ Stacks`
-- **极简编辑器（对齐 Splice 官方 Stacks 界面哲学）**：空状态只保留「曲风胶囊 + 一句描述」与「本地 Loop 拖放框」；生成后是一屏看全的 8 行紧凑层列表（乐器专属色相位波形 + M/S/换/删），BPM 与调性收进顶部胶囊浮层，加层/导出/保存/智能改栈全部按需弹窗，绝不堆砌面板
-- **官方手感规则**：种子层默认锁定防误换（可解锁）、单 Solo 排他且 Solo 时禁 Mute、音量归零自动静音、BPM 拖动一次会话只记一步撤销、非种子层 ×0.5 默认混音平衡
-- **边放边逛 + 录音叠层**：Stack 播放中离开页面有浮动控制条，在在线采样库点试听会按下一拍量化叠入试听；支持麦克风按小节自动录音叠成新层
-- **本地免费导出**（无需订阅 / credits）：Stems 分轨 ZIP（已对齐 BPM/调性、带清单与授权说明）/ Original 原始采样 / Stereo Mix 立体声混音 WAV；支持本地多 Stack 保存与 `.json` 分享配方导入导出（不直接手写不可靠的 `.als`）
+**Stacks Loop Layering & Online AI Sample Finder**
+- **Online channels in AI Sample Finder**: switch source between **Local Library / Online / Local + Online** across Splice (direct, behind the agreement gate), LotsOfSounds, Freesound and Pixabay; online cards can be auditioned, dragged to your DAW, downloaded to the library, or added straight to Stacks via `+ Stacks`
+- **Minimal, Splice-inspired editor**: an empty project shows only genre segmented tabs, a one-line prompt input and a local-loop drop zone (channel, layer count and harmonic-first options stay tucked under an expandable settings link). A generated Stack is an **8-row compact layer list that fits on one screen** — role tag, system-blue / neutral waveform, the **same VolumeControl as the PlayerBar** (speaker icon mutes), plus Solo (`S`), swap, delete and seed-lock buttons. BPM and key live in top-bar popovers; Add Layer, Export, Saved Stacks and natural-language edit are on-demand modals and menus
+- **Seamless loops & official feel rules**: beat-grid phase-locked warping with fold-back crossfades keeps cycle seams gap-free; seed layer locked by default against accidental swaps (unlockable), single exclusive Solo (Mute disabled while Soloed), volume-to-zero auto-mutes, one BPM drag session = one Undo step, non-seed layers default to ×0.5 linear mix balance
+- **Browse while playing, self-healing sources & recording**: a floating mini control bar stays when you leave the page mid-playback; enabling synced preview in the online browser auditions compatible loops in the current BPM/key on top of the Stack, while regular playback cleanly pauses the Stack (no overlapping audio); microphone recording by bars stacks in as a new layer. Splice preview sources **self-heal across app restarts** via a persistent asset index and filename re-lookup (refreshing expired signed URLs and retrying 403/401 automatically), with per-layer retry on failure
+- **Free local export (no subscription / credits)**: Stems ZIP (BPM/key-aligned, with manifest and license notes), Original samples ZIP, or Stereo Mix 16-bit 48 kHz WAV (guarded below 60 BPM); local multi-Stack saves and `.json` recipe import/export
 
 
 **Native Rust Accelerator**
@@ -51,7 +51,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 
 **Global PlayerBar for Local & Online Audio**
 - Online samples play directly through the **bottom global PlayerBar**, showing the online badge, track name, equalizer, **real decoded waveform**, and live progress
-- Full transport control from the bar: play/pause, click-waveform seeking, volume, playback rate, and loop toggle
+- Full transport control from the bar: play/pause, click-waveform seeking, volume, playback rate, and loop toggle (the A-B loop state machine intentionally stays in the `playerStore` engine and mod `track` state contract for interval jumping, MIDI loop sync and mod extensions; the bar itself exposes a single loop toggle)
 - **Keeps playing when you switch back to your local library**, and cleanly hands over to local playback when you play a local sample (no overlapping audio)
 - Generation-based request guards and automatic cleanup of stale audio instances
 
@@ -106,6 +106,10 @@ SamplerHub is an intelligent sample management workstation built for music produ
 | Drum Pad | Step Sequencer (Compact Drag-Paint Grid) |
 |:---:|:---:|
 | <img src="screenshots/drum-pad.png" width="480"> | <img src="screenshots/step-sequencer.png" width="480"> |
+
+| Stacks Loop Layering (Compact Layer Editor) | AI Sample Finder (Online Sources) |
+|:---:|:---:|
+| <img src="screenshots/stacks-editor.png" width="480"> | <img src="screenshots/ai-online-finder.png" width="480"> |
 
 </div>
 
@@ -210,6 +214,13 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 
 ### 功能亮点
 
+**Stacks 灵感叠层（面向在线采样的 Loop 叠层） & AI 在线选样**
+- **AI 选样支持在线采样**：来源可切「本地曲库 / 在线采样 / 本地 + 在线」，渠道支持 Splice（直连且受协议门禁保护）/ LotsOfSounds / Freesound / Pixabay；在线卡片可直接试听、拖入 DAW、下载入库，或点 `+ Stacks` 一键加入叠层
+- **对齐 Splice 哲学的极简编辑器**：空状态只有「曲风分段选项卡 + 一句描述输入框 + 本地 Loop 拖放框」（渠道、层数与调性优先收在可展开的「渠道与层数设置」里）；生成后是**一屏看全的 8 行紧凑层列表**——角色 Tag、系统蓝/中性色波形、**与底部播放栏完全一致的音量控件**（点喇叭即静音），以及 Solo（`S`）、换层、删除与种子锁按钮。BPM 与调性收在顶部浮层，加层 / 导出 / 我的 Stacks / 一句话改栈全部按需弹窗或菜单触发，不堆面板
+- **无缝接缝与官方手感规则**：整拍相位锁定变调 + 折返交叉淡化，循环接缝无空白；种子层默认锁定防误换（可解锁）、单 Solo 排他且 Solo 时禁 Mute、音量归零自动静音、BPM 一次拖动会话只记一步撤销、非种子层默认 ×0.5 线性混音平衡
+- **边放边逛 + 重启自愈 + 录音叠层**：Stack 播放中离开页面有浮动迷你控制条；在线库的「同步试听」开启时可按当前 BPM/调性把兼容 Loop 叠进来试听，普通播放/试听则自动暂停 Stack（互不串音）；支持麦克风按小节自动录音叠成新层。Splice 预览源**跨重启自愈**（持久化资产索引 + 按文件名回查刷新过期签名 URL，403/401 自动重取重下），单层加载失败也可一键重试
+- **本地免费导出**（无需订阅 / credits）：Stems 分轨 ZIP（已对齐 BPM/调性、带清单与授权说明）/ Original 原始采样 / Stereo Mix 立体声混音（16-bit / 48 kHz WAV，低于 60 BPM 保护不导出）；支持本地多 Stack 保存与 `.json` 分享配方导入导出
+
 **原生 Rust 加速引擎**
 - 并行目录扫描、MD5 指纹、音频解码、波形/峰值生成、频谱特征与 BPM / 调性提取
 - 覆盖真实多格式：WAV（8/16/24/32-bit）、MP3（CBR/VBR）、FLAC（16/24-bit）、OGG、M4A、AIFF，支持 ID3 / Vorbis 标签（BPM、TKEY）读取与调性归一化（`Am` → `Amin`）
@@ -224,8 +235,8 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 - 详情面板带 **BPM / 调性 / 时长仪表卡**、可交互大波形（点击跳转、按住拖进 DAW）、标签、频谱特征与相似推荐
 
 **本地与在线共用的底部全局播放栏**
-- 在线采样播放时，**底部播放栏直接显示「在线」粉色徽标、歌名、律动均衡器、真实解码波形与实时进度**
-- 播放栏全套控件对在线采样同样有效：**播放/暂停、点击波形任意位置跳转、音量、倍速、循环与 A-B 循环**
+- 在线采样播放时，**底部播放栏直接显示品牌蓝「在线」徽标、歌名、律动均衡器、真实解码波形与实时进度**
+- 播放栏全套控件对在线采样同样有效：**播放/暂停、点击波形任意位置跳转、音量、倍速与循环开关**（A-B 区间状态机有意保留在引擎层 `playerStore` 与模组 `track` 状态契约中，供区间跳转、MIDI 循环同步与模组扩展使用；播放栏只暴露一键循环开关）
 - **切回本地采样库页面后继续播放**；点击本地歌曲播放时自动接管并停止在线音频（两者互斥，绝不重叠串音）
 
 **在线采样检索与强制协议门禁**
@@ -261,6 +272,28 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 - 轨道专属配色、全宽弹性列宽、Loop 轨道波形与底部混音台抽屉
 - **9 键彩色触觉打击垫**（`QWE / ASD / ZXC`）：物理按压反馈、默认只显示精简 **VOL / PAN** 推子、一键展开 **Pitch / Delay / Reverb** 精调抽屉，折叠步进音序器，**9 个垫一屏完整呈现**
 - **11 种语言**：中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语、俄语、维吾尔语
+
+### 界面截图
+
+<div align="center">
+
+| 主曲库与详情面板 | 侧栏分类导航 |
+|:---:|:---:|
+| <img src="screenshots/main-library.png" width="480"> | <img src="screenshots/category-tree.png" width="170"> |
+
+| 在线采样（Splice 直连） | 设置与主题预览 |
+|:---:|:---:|
+| <img src="screenshots/online-samples.png" width="480"> | <img src="screenshots/settings-themes.png" width="480"> |
+
+| 手感打击垫 | 紧凑步进音序器（按住刷格） |
+|:---:|:---:|
+| <img src="screenshots/drum-pad.png" width="480"> | <img src="screenshots/step-sequencer.png" width="480"> |
+
+| Stacks 灵感叠层（紧凑层编辑器） | AI 选样（在线来源） |
+|:---:|:---:|
+| <img src="screenshots/stacks-editor.png" width="480"> | <img src="screenshots/ai-online-finder.png" width="480"> |
+
+</div>
 
 ### 系统要求
 

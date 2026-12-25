@@ -56,7 +56,7 @@ interface ProjectInfo {
 
 /* ──────────────────────────── Constants ──────────────────────────── */
 
-const DEFAULT_SCENE_COLORS = ['#6366F1', '#EC4899', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EF4444', '#06B6D4'];
+const DEFAULT_SCENE_COLORS = ['#007AFF', '#EC4899', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EF4444', '#06B6D4'];
 const DEFAULT_CHAR_COLORS = ['#F97316', '#14B8A6', '#A855F7', '#E11D48', '#0EA5E9', '#84CC16'];
 
 const AUDIO_CATEGORIES: AudioCategoryConfig[] = [
@@ -163,7 +163,7 @@ const PostSceneEditor: React.FC = () => {
     try {
       const saved = localStorage.getItem('post-scenes');
       return saved ? JSON.parse(saved) : [
-        { id: 'scene-1', name: '开场', color: '#6366F1' },
+        { id: 'scene-1', name: '开场', color: DEFAULT_SCENE_COLORS[0] },
         { id: 'scene-2', name: '追逐', color: '#EF4444' },
         { id: 'scene-3', name: '对白', color: '#10B981' },
       ];
@@ -194,7 +194,7 @@ const PostSceneEditor: React.FC = () => {
   const [showCharModal, setShowCharModal] = useState(false);
   const [editingScene, setEditingScene] = useState<Scene | null>(null);
   const [editingChar, setEditingChar] = useState<Character | null>(null);
-  const [sceneForm, setSceneForm] = useState({ name: '', color: '#6366F1' });
+  const [sceneForm, setSceneForm] = useState({ name: '', color: DEFAULT_SCENE_COLORS[0] });
   const [charForm, setCharForm] = useState({ name: '', color: '#F97316' });
 
   /* ── Persist project info on change ── */
@@ -306,7 +306,7 @@ const PostSceneEditor: React.FC = () => {
             <div
               key={scene.id}
               onClick={() => setSelectedScene(scene.id === selectedScene ? null : scene.id)}
-              className={sInline.p1} style={{ background: selectedScene === scene.id ? 'var(--bg-active, rgba(99,102,241,0.12))' : 'transparent', color: selectedScene === scene.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selectedScene === scene.id ? 600 : 400 }}
+              className={sInline.p1} style={{ background: selectedScene === scene.id ? 'var(--bg-active)' : 'transparent', color: selectedScene === scene.id ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: selectedScene === scene.id ? 600 : 400 }}
              data-ui={uiClassTokens([sInline], (sInline.p1))}>
               <span className={sInline.p2} style={{ background: scene.color }}  data-ui={uiClassTokens([sInline], (sInline.p2))}/>
               <span className={sInline.c9} data-ui={uiClassTokens([sInline], (sInline.c9))}>{scene.name}</span>

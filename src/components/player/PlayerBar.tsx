@@ -460,7 +460,7 @@ const PlayerBar: React.FC = () => {
 
       {/* Right: Volume + Controls */}
       <div className={s.rightControls} data-ui={uiClassTokens([s], (s.rightControls))}>
-        {/* 循环播放（一键切换，已移除 A-B 循环按钮与下拉弹层） */}
+        {/* 循环播放（播放栏仅保留一键循环开关；A-B 区间状态机保留在 playerStore，供 tick 跳转 / MIDI 同步与模组 track 状态契约使用） */}
         <button
           type="button"
           onClick={() => toggleLoop()}

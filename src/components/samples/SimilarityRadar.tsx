@@ -2,6 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useRef, useEffect } from 'react';
 import s from '../../styles/components/similarity-radar.module.css';
+import { useSettingsStore } from '../../stores/settingsStore';
 
 interface RadarDataPoint {
   label: string;
@@ -19,16 +20,23 @@ interface SimilarityRadarProps {
  */
 const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
   data,
-  accentColor = '#6366F1',
+  accentColor,
   size = 180,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const theme = useSettingsStore(s => s.theme);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || data.length < 3) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    // 画布绘制需要具体颜色值（会拼接 alpha 后缀），从当前主题令牌实时解析
+    const rootStyle = getComputedStyle(document.documentElement);
+    const brandColor = (accentColor || rootStyle.getPropertyValue('--brand-primary').trim() || '#007AFF').trim();
+    const gridColor = rootStyle.getPropertyValue('--bg-active').trim() || 'rgba(128,128,128,0.14)';
+    const labelColor = rootStyle.getPropertyValue('--text-tertiary').trim() || 'rgba(128,128,128,0.85)';
 
     const dpr = window.devicePixelRatio || 1;
     canvas.width = size * dpr;
@@ -54,7 +62,7 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
         else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = gridColor;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -65,7 +73,7 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + maxR * Math.cos(angle), cy + maxR * Math.sin(angle));
-      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.strokeStyle = gridColor;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -82,9 +90,11 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.fillStyle = accentColor + '25';
+    ctx.fillStyle = brandColor.length === 7 && brandColor.startsWith('#')
+      ? `${brandColor}25`
+      : `color-mix(in srgb, ${brandColor} 15%, transparent)`;
     ctx.fill();
-    ctx.strokeStyle = accentColor;
+    ctx.strokeStyle = brandColor;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -96,12 +106,12 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
       const y = cy + r * Math.sin(angle);
       ctx.beginPath();
       ctx.arc(x, y, 3, 0, 2 * Math.PI);
-      ctx.fillStyle = accentColor;
+      ctx.fillStyle = brandColor;
       ctx.fill();
     }
 
     // 绘制标签
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = labelColor;
     ctx.font = '10px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -112,7 +122,7 @@ const SimilarityRadar: React.FC<SimilarityRadarProps> = ({
       const y = cy + labelR * Math.sin(angle);
       ctx.fillText(data[i].label, x, y);
     }
-  }, [data, accentColor, size]);
+  }, [data, accentColor, size, theme]);
 
   if (data.length < 3) return null;
 

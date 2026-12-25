@@ -121,7 +121,7 @@
 }
 
 .statIconTime {
-  color: #6366f1;
+  color: var(--brand-primary);
 }
 
 .statLabel {

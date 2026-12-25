@@ -177,8 +177,8 @@
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  background: rgba(99,102,241,0.12);
-  color: #6366F1;
+  background: var(--brand-soft);
+  color: var(--brand-primary);
   font-size: 14px;
   font-weight: 800;
   flex-shrink: 0;

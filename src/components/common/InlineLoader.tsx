@@ -40,7 +40,7 @@ const InlineLoader: React.FC<InlineLoaderProps> = ({
       {[0, 1, 2].map(i => (
         <span
           key={i}
-          className={s.p2} style={{ width: dot, height: dot, background: color || 'var(--accent-primary, #6366F1)', animation: `inlineloader-bounce 1.4s ease-in-out ${i * 0.16}s infinite` }}
+          className={s.p2} style={{ width: dot, height: dot, background: color || 'var(--brand-primary)', animation: `inlineloader-bounce 1.4s ease-in-out ${i * 0.16}s infinite` }}
          data-ui={uiClassTokens([s], (s.p2))}/>
       ))}
       <style>{`

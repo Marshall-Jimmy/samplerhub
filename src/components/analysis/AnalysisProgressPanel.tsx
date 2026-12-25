@@ -36,12 +36,8 @@ function formatRemainingTime(ms: number): string {
   return `${seconds}s`;
 }
 
-/** 进度条渐变色配置 */
-const progressGradient = {
-  '0%': '#6366f1',
-  '50%': '#8b5cf6',
-  '100%': '#a78bfa',
-};
+/** 进度条颜色（跟随全局品牌主色令牌） */
+const progressStrokeColor = 'var(--brand-primary)';
 
 /** 状态对应颜色映射 */
 const statusColorMap: Record<string, string> = {
@@ -222,8 +218,8 @@ const AnalysisProgressPanel: React.FC<AnalysisProgressPanelProps> = ({
         <div className={s.progressArea} data-ui={uiClassTokens([s], (s.progressArea))}>
           <Progress
             percent={percent}
-            strokeColor={progressGradient}
-            trailColor="rgba(255, 255, 255, 0.08)"
+            strokeColor={progressStrokeColor}
+            trailColor="var(--bg-active)"
             size="small"
             className={s.progressBar}
           />

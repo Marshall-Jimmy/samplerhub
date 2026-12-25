@@ -232,7 +232,7 @@ const GeneralTab: React.FC = () => {
                 className={s.p14} style={{ border: isActive
                     ? '1.5px solid var(--brand-primary)'
                     : '1px solid var(--border-default)', background: isActive
-                    ? 'var(--bg-active, rgba(99,102,241,0.12))'
+                    ? 'var(--bg-active)'
                     : 'var(--bg-elevated, #1C1C21)' }}
                data-ui={uiClassTokens([s], (s.p14))}>
                 <span className={s.p15} style={{ color: isActive ? 'var(--brand-primary)' : 'var(--text-tertiary)' }} data-ui={uiClassTokens([s], (s.p15))}>
