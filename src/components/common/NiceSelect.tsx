@@ -1,7 +1,8 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import s from './NiceSelect.module.css';
+import { useOverlayPosition } from '../../hooks/useOverlayPosition';
 
 export interface NiceSelectOption {
   value: string;
@@ -54,33 +55,30 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
   const selectedOption = useMemo(() => options.find(o => o.value === value), [options, value]);
   const displayLabel = selectedOption ? selectedOption.label : (value || placeholder);
 
-  const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current;
-    const menu = menuRef.current;
-    if (!trigger || !menu) return;
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(window.innerWidth - 16, Math.max(menuWidth || 0, rect.width, 96));
-    const menuH = menu.offsetHeight || Math.min(300, options.length * 32 + 16);
-
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    let top: number;
-    let placement: 'top' | 'bottom';
-    if (spaceBelow >= menuH + 8 || spaceBelow >= spaceAbove) {
-      top = rect.bottom + 6;
-      placement = 'bottom';
-    } else {
-      top = rect.top - menuH - 6;
-      placement = 'top';
-    }
-    top = Math.max(8, Math.min(window.innerHeight - menuH - 8, top));
-
-    let left = align === 'right' ? rect.right - width : rect.left;
-    left = Math.max(8, Math.min(window.innerWidth - width - 8, left));
-
-    menu.dataset.placement = placement;
-    setPos(prev => (prev && prev.left === left && prev.top === top && prev.width === width ? prev : { left, top, width }));
-  }, [align, menuWidth, options.length]);
+  const updatePosition = useOverlayPosition({
+    open,
+    anchorRef: triggerRef,
+    overlayRef: menuRef,
+    align,
+    menuWidth,
+    offset: 6,
+    padding: 8,
+    // 菜单内部滚动不应触发重定位；外部 scroll/resize 由下方监听统一处理
+    followViewport: false,
+    beforeMeasure: () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(window.innerWidth - 16, Math.max(menuWidth || 0, rect.width, 96));
+      menu.style.width = `${width}px`;
+    },
+    onPosition: (next) => {
+      setPos(prev => (prev && prev.left === next.left && prev.top === next.top && prev.width === next.width
+        ? prev
+        : { left: next.left, top: next.top, width: next.width }));
+    },
+  });
 
   // 打开时初始化键盘高亮项
   useEffect(() => {
@@ -92,11 +90,6 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
       setActiveIndex(first);
     }
   }, [open, options, value]);
-
-  // 首次渲染菜单后精确测量定位（useLayoutEffect 避免闪烁）
-  useLayoutEffect(() => {
-    if (open) updatePosition();
-  }, [open, updatePosition]);
 
   // 外部点击 / 滚动 / 缩放时关闭或跟随
   useEffect(() => {

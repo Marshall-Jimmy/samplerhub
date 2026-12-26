@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Dropdown, Input, Modal, Progress, Slider, Switch, Tag } from 'antd';
 import type { MenuProps } from 'antd';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import { uiClassTokens } from '../utils/uiClassTokens';
 import { LineIcon } from '../components/common/LineIcon';
 import { NiceSelect } from '../components/common/NiceSelect';
@@ -198,7 +198,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     });
     stacksEngine.stop();
     stacksEngine.play();
-    toast.success(toastText || `已配好 ${res.layers.length} 层 · ${res.bpm} BPM ${res.targetKey}`);
+    feedback.toast.success(toastText || `已配好 ${res.layers.length} 层 · ${res.bpm} BPM ${res.targetKey}`);
   };
 
   const handleGenerateStyle = async (override?: string) => {
@@ -214,7 +214,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       await applyGenerated(res);
       setPrompt('');
     } catch (err) {
-      toast.error(`生成失败：${(err as Error).message}`);
+      feedback.toast.error(`生成失败：${(err as Error).message}`);
     } finally {
       setAddBusy(false);
     }
@@ -225,7 +225,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
   const handleSeedFromOnline = async (sample: OnlineSampleItem) => {
     if (addBusy) return;
     if (!isValidSeedLoop(sample)) {
-      toast.warning('Stacks 只能以 Loop 作为种子（One-shot 不行）', { description: '正在为你找音色相近的 Loop…' });
+      feedback.toast.warning('Stacks 只能以 Loop 作为种子（One-shot 不行）', { description: '正在为你找音色相近的 Loop…' });
       setAddBusy(true);
       try {
         const similar = await findSimilarLoopSeeds(sample, modeToChannelPref(channelMode));
@@ -234,10 +234,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           setAddTab('search');
           setAddOpen(true);
         } else {
-          toast.info('没找到相近 Loop，换个关键词试试');
+          feedback.toast.info('没找到相近 Loop，换个关键词试试');
         }
       } catch (err) {
-        toast.error((err as Error).message);
+        feedback.toast.error((err as Error).message);
       } finally {
         setAddBusy(false);
       }
@@ -249,7 +249,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const res = await generateStackFromSeed(sample, { channels: modeToChannelPref(channelMode) });
       await applyGenerated(res, `已围绕种子配好 ${res.layers.length} 层（种子已锁定）`);
     } catch (err) {
-      toast.error(`从种子生成失败：${(err as Error).message}`);
+      feedback.toast.error(`从种子生成失败：${(err as Error).message}`);
     } finally {
       setAddBusy(false);
     }
@@ -269,13 +269,13 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       } else {
         const r = addOnlineSampleToStacks(item);
         if (r.ok) {
-          toast.success('已加入你的 Loop');
+          feedback.toast.success('已加入你的 Loop');
           setAddOpen(false);
-        } else if (r.reason === 'full') toast.info('已经满 8 层了，先删掉一层再加');
-        else if (r.reason === 'duplicate') toast.info('这一层已经在 Stack 里了');
+        } else if (r.reason === 'full') feedback.toast.info('已经满 8 层了，先删掉一层再加');
+        else if (r.reason === 'duplicate') feedback.toast.info('这一层已经在 Stack 里了');
       }
     } catch (err) {
-      toast.error((err as Error).message || '导入音频失败');
+      feedback.toast.error((err as Error).message || '导入音频失败');
     } finally {
       setAddBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -292,17 +292,17 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         prompt: project.prompt,
         channels: modeToChannelPref(channelMode),
       });
-      if (!sample) toast.info('没找到合适的新 Loop，可在「加层 → 在线搜索」手动挑');
+      if (!sample) feedback.toast.info('没找到合适的新 Loop，可在「加层 → 在线搜索」手动挑');
       else {
         const r = addOnlineSampleToStacks(sample);
         if (r.ok) {
-          toast.success(`已加上：${cleanAudioTitle(sample.name).slice(0, 28)}`);
+          feedback.toast.success(`已加上：${cleanAudioTitle(sample.name).slice(0, 28)}`);
           if (closeAfter) setAddOpen(false);
-        } else if (r.reason === 'full') toast.info('最多只能叠 8 层');
-        else if (r.reason === 'duplicate') toast.info('抽到已有的一层了，再点一次换一条');
+        } else if (r.reason === 'full') feedback.toast.info('最多只能叠 8 层');
+        else if (r.reason === 'duplicate') feedback.toast.info('抽到已有的一层了，再点一次换一条');
       }
     } catch (err) {
-      toast.error(`补层失败：${(err as Error).message}`);
+      feedback.toast.error(`补层失败：${(err as Error).message}`);
     } finally {
       setKindBusy(null);
     }
@@ -317,17 +317,17 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         targetKey: project.targetKey,
         channels: modeToChannelPref(channelMode),
       });
-      if (!sample) toast.info(`暂时没找到合适的${stackTargetLabel(kind)}`);
+      if (!sample) feedback.toast.info(`暂时没找到合适的${stackTargetLabel(kind)}`);
       else {
         const r = addOnlineSampleToStacks(sample);
         if (r.ok) {
-          toast.success(`已加上 ${stackTargetLabel(kind)}`);
+          feedback.toast.success(`已加上 ${stackTargetLabel(kind)}`);
           if (closeAfter) setAddOpen(false);
-        } else if (r.reason === 'full') toast.info('最多只能叠 8 层');
-        else if (r.reason === 'duplicate') toast.info('抽到已有的一层了，再试一次');
+        } else if (r.reason === 'full') feedback.toast.info('最多只能叠 8 层');
+        else if (r.reason === 'duplicate') feedback.toast.info('抽到已有的一层了，再试一次');
       }
     } catch (err) {
-      toast.error(`补层失败：${(err as Error).message}`);
+      feedback.toast.error(`补层失败：${(err as Error).message}`);
     } finally {
       setKindBusy(null);
     }
@@ -338,7 +338,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     const layer = project.layers.find(l => l.uid === uid);
     if (!layer) return;
     if (project.seedLocked && project.seedId && layer.sample.id === project.seedId) {
-      toast.info('种子层已锁定：先点行尾锁图标解锁');
+      feedback.toast.info('种子层已锁定：先点行尾锁图标解锁');
       return;
     }
     setSwappingUid(uid);
@@ -350,9 +350,9 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         harmonicMode: true,
       });
       if (next) useStacksStore.getState().swapLayerSample(uid, next);
-      else toast.info('没找到新的同类 Loop');
+      else feedback.toast.info('没找到新的同类 Loop');
     } catch (err) {
-      toast.error(`换层失败：${(err as Error).message}`);
+      feedback.toast.error(`换层失败：${(err as Error).message}`);
     } finally {
       setSwappingUid(null);
     }
@@ -380,7 +380,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       );
       setSearchResults(match.pool.map(c => c.sample).slice(0, 30));
     } catch (err) {
-      toast.error(`在线搜索失败：${(err as Error).message}`);
+      feedback.toast.error(`在线搜索失败：${(err as Error).message}`);
     } finally {
       setSearching(false);
     }
@@ -409,9 +409,9 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       src.connect(ctx.destination);
       src.start();
       setTimeout(() => { try { src.stop(); } catch { /* noop */ } }, 6000);
-      toast.success(`试听：${cleanAudioTitle(sample.name).slice(0, 24)}（6 秒）`);
+      feedback.toast.success(`试听：${cleanAudioTitle(sample.name).slice(0, 24)}（6 秒）`);
     } catch (err) {
-      toast.error(`试听失败：${(err as Error).message}`);
+      feedback.toast.error(`试听失败：${(err as Error).message}`);
     }
   };
 
@@ -427,7 +427,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       return;
     }
     if (project.layers.length >= MAX_STACK_LAYERS) {
-      toast.info('已经满 8 层了，先删掉一层再录');
+      feedback.toast.info('已经满 8 层了，先删掉一层再录');
       return;
     }
     try {
@@ -469,11 +469,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   : l),
               },
             });
-            toast.success('录音已叠为新的一层');
+            feedback.toast.success('录音已叠为新的一层');
             setAddOpen(false);
           }
         } catch (err) {
-          toast.error(`录音保存失败：${(err as Error).message}`);
+          feedback.toast.error(`录音保存失败：${(err as Error).message}`);
         }
       };
       mediaRecorderRef.current = rec;
@@ -491,7 +491,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         } else setRecRemain(Math.ceil(left));
       }, 150);
     } catch (err) {
-      toast.error(`无法访问麦克风：${(err as Error).message}`);
+      feedback.toast.error(`无法访问麦克风：${(err as Error).message}`);
     }
   };
 
@@ -547,10 +547,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           done.push(`已换 ${stackTargetLabel(kind)}`);
         }
       }
-      if (done.length) { setNlCmd(''); setNlOpen(false); toast.success(done.join(' · ')); }
-      else toast.info('没识别出要改的项，试试示例指令');
+      if (done.length) { setNlCmd(''); setNlOpen(false); feedback.toast.success(done.join(' · ')); }
+      else feedback.toast.info('没识别出要改的项，试试示例指令');
     } catch (err) {
-      toast.error(`修改失败：${(err as Error).message}`);
+      feedback.toast.error(`修改失败：${(err as Error).message}`);
     } finally { setNlBusy(false); }
   };
 
@@ -562,14 +562,14 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       setNlOpen(false);
       await applyGenerated(res, `已保留种子翻成 ${flipStyle}`);
     } catch (err) {
-      toast.error(`翻风格失败：${(err as Error).message}`);
+      feedback.toast.error(`翻风格失败：${(err as Error).message}`);
     } finally { setFlipBusy(false); }
   };
 
   const handleSave = (nameOverride?: string) => {
     useStacksStore.getState().saveCurrent(nameOverride || saveName || undefined);
     setSaveName('');
-    toast.success('已保存到「我的 Stacks」');
+    feedback.toast.success('已保存到「我的 Stacks」');
   };
 
   const handleExportRecipe = async () => {
@@ -581,8 +581,8 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         extension: 'json',
         filterName: 'Stacks 分享配方 (JSON)',
       });
-      if (res.saved) toast.success('分享配方已导出');
-    } catch (err) { toast.error(`导出配方失败：${(err as Error).message}`); }
+      if (res.saved) feedback.toast.success('分享配方已导出');
+    } catch (err) { feedback.toast.error(`导出配方失败：${(err as Error).message}`); }
   };
 
   const handleImportRecipeFile = async (file: File) => {
@@ -591,16 +591,16 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const res = useStacksStore.getState().importRecipeJson(text);
       if (res.ok) {
         stacksEngine.stop();
-        toast.success(`已导入配方${res.skippedRecordings ? `（跳过 ${res.skippedRecordings} 条仅本机录音）` : ''}，点 ▶ 播放试听`);
-      } else toast.error(res.error || '配方文件格式不正确');
-    } catch (err) { toast.error(`导入失败：${(err as Error).message}`); }
+        feedback.toast.success(`已导入配方${res.skippedRecordings ? `（跳过 ${res.skippedRecordings} 条仅本机录音）` : ''}，点 ▶ 播放试听`);
+      } else feedback.toast.error(res.error || '配方文件格式不正确');
+    } catch (err) { feedback.toast.error(`导入失败：${(err as Error).message}`); }
     finally { if (recipeInputRef.current) recipeInputRef.current.value = ''; }
   };
 
   const runExport = async (kind: 'stems' | 'original' | 'mix') => {
     if (exportBusy) return;
     if ((kind === 'stems' || kind === 'mix') && project.bpm < 60) {
-      toast.warning('低于 60 BPM 无法导出分轨/混音（官方规则），请改导原始采样');
+      feedback.toast.warning('低于 60 BPM 无法导出分轨/混音（官方规则），请改导原始采样');
       return;
     }
     setExportBusy(true);
@@ -611,11 +611,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const res = await exportStack(kind, (p, label) => { setExportProgress(p); setExportLabel(label); });
       if (res.saved && res.filePath) {
         setLastExportPath(res.filePath);
-        toast.success('导出成功', { description: res.filePath });
+        feedback.toast.success('导出成功', { description: res.filePath });
       } else setExportLabel('已取消保存');
     } catch (err) {
       setExportLabel(`导出失败：${(err as Error).message}`);
-      toast.error(`导出失败：${(err as Error).message}`);
+      feedback.toast.error(`导出失败：${(err as Error).message}`);
     } finally { setExportBusy(false); }
   };
 
@@ -624,7 +624,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     st.snapshotForUndo('user');
     stacksEngine.stop();
     useStacksStore.setState({ activeProject: { ...st.activeProject, layers: [], seedId: undefined, seedLocked: false }, dirty: true });
-    toast.info('已清空当前 Stack（可按 Ctrl+Z 撤销）');
+    feedback.toast.info('已清空当前 Stack（可按 Ctrl+Z 撤销）');
   };
 
   const handleToggleAllPitch = (next: boolean) => {
@@ -680,8 +680,8 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
             await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
             setAvail(await getOnlineChannelAvailability());
             setAgreementOpen(false);
-            toast.success('Splice 渠道已启用');
-          } catch (err) { toast.error((err as Error).message); }
+            feedback.toast.success('Splice 渠道已启用');
+          } catch (err) { feedback.toast.error((err as Error).message); }
           finally { setAgreementBusy(false); }
         }}
         onDecline={() => setAgreementOpen(false)}
@@ -1075,9 +1075,9 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                       <Button size="small" onClick={() => void handleSeedFromOnline(smp)} title="以这个 Loop 为种子生成整套（可撤销）">以此开局</Button>
                       <Button size="small" type="primary" onClick={() => {
                         const r = addOnlineSampleToStacks(smp);
-                        if (r.ok) { toast.success('已加入当前 Stack'); setAddOpen(false); }
-                        else if (r.reason === 'full') toast.info('已满 8 层，先删一层');
-                        else if (r.reason === 'duplicate') toast.info('这层已经在 Stack 里了');
+                        if (r.ok) { feedback.toast.success('已加入当前 Stack'); setAddOpen(false); }
+                        else if (r.reason === 'full') feedback.toast.info('已满 8 层，先删一层');
+                        else if (r.reason === 'duplicate') feedback.toast.info('这层已经在 Stack 里了');
                       }}>+ 加入</Button>
                     </div>
                   </div>
@@ -1162,7 +1162,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 </div>
                 <div className={s.resultActions} data-ui={u(s.resultActions)}>
                   <Button size="small" type="primary" onClick={() => {
-                    if (useStacksStore.getState().loadSaved(sp.id)) { stacksEngine.stop(); setLibraryOpen(false); toast.success(`已载入「${sp.name}」`); }
+                    if (useStacksStore.getState().loadSaved(sp.id)) { stacksEngine.stop(); setLibraryOpen(false); feedback.toast.success(`已载入「${sp.name}」`); }
                   }}>载入</Button>
                   <Button size="small" onClick={() => {
                     useStacksStore.getState().applyProject({ ...sp, id: `stack-${Date.now().toString(36)}`, name: `${sp.name} 副本` });

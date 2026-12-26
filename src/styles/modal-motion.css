@@ -9,6 +9,9 @@
  * 统一参数：
  * - 入场：遮罩 220ms 淡入；面板 320ms cubic-bezier(0.22, 1, 0.36, 1) 上浮 12px + 0.96->1 缩放 + 淡入
  * - 退场：遮罩 180ms 淡出；面板 180ms cubic-bezier(0.4, 0, 1, 1) 下浮 8px + 0.97 缩放 + 淡出
+ *
+ * 分工边界：组件入场归 framer-motion，命令式微交互归 gsap（src/utils/motion.ts），
+ * 全局/模态动效归本层；toast 反馈归 sonner（档位见 src/utils/feedback.ts）。
  */
 
 @keyframes sh-modal-in {

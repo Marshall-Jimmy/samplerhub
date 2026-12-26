@@ -13,6 +13,8 @@ import { createPortal } from 'react-dom';
 import { CloseOutlined } from '@ant-design/icons';
 import { modUIRegistry, type ModPanel } from '../../mods/modUIRegistry';
 import { ModIcon } from './ModIcon';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { clampOverlayToViewport } from '../../hooks/useOverlayPosition';
 
 class ModPanelErrorBoundary extends Component<{ title: string; children: React.ReactNode }, { error: string | null }> {
   state: { error: string | null } = { error: null };
@@ -129,9 +131,11 @@ const FloatingPanel: React.FC<{ panel: ModPanel; index: number }> = ({ panel, in
           onPointerMove: (e) => {
             const d = dragRef.current;
             if (!d) return;
-            const nx = Math.max(8, Math.min(window.innerWidth - 140, d.origX + (e.clientX - d.startX)));
-            const ny = Math.max(8, Math.min(window.innerHeight - 60, d.origY + (e.clientY - d.startY)));
-            setPos({ x: nx, y: ny });
+            setPos(clampOverlayToViewport(
+              { x: d.origX + (e.clientX - d.startX), y: d.origY + (e.clientY - d.startY) },
+              { width: 640, height: 640 },
+              { width: window.innerWidth, height: window.innerHeight },
+            ));
           },
           onPointerUp: (e) => {
             dragRef.current = null;
@@ -145,6 +149,9 @@ const FloatingPanel: React.FC<{ panel: ModPanel; index: number }> = ({ panel, in
 };
 
 const ModalPanel: React.FC<{ panel: ModPanel }> = ({ panel }) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useFocusTrap({ active: true, containerRef: cardRef });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); modUIRegistry.closePanel(panel.id); }
@@ -165,6 +172,8 @@ const ModalPanel: React.FC<{ panel: ModPanel }> = ({ panel }) => {
       }}
     >
       <div
+        ref={cardRef}
+        tabIndex={-1}
         className="sh-modal-card"
         data-modal-state="open"
         role="dialog"

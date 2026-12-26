@@ -6,6 +6,12 @@
  *  - every helper is a no-op when the user prefers reduced motion
  *  - callers always scope tweens in a `gsap.context()` or return value is
  *    killed on unmount, so hot-reload / route changes never leak tweens
+ *
+ * 四套动效体系分工边界（不要新增第五套）：
+ *  - framer-motion：React 组件挂载/退场、列表与面板入场（声明式）
+ *  - gsap（本模块）：命令式微交互（shake / 指示条 / 拖拽回弹等）
+ *  - sonner：toast 反馈（档位约定见 src/utils/feedback.ts）
+ *  - CSS 弹簧 + modal-motion.css：全局规范与模态框进出场
  */
 import gsap from 'gsap';
 
