@@ -247,12 +247,19 @@ export function registerOnlinePreviewProtocol() {
     const cacheKey = decodeURIComponent(segments[segments.length - 1] || '');
     const cached = getCachedPreview(cacheKey);
 
+    // 只放行本应用来源（file:// 的 Origin: null 或 Vite 开发服务器），不再用 '*'
+    const origin = request.headers.get('Origin');
+    const devOrigin = process.env.VITE_DEV_SERVER_URL ? new URL(process.env.VITE_DEV_SERVER_URL).origin : null;
+    const allowedOrigin = !!origin && (origin === 'null' || (!!devOrigin && origin === devOrigin));
     const baseHeaders: Record<string, string> = {
       'Content-Type': cached?.contentType || 'audio/mpeg',
       'Cache-Control': 'public, max-age=300',
       'Accept-Ranges': 'bytes',
-      'Access-Control-Allow-Origin': '*',
+      ...(allowedOrigin && origin ? { 'Access-Control-Allow-Origin': origin } : {}),
     };
+    if (origin && !allowedOrigin) {
+      return new Response('Forbidden: disallowed origin', { status: 403, headers: baseHeaders });
+    }
 
     if (!cached) {
       return new Response('Not found', { status: 404, headers: baseHeaders });

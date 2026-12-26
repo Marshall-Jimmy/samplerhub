@@ -43,6 +43,18 @@ describe('renderer CSP & dynamic code generation guard', () => {
     expect(directives.get('worker-src')).toContain('blob:');
   });
 
+  it('production dist/index.html strips unsafe-inline (dev keeps it for HMR)', () => {
+    const dist = path.join(root, 'dist', 'index.html');
+    if (!fs.existsSync(dist)) return;
+    const html = fs.readFileSync(dist, 'utf8');
+    const meta = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
+    expect(meta, 'built dist/index.html 缺少 CSP').toBeTruthy();
+    const script = meta![1].split(';').map((s) => s.trim()).find((s) => s.startsWith('script-src')) || '';
+    expect(script).not.toContain("'unsafe-inline'");
+    expect(script).not.toContain("'unsafe-eval'");
+    expect(script).toContain('blob:');
+  });
+
   it('no production source compiles strings via new Function / eval', () => {
     const offenders: string[] = [];
     for (const dir of ['src', 'electron/main', 'electron/preload', 'shared']) {

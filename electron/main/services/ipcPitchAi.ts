@@ -1,10 +1,13 @@
-import { app, ipcMain, dialog, net, BrowserWindow } from 'electron';
+import { app, ipcMain, dialog, BrowserWindow } from 'electron';
+import http from 'node:http';
+import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { registerCustomDragWav } from './onlineDragExport';
 import { getSqlite } from './database';
 import { resolveChatCompletionsUrl } from '../../../shared/constants/aiEndpointPolicy';
+import { resolveSafeAiEndpoint, type SafeAiEndpoint } from './aiEndpointGuard';
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -22,8 +25,64 @@ interface ChatCompletionRequest {
   timeoutMs?: number;
 }
 
+const MAX_AI_RESPONSE_BYTES = 4 * 1024 * 1024;
+
+/** 通过已校验 IP 发起请求（lookup 钉住解析结果），保留原始 hostname 用于 TLS SNI / Host 头 */
+function fetchPinned(
+  safe: SafeAiEndpoint,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs: number,
+): Promise<{ ok: boolean; status: number; text: string }> {
+  const url = new URL(safe.endpoint);
+  const transport = url.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        port: url.port ? Number(url.port) : undefined,
+        path: `${url.pathname}${url.search}`,
+        method: 'POST',
+        headers: {
+          ...headers,
+          'Content-Length': String(Buffer.byteLength(body, 'utf8')),
+          Connection: 'close',
+        },
+        lookup: (_hostname, _options, cb) => cb(null, safe.pinnedIp, safe.family),
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_AI_RESPONSE_BYTES) {
+            req.destroy(new Error('AI 接口响应过大（超过 4 MB）'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => {
+          resolve({
+            ok: (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300,
+            status: res.statusCode ?? 0,
+            text: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+        res.on('error', reject);
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('AI 接口请求超时')));
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
 async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: boolean): Promise<{ content: string; model: string; latencyMs: number }> {
-  const endpoint = resolveChatCompletionsUrl(req.baseUrl);
+  // 域名字符串 + DNS 解析结果双重校验，并把连接钉在已校验 IP（防 DNS rebinding / SSRF）
+  const safe = await resolveSafeAiEndpoint(req.baseUrl);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -45,14 +104,13 @@ async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: bo
 
   const timeoutMs = Math.min(180000, Math.max(5000, Math.round(req.timeoutMs ?? 60000)));
   const start = Date.now();
-  const response = await net.fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const response = await fetchPinned(safe, headers, JSON.stringify(body), timeoutMs);
   const latencyMs = Date.now() - start;
-  const text = await response.text();
+  const text = response.text;
+
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(`AI 接口返回 HTTP ${response.status} 重定向，出于安全考虑不跟随（请直接填写最终接口地址）`);
+  }
 
   if (!response.ok) {
     let detail = text.slice(0, 400);

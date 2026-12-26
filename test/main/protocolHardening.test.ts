@@ -1,0 +1,56 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+let mockedFolders: Array<{ path: string }> = [];
+vi.mock('../../electron/main/services/database', () => ({
+  getDatabase: () => ({
+    select: () => ({ from: () => ({ all: () => mockedFolders }) }),
+  }),
+}));
+vi.mock('../../drizzle/schema', () => ({ watchedFolders: {} }));
+
+import { getAllowedAudioRoots, invalidateAllowedAudioRoots } from '../../electron/main/services/audioRootWhitelist';
+
+const root = path.resolve(__dirname, '..', '..');
+const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+describe('protocol hardening', () => {
+  beforeEach(() => {
+    invalidateAllowedAudioRoots();
+    mockedFolders = [];
+  });
+
+  it('local-audio whitelist cache is invalidated immediately when folders change', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-audio-root-'));
+    try {
+      mockedFolders = [{ path: dir }];
+      expect(await getAllowedAudioRoots()).toEqual([fs.realpathSync(dir)]);
+      mockedFolders = [];
+      // 未失效时仍返回缓存；失效后立刻反映目录移除
+      expect(await getAllowedAudioRoots()).toEqual([fs.realpathSync(dir)]);
+      invalidateAllowedAudioRoots();
+      expect(await getAllowedAudioRoots()).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ipcFolders invalidates the whitelist on add/remove watched folder', () => {
+    const src = read('electron/main/services/ipcFolders.ts');
+    for (const channel of ['ADD_WATCHED_FOLDER', 'REMOVE_WATCHED_FOLDER']) {
+      const start = src.indexOf(`ipcMain.handle(IPC_CHANNELS.${channel},`);
+      expect(start).toBeGreaterThanOrEqual(0);
+      const end = src.indexOf('\n  });', start);
+      expect(src.slice(start, end), `${channel} 应失效 local-audio 白名单`).toContain('invalidateAllowedAudioRoots()');
+    }
+  });
+
+  it('online-preview protocol does not use wildcard CORS', () => {
+    const src = read('electron/main/services/onlineSampleApi.ts');
+    expect(src).not.toContain("'Access-Control-Allow-Origin': '*'");
+    expect(src).toContain('Forbidden: disallowed origin');
+    expect(src).toContain("origin === 'null'");
+  });
+});

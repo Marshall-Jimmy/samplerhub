@@ -58,6 +58,7 @@ import { initSentry } from './services/sentry'
 import { shutdownEssentia } from './services/audioAnalyzer'
 import { abortScan, abortMetadataJob, enqueuePendingMetadata } from './services/fileScanner'
 import { analysisQueueManager } from './services/analysisQueue'
+import { getAllowedAudioRoots } from './services/audioRootWhitelist'
 import { analyzerSidecar } from './services/analyzerSidecar'
 
 // 配置日志
@@ -524,27 +525,6 @@ function createTray() {
   })
 }
 
-// local-audio 协议白名单根目录缓存（TTL 5s）
-let allowedAudioRootsCache: { roots: string[]; expiresAt: number } | null = null
-async function getAllowedAudioRoots(): Promise<string[]> {
-  const now = Date.now()
-  if (allowedAudioRootsCache && allowedAudioRootsCache.expiresAt > now) {
-    return allowedAudioRootsCache.roots
-  }
-  const { getDatabase } = await import('./services/database')
-  const db = getDatabase()
-  const { watchedFolders } = await import('../../drizzle/schema')
-  const folders = db.select().from(watchedFolders).all() as Array<{ path: string }>
-  const roots = (await Promise.all(folders.map(async (folder) => {
-    try {
-      return await fs.promises.realpath(folder.path)
-    } catch {
-      return null
-    }
-  }))).filter((root): root is string => root !== null)
-  allowedAudioRootsCache = { roots, expiresAt: Date.now() + 5000 }
-  return roots
-}
 
 app.on('window-all-closed', () => {
   // 不退出应用，保持托盘运行

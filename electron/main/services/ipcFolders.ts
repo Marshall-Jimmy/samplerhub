@@ -10,6 +10,7 @@ import { reclassifySamplesSync, classifySampleByIdSync } from './classifier';
 import { getSqlite } from './database';
 import { detectSilence } from './waveformGenerator';
 import { validatePath, validatePositiveInt } from './ipcValidation';
+import { invalidateAllowedAudioRoots } from './audioRootWhitelist';
 import { buildFolderTree } from './folderTreeBuilder';
 
 export function registerFoldersHandlers(ctx: IpcContext): void {
@@ -20,6 +21,7 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
     try {
       const folderPath = validatePath(data?.path, 'folder path');
       await db.insert(watchedFolders).values({ path: folderPath }).onConflictDoNothing();
+      invalidateAllowedAudioRoots();
       startWatching(folderPath);
       return { success: true };
     } catch (error) {
@@ -43,6 +45,7 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
       const folderPath = validatePath(data?.path, 'folder path');
       stopWatching(folderPath);
       await db.delete(watchedFolders).where(eq(watchedFolders.path, folderPath));
+      invalidateAllowedAudioRoots();
       return { success: true };
     } catch (error) {
       return { success: false, error: (error as Error).message };

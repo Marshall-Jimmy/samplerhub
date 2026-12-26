@@ -9,6 +9,15 @@ export default defineConfig({
     format: 'iife',
   },
   plugins: [
+    {
+      // 开发模式 Vite/React Refresh 需要内联脚本；生产构建移除 'unsafe-inline'，
+      // 与 index.html 的 CSP 配合让模组原生 ESM（blob:）可用但禁止内联脚本注入。
+      name: 'strict-prod-csp',
+      transformIndexHtml(html, ctx) {
+        if (ctx.server) return html;
+        return html.replace("script-src 'self' blob: 'unsafe-inline';", "script-src 'self' blob:;");
+      },
+    },
     react(),
     electron({
       main: {
