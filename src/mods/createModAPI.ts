@@ -29,6 +29,8 @@ import { CURRENT_API_VERSION, isApiCompatible } from './types';
 export interface CreateModApiOptions {
   permissions?: string[];
   track?: (dispose: () => void) => void;
+  /** 主进程在 MOD_SET_ENABLED 时签发的一次性能力令牌（仅存于 api 闭包，不挂载 window） */
+  capabilityToken?: string;
 }
 
 const ALL_PERMISSIONS: ModPermission[] = [
@@ -211,11 +213,45 @@ function makeStoreProxy(store: { getState: () => any; subscribe: (cb: (s: any) =
   }) as any;
 }
 
-function createModStorage(modId: string, perms: string[]): ModStorage {
+function createModStorage(
+  modId: string,
+  perms: string[],
+  callMain: <T = any>(channel: string, payload: any) => Promise<T>,
+): ModStorage {
   const canRead = () => perms.includes('storage:read') || perms.includes('storage:write');
   const canWrite = () => perms.includes('storage:write');
   const deny = (need: string): never => { throw new Error(`Permission denied: 模组需要权限 "${need}"`); };
   const MAX_KEY_LENGTH = 256;
+  const legacyPrefix = `mod:data:${modId}:`;
+  let migrationPromise: Promise<void> | null = null;
+  // 旧版 api.storage 写在 localStorage；具备写权限时首次访问自动迁移到主进程 KV 并清理旧键
+  const migrateLegacy = (): Promise<void> => {
+    if (!canWrite()) return Promise.resolve();
+    if (migrationPromise) return migrationPromise;
+    migrationPromise = (async () => {
+      try {
+        if (typeof localStorage === 'undefined') return;
+        const rawKeys: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(legacyPrefix)) rawKeys.push(k);
+        }
+        for (const rawKey of rawKeys) {
+          const key = rawKey.slice(legacyPrefix.length);
+          try {
+            const existing = await callMain<{ found: boolean }>(IPC_CHANNELS.MOD_KV_GET, { modId, key });
+            if (!existing?.found) {
+              const raw = localStorage.getItem(rawKey);
+              const value = raw ? JSON.parse(raw) : null;
+              await callMain(IPC_CHANNELS.MOD_KV_SET, { modId, key, value });
+            }
+            localStorage.removeItem(rawKey);
+          } catch { /* 保留旧键，下次可重试 */ }
+        }
+      } catch { /* 迁移失败不阻断新 API */ }
+    })();
+    return migrationPromise;
+  };
   const validKey = (key: unknown): string => {
     if (typeof key !== 'string' || !key.trim() || key.length > MAX_KEY_LENGTH) {
       throw new Error(`无效的存储键（需为非空字符串且不超过 ${MAX_KEY_LENGTH} 字符）`);
@@ -225,29 +261,34 @@ function createModStorage(modId: string, perms: string[]): ModStorage {
 
   return {
     get: async <T = any>(key: string): Promise<T | undefined> => {
+      await migrateLegacy();
       if (!canRead()) deny('storage:read');
       validKey(key);
-      const res = await invokeMainMod<{ found: boolean; value: T | null }>(IPC_CHANNELS.MOD_KV_GET, { modId, key });
+      const res = await callMain<{ found: boolean; value: T | null }>(IPC_CHANNELS.MOD_KV_GET, { modId, key });
       return res?.found ? (res.value as T) : undefined;
     },
     set: async (key: string, value: any): Promise<void> => {
+      await migrateLegacy();
       if (!canWrite()) deny('storage:write');
       validKey(key);
-      await invokeMainMod(IPC_CHANNELS.MOD_KV_SET, { modId, key, value });
+      await callMain(IPC_CHANNELS.MOD_KV_SET, { modId, key, value });
     },
     remove: async (key: string): Promise<void> => {
+      await migrateLegacy();
       if (!canWrite()) deny('storage:write');
       validKey(key);
-      await invokeMainMod(IPC_CHANNELS.MOD_KV_DELETE, { modId, key });
+      await callMain(IPC_CHANNELS.MOD_KV_DELETE, { modId, key });
     },
     keys: async (): Promise<string[]> => {
+      await migrateLegacy();
       if (!canRead()) deny('storage:read');
-      const res = await invokeMainMod<string[]>(IPC_CHANNELS.MOD_KV_KEYS, { modId });
+      const res = await callMain<string[]>(IPC_CHANNELS.MOD_KV_KEYS, { modId });
       return Array.isArray(res) ? res : [];
     },
     clear: async (): Promise<void> => {
+      await migrateLegacy();
       if (!canWrite()) deny('storage:write');
-      await invokeMainMod(IPC_CHANNELS.MOD_KV_CLEAR, { modId });
+      await callMain(IPC_CHANNELS.MOD_KV_CLEAR, { modId });
     },
   };
 }
@@ -268,7 +309,10 @@ async function invokeMainMod<T = any>(channel: string, payload: any): Promise<T>
 export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI {
   const permissions = opts?.permissions ?? (ALL_PERMISSIONS as string[]);
   const track = opts?.track ?? (() => { /* no-op */ });
-  const storage = createModStorage(modId, permissions);
+  const capabilityToken = opts?.capabilityToken || '';
+  const callMain = <T = any>(channel: string, payload: any): Promise<T> =>
+    invokeMainMod<T>(channel, capabilityToken ? { ...payload, capabilityToken } : payload);
+  const storage = createModStorage(modId, permissions, callMain);
   const logger = createModLogger(modId);
   let safeAudioCtxRef: AudioContext | null = null;
   const getSafeAudioContext = (): AudioContext => {
@@ -566,7 +610,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
     },
 
     network: (() => {
-      const raw = createModNetwork(modId);
+      const raw = createModNetwork(modId, callMain);
       const guard = <T extends (...args: any[]) => any>(fn: T): T => {
         return ((...args: any[]) => {
           try { requirePerm('network'); } catch (e) { return Promise.reject(e); }
@@ -596,33 +640,33 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
           // 非内置 App 通道视为模组自定义主进程 RPC（调用自身 main.js 注册的 handler 无需额外权限；
           // 若模组未声明 ipc:invoke 且通道不存在，主进程也会给出明确白名单拒绝错误）
         }
-        return await invokeMainMod(IPC_CHANNELS.MOD_RPC_INVOKE, { modId, channel, args });
+        return await callMain(IPC_CHANNELS.MOD_RPC_INVOKE, { modId, channel, args });
       },
     },
 
     db: {
       query: async (sqlText: string, params?: any[]) => {
         requirePerm('library:read');
-        return await invokeMainMod(IPC_CHANNELS.MOD_DB_QUERY, { modId, sql: sqlText, params });
+        return await callMain(IPC_CHANNELS.MOD_DB_QUERY, { modId, sql: sqlText, params });
       },
       insert: async (table: string, data: Record<string, any>) => {
         requirePerm('library:write');
-        return await invokeMainMod(IPC_CHANNELS.MOD_DB_INSERT, { modId, table, data });
+        return await callMain(IPC_CHANNELS.MOD_DB_INSERT, { modId, table, data });
       },
     },
 
     fs: {
       readFile: async (path: string) => {
         requirePerm('storage:read');
-        return await invokeMainMod(IPC_CHANNELS.MOD_FS_READ, { modId, path });
+        return await callMain(IPC_CHANNELS.MOD_FS_READ, { modId, path });
       },
       writeFile: async (path: string, content: string) => {
         requirePerm('storage:write');
-        return await invokeMainMod(IPC_CHANNELS.MOD_FS_WRITE, { modId, path, content });
+        return await callMain(IPC_CHANNELS.MOD_FS_WRITE, { modId, path, content });
       },
       list: async (path?: string) => {
         if (!hasPerm('storage:read') && !hasPerm('storage:write')) requirePerm('storage:read');
-        return await invokeMainMod(IPC_CHANNELS.MOD_FS_LIST, { modId, path });
+        return await callMain(IPC_CHANNELS.MOD_FS_LIST, { modId, path });
       },
     },
   };

@@ -202,6 +202,74 @@ const DOCUMENT_QUERY_METHODS = new Set([
   'querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName', 'getElementsByTagName', 'contains',
 ]);
 
+/**
+ * 把真实 DOM 节点/节点集合转成零引用的只读快照：
+ * 不暴露节点对象本身、parentElement、style、dataset、innerHTML 等可写入口，
+ * 防止模组通过 document.querySelector 的返回值反向拿到真实 document/window。
+ */
+function wrapDomValue(value: any): any {
+  if (value === null || value === undefined || typeof value !== 'object') return value;
+  const nodeType = value.nodeType;
+  if (typeof nodeType === 'number' && nodeType >= 1) {
+    return Object.freeze({
+      nodeType,
+      nodeName: String(value.nodeName ?? ''),
+      tagName: value.tagName == null ? '' : String(value.tagName),
+      id: value.id == null ? '' : String(value.id),
+      className: value.className == null ? '' : String(value.className),
+      textContent: value.textContent == null ? '' : String(value.textContent).slice(0, 4096),
+      getAttribute: (name: string) => {
+        try { const v = value.getAttribute(String(name)); return v == null ? null : String(v); }
+        catch { return null; }
+      },
+      hasAttribute: (name: string) => {
+        try { return !!value.hasAttribute(String(name)); } catch { return false; }
+      },
+      querySelector: (sel: string) => wrapDomValue(typeof value.querySelector === 'function' ? value.querySelector(String(sel)) : null),
+      querySelectorAll: (sel: string) => wrapDomList(typeof value.querySelectorAll === 'function' ? value.querySelectorAll(String(sel)) : null),
+      contains: () => false,
+    });
+  }
+  if (typeof value.length === 'number' && (typeof value.item === 'function' || Array.isArray(value))) {
+    return wrapDomList(value);
+  }
+  return Object.freeze({});
+}
+
+function wrapDomList(list: any): readonly any[] {
+  if (!list || typeof list.length !== 'number') return Object.freeze([]);
+  const out: any[] = [];
+  const limit = Math.min(list.length, 500);
+  for (let i = 0; i < limit; i++) {
+    const item = list[i] ?? (typeof list.item === 'function' ? list.item(i) : null);
+    out.push(wrapDomValue(item));
+  }
+  return Object.freeze(out);
+}
+
+/** 事件门面：只保留安全原始字段与 DOM 快照，绝不透出 event.view / 真实 target */
+function sanitizeModEvent(event: any): any {
+  if (!event || typeof event !== 'object') return event;
+  const safe: Record<string, any> = Object.create(null);
+  const primitives = [
+    'type', 'key', 'code', 'keyCode', 'which', 'repeat',
+    'shiftKey', 'ctrlKey', 'altKey', 'metaKey', 'button', 'buttons',
+    'clientX', 'clientY', 'movementX', 'movementY', 'deltaX', 'deltaY', 'deltaMode',
+    'timeStamp', 'isTrusted', 'pointerId', 'pageX', 'pageY', 'screenX', 'screenY',
+  ];
+  for (const k of primitives) {
+    const v = event[k];
+    if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') safe[k] = v;
+  }
+  safe.target = wrapDomValue(event.target);
+  safe.currentTarget = wrapDomValue(event.currentTarget);
+  safe.relatedTarget = wrapDomValue(event.relatedTarget);
+  safe.preventDefault = () => { try { event.preventDefault?.(); } catch { /* noop */ } };
+  safe.stopPropagation = () => { try { event.stopPropagation?.(); } catch { /* noop */ } };
+  safe.stopImmediatePropagation = () => { try { event.stopImmediatePropagation?.(); } catch { /* noop */ } };
+  return Object.freeze(safe);
+}
+
 /** 构建单次模组实例受控的运行时参数与 facade */
 export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
   const { modId, timers, track } = hooks;
@@ -261,7 +329,9 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     get(_target, prop) {
       if (typeof prop === 'symbol') return undefined;
       if (typeof document === 'undefined') return undefined;
-      if (DOCUMENT_QUERY_METHODS.has(prop)) return (document as any)[prop].bind(document);
+      if (DOCUMENT_QUERY_METHODS.has(prop)) {
+        return (...args: any[]) => wrapDomValue((document as any)[prop].apply(document, args));
+      }
       if (prop === 'readyState') return document.readyState;
       if (prop === 'visibilityState') return document.visibilityState;
       throw new Error(`document.${String(prop)} 不可用：模组沙箱只允许只读查询（如 querySelector），界面请使用 api.ui 注册`);
@@ -269,20 +339,44 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     set() { throw new Error('document 是只读对象，界面请使用 api.ui 注册'); },
   });
 
+  // 原始 listener → 已包装 listener（停用/模组自行移除时一并解绑）
+  const listenerWrappers = new Map<any, Map<string, Set<Function>>>();
   const addEventListenerFacade = (type: string, listener: any, options?: any) => {
     if (typeof listener !== 'function' && typeof listener !== 'object') {
       throw new TypeError('addEventListener 的 listener 必须是函数或对象');
     }
-    realWindow?.addEventListener(type, listener, options);
+    const eventType = String(type);
+    const wrapped = (...args: any[]) => {
+      const safeEvent = sanitizeModEvent(args[0]);
+      try {
+        if (typeof listener === 'function') listener.call(windowFacade, safeEvent, ...args.slice(1));
+        else if (listener && typeof listener.handleEvent === 'function') listener.handleEvent(safeEvent);
+      } catch (e) { logger.error(`[Mod:${modId}] event listener error`, e); }
+    };
+    let byType = listenerWrappers.get(listener);
+    if (!byType) { byType = new Map(); listenerWrappers.set(listener, byType); }
+    let set = byType.get(eventType);
+    if (!set) { set = new Set(); byType.set(eventType, set); }
+    set.add(wrapped);
+    realWindow?.addEventListener(eventType, wrapped, options);
     let removed = false;
     track(() => {
       if (removed) return;
       removed = true;
-      try { realWindow?.removeEventListener(type, listener, options); } catch { /* noop */ }
+      try { realWindow?.removeEventListener(eventType, wrapped, options); } catch { /* noop */ }
+      set!.delete(wrapped);
     });
   };
   const removeEventListenerFacade = (type: string, listener: any, options?: any) => {
-    try { realWindow?.removeEventListener(type, listener, options); } catch { /* noop */ }
+    const eventType = String(type);
+    const set = listenerWrappers.get(listener)?.get(eventType);
+    if (set) {
+      for (const wrapped of Array.from(set)) {
+        try { realWindow?.removeEventListener(eventType, wrapped, options); } catch { /* noop */ }
+      }
+      set.clear();
+    }
+    listenerWrappers.get(listener)?.delete(eventType);
   };
 
   const locationFacade = (() => {

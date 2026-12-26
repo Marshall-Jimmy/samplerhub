@@ -136,7 +136,7 @@ function makeElectronInvokeMock() {
         installOrderLog.push(`setEnabled:${payload.id}:${payload.enabled}`);
         const pkg = diskPackages.get(payload.id);
         if (pkg) pkg.enabled = !!payload.enabled;
-        return { success: true, data: true };
+        return { success: true, data: { token: payload.enabled ? 'test-token-' + payload.id : null } };
       }
       case IPC_CHANNELS.MOD_LIST: {
         const list = Array.from(diskPackages.values()).map(p => ({
@@ -256,8 +256,18 @@ beforeAll(async () => {
     clearInterval: globalThis.clearInterval.bind(globalThis),
     AudioContext: FakeAudioContext,
     electronAPI: { invoke: makeElectronInvokeMock(), on: () => () => {}, send: () => {} },
-    addEventListener() { winListenerCount++; },
-    removeEventListener() { winListenerCount--; },
+    addEventListener(type: string, fn: any) {
+      winListenerCount++;
+      (windowMock.__listeners[type] ||= new Set()).add(fn);
+    },
+    removeEventListener(type: string, fn: any) {
+      winListenerCount--;
+      windowMock.__listeners[type]?.delete(fn);
+    },
+    __listeners: {} as Record<string, Set<any>>,
+    __dispatch(type: string, event: any) {
+      for (const fn of Array.from(windowMock.__listeners[type] || [])) fn(event);
+    },
   };
   (globalThis as any).window = windowMock;
 
@@ -420,9 +430,11 @@ describe('ModLoader 多格式解析与生命周期', () => {
     expect(modUIRegistryObj.getButtons()).toHaveLength(0);
   });
 
-  it('拒绝非法 id 与缺少 manifest 的 ZIP', async () => {
+  it('拒绝非法 id 与缺少 manifest 的 ZIP（静态校验先于执行模组代码）', async () => {
     const loader = new ModLoaderCtor();
-    await expect(loader.loadModFromCode(`export default { id: '../evil', permissions: [] };`, false)).rejects.toThrow();
+    await expect(loader.loadModFromCode(`export default { id: '../evil', permissions: [] };`, false)).rejects.toThrow(/无效的模组/);
+    // 若先实例化再校验 id，会先抛语法错误；静态校验则先抛无效 id
+    await expect(loader.loadModFromCode(`export default { id: '../evil2' }; @@@ invalid syntax`, false)).rejects.toThrow(/无效的模组/);
 
     const JSZipMod = await import('jszip');
     const JSZip = (JSZipMod as any).default || JSZipMod;
@@ -533,6 +545,16 @@ describe('createModAPI 权限、隔离与双签名', () => {
     const callsBefore = mainInvokeCalls.length;
     await expect(noPerm.storage.set('x', 1)).rejects.toThrow();
     expect(mainInvokeCalls.length).toBe(callsBefore);
+  });
+
+  it('首次访问 api.storage 时把旧版 localStorage 键迁移到主进程 KV 并清理旧键', async () => {
+    (globalThis as any).localStorage.setItem('mod:data:mod-legacy:theme', JSON.stringify({ dark: true }));
+    const api = createModAPIFn('mod-legacy', { permissions: ['storage:read', 'storage:write'] });
+    expect(await api.storage.get('theme')).toEqual({ dark: true });
+    expect(kvStore.get('mod-legacy')?.get('theme')).toEqual({ dark: true });
+    expect((globalThis as any).localStorage.getItem('mod:data:mod-legacy:theme')).toBeNull();
+    // 再次读取仍来自主进程 KV
+    expect(await api.storage.get('theme')).toEqual({ dark: true });
   });
 
   it('storage 主进程拒绝时渲染层透传错误（权威校验）', async () => {
@@ -739,17 +761,79 @@ describe('渲染端模组沙箱（原生 ESM + 受控全局门面）', () => {
     await expect(loader.loadModFromCode(badCode, true)).rejects.toThrow(/不允许动态导入模块/);
   });
 
-  it('document 只读查询可用（querySelector 返回真实结果）', async () => {
+  it('启用时主进程签发的能力令牌仅随 api 闭包传递给 mod:* 通道，不暴露到 window', async () => {
     const loader = new ModLoaderCtor();
     const code = `
       export default {
-        id: 'com.test.sbx-doc-ok', name: 'DocOk', permissions: ['ui:inject'],
-        activate(api) {
-          const el = document.querySelector('.not-exist');
-          api.ui.toolbar.addButton('doc-btn', { icon: el === null ? 'Q' : 'X' });
-        }
+        id: 'com.test.cap', name: 'Cap', permissions: ['storage:write'],
+        async activate(api) { await api.storage.set('k', 1); }
       };`;
     await loader.loadModFromCode(code, true);
-    expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'doc-btn')?.icon).toBe('Q');
+    const kvCall = mainInvokeCalls.find((c) => c.channel === IPC_CHANNELS.MOD_KV_SET && c.payload?.modId === 'com.test.cap');
+    expect(kvCall?.payload.capabilityToken).toBe('test-token-com.test.cap');
+    expect((window as any).capabilityToken).toBeUndefined();
+    await loader.disableMod('com.test.cap');
+  });
+
+  it('document 只读查询可用，且返回值是零引用只读快照（不泄漏真实 DOM 节点）', async () => {
+    const origQuerySelector = (document as any).querySelector;
+    const node = {
+      innerHTML: '<b>orig</b>', textContent: 'orig', nodeType: 1, nodeName: 'DIV', tagName: 'DIV',
+      id: 'probe', className: '', getAttribute: (n: string) => (n === 'data-x' ? 'v' : null),
+    };
+    (document as any).querySelector = (sel: string) => (sel === '#probe' ? node : null);
+    try {
+      const loader = new ModLoaderCtor();
+      const code = `
+        export default {
+          id: 'com.test.sbx-doc-ok', name: 'DocOk', permissions: ['ui:inject'],
+          activate(api) {
+            const el = document.querySelector('#probe');
+            let blocked = false;
+            try { el.innerHTML = 'HACKED'; } catch { blocked = true; }
+            api.ui.toolbar.addButton('doc-btn', { icon: (blocked && el.getAttribute('data-x') === 'v' && el.textContent === 'orig') ? 'SAFE' : 'LEAK' });
+            const none = document.querySelector('.not-exist');
+            api.ui.toolbar.addButton('doc-null', { icon: none === null ? 'Q' : 'X' });
+          }
+        };`;
+      await loader.loadModFromCode(code, true);
+      expect(node.innerHTML).toBe('<b>orig</b>');
+      expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'doc-btn')?.icon).toBe('SAFE');
+      expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'doc-null')?.icon).toBe('Q');
+      await loader.disableMod('com.test.sbx-doc-ok');
+    } finally {
+      (document as any).querySelector = origQuerySelector;
+    }
+  });
+
+  it('window 事件回调只收到净化事件，event.view 与真实 target 不可达', async () => {
+    const origQuerySelector = (document as any).querySelector;
+    const node = {
+      innerHTML: 'orig', textContent: 'orig', nodeType: 1, nodeName: 'DIV', tagName: 'DIV',
+      id: 'ev', className: '', getAttribute: () => null,
+    };
+    (document as any).querySelector = (sel: string) => (sel === '#ev' ? node : null);
+    try {
+      const loader = new ModLoaderCtor();
+      const code = `
+        export default {
+          id: 'com.test.sbx-ev', name: 'Ev', permissions: ['ui:inject'],
+          activate(api) {
+            window.addEventListener('keydown', (e) => {
+              const leaked = !!(e.view && e.view.electronAPI);
+              try { e.target.innerHTML = 'HACKED'; } catch { /* frozen facade */ }
+              api.ui.toolbar.addButton('ev-btn', { icon: (leaked ? 'LEAK' : 'SAFE') + ':' + e.key + ':' + e.target.nodeName });
+            });
+          }
+        };`;
+      await loader.loadModFromCode(code, true);
+      (window as any).__dispatch('keydown', { type: 'keydown', key: 'A', view: window, target: node });
+      expect(node.innerHTML).toBe('orig');
+      expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'ev-btn')?.icon).toBe('SAFE:A:DIV');
+      await loader.disableMod('com.test.sbx-ev');
+      expect(winListenerCount).toBe(0);
+    } finally {
+      (document as any).querySelector = origQuerySelector;
+    }
   });
 });

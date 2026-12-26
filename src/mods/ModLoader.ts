@@ -52,6 +52,28 @@ const NOOP_TIMERS: ModTimerApi = {
 
 const idHintPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 
+/** 静态提取 id / permissions，用于在实例化（执行模组顶层代码）之前先校验身份合法性 */
+function extractStaticMeta(code: string, explicitManifest?: Partial<ModManifest>): Partial<ModManifest> {
+  const meta: Partial<ModManifest> = {};
+  const m = code.match(/\/\*\*\s*@manifest\s*([\s\S]*?)\*\//);
+  if (m) { try { Object.assign(meta, JSON.parse(m[1])); } catch { /* ignore */ } }
+  const head = code.match(/(?:export\s+default|module\.exports\s*=)\s*\{([\s\S]{0,4000})/);
+  if (head) {
+    if (!meta.id) {
+      const idMatch = head[1].match(/\bid\s*:\s*['"]([^'"]+)['"]/);
+      if (idMatch) meta.id = idMatch[1];
+    }
+    if (!meta.permissions) {
+      const permMatch = head[1].match(/permissions\s*:\s*\[([^\]]*)\]/);
+      if (permMatch) {
+        meta.permissions = Array.from(permMatch[1].matchAll(/['"]([^'"]+)['"]/g)).map((x) => x[1]) as any;
+      }
+    }
+  }
+  return { ...meta, ...(explicitManifest || {}) };
+}
+
+
 /**
  * 实例化一次模组代码：原生 ES 模块工厂 + 每实例全新受控作用域。
  * 模组顶层 let/const 与默认导出对象内的可变字段都是全新实例，互不共享。
@@ -283,12 +305,11 @@ export class ModLoader {
     extras?: { mainCode?: string; styles?: string },
     persist: boolean = true,
   ): Promise<ModInstance> {
-    const idHintRaw = typeof explicitManifest?.id === 'string'
-      ? explicitManifest.id
-      : code.match(/\bid\s*:\s*['"]([a-zA-Z0-9][a-zA-Z0-9._-]{0,127})['"]/)?.[1] || 'pending';
-    const idHint = idHintPattern.test(idHintRaw) ? idHintRaw : 'pending';
+    // 先静态校验 id 合法性，再实例化执行模组顶层代码（避免非法包在被拒绝前运行副作用）
+    const staticMeta = extractStaticMeta(code, explicitManifest);
+    const validatedId = this.normalizeManifest(staticMeta).id;
     const compiled = code?.trim()
-      ? await instantiateModule(code, NOOP_TIMERS, { modId: idHint, track: () => {} })
+      ? await instantiateModule(code, NOOP_TIMERS, { modId: validatedId, track: () => {} })
       : { modObj: {}, manifestData: {} };
     const mergedMeta: Partial<ModManifest> = { ...compiled.manifestData, ...(explicitManifest || {}) };
     // permissions 特殊处理：若显式 manifest 未提供 permissions 才用代码内提取的
@@ -424,9 +445,23 @@ export class ModLoader {
       scope.modObj = inst.modObj;
       scope.deactivateFn = inst.deactivateFn;
 
+      // 先激活主进程入口（main.js），并获取主进程签发的一次性能力令牌
+      let capabilityToken = '';
+      if (hasMainIpc()) {
+        try {
+          const enableRes = await callMainMod<{ token?: string } | boolean>(IPC_CHANNELS.MOD_SET_ENABLED, { id, enabled: true });
+          if (enableRes && typeof enableRes === 'object' && typeof enableRes.token === 'string') {
+            capabilityToken = enableRes.token;
+          }
+        } catch (mainErr: any) {
+          throw new Error(`主进程入口 main.js 激活失败: ${mainErr?.message || String(mainErr)}`);
+        }
+      }
+
       const api = createVersionedApi(id, mod.manifest.apiVersion, {
         permissions: mod.manifest.permissions || [],
         track,
+        capabilityToken,
       });
       scope.api = api;
       this.scopes.set(id, scope);
@@ -442,15 +477,6 @@ export class ModLoader {
 
       mod.activate = inst.activateFn;
       mod.deactivate = inst.deactivateFn;
-
-      // 先激活主进程入口（main.js），确保渲染进程 activate 内调用 api.ipc.invoke 时主进程 RPC handler 已就绪
-      if (hasMainIpc()) {
-        try {
-          await callMainMod(IPC_CHANNELS.MOD_SET_ENABLED, { id, enabled: true });
-        } catch (mainErr: any) {
-          throw new Error(`主进程入口 main.js 激活失败: ${mainErr?.message || String(mainErr)}`);
-        }
-      }
 
       if (mod.activate) {
         await Promise.resolve(mod.activate(api));

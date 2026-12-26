@@ -11,6 +11,7 @@
 import { logger } from './logger';
 
 import { app, ipcMain, net, Notification } from 'electron';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -32,6 +33,21 @@ interface MainModuleRuntime {
   deactivate?: (api: any) => any;
   disposables: Set<() => void>;
   timers: Set<ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>>;
+}
+
+// 渲染端每次启用由主进程签发一次性能力令牌；所有 mod:* 数据通道需携带对应 modId 的令牌。
+// 令牌只存在于该次启用的 api 闭包中，不挂载 window，降低跨模组身份冒用风险。
+const modCapabilityTokens = new Map<string, string>();
+function mintCapabilityToken(modId: string): string {
+  const token = crypto.randomBytes(24).toString('hex');
+  modCapabilityTokens.set(modId, token);
+  return token;
+}
+function requireCapability(payload: any, modId: string): void {
+  const expected = modCapabilityTokens.get(modId);
+  if (!expected || typeof payload?.capabilityToken !== 'string' || payload.capabilityToken !== expected) {
+    throw new Error('Invalid mod capability token: 模组未激活或调用来源不受信任');
+  }
 }
 
 let ctxRef: IpcContext | null = null;
@@ -586,6 +602,7 @@ async function activateMainModule(modId: string): Promise<void> {
 }
 
 async function deactivateMainModule(modId: string): Promise<void> {
+  modCapabilityTokens.delete(modId);
   const state = mainRuntimes.get(modId);
   if (state) {
     mainRuntimes.delete(modId);
@@ -691,6 +708,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_REMOVE, async (_ev, payload: { id: string }) => {
     try {
       const id = safeModId(payload?.id);
+      modCapabilityTokens.delete(id);
       await deactivateMainModule(id);
       const dir = getModDir(id);
       const resolvedRoot = path.resolve(getModsRoot()) + path.sep;
@@ -710,15 +728,20 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       const st = readState();
       st.enabled[id] = !!payload.enabled;
       writeState(st);
-      if (payload.enabled) await activateMainModule(id);
-      else await deactivateMainModule(id);
-      return { success: true, data: true };
+      if (payload.enabled) {
+        await activateMainModule(id);
+        return { success: true, data: { token: mintCapabilityToken(id) } };
+      }
+      modCapabilityTokens.delete(id);
+      await deactivateMainModule(id);
+      return { success: true, data: { token: null } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_RPC_INVOKE, async (_ev, payload: { modId: string; channel: string; args?: any[] }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       const channel = String(payload?.channel || '');
       const args = Array.isArray(payload?.args) ? payload.args : [];
       if (mainRpcHandlers.get(modId)?.has(channel)) {
@@ -734,6 +757,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_INVOKE_APP, async (_ev, payload: { modId: string; channel: string; args?: any[] }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       const res = await invokeAppInternal(modId, String(payload?.channel || ''), Array.isArray(payload?.args) ? payload.args : []);
       return { success: true, data: res === undefined ? null : res };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
@@ -742,6 +766,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_DB_QUERY, async (_ev, payload: { modId: string; sql: string; params?: any[] }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       return { success: true, data: dbQuery(modId, payload?.sql, payload?.params) };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
@@ -749,6 +774,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_DB_INSERT, async (_ev, payload: { modId: string; table: string; data: Record<string, any> }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       return { success: true, data: dbInsert(modId, payload?.table, payload?.data) };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
@@ -756,6 +782,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_FS_READ, async (_ev, payload: { modId: string; path: string }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       const perms = getPerms(modId);
       if (!perms.has('storage:read') && !perms.has('storage:write')) throw new Error('Permission denied: storage:read');
       const p = resolveSandboxPath(modId, payload?.path);
@@ -767,6 +794,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_FS_WRITE, async (_ev, payload: { modId: string; path: string; content: string }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       requirePerm(modId, 'storage:write');
       const p = resolveSandboxPath(modId, payload?.path);
       const content = String(payload?.content ?? '');
@@ -780,6 +808,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_FS_LIST, async (_ev, payload: { modId: string; path?: string }) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       const perms = getPerms(modId);
       if (!perms.has('storage:read') && !perms.has('storage:write')) throw new Error('Permission denied: storage:read');
       const p = resolveSandboxPath(modId, payload?.path || '.');
@@ -792,6 +821,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   ipcMain.handle(IPC_CHANNELS.MOD_HTTP, async (_ev, payload: any) => {
     try {
       const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
       const res = await httpProxy(modId, payload);
       return { success: true, data: res };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
@@ -800,34 +830,44 @@ export function registerModHostHandlers(ctx: IpcContext): void {
   // ── 模组 KV 存储（渲染层 api.storage 的权威落盘实现） ──
   ipcMain.handle(IPC_CHANNELS.MOD_KV_GET, async (_ev, payload: { modId: string; key: string }) => {
     try {
-      const value = getKvStore().get(safeModId(payload?.modId), payload?.key);
+      const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
+      const value = getKvStore().get(modId, payload?.key);
       return { success: true, data: { found: value !== undefined, value: value === undefined ? null : value } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_KV_SET, async (_ev, payload: { modId: string; key: string; value: unknown }) => {
     try {
-      getKvStore().set(safeModId(payload?.modId), payload?.key, payload?.value);
+      const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
+      getKvStore().set(modId, payload?.key, payload?.value);
       return { success: true, data: { saved: true } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_KV_DELETE, async (_ev, payload: { modId: string; key: string }) => {
     try {
-      const removed = getKvStore().remove(safeModId(payload?.modId), payload?.key);
+      const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
+      const removed = getKvStore().remove(modId, payload?.key);
       return { success: true, data: { removed } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_KV_KEYS, async (_ev, payload: { modId: string }) => {
     try {
-      return { success: true, data: getKvStore().keys(safeModId(payload?.modId)) };
+      const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
+      return { success: true, data: getKvStore().keys(modId) };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_KV_CLEAR, async (_ev, payload: { modId: string }) => {
     try {
-      getKvStore().clear(safeModId(payload?.modId));
+      const modId = safeModId(payload?.modId);
+      requireCapability(payload, modId);
+      getKvStore().clear(modId);
       return { success: true, data: { cleared: true } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });

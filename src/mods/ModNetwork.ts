@@ -31,7 +31,7 @@ function normalizeGetOptions(optionsOrParams?: any, maybeOptions?: ModRequestOpt
   return { params: optionsOrParams as Record<string, string> };
 }
 
-export function createModNetwork(modId?: string): ModNetwork {
+export function createModNetwork(modId?: string, invokeMain?: (channel: string, payload: any) => Promise<any>): ModNetwork {
   async function request(
     method: string,
     url: string,
@@ -49,10 +49,15 @@ export function createModNetwork(modId?: string): ModNetwork {
       ...headers,
     };
 
-    // 主进程网络代理（无 CORS 限制 + 主进程权限校验）
+    // 主进程网络代理（无 CORS 限制 + 主进程权限校验 + 能力令牌）
     if (typeof window !== 'undefined' && (window as any).electronAPI?.invoke) {
       try {
-        const res = await (window as any).electronAPI.invoke(IPC_CHANNELS.MOD_HTTP, {
+        const res = await (invokeMain
+          ? invokeMain(IPC_CHANNELS.MOD_HTTP, {
+              modId, url, method, headers: finalHeaders, body, params, timeout,
+              responseType: responseType === 'blob' ? 'arraybuffer' : responseType,
+            })
+          : (window as any).electronAPI.invoke(IPC_CHANNELS.MOD_HTTP, {
           modId,
           url,
           method,
@@ -61,7 +66,7 @@ export function createModNetwork(modId?: string): ModNetwork {
           params,
           timeout,
           responseType: responseType === 'blob' ? 'arraybuffer' : responseType,
-        });
+            }));
         if (res && typeof res === 'object' && 'success' in res) {
           if (!res.success) throw new Error(res.error || 'Network request failed');
           return res.data as ModResponse;
