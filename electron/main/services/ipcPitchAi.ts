@@ -4,6 +4,7 @@ import path from 'node:path';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { registerCustomDragWav } from './onlineDragExport';
 import { getSqlite } from './database';
+import { resolveChatCompletionsUrl } from '../../../shared/constants/aiEndpointPolicy';
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -19,22 +20,6 @@ interface ChatCompletionRequest {
   maxTokens?: number;
   jsonMode?: boolean;
   timeoutMs?: number;
-}
-
-function resolveChatCompletionsUrl(rawBase: string): string {
-  const trimmed = rawBase.trim().replace(/\/+$/, '');
-  if (!trimmed) throw new Error('请填写 API 接口地址（Base URL）');
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error('API 接口地址格式不正确');
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('API 接口地址仅支持 http:// 或 https://');
-  }
-  if (trimmed.endsWith('/chat/completions')) return trimmed;
-  return `${trimmed}/chat/completions`;
 }
 
 async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: boolean): Promise<{ content: string; model: string; latencyMs: number }> {

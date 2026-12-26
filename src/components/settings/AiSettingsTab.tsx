@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useSettingsStore, type AiConfig } from '../../stores/settingsStore';
 import { ipcClient } from '../../services/ipcClient';
 import { LineIcon } from '../common/LineIcon';
+import { classifyAiEndpointUrl } from '@shared/constants/aiEndpointPolicy';
 import sInline from './AiSettingsTab.module.css';
 
 interface ProviderPreset {
@@ -32,6 +33,8 @@ export const AiSettingsTab: React.FC = () => {
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const activePreset = PRESETS.find(p => p.id === aiConfig.provider) || PRESETS[PRESETS.length - 1];
+  // 内网 / 链路本地地址会被主进程请求层拒绝，这里提前提示
+  const endpointKind = classifyAiEndpointUrl(aiConfig.baseUrl);
 
   const handlePresetChange = (id: string) => {
     const preset = PRESETS.find(p => p.id === id);
@@ -119,6 +122,16 @@ export const AiSettingsTab: React.FC = () => {
           aria-label="AI Base URL"
           className={`ant-input ${sInline.c11}`}
          data-ui={uiClassTokens([sInline], (`ant-input ${sInline.c11}`))}/>
+        {endpointKind === 'private' && (
+          <div data-ai-endpoint-warning style={{ marginTop: 6, fontSize: 12, lineHeight: 1.5, color: '#d70015' }}>
+            该地址属于内网或链路本地网段，出于安全考虑会被拒绝。请改用公网接口地址；本地模型请填 localhost / 127.0.0.1。
+          </div>
+        )}
+        {endpointKind === 'loopback' && (
+          <div data-ai-endpoint-note style={{ marginTop: 6, fontSize: 12, lineHeight: 1.5, color: 'var(--text-tertiary)' }}>
+            本机回环地址：只会连接这台电脑上运行的本地模型服务（如 Ollama），请求不会离开本机。
+          </div>
+        )}
       </div>
 
       {/* API Key & Model */}
@@ -184,7 +197,7 @@ export const AiSettingsTab: React.FC = () => {
 
       {/* Privacy note */}
       <div className={sInline.c20} data-ui={uiClassTokens([sInline], (sInline.c20))}>
-        隐私与安全说明：API Key 仅保存在本机软件配置中，不会上传到任何第三方服务器。分析请求由软件后端直接发送到你配置的接口地址（只发送你的风格描述与曲风需求，不上传你的音频文件或完整曲库）。点击「测试连接」会向该接口发送一条极短的测试消息。
+        隐私与安全说明：API Key 使用系统级加密（Windows DPAPI / macOS 钥匙串 / Linux 密钥环）保存在本机，不会明文写入应用配置或导出文件，也不会上传到任何第三方服务器。分析请求由软件后端直接发送到你配置的接口地址（只发送你的风格描述与曲风需求，不上传你的音频文件或完整曲库）；接口地址不允许指向内网或链路本地网段。点击「测试连接」会向该接口发送一条极短的测试消息。
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { TimbreChoice } from '../services/midi/midiTimbres';
@@ -119,6 +120,28 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'gpt-4o-mini',
 };
 
+/**
+ * AI API Key 不再写入 localStorage（samplerhub-settings 快照里 apiKey 恒为 ''）：
+ * 运行时保存在内存态，持久化交给主进程 safeStorage 加密存储（secret:set）。
+ */
+export const AI_API_KEY_SECRET = 'ai.apiKey';
+let legacyAiApiKey = '';
+
+/** 旧版本明文留在 localStorage 里的 Key（merge 时捕获），由 hydrateAiSecrets 取走迁移。 */
+export function takeLegacyAiApiKey(): string {
+  const key = legacyAiApiKey;
+  legacyAiApiKey = '';
+  return key;
+}
+
+function persistAiApiKey(value: string): void {
+  const clean = String(value ?? '').trim().slice(0, 512);
+  void import('../services/ipcClient')
+    .then(({ ipcClient }) => ipcClient.secretSet(AI_API_KEY_SECRET, clean))
+    .then((res) => { if (res && res.persisted === false && clean) logger.warn('[settings] 系统加密存储不可用，AI Key 仅在本次会话有效'); })
+    .catch((err) => logger.warn('[settings] 保存 AI Key 失败:', err));
+}
+
 interface SettingsState extends LayoutPrefs {
   aiConfig: AiConfig;
   setAiConfig: (partial: Partial<AiConfig>) => void;
@@ -160,7 +183,12 @@ export const useSettingsStore = create<SettingsState>()(
       volume: 0.75,
       midiInstrument: 'auto' as TimbreChoice,
       aiConfig: DEFAULT_AI_CONFIG,
-      setAiConfig: (partial) => set((st) => ({ aiConfig: { ...st.aiConfig, ...partial } })),
+      setAiConfig: (partial) => {
+        set((st) => ({ aiConfig: { ...st.aiConfig, ...partial } }));
+        if (Object.prototype.hasOwnProperty.call(partial, 'apiKey')) {
+          persistAiApiKey(partial.apiKey ?? '');
+        }
+      },
       autoPlayNext: true,
       waveformDataEnabled: true,
       theme: 'glass-light' as ThemeName,
@@ -242,17 +270,23 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'samplerhub-settings',
       version: 1,
+      // 快照绝不包含明文 API Key（导出配置同样走这份 localStorage 快照）
+      partialize: (state) => ({ ...state, aiConfig: { ...state.aiConfig, apiKey: '' } }),
       merge: (persistedState: unknown, currentState: SettingsState) => {
         const p = (persistedState || {}) as Partial<SettingsState>;
         const validBuiltin: BuiltinThemeName[] = ['glass-light', 'glass-dark'];
         const theme = p.theme && (validBuiltin.includes(p.theme as BuiltinThemeName) || p.theme.startsWith('custom-'))
           ? p.theme
           : 'glass-light';
+        // 旧版本以明文把 API Key 存在 localStorage：这里只捕获、不沿用，交由 safeStorage 迁移
+        const persistedAi = p.aiConfig as Partial<AiConfig> | undefined;
+        const legacyKey = typeof persistedAi?.apiKey === 'string' ? persistedAi.apiKey.trim() : '';
+        if (legacyKey) legacyAiApiKey = legacyKey.slice(0, 512);
         return {
           ...currentState,
           ...p,
           theme,
-          aiConfig: { ...DEFAULT_AI_CONFIG, ...(p.aiConfig || {}) },
+          aiConfig: { ...DEFAULT_AI_CONFIG, ...(p.aiConfig || {}), apiKey: '' },
         } as SettingsState;
       },
     }

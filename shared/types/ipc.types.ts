@@ -178,6 +178,11 @@ export const IPC_CHANNELS = {
   PITCH_SET_SAMPLE_KEY: 'pitch:setSampleKey',
   AI_CHAT_COMPLETION: 'ai:chatCompletion',
 
+  // 机密存取（系统级加密，替代 localStorage 明文存 API Key）
+  SECRET_GET: 'secret:get',
+  SECRET_SET: 'secret:set',
+  SECRET_DELETE: 'secret:delete',
+
   // 模组系统（主进程模组宿主）
   MOD_LIST: 'mod:list',
   MOD_INSTALL: 'mod:install',

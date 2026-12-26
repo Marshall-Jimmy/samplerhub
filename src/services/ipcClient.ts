@@ -343,6 +343,14 @@ export const ipcClient = {
     invoke<{ saved: boolean; filePath?: string }>(IPC_CHANNELS.PITCH_EXPORT_WAV, data),
   aiChatCompletion: (data: { baseUrl: string; apiKey?: string; model: string; messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>; temperature?: number; maxTokens?: number; jsonMode?: boolean; timeoutMs?: number }) =>
     invoke<{ content: string; model: string; latencyMs: number }>(IPC_CHANNELS.AI_CHAT_COMPLETION, data),
+  /** 读取主进程加密存储的机密（如 ai.apiKey）；未设置返回空串 */
+  secretGet: (key: string) =>
+    invoke<{ value: string }>(IPC_CHANNELS.SECRET_GET, { key }).then((res) => res?.value ?? ''),
+  /** 写入机密；persisted=false 表示系统加密不可用，只在本次会话内存中生效 */
+  secretSet: (key: string, value: string) =>
+    invoke<{ persisted: boolean }>(IPC_CHANNELS.SECRET_SET, { key, value }),
+  secretDelete: (key: string) =>
+    invoke<{ deleted: boolean }>(IPC_CHANNELS.SECRET_DELETE, { key }),
   onlineChannelAgreementStatus: (channel: 'splice' = 'splice') =>
     invoke<{
       channel: string;
