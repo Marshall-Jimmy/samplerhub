@@ -3,6 +3,7 @@
  * 独立于 audioParser，专门处理 .mid/.midi 文件
  * 使用 @tonejs/midi 提取 BPM、调性、音轨、音符、乐器等元数据
  */
+import { logger } from './logger';
 import { readFile } from 'fs/promises';
 import { extname } from 'path';
 import { MIDI_EXTENSIONS } from '../../../shared/constants/audioFormats';
@@ -88,7 +89,7 @@ export async function parseMidiFile(input: string | Buffer): Promise<MidiMetadat
       fileType: 'midi',
     };
   } catch (error) {
-    console.warn(`[MidiParser] Failed to parse: ${typeof input === 'string' ? input : '(buffer)'}`, error);
+    logger.warn(`[MidiParser] Failed to parse: ${typeof input === 'string' ? input : '(buffer)'}`, error);
     return {
       duration: 0,
       bpm: null,

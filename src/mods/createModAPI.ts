@@ -9,6 +9,7 @@
  *    主题、混音旋钮、钩子、订阅、定时器、音频节点与效果器，在模组禁用时由 ModLoader 自动清理。
  * 4. 签名兼容：UI/通知/网络 API 同时兼容对象参数与 (id, config) 双参数写法。
  */
+import { logger } from '../utils/logger';
 
 import { modUIRegistry, type ModPanelPosition } from './modUIRegistry';
 import { createModNetwork } from './ModNetwork';
@@ -82,7 +83,7 @@ export function emitGlobalEvent(name: string, ...args: any[]): any[] {
   if (listeners) {
     for (const cb of Array.from(listeners)) {
       try { results.push(cb(...args)); }
-      catch (e) { console.error(`[ModHook] ${name} error:`, e); }
+      catch (e) { logger.error(`[ModHook] ${name} error:`, e); }
     }
   }
   return results;
@@ -134,9 +135,9 @@ if (typeof window !== 'undefined') {
 function createModLogger(modId: string): ModLogger {
   const prefix = `[Mod:${modId}]`;
   return {
-    info: (...args: any[]) => console.log(prefix, ...args),
-    warn: (...args: any[]) => console.warn(prefix, ...args),
-    error: (...args: any[]) => console.error(prefix, ...args),
+    info: (...args: any[]) => logger.info(prefix, ...args),
+    warn: (...args: any[]) => logger.warn(prefix, ...args),
+    error: (...args: any[]) => logger.error(prefix, ...args),
   };
 }
 

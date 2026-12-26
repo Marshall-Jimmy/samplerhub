@@ -1,3 +1,4 @@
+import { logger } from './utils/logger';
 import React, { useEffect, lazy, Suspense, useState, useCallback } from 'react';
 import { ConfigProvider, theme } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { useSettingsStore, ThemeName, THEME_COLORS, BuiltinThemeName } from './s
 import { initModLoader, modLoader } from './mods/modLoaderInstance';
 import { isInternalDragActive } from './utils/internalDragState';
 import { ipcClient } from './services/ipcClient';
+import { hydrateAiSecrets } from './services/aiSecrets';
 
 const PadPage = lazy(() => import('./pages/PadPage'));
 const SequencerPage = lazy(() => import('./pages/SequencerPage'));
@@ -51,6 +53,8 @@ const App: React.FC = () => {
   // can become interactive immediately without fixed startup sleeps.
   useEffect(() => {
     initModLoader();
+    // AI Key 从主进程加密存储回填（旧版明文 Key 也会在这里迁移），不阻塞首屏
+    void hydrateAiSecrets();
     setIsReady(true);
   }, []);
 
@@ -94,7 +98,7 @@ const App: React.FC = () => {
   // 性能监控：首屏渲染时间
   useEffect(() => {
     const mountTime = performance.now();
-    console.log(`[Perf] App mounted: ${mountTime.toFixed(0)}ms`);
+    logger.info(`[Perf] App mounted: ${mountTime.toFixed(0)}ms`);
 
     // 监控长任务
     if (typeof PerformanceObserver !== 'undefined') {
@@ -102,7 +106,7 @@ const App: React.FC = () => {
         const obs = new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
             if (entry.duration > 100) {
-              console.warn(`[Perf] Long task: ${entry.duration.toFixed(0)}ms`);
+              logger.warn(`[Perf] Long task: ${entry.duration.toFixed(0)}ms`);
             }
           }
         });
@@ -115,7 +119,7 @@ const App: React.FC = () => {
   // 全局错误捕获
   useEffect(() => {
     const handleError = (e: ErrorEvent) => {
-      console.error('[Global Error]', e.message, e.filename, e.lineno);
+      logger.error('[Global Error]', e.message, e.filename, e.lineno);
       try {
         if (window.electronAPI?.send) {
           window.electronAPI.send('error:report', {
@@ -131,7 +135,7 @@ const App: React.FC = () => {
     };
 
     const handleUnhandledRejection = (e: PromiseRejectionEvent) => {
-      console.error('[Unhandled Rejection]', e.reason);
+      logger.error('[Unhandled Rejection]', e.reason);
       try {
         if (window.electronAPI?.send) {
           window.electronAPI.send('error:report', {
@@ -156,7 +160,7 @@ const App: React.FC = () => {
     if (typeof PerformanceObserver === 'undefined') return;
 
     const reportMetric = (name: string, value: number) => {
-      console.log(`[Perf] ${name}: ${value.toFixed(2)}`);
+      logger.info(`[Perf] ${name}: ${value.toFixed(2)}`);
       try {
         if (window.electronAPI?.send) {
           window.electronAPI.send('perf:metric', { name, value, timestamp: Date.now() });
@@ -262,7 +266,7 @@ const App: React.FC = () => {
           }
         }
         if (okCount > 0) {
-          console.info(`[ModDrop] 成功安装 ${okCount} 个模组`, errors);
+          logger.info(`[ModDrop] 成功安装 ${okCount} 个模组`, errors);
         }
       })();
     };

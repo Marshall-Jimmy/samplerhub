@@ -22,6 +22,7 @@ interface TagManagerProps {
   onClose: () => void;
 }
 
+// 标签可选颜色调色板（用户内容色，非主题令牌）
 const TAG_COLORS = [
   '#EF4444', '#F59E0B', '#EAB308', '#22C55E', '#14B8A6',
   '#06B6D4', '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7',

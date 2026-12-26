@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -185,7 +186,7 @@ const PadPage: React.FC = () => {
               await engineRef.current.loadSampleFromArrayBuffer(buffer, pad.id);
             }
           } catch (err) {
-            console.error('[PadPage] Failed to load sample:', pad.filePath, err);
+            logger.error('[PadPage] Failed to load sample:', pad.filePath, err);
           }
         }
       }
@@ -315,7 +316,7 @@ const PadPage: React.FC = () => {
       setPadSample(selectingPadId, sample.id, sample.filePath, sample.fileName.replace(/\.[^.]+$/, ''));
       return true;
     } catch (err) {
-      console.error('[PadPage] Failed to load sample:', err);
+      logger.error('[PadPage] Failed to load sample:', err);
       return false;
     }
   }, [selectingPadId, setPadSample]);
@@ -330,7 +331,7 @@ const PadPage: React.FC = () => {
           setPadSample(padId, 0, filePath, fileName.replace(/\.[^.]+$/, ''));
         }
       } catch (err) {
-        console.error('[PadPage] Failed to load dropped sample:', err);
+        logger.error('[PadPage] Failed to load dropped sample:', err);
       }
     },
     [setPadSample]

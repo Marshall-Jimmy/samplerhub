@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { app } from 'electron';
 
 // 模拟 Sentry，当用户配置 DSN 后启用
@@ -5,20 +6,20 @@ import { app } from 'electron';
 class SentryMock {
   static init(options: any) {
     if (!options.dsn) {
-      console.log('[Sentry] DSN not configured, skipping crash reporting');
+      logger.info('[Sentry] DSN not configured, skipping crash reporting');
       return;
     }
-    console.log('[Sentry] Initialized with DSN:', options.dsn);
-    console.log('[Sentry] Environment:', options.environment);
-    console.log('[Sentry] Release:', options.release);
+    logger.info('[Sentry] Initialized with DSN:', options.dsn);
+    logger.info('[Sentry] Environment:', options.environment);
+    logger.info('[Sentry] Release:', options.release);
   }
 
   static captureException(error: Error) {
-    console.error('[Sentry] Captured exception:', error);
+    logger.error('[Sentry] Captured exception:', error);
   }
 
   static captureMessage(message: string) {
-    console.log('[Sentry] Captured message:', message);
+    logger.info('[Sentry] Captured message:', message);
   }
 }
 

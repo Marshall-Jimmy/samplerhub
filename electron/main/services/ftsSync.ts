@@ -6,6 +6,7 @@
  * never requires full index rebuilds. Includes a circuit breaker that rebuilds
  * once and disables incremental maintenance if anything unexpected occurs.
  */
+import { logger } from './logger';
 import { rebuildFtsIndex } from './database';
 
 let incrementalDisabled = false;
@@ -39,6 +40,6 @@ export function deleteFtsRowsInTransaction(sqlite: any, ids: number[]): void {
 function fallbackRebuild(err: unknown): void {
   if (incrementalDisabled) return;
   incrementalDisabled = true;
-  console.warn('[FTS] Incremental sync failed, rebuilding full index once:', (err as Error)?.message ?? err);
-  try { rebuildFtsIndex(); } catch (e) { console.error('[FTS] Fallback rebuild failed:', e); }
+  logger.warn('[FTS] Incremental sync failed, rebuilding full index once:', (err as Error)?.message ?? err);
+  try { rebuildFtsIndex(); } catch (e) { logger.error('[FTS] Fallback rebuild failed:', e); }
 }

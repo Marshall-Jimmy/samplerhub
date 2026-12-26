@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +56,7 @@ const GameCategoryTree: React.FC = () => {
         setCategories(data.map((c) => ({ ...c, subCount: 0 })));
       })
       .catch(err => {
-        console.error('[GameCategoryTree] Failed to load UCS categories:', err);
+        logger.error('[GameCategoryTree] Failed to load UCS categories:', err);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -74,7 +75,7 @@ const GameCategoryTree: React.FC = () => {
           const subs = await ipcClient.getUcsSubcategories(catId);
           setSubsMap(prev => ({ ...prev, [catId]: subs }));
         } catch (err) {
-          console.error('[GameCategoryTree] Failed to load subcategories:', err);
+          logger.error('[GameCategoryTree] Failed to load subcategories:', err);
         }
       }
     }

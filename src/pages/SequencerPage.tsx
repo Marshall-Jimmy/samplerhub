@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -238,7 +239,7 @@ const SequencerPage: React.FC = () => {
             engine.syncLoops(tracksRef.current);
           }
         } catch (err) {
-          if (!cancelled) console.warn('[SequencerPage] Failed to load sample:', pathAtStart, (err as Error)?.message);
+          if (!cancelled) logger.warn('[SequencerPage] Failed to load sample:', pathAtStart, (err as Error)?.message);
         }
       }
     };

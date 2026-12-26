@@ -2,6 +2,7 @@
  * Python 环境检测与自动安装服务
  * 首次启动时检测 Python 是否可用，并自动安装 sidecar 依赖
  */
+import { logger } from './logger';
 
 import { app } from 'electron';
 import { spawn, execFile } from 'child_process';
@@ -90,7 +91,7 @@ function logSetup(message: string): void {
   const logPath = path.join(app.getPath('userData'), SETUP_LOG_FILE);
   const timestamp = new Date().toISOString();
   fs.appendFileSync(logPath, `[${timestamp}] ${message}\n`);
-  console.log(`[PythonSetup] ${message}`);
+  logger.info(`[PythonSetup] ${message}`);
 }
 
 /**

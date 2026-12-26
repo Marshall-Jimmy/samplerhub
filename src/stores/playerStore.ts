@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { create } from 'zustand';
 import Howl from 'howler';
 import { ipcClient } from '../services/ipcClient';
@@ -293,7 +294,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         }
       }).catch((err) => {
         if (playGeneration !== gen) return;
-        console.error('[Player] MIDI play failed:', err);
+        logger.error('[Player] MIDI play failed:', err);
         stopMidiUiClock();
         set({ isPlaying: false, currentTime: 0, progress: 0 });
       });
@@ -351,7 +352,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           if (playGeneration !== gen) return;
           playBytes = rendered.wav;
         } catch (err) {
-          console.warn('[Player] pitch shift failed, playing original:', err);
+          logger.warn('[Player] pitch shift failed, playing original:', err);
         }
       }
       const blob = new Blob([playBytes], { type: 'audio/wav' });
@@ -370,7 +371,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
         onloaderror: (_id, err) => {
           if (playGeneration !== gen) return;
-          console.error('[Player] load error:', err);
+          logger.error('[Player] load error:', err);
           URL.revokeObjectURL(blobUrl);
           set({ isPlaying: false, currentTime: 0, progress: 0 });
         },
@@ -380,7 +381,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
         onplayerror: (_id, err) => {
           if (playGeneration !== gen) return;
-          console.error('[Player] play error:', err);
+          logger.error('[Player] play error:', err);
           newHowl.once('unlock', () => {
             if (playGeneration === gen) newHowl.play();
           });
@@ -418,7 +419,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       newHowl.play();
     }).catch((err) => {
       if (playGeneration !== gen) return;
-      console.error('[Player] Failed to load audio buffer:', err);
+      logger.error('[Player] Failed to load audio buffer:', err);
       set({ isPlaying: false, currentTime: 0, progress: 0 });
     });
 
@@ -499,7 +500,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           if (playGeneration !== gen) return;
           playBytes = rendered.wav;
         } catch (err) {
-          console.warn('[Player] online pitch shift failed, playing original:', err);
+          logger.warn('[Player] online pitch shift failed, playing original:', err);
         }
       }
       const isWav = semis !== 0 || fileName.toLowerCase().endsWith('.wav');
@@ -519,7 +520,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
         onloaderror: (_id, err) => {
           if (playGeneration !== gen) return;
-          console.error('[Player] online preview load error:', err);
+          logger.error('[Player] online preview load error:', err);
           cleanupHowl(newHowl, blobUrl);
           if (currentHowl === newHowl) { currentHowl = null; currentBlobUrl = null; }
           set({ isPlaying: false, currentTime: 0, progress: 0 });
@@ -530,7 +531,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         },
         onplayerror: (_id, err) => {
           if (playGeneration !== gen) return;
-          console.error('[Player] online preview play error:', err);
+          logger.error('[Player] online preview play error:', err);
           set({ isPlaying: false });
         },
         onpause: () => {
@@ -561,7 +562,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       newHowl.play();
     }).catch((err) => {
       if (playGeneration !== gen) return;
-      console.error('[Player] failed to load online preview buffer:', err);
+      logger.error('[Player] failed to load online preview buffer:', err);
       set({ isPlaying: false, currentTime: 0, progress: 0 });
     });
 
@@ -593,7 +594,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           if (playGeneration !== gen) return;
           playBytes = rendered.wav;
         } catch (err) {
-          console.warn('[Player] reapply pitch failed:', err);
+          logger.warn('[Player] reapply pitch failed:', err);
         }
       }
       const blob = new Blob([playBytes], { type: 'audio/wav' });
@@ -639,7 +640,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       if (!wasPlaying) newHowl.load();
     }).catch((err) => {
       if (playGeneration !== gen) return;
-      console.error('[Player] pitch reload failed:', err);
+      logger.error('[Player] pitch reload failed:', err);
       set({ isPlaying: false });
     });
   },

@@ -2,6 +2,7 @@
  * MIDI 音符形状数据层
  * 通过主进程 @tonejs/midi 解析结果构建统一的可视化模型，带内存缓存、并发去重与订阅通知。
  */
+import { logger } from '../utils/logger';
 import { useEffect, useState } from 'react';
 import { ipcClient } from './ipcClient';
 
@@ -189,7 +190,7 @@ export function loadMidiShape(filePath: string, fallbackBpm?: number | null): Pr
   const p = ipcClient.getMidiPreview(filePath)
     .then(raw => buildMidiShape(raw, fallbackBpm))
     .catch(err => {
-      console.warn('[MidiShape] parse failed:', filePath, err?.message || err);
+      logger.warn('[MidiShape] parse failed:', filePath, err?.message || err);
       return null;
     })
     .then(model => {

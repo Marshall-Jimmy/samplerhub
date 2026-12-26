@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -131,7 +132,7 @@ const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
         }
       }
     } catch (err) {
-      console.error('[Onboarding] Failed to add folder:', err);
+      logger.error('[Onboarding] Failed to add folder:', err);
     } finally {
       setIsAdding(false);
     }

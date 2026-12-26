@@ -10,6 +10,7 @@
  *                   spectralSpread + zeroCrossingRate + rms + energy +
  *                   5个频带能量比例)
  */
+import { logger } from './logger';
 
 import { statSync, unlinkSync } from 'fs';
 import { readWavAsMono } from './audioAnalyzer';
@@ -142,7 +143,7 @@ export function extractAudioFeatures(input: string | Buffer): AudioFeatures | nu
 
     return extractFeaturesFromBuffer(audioData.samples, audioData.sampleRate);
   } catch (err) {
-    console.warn('[AudioFeatureExtractor] Failed to extract features:', typeof input === 'string' ? input : '(buffer)', err);
+    logger.warn('[AudioFeatureExtractor] Failed to extract features:', typeof input === 'string' ? input : '(buffer)', err);
     return null;
   }
 }

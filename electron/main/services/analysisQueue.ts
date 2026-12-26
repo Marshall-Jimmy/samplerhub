@@ -6,6 +6,7 @@
  * 实际分析与入库在 processFile 中完成：CLAP / PANNs 走 Python sidecar（analyzerSidecar），
  * Essentia 走主进程 WebAudio/WASM 分析；任何启用的引擎不可用或分析失败都会把该队列项标记为 failed。
  */
+import { logger } from './logger';
 
 import { getDatabase, getSqlite } from './database';
 import { samples, analysisSessions, analysisQueue, audioSegments } from '../../../drizzle/schema';
@@ -538,7 +539,7 @@ export class AnalysisQueueManager {
 
       const task = this.processFile(queueItemId)
         .catch((error) => {
-          console.error('[AnalysisQueue] 任务执行异常:', error);
+          logger.error('[AnalysisQueue] 任务执行异常:', error);
         })
         .finally(() => running.delete(task));
       running.add(task);
@@ -601,7 +602,7 @@ export class AnalysisQueueManager {
         `).run(sessionId);
       })();
     } catch (error) {
-      console.warn('[AnalysisQueue] Failed to persist shutdown state:', error);
+      logger.warn('[AnalysisQueue] Failed to persist shutdown state:', error);
     }
 
     this.currentSessionId = null;
@@ -637,7 +638,7 @@ export class AnalysisQueueManager {
     this.queueLoopPromise = this.processQueue()
       .catch(async (error) => {
         failed = true;
-        console.error('[AnalysisQueue] processQueue 错误:', error);
+        logger.error('[AnalysisQueue] processQueue 错误:', error);
         const sessionId = this.currentSessionId;
         if (sessionId) {
           this.isPaused = true;
@@ -794,7 +795,7 @@ export class AnalysisQueueManager {
               .where(eq(samples.id, sample.id));
           }
         } catch (err) {
-          console.warn(`[AnalysisQueue] Essentia 分析失败: ${(err as Error).message}`);
+          logger.warn(`[AnalysisQueue] Essentia 分析失败: ${(err as Error).message}`);
         }
       }
 
@@ -833,7 +834,7 @@ export class AnalysisQueueManager {
     } catch (error) {
       const errorMessage = (error as Error).message ?? String(error);
 
-      console.error(`[AnalysisQueue] 处理文件失败 (queueItemId=${queueItemId}):`, errorMessage);
+      logger.error(`[AnalysisQueue] 处理文件失败 (queueItemId=${queueItemId}):`, errorMessage);
 
       if (!this.isRunning || this.currentSessionId !== sessionId) {
         await db

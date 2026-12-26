@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { getDatabase } from './database';
 import { samples } from '../../../drizzle/schema';
 import { eq, isNull, and } from 'drizzle-orm';
@@ -81,7 +82,7 @@ export async function parseAudioFile(input: string | Buffer): Promise<AudioMetad
       key,
     };
   } catch (error) {
-    console.warn(`Failed to parse audio file: ${filePath}`, error);
+    logger.warn(`Failed to parse audio file: ${filePath}`, error);
     return { duration: 0, sampleRate: 0, bitRate: 0, channels: 0, bpm: null, key: null };
   }
 }

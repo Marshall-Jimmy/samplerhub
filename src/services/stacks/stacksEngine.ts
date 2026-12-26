@@ -7,6 +7,7 @@
  * - One-shot 层：按角色内置鼓点节奏用前瞻调度器（25ms tick / 120ms 前瞻）精确排点触发
  * - 同步试听：逛在线采样或 AI 选样时，点试听可自动对齐当前 Stack 的 BPM / 拍点 / 调性叠进来听
  */
+import { logger } from '../../utils/logger';
 import { getSharedAudioContext, resumeSharedAudio, connectToMasterRack } from '../audio/masterRack';
 import { fetchOnlineAudioBuffer, audioBufferToChannels } from './onlineStacksSource';
 import { getWarpedAudioBuffer } from './warpLoopAsync';
@@ -210,7 +211,7 @@ class StacksEngine {
           if (rt!.jobId !== jobId) return;
           rt!.loading = false;
           this.loadErrors[layer.uid] = (err as Error)?.message || '音源拉取失败';
-          console.warn('[Stacks] layer prepare failed:', layer.sample.name, err);
+          logger.warn('[Stacks] layer prepare failed:', layer.sample.name, err);
           this.notify(true);
           // 后台自动重试一次（3 秒后，避开网络瞬时抖动；期间 jobId 未变才生效）
           setTimeout(() => {

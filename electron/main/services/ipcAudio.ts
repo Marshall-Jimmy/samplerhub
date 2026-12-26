@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
@@ -54,7 +55,7 @@ export function registerAudioHandlers(ctx: IpcContext): void {
           }
         }
       } catch (e) {
-        console.warn('[ipc] Failed to locate bundled ffmpeg, falling back to system PATH:', (e as Error)?.message);
+        logger.warn('[ipc] Failed to locate bundled ffmpeg, falling back to system PATH:', (e as Error)?.message);
       }
       const duration = endTime - startTime;
       try {
@@ -254,7 +255,7 @@ export function registerAudioHandlers(ctx: IpcContext): void {
           }
           results.push({ filePath, bpm: result.bpm, key: result.key });
         } catch (e) {
-          console.warn(`[ipc] Failed to analyze ${filePath}:`, (e as Error)?.message);
+          logger.warn(`[ipc] Failed to analyze ${filePath}:`, (e as Error)?.message);
           results.push({ filePath, bpm: null, key: null });
         }
       }

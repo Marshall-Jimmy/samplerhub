@@ -10,6 +10,7 @@
  * what lands on the DAW timeline. The drag token is pre-rendered in the background so native dragstart
  * can fire synchronously inside the user gesture.
  */
+import { logger } from '../utils/logger';
 import { ipcClient } from './ipcClient';
 import { AudioContextManager } from './audioContextManager';
 import { pitchShiftMultiChannel, encodeWavPcm16 } from '@shared/audio/pitchDsp';
@@ -153,7 +154,7 @@ export function preparePitchedDragToken(desc: PitchDragDescriptor, semitones: nu
       return token;
     })
     .catch((err) => {
-      console.warn('[Pitch] Failed to prepare pitched drag WAV:', err);
+      logger.warn('[Pitch] Failed to prepare pitched drag WAV:', err);
       tokenInflight.delete(key);
       return null;
     });

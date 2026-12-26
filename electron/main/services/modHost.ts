@@ -8,6 +8,7 @@
  * 3. 生命周期自动回收：停用模组时自动清理其注册的 RPC handler、定时器、模组新增的分类规则与事件资源。
  * 4. 权威权限校验：所有 mod:* 数据/文件/网络/IPC 请求均在主进程依据磁盘 manifest.permissions 校验权限。
  */
+import { logger } from './logger';
 
 import { app, ipcMain, net, Notification } from 'electron';
 import fs from 'node:fs';
@@ -425,13 +426,13 @@ function createMainSandboxTimers(modId: string, state: MainModuleRuntime) {
   const timers = state.timers;
   return {
     setTimeout: (fn: (...a: any[]) => void, ms?: number, ...args: any[]) => {
-      const h = setTimeout(() => { timers.delete(h); try { fn(...args); } catch (e) { console.error(`[Mod:${modId}] timer error`, e); } }, Number(ms) || 0);
+      const h = setTimeout(() => { timers.delete(h); try { fn(...args); } catch (e) { logger.error(`[Mod:${modId}] timer error`, e); } }, Number(ms) || 0);
       timers.add(h);
       return h;
     },
     clearTimeout: (h: any) => { clearTimeout(h); timers.delete(h); },
     setInterval: (fn: (...a: any[]) => void, ms?: number, ...args: any[]) => {
-      const h = setInterval(() => { try { fn(...args); } catch (e) { console.error(`[Mod:${modId}] interval error`, e); } }, Number(ms) || 10);
+      const h = setInterval(() => { try { fn(...args); } catch (e) { logger.error(`[Mod:${modId}] interval error`, e); } }, Number(ms) || 10);
       timers.add(h);
       return h;
     },
@@ -443,9 +444,9 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
   const prefix = `[ModMain:${modId}]`;
   return {
     logger: {
-      info: (...args: any[]) => console.log(prefix, ...args),
-      warn: (...args: any[]) => console.warn(prefix, ...args),
-      error: (...args: any[]) => console.error(prefix, ...args),
+      info: (...args: any[]) => logger.info(prefix, ...args),
+      warn: (...args: any[]) => logger.warn(prefix, ...args),
+      error: (...args: any[]) => logger.error(prefix, ...args),
     },
     ipc: {
       handle: (channel: string, handler: (...args: any[]) => any) => {
@@ -540,7 +541,7 @@ async function activateMainModule(modId: string): Promise<void> {
   const sandbox: Record<string, any> = {
     module: moduleObj,
     exports: moduleObj.exports,
-    console: { log: (...a: any[]) => console.log(`[Mod:${modId}]`, ...a), warn: (...a: any[]) => console.warn(`[Mod:${modId}]`, ...a), error: (...a: any[]) => console.error(`[Mod:${modId}]`, ...a) },
+    console: { log: (...a: any[]) => logger.info(`[Mod:${modId}]`, ...a), warn: (...a: any[]) => logger.warn(`[Mod:${modId}]`, ...a), error: (...a: any[]) => logger.error(`[Mod:${modId}]`, ...a) },
     setTimeout: timersApi.setTimeout,
     clearTimeout: timersApi.clearTimeout,
     setInterval: timersApi.setInterval,
@@ -576,9 +577,9 @@ async function activateMainModule(modId: string): Promise<void> {
         new Promise((_, rej) => setTimeout(() => rej(new Error('主进程模组 activate 超时(8s)')), 8000)),
       ]);
     }
-    console.log(`[ModHost] 主进程模组已激活: ${modId}`);
+    logger.info(`[ModHost] 主进程模组已激活: ${modId}`);
   } catch (err) {
-    console.error(`[ModHost] 主进程模组激活失败: ${modId}`, err);
+    logger.error(`[ModHost] 主进程模组激活失败: ${modId}`, err);
     await deactivateMainModule(modId);
     throw err;
   }
@@ -588,7 +589,7 @@ async function deactivateMainModule(modId: string): Promise<void> {
   const state = mainRuntimes.get(modId);
   if (state) {
     mainRuntimes.delete(modId);
-    try { if (state.deactivate) await state.deactivate(state.api); } catch (e) { console.warn(`[ModHost] ${modId} deactivate 警告:`, e); }
+    try { if (state.deactivate) await state.deactivate(state.api); } catch (e) { logger.warn(`[ModHost] ${modId} deactivate 警告:`, e); }
     for (const fn of Array.from(state.disposables).reverse()) { try { fn(); } catch { /* noop */ } }
     state.disposables.clear();
     for (const t of state.timers) { try { clearTimeout(t as any); clearInterval(t as any); } catch { /* noop */ } }
@@ -807,7 +808,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
           }
         }
       } catch (e) {
-        console.warn('[ModHost] 启动恢复主进程模组失败:', e);
+        logger.warn('[ModHost] 启动恢复主进程模组失败:', e);
       }
     })();
   }, 2500);

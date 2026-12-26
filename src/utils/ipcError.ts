@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { toast } from 'sonner';
 
 /**
@@ -5,6 +6,6 @@ import { toast } from 'sonner';
  */
 export function handleIpcError(error: unknown, userMessage?: string) {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(`[IPC Error] ${userMessage || 'Operation failed'}:`, message);
+  logger.error(`[IPC Error] ${userMessage || 'Operation failed'}:`, message);
   toast.error(userMessage || message || 'Operation failed');
 }

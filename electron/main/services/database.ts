@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import * as schema from '../../../drizzle/schema';
 import { app } from 'electron';
@@ -16,7 +17,7 @@ try {
   Database = require('better-sqlite3');
 } catch (err) {
   dbLoadError = (err as Error).message;
-  console.warn('better-sqlite3 not available:', dbLoadError);
+  logger.warn('better-sqlite3 not available:', dbLoadError);
 }
 
 var db: ReturnType<typeof drizzle> | null = null;
@@ -143,7 +144,7 @@ export async function backupDatabase(): Promise<string> {
   try {
     pruneOldBackupFiles(backupDir, 5);
   } catch (cleanupErr) {
-    console.warn('[Backup] Failed to prune old backups:', cleanupErr);
+    logger.warn('[Backup] Failed to prune old backups:', cleanupErr);
   }
 
   return backupPath;
@@ -161,9 +162,9 @@ export function startAutoBackup(): void {
     initialBackupTimer = null;
     try {
       await backupDatabase();
-      console.log('[Backup] Initial backup completed');
+      logger.info('[Backup] Initial backup completed');
     } catch (err) {
-      console.error('[Backup] Initial backup failed:', err);
+      logger.error('[Backup] Initial backup failed:', err);
     }
   }, 5 * 60 * 1000);
 
@@ -171,9 +172,9 @@ export function startAutoBackup(): void {
   backupTimer = setInterval(async () => {
     try {
       const backupPath = await backupDatabase();
-      console.log('[Backup] Scheduled backup completed:', backupPath);
+      logger.info('[Backup] Scheduled backup completed:', backupPath);
     } catch (err) {
-      console.error('[Backup] Scheduled backup failed:', err);
+      logger.error('[Backup] Scheduled backup failed:', err);
     }
   }, 24 * 60 * 60 * 1000);
 }
@@ -238,10 +239,10 @@ export function applyPendingSqlMigrations(s: any, migrationsDir: string): string
       s.prepare('INSERT INTO migrations (name) VALUES (?)').run(file);
     });
 
-    console.log(`[DB] Applying migration: ${file}`);
+    logger.info(`[DB] Applying migration: ${file}`);
     applyMigration();
     appliedFiles.push(file);
-    console.log(`[DB] Migration ${file} applied successfully`);
+    logger.info(`[DB] Migration ${file} applied successfully`);
   }
 
   return appliedFiles;
@@ -283,7 +284,7 @@ export function ensureStandaloneFtsIndex(s: any): void {
         s.exec('DROP TABLE IF EXISTS samples_fts');
         s.exec('CREATE VIRTUAL TABLE samples_fts USING fts5(file_name, tags)');
         s.exec(`INSERT INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, ${tagsExpr} FROM samples`);
-        console.log(`[DB] FTS5 migrated to standalone index (${countIndexed()} rows) in ${Date.now() - t}ms`);
+        logger.info(`[DB] FTS5 migrated to standalone index (${countIndexed()} rows) in ${Date.now() - t}ms`);
         return;
       }
       // Self-heal empty or partially-populated index (compared via docsize, never
@@ -294,15 +295,15 @@ export function ensureStandaloneFtsIndex(s: any): void {
       if (indexedCount === null) {
         s.exec('DELETE FROM samples_fts');
         s.exec(`INSERT INTO samples_fts(rowid, file_name, tags) SELECT id, file_name, ${tagsExpr} FROM samples`);
-        console.log(`[DB] FTS5 self-healed via full repopulate in ${Date.now() - t}ms`);
+        logger.info(`[DB] FTS5 self-healed via full repopulate in ${Date.now() - t}ms`);
       } else if (indexedCount !== sampleCount) {
         s.exec('DELETE FROM samples_fts WHERE rowid NOT IN (SELECT id FROM samples)');
         fillMissing();
-        console.log(`[DB] FTS5 self-healed ${sampleCount} rows (was ${indexedCount}) in ${Date.now() - t}ms`);
+        logger.info(`[DB] FTS5 self-healed ${sampleCount} rows (was ${indexedCount}) in ${Date.now() - t}ms`);
       }
     })();
   } catch (err) {
-    console.error('[FTS] ensureStandaloneFtsIndex failed:', err);
+    logger.error('[FTS] ensureStandaloneFtsIndex failed:', err);
   }
 }
 
@@ -336,27 +337,27 @@ async function initializeDatabase(): Promise<void> {
     ensureStandaloneFtsIndex(s);
     try {
       const tax = ensureTaxonomyV2(s);
-      if (tax.migrated) console.log(`[DB] Taxonomy v2 applied: ${JSON.stringify(tax.stats)} (${Date.now() - startTime}ms)`);
+      if (tax.migrated) logger.info(`[DB] Taxonomy v2 applied: ${JSON.stringify(tax.stats)} (${Date.now() - startTime}ms)`);
     } catch (err) {
-      console.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
+      logger.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
     }
-    console.log(`[DB] Schema v${currentVersion} already up to date; applied ${applied.length} pending migration(s) (${Date.now() - startTime}ms)`);
+    logger.info(`[DB] Schema v${currentVersion} already up to date; applied ${applied.length} pending migration(s) (${Date.now() - startTime}ms)`);
     isDatabaseInitialized = true;
     return;
   }
-  console.log(`[DB] Schema upgrade: v${currentVersion} -> ${DB_SCHEMA_VERSION}`);
+  logger.info(`[DB] Schema upgrade: v${currentVersion} -> ${DB_SCHEMA_VERSION}`);
 
   // --- a2. 增量迁移：只执行版本间差异，不重跑全量初始化 ---
   if (currentVersion >= 1 && currentVersion < 2) {
     stepStart = Date.now();
-    console.log('[DB] Applying v1->v2 incremental migrations...');
+    logger.info('[DB] Applying v1->v2 incremental migrations...');
     // v2: 添加排序索引
     const migrateV1ToV2 = s.transaction(() => {
       s.exec(`CREATE INDEX IF NOT EXISTS idx_samples_created_at ON samples(created_at)`);
       s.exec(`CREATE INDEX IF NOT EXISTS idx_samples_file_name ON samples(file_name)`);
     });
     migrateV1ToV2();
-    console.log(`[DB] v1->v2 migrations completed in ${Date.now() - stepStart}ms`);
+    logger.info(`[DB] v1->v2 migrations completed in ${Date.now() - stepStart}ms`);
     // 继续执行后面的幂等 schema 创建和逐文件 migrations。只有全部成功后
     // 才会在函数末尾推进 user_version 并置 initialized。
   }
@@ -372,7 +373,7 @@ async function initializeDatabase(): Promise<void> {
   `).get());
   if (hasLegacyCoreTables) {
     stepStart = Date.now();
-    console.log('[DB] First-time init: batch updating sample category_ids...');
+    logger.info('[DB] First-time init: batch updating sample category_ids...');
     try {
       // 获取所有分类，构建名称到 id 的映射
       const allCategories = s.prepare('SELECT id, name FROM categories').all();
@@ -436,12 +437,12 @@ async function initializeDatabase(): Promise<void> {
           })();
         }
 
-        console.log(`[DB] Updated ${updatedCount} sample category_ids in ${Date.now() - stepStart}ms`);
+        logger.info(`[DB] Updated ${updatedCount} sample category_ids in ${Date.now() - stepStart}ms`);
       } else {
-        console.log('[DB] No samples need category_id update');
+        logger.info('[DB] No samples need category_id update');
       }
     } catch (err) {
-      console.error('[DB] Category update error:', err);
+      logger.error('[DB] Category update error:', err);
     }
   }
 
@@ -839,12 +840,12 @@ async function initializeDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_sample_categories_sample ON sample_categories(sample_id);
     CREATE INDEX IF NOT EXISTS idx_sample_categories_cat ON sample_categories(category_id);
   `);
-  console.log(`[DB] Step b (tables+indexes+categories+rules) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step b (tables+indexes+categories+rules) took ${Date.now() - stepStart}ms`);
 
   // --- c. FTS5 virtual table creation (separate to identify bottleneck) ---
   stepStart = Date.now();
   ensureStandaloneFtsIndex(s);
-  console.log(`[DB] Step c (FTS5) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step c (FTS5) took ${Date.now() - stepStart}ms`);
 
   // --- d. Column migrations (loop through ALTER TABLEs) ---
   stepStart = Date.now();
@@ -869,7 +870,7 @@ async function initializeDatabase(): Promise<void> {
       // 列已存在，忽略
     }
   }
-  console.log(`[DB] Step d (column migrations) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step d (column migrations) took ${Date.now() - stepStart}ms`);
 
   // --- e. Conditional data fixes (check before UPDATE) ---
   stepStart = Date.now();
@@ -878,10 +879,10 @@ async function initializeDatabase(): Promise<void> {
     const midiCount = s.prepare(`SELECT COUNT(*) as cnt FROM samples WHERE file_type = 'audio' AND (file_name LIKE '%.mid' OR file_name LIKE '%.midi')`).get() as { cnt: number };
     if (midiCount && midiCount.cnt > 0) {
       s.exec(`UPDATE samples SET file_type = 'midi' WHERE file_type = 'audio' AND (file_name LIKE '%.mid' OR file_name LIKE '%.midi')`);
-      console.log(`[DB] Fixed ${midiCount.cnt} MIDI file type(s)`);
+      logger.info(`[DB] Fixed ${midiCount.cnt} MIDI file type(s)`);
     }
   } catch {}
-  console.log(`[DB] Step e (conditional data fixes) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step e (conditional data fixes) took ${Date.now() - stepStart}ms`);
 
   // --- f. Auxiliary tables (analysis_sessions, audio_segments, etc.) ---
   stepStart = Date.now();
@@ -943,7 +944,7 @@ async function initializeDatabase(): Promise<void> {
   try {
     s.exec(`CREATE INDEX IF NOT EXISTS idx_samples_tags ON samples(tags)`);
   } catch {}
-  console.log(`[DB] Step f (auxiliary tables) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step f (auxiliary tables) took ${Date.now() - stepStart}ms`);
 
   // --- g. 数据修复：将旧的 category_id 映射到新的层级体系（条件执行） ---
   stepStart = Date.now();
@@ -951,18 +952,18 @@ async function initializeDatabase(): Promise<void> {
     const oldUncategorized = s.prepare('SELECT COUNT(*) as cnt FROM samples WHERE category_id = 19').get() as { cnt: number };
     if (oldUncategorized && oldUncategorized.cnt > 0) {
       const fixResult = s.prepare('UPDATE samples SET category_id = 106 WHERE category_id = 19').run();
-      console.log(`[DB] Fixed ${fixResult.changes} samples from old Uncategorized(19) to new(106)`);
+      logger.info(`[DB] Fixed ${fixResult.changes} samples from old Uncategorized(19) to new(106)`);
     }
   } catch (fixErr) {
-    console.error('[DB] Data fix error:', fixErr);
+    logger.error('[DB] Data fix error:', fixErr);
   }
-  console.log(`[DB] Step g (data fixes) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step g (data fixes) took ${Date.now() - stepStart}ms`);
 
   // --- h. SQL file migrations ---
   // 必须位于所有基础/辅助表创建之后；部分 migrations 会为这些表建立索引。
   stepStart = Date.now();
   const appliedMigrations = applyPendingSqlMigrations(s, getMigrationsDir());
-  console.log(`[DB] Step h (SQL migrations, applied ${appliedMigrations.length}) took ${Date.now() - stepStart}ms`);
+  logger.info(`[DB] Step h (SQL migrations, applied ${appliedMigrations.length}) took ${Date.now() - stepStart}ms`);
 
   // --- i. 标记 schema 已初始化完成 ---
   setDbVersion(s, DB_SCHEMA_VERSION);
@@ -970,12 +971,12 @@ async function initializeDatabase(): Promise<void> {
   ensureStandaloneFtsIndex(s);
   try {
     const tax = ensureTaxonomyV2(s);
-    if (tax.migrated) console.log(`[DB] Taxonomy v2 applied (slow path): ${JSON.stringify(tax.stats)}`);
+    if (tax.migrated) logger.info(`[DB] Taxonomy v2 applied (slow path): ${JSON.stringify(tax.stats)}`);
   } catch (err) {
-    console.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
+    logger.error('[DB] Taxonomy v2 migration failed (non-fatal):', err);
   }
   isDatabaseInitialized = true;
-  console.log(`[DB] Init completed in ${Date.now() - startTime}ms`);
+  logger.info(`[DB] Init completed in ${Date.now() - startTime}ms`);
 }
 
 /**
@@ -1028,8 +1029,8 @@ export function rebuildFtsIndex(): void {
       try { s.exec('ROLLBACK'); } catch { /* ignore */ }
       throw e;
     }
-    console.log(`[Perf] FTS rebuild took ${Date.now() - start}ms`);
+    logger.info(`[Perf] FTS rebuild took ${Date.now() - start}ms`);
   } catch (err) {
-    console.error('[FTS] Rebuild failed:', err);
+    logger.error('[FTS] Rebuild failed:', err);
   }
 }

@@ -15,6 +15,7 @@
  * 5. 持久化：模组包存储于主进程磁盘（<userData>/mods/<id>/），避免塞爆 localStorage；
  *    首次运行时自动把旧版 localStorage 中的模组迁移到磁盘。
  */
+import { logger } from '../utils/logger';
 
 import React from 'react';
 import { ModManifest, ModInstance, ModAPI, isApiCompatible } from './types';
@@ -232,13 +233,13 @@ export class ModLoader {
                 for (const item of legacy) {
                   if (item && typeof item.code === 'string') {
                     try { await this.loadModFromCode(item.code, !!item.enabled); }
-                    catch (e) { console.warn('[ModLoader] 旧模组迁移跳过:', e); }
+                    catch (e) { logger.warn('[ModLoader] 旧模组迁移跳过:', e); }
                   }
                 }
               }
               localStorage.removeItem(LEGACY_STORAGE_KEY);
             }
-          } catch (e) { console.warn('[ModLoader] 迁移 localStorage 模组失败:', e); }
+          } catch (e) { logger.warn('[ModLoader] 迁移 localStorage 模组失败:', e); }
 
           // 从磁盘加载所有包
           const packages = await callMainMod<Array<{
@@ -253,7 +254,7 @@ export class ModLoader {
                   mainCode: pkg.mainCode,
                 }, false);
               } catch (err: any) {
-                console.error(`[ModLoader] 加载磁盘模组失败 ${pkg.manifest?.id}:`, err);
+                logger.error(`[ModLoader] 加载磁盘模组失败 ${pkg.manifest?.id}:`, err);
                 if (pkg.manifest?.id && !this.mods.has(pkg.manifest.id)) {
                   const m = pkg.manifest;
                   this.mods.set(m.id, { manifest: m, enabled: false, lastError: err?.message || String(err), code: pkg.code });
@@ -274,7 +275,7 @@ export class ModLoader {
           }
         }
       } catch (err) {
-        console.warn('[ModLoader] loadSavedMods 失败:', err);
+        logger.warn('[ModLoader] loadSavedMods 失败:', err);
       } finally {
         this.notify();
       }
@@ -334,7 +335,7 @@ export class ModLoader {
         });
         await callMainMod(IPC_CHANNELS.MOD_SET_ENABLED, { id: manifest.id, enabled: false });
       } catch (e) {
-        console.warn('[ModLoader] 持久化模组到磁盘失败（仅本次会话有效）:', e);
+        logger.warn('[ModLoader] 持久化模组到磁盘失败（仅本次会话有效）:', e);
       }
     }
 
@@ -430,7 +431,7 @@ export class ModLoader {
       setTimeout: ((fn: any, ms?: any, ...args: any[]) => {
         const h = setTimeout(() => {
           scope.timers.delete(h);
-          try { fn(...args); } catch (e) { console.error(`[Mod:${id}] timer error`, e); }
+          try { fn(...args); } catch (e) { logger.error(`[Mod:${id}] timer error`, e); }
         }, ms);
         scope.timers.add(h);
         return h;
@@ -438,7 +439,7 @@ export class ModLoader {
       clearTimeout: ((h: any) => { clearTimeout(h); scope.timers.delete(h); }) as any,
       setInterval: ((fn: any, ms?: any, ...args: any[]) => {
         const h = setInterval(() => {
-          try { fn(...args); } catch (e) { console.error(`[Mod:${id}] interval error`, e); }
+          try { fn(...args); } catch (e) { logger.error(`[Mod:${id}] interval error`, e); }
         }, ms);
         scope.timers.add(h);
         return h;
@@ -515,7 +516,7 @@ export class ModLoader {
       }
     } catch (err) {
       // 即使模组 deactivate 内部有 bug（例如变量作用域错误），也不影响强制清理
-      console.warn(`[ModLoader] Mod ${id} deactivate 内部警告（已继续清理）:`, err);
+      logger.warn(`[ModLoader] Mod ${id} deactivate 内部警告（已继续清理）:`, err);
     }
 
     this.cleanupScope(id);
@@ -557,7 +558,7 @@ export class ModLoader {
     this.mods.delete(id);
 
     if (opts?.removeFromDisk !== false && hasMainIpc()) {
-      try { await callMainMod(IPC_CHANNELS.MOD_REMOVE, { id }); } catch (e) { console.warn('[ModLoader] 删除磁盘模组失败:', e); }
+      try { await callMainMod(IPC_CHANNELS.MOD_REMOVE, { id }); } catch (e) { logger.warn('[ModLoader] 删除磁盘模组失败:', e); }
     }
     this.notify();
   }
@@ -594,6 +595,6 @@ export class ModLoader {
 
   private apiLog(level: 'info' | 'warn' | 'error', ...args: any[]) {
     const fn = (this.baseApi?.logger as any)?.[level] || (console as any)[level];
-    try { fn(...args); } catch { console.log(...args); }
+    try { fn(...args); } catch { logger.info(...args); }
   }
 }

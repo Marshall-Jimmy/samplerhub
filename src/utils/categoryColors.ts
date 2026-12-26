@@ -56,7 +56,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   woodwind: '#059669',
   flute: '#10B981',
   saxophone: '#DB2777',
-  organ: '#6366F1',
+  organ: '#6366F1', // 类别内容色（非主题令牌）
   bell: '#2DD4BF',
 
   // Loops

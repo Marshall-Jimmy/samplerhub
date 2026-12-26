@@ -1,3 +1,4 @@
+import { logger } from './services/logger';
 import { app, BrowserWindow, dialog, nativeImage, Tray, Menu, ipcMain, protocol, net } from 'electron'
 
 // 必须在 app ready 之前注册自定义协议，否则渲染进程无法识别
@@ -317,16 +318,16 @@ function loadWindowIcon(): Electron.NativeImage {
     }
 
     if (!loadedPath) {
-      console.error('[Icon] No valid icon found. Tried:', candidates)
+      logger.error('[Icon] No valid icon found. Tried:', candidates)
     } else {
       cachedWindowIcon = windowIcon
-      console.log('[Icon] Loaded from:', loadedPath, 'size:', windowIcon.getSize())
+      logger.info('[Icon] Loaded from:', loadedPath, 'size:', windowIcon.getSize())
       if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
         try { app.dock.setIcon(windowIcon) } catch {}
       }
     }
   } catch (e) {
-    console.error('[Icon] Failed to load app icon:', e)
+    logger.error('[Icon] Failed to load app icon:', e)
   }
   return windowIcon
 }
@@ -619,7 +620,7 @@ app.whenReady().then(async () => {
       })
 
       if (!isAllowed) {
-        console.warn('[local-audio] Access denied, not in whitelist:', requestedPath)
+        logger.warn('[local-audio] Access denied, not in whitelist:', requestedPath)
         return new Response('Forbidden: path not in library whitelist', { status: 403 })
       }
 
@@ -641,7 +642,7 @@ app.whenReady().then(async () => {
     try {
       seedUcsTaxonomy(getSqlite())
     } catch (err) {
-      console.error('[UCS] Seed failed:', err)
+      logger.error('[UCS] Seed failed:', err)
     }
     perfMonitor.recordMetric('databaseInit', Date.now() - initStart)
 
@@ -673,7 +674,7 @@ app.whenReady().then(async () => {
     // so starting them 3s after launch is cheap and responsive.
     setTimeout(() => {
       startWatchingAllFolders().catch(err => {
-        console.warn('[Watcher] Failed to start file watchers:', err)
+        logger.warn('[Watcher] Failed to start file watchers:', err)
       })
     }, 3000)
     // essentia.js WASM is initialized lazily only if the Rust engine is missing.

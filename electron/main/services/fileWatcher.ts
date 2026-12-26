@@ -11,6 +11,7 @@
  * Events are filtered to supported audio/MIDI extensions before entering a
  * debounced batch queue, then reconciled against the filesystem and DB.
  */
+import { logger } from './logger';
 import fs from 'node:fs';
 import path from 'node:path';
 import { extname } from 'path';
@@ -221,7 +222,7 @@ export function startWatching(folderPath: string): void {
   try {
     if (!fs.statSync(root).isDirectory()) return;
   } catch {
-    console.warn(`[Watcher] Skipping missing/unreadable folder: ${root}`);
+    logger.warn(`[Watcher] Skipping missing/unreadable folder: ${root}`);
     return;
   }
 
@@ -247,13 +248,13 @@ export function startWatching(folderPath: string): void {
         }
       });
       watcher.on('error', (err) => {
-        console.warn(`[Watcher] Native watcher error on ${root}:`, (err as Error).message);
+        logger.warn(`[Watcher] Native watcher error on ${root}:`, (err as Error).message);
       });
       nativeWatchers.set(root, watcher);
-      console.log(`[Watcher] Native recursive watch active: ${root} (1 handle)`);
+      logger.info(`[Watcher] Native recursive watch active: ${root} (1 handle)`);
       return;
     } catch (err) {
-      console.warn(`[Watcher] Native recursive watch unavailable, falling back to chokidar:`, (err as Error).message);
+      logger.warn(`[Watcher] Native recursive watch unavailable, falling back to chokidar:`, (err as Error).message);
     }
   }
 
@@ -269,7 +270,7 @@ export function startWatching(folderPath: string): void {
     watcher.on('change', (p: string) => { pendingPaths.add(p); scheduleFlush(); });
     watcher.on('unlink', (p: string) => { pendingPaths.add(p); scheduleFlush(); });
     legacyWatchers.set(root, watcher);
-  }).catch((err) => console.warn('[Watcher] chokidar fallback failed:', err?.message));
+  }).catch((err) => logger.warn('[Watcher] chokidar fallback failed:', err?.message));
 }
 
 export function stopWatching(folderPath: string): void {

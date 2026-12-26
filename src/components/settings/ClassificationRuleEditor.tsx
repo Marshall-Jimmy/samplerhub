@@ -20,6 +20,7 @@ import type { ClassificationRule, Category } from '@shared/types/sample.types';
 import { doesRuleMatch } from '../../../electron/main/services/classifier';
 import s from './ClassificationRuleEditor.module.css';
 
+// 规则类型标记色属内容色板（非主题令牌），不随主题切换
 const RuleTypeColors: Record<string, string> = {
   keyword: '#6366F1',
   regex: '#F59E0B',

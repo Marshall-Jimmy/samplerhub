@@ -65,7 +65,7 @@ const AUDIO_CATEGORIES: AudioCategoryConfig[] = [
     label: 'Dialogue',
     labelKey: 'post.audioCategory.dialogue',
     fallback: '对话',
-    color: '#6366F1',
+    color: '#6366F1', // 内容色板：音频类别强调色（非主题令牌）
     icon: <CustomerServiceOutlined />,
     description: 'Dialogue / ADR / Voice-over',
     descriptionKey: 'post.audioCategoryDesc.dialogue',

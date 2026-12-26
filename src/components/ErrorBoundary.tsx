@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import s from './ErrorBoundary.module.css';
@@ -22,7 +23,7 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    console.error('[ErrorBoundary]', error, errorInfo);
+    logger.error('[ErrorBoundary]', error, errorInfo);
     // 上报错误到主进程日志
     try {
       if (window.electronAPI?.send) {

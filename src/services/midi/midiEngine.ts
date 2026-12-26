@@ -13,6 +13,7 @@
  *    也在同一帧排程到精确的下一循环时刻，无间隙、无重叠。
  * 4. 分类型音色：按分类、鼓件线索、显式 GM 乐器号匹配 12 种分层合成音色与完整鼓组。
  */
+import { logger } from '../../utils/logger';
 
 import { parseMidiFileData, type ParsedMidiSong } from './midiFileParser';
 import {
@@ -1101,7 +1102,7 @@ export class MidiPlaybackEngine {
       }
       this.startTransportFrom(startSec);
     } catch (err) {
-      console.error('[MidiEngine] Failed to play MIDI:', err);
+      logger.error('[MidiEngine] Failed to play MIDI:', err);
       if (token === this.playIntentToken) {
         this.loading = false;
         this.playing = false;
@@ -1355,7 +1356,7 @@ export class MidiPlaybackEngine {
   private ensureTimer(): void {
     if (this.timer != null) return;
     this.timer = setInterval(() => {
-      try { this.runSchedulePass(); } catch (e) { console.warn('[MidiEngine] schedule error', e); }
+      try { this.runSchedulePass(); } catch (e) { logger.warn('[MidiEngine] schedule error', e); }
     }, TICK_INTERVAL_MS);
   }
 

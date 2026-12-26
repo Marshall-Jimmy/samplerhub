@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { createHash } from 'node:crypto';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -291,7 +292,7 @@ export async function collectSupportedFiles(
       if (options.signal?.aborted || (error as Error)?.name === 'AbortError') {
         throw createAbortError();
       }
-      console.warn('[Scan] Rust scanner unavailable, falling back to JS:', (error as Error).message);
+      logger.warn('[Scan] Rust scanner unavailable, falling back to JS:', (error as Error).message);
     }
   }
 

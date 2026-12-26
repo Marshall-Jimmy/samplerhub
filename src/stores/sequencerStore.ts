@@ -1,6 +1,7 @@
 /**
  * SequencerStore - 步进音序器状态管理 (Zustand)
  */
+import { logger } from '../utils/logger';
 import { create } from 'zustand';
 import { randomizePattern as generateRandomPattern } from '../utils/drumRandomizer';
 
@@ -318,7 +319,7 @@ export const useSequencerStore = create<SequencerState>((set, get) => ({
       });
       return true;
     } catch (err) {
-      console.error('[SequencerStore] Failed to import pattern:', err);
+      logger.error('[SequencerStore] Failed to import pattern:', err);
       return false;
     }
   },

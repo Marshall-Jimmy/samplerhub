@@ -4,6 +4,7 @@
  *  - 从单个 Loop 起步：锁定种子 Loop 的 BPM 与调性，围绕它找兼容鼓组/贝斯/旋律/铺底
  *  - 换一层（同类型新 loop，排除当前整套已用采样）与补满到指定层数
  */
+import { logger } from '../../utils/logger';
 import { toCompactKey } from '@shared/audio/keyTheory';
 import { resolvePlan, type GroupRole } from '../aiMusicAdvisor';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -146,7 +147,7 @@ export async function generateStackFromSeed(
       const detected = detectSimpleBpm(mono, buf.sampleRate);
       if (detected) bpm = Math.round(detected.bpm);
     } catch (err) {
-      console.warn('[Stacks] seed BPM detect skipped:', err);
+      logger.warn('[Stacks] seed BPM detect skipped:', err);
     }
   }
   if (!bpm) {

@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { readFile } from 'fs/promises';
 
 export interface FileIOOptions {
@@ -102,7 +103,7 @@ class FileIOService {
           try {
             await this.readFile(filePath);
           } catch (err) {
-            console.warn(`[FileIO] Preload failed for ${filePath}:`, err);
+            logger.warn(`[FileIO] Preload failed for ${filePath}:`, err);
           }
         })
       );

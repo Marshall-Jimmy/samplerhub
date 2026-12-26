@@ -54,7 +54,7 @@ function rgba(c: [number, number, number], a: number): string {
   return `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
 }
 
-/** 旋律音高渐变：低音靛蓝 → 中音品牌蓝 → 高音冰青（与品牌气泡声波呼应） */
+/** 旋律音高渐变：低音靛蓝 → 中音品牌蓝 → 高音冰青（与品牌气泡声波呼应；低音锚点属数据可视化色，不是主题兜底） */
 function melodicColor(midi: number, minP: number, maxP: number, light: boolean, alpha: number): string {
   const t = maxP > minP ? Math.max(0, Math.min(1, (midi - minP) / (maxP - minP))) : 0.5;
   const cLow = light ? mixHex('#6366F1', '#4F63FF', 0) : [129, 140, 248] as [number, number, number];

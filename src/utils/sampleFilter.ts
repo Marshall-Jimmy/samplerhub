@@ -4,6 +4,7 @@
  * 用于打击垫和音序器的采样选择，基于分类系统筛选。
  * 所有查询都使用 searchSamples（有 limit），避免加载全表。
  */
+import { logger } from './logger';
 
 import { ipcClient } from '../services/ipcClient';
 
@@ -105,7 +106,7 @@ export async function getSamplesForPad(padName: string): Promise<Array<{ id: num
     // 没有分类映射，使用分页接口获取音频采样
     return await getAllAudioSamples();
   } catch (err) {
-    console.error('[sampleFilter] Failed to get samples for pad:', padName, err);
+    logger.error('[sampleFilter] Failed to get samples for pad:', padName, err);
     return [];
   }
 }
@@ -122,7 +123,7 @@ export async function getAllAudioSamples(): Promise<Array<{ id: number; fileName
     });
     return result.items.map((s) => ({ id: s.id, fileName: s.fileName, filePath: s.filePath }));
   } catch (err) {
-    console.error('[sampleFilter] Failed to get all audio samples:', err);
+    logger.error('[sampleFilter] Failed to get all audio samples:', err);
     return [];
   }
 }

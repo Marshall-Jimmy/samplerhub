@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState } from 'react';
 import { LineIcon } from '../common/LineIcon';
@@ -117,7 +118,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   const overflowModButtons = modButtons.slice(maxVisible);
 
   const runModButton = (btn: ModToolbarButton) => {
-    try { btn.onClick(); } catch (err) { console.error('[ModToolbar] button onClick failed:', err); }
+    try { btn.onClick(); } catch (err) { logger.error('[ModToolbar] button onClick failed:', err); }
   };
   const formatModTooltip = (btn: ModToolbarButton) => {
     const label = (btn.label || '').trim();

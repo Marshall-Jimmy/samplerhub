@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
@@ -139,7 +140,7 @@ export function registerFoldersHandlers(ctx: IpcContext): void {
             });
           });
         } catch (err) {
-          console.warn(`[Scan] Scan failed for ${folderPath}:`, (err as Error).message);
+          logger.warn(`[Scan] Scan failed for ${folderPath}:`, (err as Error).message);
           return { added: 0, updated: 0, deleted: 0 };
         }
       }));

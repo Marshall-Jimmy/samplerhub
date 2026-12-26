@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ class PerformanceMonitor {
 
   recordMetric(name: string, value: number) {
     this.metrics.set(name, value);
-    console.log(`[Performance] ${name}: ${value}ms`);
+    logger.info(`[Performance] ${name}: ${value}ms`);
   }
 
   getStartupTime() {

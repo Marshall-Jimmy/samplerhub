@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import { create } from 'zustand';
 import { ipcClient } from '../services/ipcClient';
 import type { Playlist, PlaylistItem } from '@shared/types/sample.types';
@@ -20,6 +21,7 @@ interface PlaylistState {
   exportPlaylist: (playlistId: number) => Promise<void>;
 }
 
+// 播放列表封面可选色板（用户内容色，非主题令牌）
 const PLAYLIST_COLORS = ['#6366F1', '#EF4444', '#22D3EE', '#F59E0B', '#34D399', '#FB7185', '#A78BFA', '#F472B6'];
 
 export const usePlaylistStore = create<PlaylistState>()((set, get) => ({
@@ -33,7 +35,7 @@ export const usePlaylistStore = create<PlaylistState>()((set, get) => ({
       const playlists = await ipcClient.getPlaylists();
       set({ playlists });
     } catch (err) {
-      console.error('Failed to fetch playlists:', err);
+      logger.error('Failed to fetch playlists:', err);
     }
   },
 
@@ -75,7 +77,7 @@ export const usePlaylistStore = create<PlaylistState>()((set, get) => ({
       const items = await ipcClient.getPlaylistItems(playlistId);
       set({ playlistItems: items, isLoading: false });
     } catch (err) {
-      console.error('Failed to fetch playlist items:', err);
+      logger.error('Failed to fetch playlist items:', err);
       set({ isLoading: false });
     }
   },

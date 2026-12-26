@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import fs from 'node:fs';
 import os from 'node:os';
 import { ALL_SUPPORTED_EXTENSIONS } from '../../../shared/constants/audioFormats';
@@ -219,7 +220,7 @@ function scheduleEmbeddingsInBackground(): void {
       embeddingScheduleTimer = null;
       if (metadataJobRunning) return;
       generateEmbeddingsInBackground().catch((err) => {
-        console.error('[MetadataJob] Embedding 生成失败:', err);
+        logger.error('[MetadataJob] Embedding 生成失败:', err);
       });
     }, 3000);
     embeddingScheduleTimer.unref?.();
@@ -237,9 +238,9 @@ async function generateEmbeddingsInBackground(): Promise<void> {
       metadataJobProgress.total = total;
       broadcast('metadata-job:progress', { current, total, currentFile: '', phase: 'embedding' });
     });
-    if (count > 0) console.log(`[TextEmbedding] 为 ${count} 个采样生成了 embedding`);
+    if (count > 0) logger.info(`[TextEmbedding] 为 ${count} 个采样生成了 embedding`);
   } catch (err) {
-    console.warn('[TextEmbedding] 后台生成跳过:', (err as Error)?.message ?? err);
+    logger.warn('[TextEmbedding] 后台生成跳过:', (err as Error)?.message ?? err);
   }
 }
 
@@ -552,7 +553,7 @@ async function processMetadataQueue(): Promise<void> {
           metadataJobProcessed += n;
           metadataJobProgress.current = metadataJobProcessed;
         } catch (err) {
-          if (!signal.aborted) console.warn('[MetadataJob] MIDI batch error (continuing):', (err as Error).message);
+          if (!signal.aborted) logger.warn('[MetadataJob] MIDI batch error (continuing):', (err as Error).message);
         }
 
         // 2. Audio via streaming Rust analyzer.
@@ -565,11 +566,11 @@ async function processMetadataQueue(): Promise<void> {
               if (signal.aborted || (err as Error)?.name === 'AbortError') {
                 // Aborted: keep DB consistent and stop cleanly.
               } else {
-                console.warn('[MetadataJob] Rust stream failed, running lean JS fallback:', (err as Error).message);
+                logger.warn('[MetadataJob] Rust stream failed, running lean JS fallback:', (err as Error).message);
                 try {
                   await processAudioLegacyFallback(audio, signal);
                 } catch (fallbackErr) {
-                  console.error('[MetadataJob] Fallback error:', (fallbackErr as Error).message);
+                  logger.error('[MetadataJob] Fallback error:', (fallbackErr as Error).message);
                 }
               }
             }
@@ -601,7 +602,7 @@ async function processMetadataQueue(): Promise<void> {
     try {
       reclassifySamplesSync(getSqlite(), { onlyUnclassifiedOrGeneric: true, respectLocked: true });
     } catch (err) {
-      console.warn('[MetadataJob] Post-analysis classification pass skipped:', (err as Error).message);
+      logger.warn('[MetadataJob] Post-analysis classification pass skipped:', (err as Error).message);
     }
     if (!signal.aborted) {
       broadcast('metadata-job:complete', { processed });
@@ -668,7 +669,7 @@ export async function collectAudioFiles(dir: string, signal?: AbortSignal): Prom
     });
   } catch (error) {
     if (signal?.aborted || (error as Error)?.name === 'AbortError') return [];
-    console.error(`[Scan] Failed to collect audio files from "${dir}":`, error);
+    logger.error(`[Scan] Failed to collect audio files from "${dir}":`, error);
     throw error;
   }
 }
@@ -721,7 +722,7 @@ async function doScanFolder(
     rootReadable = false;
   }
   if (!rootReadable) {
-    console.warn(`[Scan] Root not readable, skipping scan without deleting existing rows: ${canonicalFolderPath}`);
+    logger.warn(`[Scan] Root not readable, skipping scan without deleting existing rows: ${canonicalFolderPath}`);
     emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
     return { added: 0, updated: 0, deleted: 0 };
   }
@@ -759,14 +760,14 @@ async function doScanFolder(
         emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
         return { added: 0, updated: 0, deleted: 0 };
       }
-      console.warn('[Scan] Rust stream scan failed, falling back to JS pools:', (err as Error).message);
+      logger.warn('[Scan] Rust stream scan failed, falling back to JS pools:', (err as Error).message);
     }
   }
   if (!usedRust && !signal.aborted) {
     try {
       scannedFiles = await collectAudioFiles(canonicalFolderPath, signal);
     } catch (err) {
-      console.warn('[Scan] Directory walk failed, preserving existing library rows:', (err as Error).message);
+      logger.warn('[Scan] Directory walk failed, preserving existing library rows:', (err as Error).message);
       emitProgress({ current: 0, total: 0, currentFile: '', phase: 'complete' });
       return { added: 0, updated: 0, deleted: 0 };
     }
@@ -844,7 +845,7 @@ async function doScanFolder(
       sqlite.exec('COMMIT');
     } catch (err) {
       try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
-      console.error('[Scan] Insert batch failed:', (err as Error).message);
+      logger.error('[Scan] Insert batch failed:', (err as Error).message);
       throw err;
     }
     current += batch.length;
@@ -901,7 +902,7 @@ async function doScanFolder(
         classifyFilesInTransactions(targets, rules, sqlite, signal, idMap);
       }
     } catch (classifyErr) {
-      console.warn('[Scan] Inline classification failed (metadata will not block on it):', (classifyErr as Error).message);
+      logger.warn('[Scan] Inline classification failed (metadata will not block on it):', (classifyErr as Error).message);
     }
   }
 
@@ -911,7 +912,7 @@ async function doScanFolder(
   const suspiciousDrop = existingRows.length >= 100 && scannedFiles.length < existingRows.length * 0.2;
   const canDelete = !signal.aborted && walkFailedDirs === 0 && !suspiciousDrop;
   if (!canDelete && toDelete.length > 0) {
-    console.warn(`[Scan] Skipped ${toDelete.length} deletions (aborted=${signal.aborted}, failedDirs=${walkFailedDirs}, suspiciousDrop=${suspiciousDrop})`);
+    logger.warn(`[Scan] Skipped ${toDelete.length} deletions (aborted=${signal.aborted}, failedDirs=${walkFailedDirs}, suspiciousDrop=${suspiciousDrop})`);
   }
   if (canDelete && toDelete.length > 0) {
     for (let i = 0; i < toDelete.length; i += 500) {
@@ -923,7 +924,7 @@ async function doScanFolder(
         sqlite.exec('COMMIT');
       } catch (err) {
         try { sqlite.exec('ROLLBACK'); } catch { /* ignore */ }
-        console.warn('[Scan] Delete batch failed:', (err as Error).message);
+        logger.warn('[Scan] Delete batch failed:', (err as Error).message);
       }
       await deleteWaveformFilesBatched(part);
       deletedCount += part.length;

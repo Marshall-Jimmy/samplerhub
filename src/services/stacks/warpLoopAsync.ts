@@ -1,6 +1,7 @@
 /**
  * Warp 调度封装：优先用 Web Worker 后台计算并做 LRU 缓存；Worker 不可用时回退主线程。
  */
+import { logger } from '../../utils/logger';
 import WarpWorkerInline from './warpWorker?worker&inline';
 import { computeWarpedLoopChannels, type WarpLoopOptions } from './warpDsp';
 import { audioBufferToChannels, channelsToAudioBuffer } from './onlineStacksSource';
@@ -129,7 +130,7 @@ export async function getWarpedAudioBuffer(
   const channels = audioBufferToChannels(original);
   const out = await warpChannelsAsync(channels, original.sampleRate, opts);
   if (t0 && typeof performance !== 'undefined' && performance.now() - t0 > 3500) {
-    console.warn(`[Stacks] slow warp ${(performance.now() - t0).toFixed(0)}ms (input ${original.duration.toFixed(2)}s -> ${opts.targetBeats} beats @${opts.targetBpm} BPM)`);
+    logger.warn(`[Stacks] slow warp ${(performance.now() - t0).toFixed(0)}ms (input ${original.duration.toFixed(2)}s -> ${opts.targetBeats} beats @${opts.targetBpm} BPM)`);
   }
   const ctx = getSharedAudioContext();
   const buf = ctx.createBuffer(Math.max(1, out.length), out[0]?.length || 64, original.sampleRate);

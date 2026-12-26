@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -50,6 +51,6 @@ export function markEmbeddingModelReady(): void {
     fs.mkdirSync(getEmbeddingCacheDir(), { recursive: true });
     fs.writeFileSync(getEmbeddingReadyMarkerPath(), JSON.stringify({ readyAt: new Date().toISOString() }), 'utf8');
   } catch (err) {
-    console.warn('[TextEmbedding] Failed to write model-ready marker:', err);
+    logger.warn('[TextEmbedding] Failed to write model-ready marker:', err);
   }
 }

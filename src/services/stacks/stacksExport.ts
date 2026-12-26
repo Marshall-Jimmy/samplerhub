@@ -7,6 +7,7 @@
  *
  * 全部本地离线渲染，无会员或 credits 限制；但必须先在本地保存 Stack（未保存时自动先保存）。
  */
+import { logger } from '../../utils/logger';
 import JSZip from 'jszip';
 import { encodeWavPcm16 } from '@shared/audio/pitchDsp';
 import { ipcClient } from '../ipcClient';
@@ -245,7 +246,7 @@ export async function exportStack(
         const fileName = `${String(rendered).padStart(2, '0')}_${STACK_ROLE_SHORT_LABELS[layer.role]}_${safeFilePart(layer.sample.name)}.wav`;
         files.push({ path: fileName, data: wav });
       } catch (err) {
-        console.warn('[Stacks export] skip failing stem:', layer.sample.name, err);
+        logger.warn('[Stacks export] skip failing stem:', layer.sample.name, err);
         skipped.push(layer.sample.name);
       }
       await new Promise(res => setTimeout(res, 0));
@@ -286,7 +287,7 @@ export async function exportStack(
         const fileName = `${String(rendered).padStart(2, '0')}_${safeFilePart(layer.sample.name)}.wav`;
         files.push({ path: fileName, data: wav });
       } catch (err) {
-        console.warn('[Stacks export] skip failing original:', layer.sample.name, err);
+        logger.warn('[Stacks export] skip failing original:', layer.sample.name, err);
         skipped.push(layer.sample.name);
       }
       await new Promise(res => setTimeout(res, 0));
@@ -324,7 +325,7 @@ export async function exportStack(
     try {
       lr = await renderLayerCycleChannels(layer, project, cycleSamples, sampleRate);
     } catch (err) {
-      console.warn('[Stacks export] skip failing mix layer:', layer.sample.name, err);
+      logger.warn('[Stacks export] skip failing mix layer:', layer.sample.name, err);
       skippedMix.push(layer.sample.name);
       continue;
     }

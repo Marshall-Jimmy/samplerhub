@@ -15,6 +15,7 @@
  * 2. 生成 embedding：const vec = await textEmbeddingSearcher.embed("Dark Ambient Pad")
  * 3. 搜索：const results = await textEmbeddingSearcher.search("氛围感铺底", topK=20)
  */
+import { logger } from './logger';
 
 import fs from 'node:fs';
 import { env, pipeline, type PipelineType } from '@huggingface/transformers';
@@ -80,9 +81,9 @@ class TextEmbeddingSearcherImpl {
       );
       this.isInitialized = true;
       markEmbeddingModelReady();
-      console.log('[TextEmbedding] 模型加载完成');
+      logger.info('[TextEmbedding] 模型加载完成');
     } catch (err) {
-      console.error('[TextEmbedding] 模型加载失败:', err);
+      logger.error('[TextEmbedding] 模型加载失败:', err);
       throw err;
     } finally {
       this.isInitializing = false;

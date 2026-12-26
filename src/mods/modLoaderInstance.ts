@@ -3,6 +3,7 @@
  * 在应用启动时创建，但延迟加载已保存的 Mod 到浏览器空闲时，
  * 避免阻塞首屏渲染
  */
+import { logger } from '../utils/logger';
 
 import { createModAPI } from './createModAPI';
 import { ModLoader } from './ModLoader';
@@ -17,7 +18,7 @@ export const modLoader = new ModLoader(modAPI);
 export function initModLoader(): void {
   const doLoad = () => {
     modLoader.loadSavedMods().catch(err => {
-      console.warn('[ModLoader] Failed to load saved mods on startup:', err);
+      logger.warn('[ModLoader] Failed to load saved mods on startup:', err);
     });
   };
 

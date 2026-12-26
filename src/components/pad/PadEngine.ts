@@ -2,6 +2,7 @@
  * PadEngine - 打击垫音频引擎
  * 支持音高偏移、声像、效果器发送（Delay/Reverb）
  */
+import { logger } from '../../utils/logger';
 
 import { AudioContextManager } from '../../services/audioContextManager';
 import { MixerBusRack, type RackChannelState, type RackEffectsState } from '../../services/audioEngine/mixerBus';
@@ -74,7 +75,7 @@ export class PadEngine {
       this.buffers.set(id, audioBuffer);
       return true;
     } catch (error) {
-      console.error('[PadEngine] Error loading file:', error);
+      logger.error('[PadEngine] Error loading file:', error);
       return false;
     }
   }
@@ -91,7 +92,7 @@ export class PadEngine {
       this.buffers.set(id, audioBuffer);
       return true;
     } catch (error) {
-      console.error('[PadEngine] Error loading sample:', error);
+      logger.error('[PadEngine] Error loading sample:', error);
       return false;
     }
   }
@@ -104,7 +105,7 @@ export class PadEngine {
       this.buffers.set(id, audioBuffer);
       return true;
     } catch (error) {
-      console.error('[PadEngine] Error decoding sample:', error);
+      logger.error('[PadEngine] Error decoding sample:', error);
       return false;
     }
   }
@@ -172,7 +173,7 @@ export class PadEngine {
         entry.source.stop();
         entry.nodes.forEach(n => { try { n.disconnect(); } catch {} });
       } catch (e) {
-        console.debug('[PadEngine] AudioNode disconnect failed:', e);
+        logger.debug('[PadEngine] AudioNode disconnect failed:', e);
       }
       this.activeSources.delete(id);
     }
@@ -185,7 +186,7 @@ export class PadEngine {
         entry.source.stop();
         entry.nodes.forEach(n => { try { n.disconnect(); } catch {} });
       } catch (e) {
-        console.debug('[PadEngine] GainNode cleanup failed:', e);
+        logger.debug('[PadEngine] GainNode cleanup failed:', e);
       }
     }
     this.activeSources.clear();

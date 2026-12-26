@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { ipcMain, dialog, BrowserWindow, shell, nativeImage } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
@@ -144,9 +145,9 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
           icon: dragIcon,
         });
       });
-      console.log(`[NativeDrag] startDrag(local): count=${filePaths.length} first=${path.basename(filePaths[0] || '')}`);
+      logger.info(`[NativeDrag] startDrag(local): count=${filePaths.length} first=${path.basename(filePaths[0] || '')}`);
     } catch (error) {
-      console.error('Native sample drag failed:', error);
+      logger.error('Native sample drag failed:', error);
     }
   });
 
@@ -157,14 +158,14 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
       const p = payload as { token?: unknown; tokens?: unknown } | null;
       const rawTokens: unknown[] = Array.isArray(p?.tokens) ? p!.tokens as unknown[] : [p?.token];
       if (rawTokens.length === 0 || rawTokens.length > 50) {
-        console.warn('[NativeDrag] drag:start-prepared invalid token count');
+        logger.warn('[NativeDrag] drag:start-prepared invalid token count');
         return;
       }
       const filePaths: string[] = [];
       for (const t of rawTokens) {
         const resolved = resolveDragToken(t);
         if (!resolved) {
-          console.warn('[NativeDrag] drag:start-prepared invalid or missing file for token');
+          logger.warn('[NativeDrag] drag:start-prepared invalid or missing file for token');
           return;
         }
         if (!filePaths.includes(resolved)) filePaths.push(resolved);
@@ -179,11 +180,11 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
           icon: dragIcon,
         });
       });
-      console.log(filePaths.length === 1
+      logger.info(filePaths.length === 1
         ? `[NativeDrag] startDrag(online-prepared): file=${filePaths[0]}`
         : `[NativeDrag] startDrag(online-prepared): file=${filePaths[0]} count=${filePaths.length}`);
     } catch (error) {
-      console.error('Online prepared drag failed:', error);
+      logger.error('Online prepared drag failed:', error);
     }
   });
 
@@ -569,7 +570,7 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         if (!isWithinDirectory(targetReal, realSaveDir)) {
           return { success: false, error: 'Download path escapes the selected directory' };
         }
-        try { await doScan(realSaveDir); } catch (err) { console.error('[Download] Rescan failed:', err); }
+        try { await doScan(realSaveDir); } catch (err) { logger.error('[Download] Rescan failed:', err); }
         return { success: true, data: { path: targetReal, saveDir: realSaveDir, format: exported.format, bytes: exported.bytes } };
       }
 
@@ -589,7 +590,7 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
       try {
         await doScan(realSaveDir);
       } catch (err) {
-        console.error('[Download] Rescan failed:', err);
+        logger.error('[Download] Rescan failed:', err);
       }
 
       return { success: true, data: { path: targetPath, saveDir: realSaveDir } };

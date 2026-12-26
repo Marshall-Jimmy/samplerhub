@@ -4,6 +4,7 @@
  * 标准 UCS 8 大主类 + 约 40 个子类
  * 每个子类包含用于 CLAP zero-shot 分类的文本描述
  */
+import { logger } from './logger';
 
 export interface UcsCategoryDef {
   code: string;
@@ -142,5 +143,5 @@ export function seedUcsTaxonomy(sqlite: any): void {
   // 统计
   const catCount = sqlite.prepare('SELECT COUNT(*) as c FROM ucs_categories').get() as { c: number };
   const subCount = sqlite.prepare('SELECT COUNT(*) as c FROM ucs_subcategories').get() as { c: number };
-  console.log(`[UCS] Seeded ${catCount.c} categories, ${subCount.c} subcategories`);
+  logger.info(`[UCS] Seeded ${catCount.c} categories, ${subCount.c} subcategories`);
 }

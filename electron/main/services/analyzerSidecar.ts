@@ -4,6 +4,7 @@
  * 负责启动/停止/监控 CLAP/PANNs 分析 sidecar 进程
  * 通过 HTTP 与 FastAPI 服务通信
  */
+import { logger } from './logger';
 
 import { spawn, ChildProcess } from 'child_process';
 import { app } from 'electron';
@@ -65,7 +66,7 @@ class AnalyzerSidecarManager {
   private async findPython(): Promise<string | null> {
     const verified = await getPythonPath();
     if (!verified) {
-      console.log('[Sidecar] Python 依赖尚未校验通过，跳过 sidecar 启动');
+      logger.info('[Sidecar] Python 依赖尚未校验通过，跳过 sidecar 启动');
     }
     return verified;
   }
@@ -86,7 +87,7 @@ class AnalyzerSidecarManager {
       // 检查是否已存在运行的 sidecar
       const isAlreadyRunning = await this._checkHealth(host, port);
       if (isAlreadyRunning) {
-        console.log('[Sidecar] 检测到已运行的 sidecar');
+        logger.info('[Sidecar] 检测到已运行的 sidecar');
         this.isAvailable = true;
         this._startHealthCheck(host, port);
         return true;
@@ -99,7 +100,7 @@ class AnalyzerSidecarManager {
         // 开发模式：用 Python 解释器运行
         const pythonCmd = await this.findPython();
         if (!pythonCmd) {
-          console.warn('[Sidecar] 未找到 Python 解释器，sidecar 不可用');
+          logger.warn('[Sidecar] 未找到 Python 解释器，sidecar 不可用');
           this.isAvailable = false;
           return false;
         }
@@ -123,14 +124,14 @@ class AnalyzerSidecarManager {
 
       // 监听输出
       this.process.stdout?.on('data', (data) => {
-        console.log(`[Sidecar] ${data.toString().trim()}`);
+        logger.info(`[Sidecar] ${data.toString().trim()}`);
       });
       this.process.stderr?.on('data', (data) => {
-        console.error(`[Sidecar] ${data.toString().trim()}`);
+        logger.error(`[Sidecar] ${data.toString().trim()}`);
       });
 
       this.process.on('exit', (code) => {
-        console.log(`[Sidecar] 进程退出，代码: ${code}`);
+        logger.info(`[Sidecar] 进程退出，代码: ${code}`);
         this.process = null;
         this.isAvailable = false;
         if (this.healthCheckTimer) {
@@ -146,7 +147,7 @@ class AnalyzerSidecarManager {
       return true;
 
     } catch (err) {
-      console.error('[Sidecar] 启动失败:', err);
+      logger.error('[Sidecar] 启动失败:', err);
       // Startup timeouts/errors must not leave an orphan Python process.
       if (this.process) {
         try { this.process.kill('SIGTERM'); } catch {}
@@ -316,10 +317,10 @@ class AnalyzerSidecarManager {
     this.healthCheckTimer = setInterval(async () => {
       const ok = await this._checkHealth(host, port);
       if (!ok && this.isAvailable) {
-        console.warn('[Sidecar] 健康检查失败，标记为不可用');
+        logger.warn('[Sidecar] 健康检查失败，标记为不可用');
         this.isAvailable = false;
       } else if (ok && !this.isAvailable) {
-        console.log('[Sidecar] 健康检查恢复');
+        logger.info('[Sidecar] 健康检查恢复');
         this.isAvailable = true;
       }
     }, HEALTH_CHECK_INTERVAL);

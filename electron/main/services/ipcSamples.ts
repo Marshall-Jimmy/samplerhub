@@ -1,3 +1,4 @@
+import { logger } from './logger';
 import { ipcMain } from 'electron';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -823,7 +824,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
 
       if (!analyzerSidecar.isReady) {
         // Sidecar 不可用，降级为标签关键词搜索
-        console.warn('[SemanticSearch] Sidecar 不可用，降级为关键词搜索');
+        logger.warn('[SemanticSearch] Sidecar 不可用，降级为关键词搜索');
         const keywords = keywordList.map(k => k.toLowerCase());
         const conditions = keywords.map(k => sql`LOWER(${samples.tags}) LIKE ${`%${k}%`}`);
         const whereClause = conditions.length > 1 ? sql.join(conditions, sql` OR `) : conditions[0];

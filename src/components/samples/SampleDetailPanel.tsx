@@ -438,7 +438,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
     {/* 频谱推断标签 */}
     {inferredTags && (
       <div className={s.tagsSection} data-ui={uiClassTokens([s, sInline], (s.tagsSection))}>
-        <span className={s.tagsTitle} data-ui={uiClassTokens([s, sInline], (s.tagsTitle))}>{t('detail.inferredTags') || '音频特征'}</span>
+        <span className={s.tagsTitle} data-ui={uiClassTokens([s, sInline], (s.tagsTitle))}>{t('library.inferredTags')}</span>
         <div className={s.tagsList} data-ui={uiClassTokens([s, sInline], (s.tagsList))}>
           {inferredTags.split(',').filter(Boolean).map(tag => (
             <span key={tag} className={`${s.tag} ${sInline.c4}`}  data-ui={uiClassTokens([s, sInline], (`${s.tag} ${sInline.c4}`))}>

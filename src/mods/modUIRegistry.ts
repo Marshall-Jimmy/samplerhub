@@ -10,6 +10,7 @@
  *
  * 组件通过 subscribe 监听变更；ModLoader 在模组禁用时自动调用作用域清理回调，确保零残留。
  */
+import { logger } from '../utils/logger';
 import React from 'react';
 import { useSettingsStore, type CustomTheme } from '../stores/settingsStore';
 
@@ -206,7 +207,7 @@ class ModUIRegistry {
     if (!k) return;
     const clamped = Math.max(k.min, Math.min(k.max, value));
     this.mixerKnobs.set(id, { ...k, value: clamped });
-    try { k.onChange(clamped); } catch (e) { console.error('[ModKnob] onChange error', e); }
+    try { k.onChange(clamped); } catch (e) { logger.error('[ModKnob] onChange error', e); }
     this.notify();
   }
 
