@@ -1,5 +1,8 @@
 # SamplerHub 社区冷启动指南
 
+> [!NOTE]
+> **历史计划文档（数据为当时快照）** — 文中 GitHub 数据（star / fork / issue 数）与发布节奏为撰写时状态；当前状态以代码仓库与 `README.md` 为准。
+
 ## 现状
 
 - GitHub: 0 star / 0 fork / 0 issue

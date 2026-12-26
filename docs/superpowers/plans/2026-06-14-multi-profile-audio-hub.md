@@ -1,5 +1,8 @@
 # 多模式音频资产工作流中枢 实施计划
 
+> [!IMPORTANT]
+> **历史归档文档 · 口径已过时** — 本文为 2026 年撰写的早期实施计划 / 评估 / 策划快照；文中出现的已删除模块名（audioFileHelper、ucsClassifier、workerPool 等）、多主题配色口径及测试数量均为**当时数据**，不代表当前实现。当前主题仅保留 **浅色（glass-light）/ 深色（glass-dark）** 两套、单一系统蓝与中性表面 tint；判断实现与测试口径请以 `src/` 与根目录 `README.md` 为准。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 将现有采样管理器从单一 Music 模式升级为支持 Music / Game / Post 三模式的音频资产工作流中枢，引入 UCS 分类骨架、技术元数据扫描、搜索引擎导出和交付质检面板。

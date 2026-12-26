@@ -1,3 +1,8 @@
+-- NOTE: 历史遗留的同前缀迁移（与 0001_add_game_metadata.sql 并存，按文件名排序本文件后执行）。
+-- 早期两个 0001_ 文件由不同批次加入：本文件建带外键的 UCS / game 表，但同名表已由前一个
+-- 0001 文件创建时 IF NOT EXISTS 会跳过，真正补上外键的是 0003 迁移（重建表并保留数据）。
+-- 重要：不要重命名或合并本文件 —— migrations 表按文件名记账，改名/合并会让已有库
+-- 把它当作未执行的新迁移重跑（记录对不上）；保持文件名与幂等性即可。
 CREATE TABLE IF NOT EXISTS ucs_categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   cat_code TEXT NOT NULL UNIQUE,
