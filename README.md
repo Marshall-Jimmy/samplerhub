@@ -151,7 +151,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (350 tests)
+pnpm test        # Vitest unit tests (354 tests)
 pnpm test:coverage # Vitest unit tests with v8 coverage report (./coverage)
 pnpm test:e2e    # Playwright Electron E2E tests (run after `pnpm exec vite build`)
 ```
@@ -334,7 +334,7 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（350 项）
+pnpm test        # Vitest 单元测试（354 项）
 pnpm test:coverage # Vitest 单元测试并生成 v8 覆盖率报告（./coverage）
 pnpm test:e2e    # Playwright Electron 端到端测试（需先执行 `pnpm exec vite build`）
 ```
