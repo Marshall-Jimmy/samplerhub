@@ -9,10 +9,6 @@
     "readyToPlay": "Pronto para reproduzir",
     "docs": "Ver docs"
   },
-  "app": {
-    "name": "SamplerHub",
-    "subtitle": "Jima's Sample Manager"
-  },
   "sidebar": {
     "library": "Biblioteca",
     "playlists": "Playlists",
@@ -40,7 +36,9 @@
     "deletePlaylist": "Excluir",
     "defaultPlaylist": "Lista padrão",
     "playlistName": "Playlist {{index}}",
-    "onlineSample": "Samples Online"
+    "onlineSample": "Samples Online",
+    "aiFinder": "Escolha IA",
+    "stacks": "Stacks"
   },
   "library": {
     "search": "Buscar samples, tags...",
@@ -105,13 +103,22 @@
       "deleteConfirmContent": "Isso removerá os registros do banco de dados, mas não excluirá os arquivos originais.",
       "deleteConfirmOk": "Excluir",
       "deleteConfirmCancel": "Cancelar",
-      "deleteSuccess": "{{count}} amostras excluídas",
-      "history": {
-        "deleteSamples": "Excluir {{count}} amostras",
-        "undoSuccess": "Desfeito",
-        "redoSuccess": "Refeito"
-      }
-    }
+      "deleteSuccess": "{{count}} amostras excluídas"
+    },
+    "importAllSkipped": "Arquivos já na biblioteca ou não suportados — ignorados ({{skipped}} ignorados)",
+    "semanticSearch": "Busca semântica",
+    "audioSegments": "Eventos sonoros",
+    "history": {
+      "deleteSamples": "Excluir {{count}} samples",
+      "undoSuccess": "Desfeito",
+      "redoSuccess": "Refeito"
+    },
+    "waveformLabel": "Forma de onda",
+    "batchDeleteConfirmTitle": "Excluir {{count}} samples?",
+    "batchDeleteConfirmContent": "Você pode desfazer isso durante a sessão atual.",
+    "batchDeleteConfirmOk": "Excluir",
+    "batchDeleteConfirmCancel": "Cancelar",
+    "batchDeleteSuccess": "{{count}} samples excluídos"
   },
   "player": {
     "play": "Reproduzir",
@@ -128,7 +135,10 @@
     "exportSelection": "Exportar seleção",
     "exportSuccess": "Seleção exportada para {{path}}",
     "progress": "Progresso da reprodução",
-    "noSample": "Nenhum sample selecionado"
+    "noSample": "Nenhum sample selecionado",
+    "mute": "Silenciar",
+    "unmute": "Reativar som",
+    "volumeTip": "Role para ajustar · Shift para ajuste fino · Duplo clique para 75%"
   },
   "settings": {
     "title": "Configurações",
@@ -242,7 +252,10 @@
     "memoryUsage": "Uso de memória",
     "databaseSize": "Tamanho do banco de dados",
     "sampleCount": "Quantidade de samples",
-    "detailedMetrics": "Métricas detalhadas"
+    "detailedMetrics": "Métricas detalhadas",
+    "aiAssistant": "Assistente de IA",
+    "subtitle": "Aparência, áudio e reprodução · As alterações são salvas automaticamente",
+    "layoutTip": "Ajustar a largura da barra lateral ou a altura das linhas?"
   },
   "detail": {
     "title": "Detalhes do sample",
@@ -261,7 +274,6 @@
     "playCount": "Reproduções",
     "similar": "Samples similares",
     "tags": "Tags",
-    "inferredTags": "Tags inferidos",
     "openFolder": "Abrir pasta",
     "copyPath": "Copiar caminho",
     "dragToDAW": "Arrastar para o DAW",
@@ -327,7 +339,10 @@
     "notes": "Notas",
     "duration": "Duração",
     "instruments": "Instrumentos",
-    "noPreviewData": "Não foi possível carregar os dados de pré-visualização"
+    "noPreviewData": "Não foi possível carregar os dados de pré-visualização",
+    "pianoRoll": "Piano roll",
+    "notesShort": "notas",
+    "rollHint": "Passe o mouse para ver as notas · Clique para avançar"
   },
   "empty": {
     "noSamples": {
@@ -406,7 +421,8 @@
     "targetCategory": "Categoria alvo",
     "save": "Salvar",
     "cancel": "Cancelar",
-    "edit": "Editar"
+    "edit": "Editar",
+    "resetDefaults": "Restaurar padrão"
   },
   "search": {
     "all": "Todos",
@@ -452,7 +468,26 @@
     "orderDesc": "Decrescente (clique para crescente)",
     "orderAsc": "Crescente (clique para decrescente)",
     "shuffleNow": "Embaralhar resultados aleatórios",
-    "clearTags": "Limpar tags"
+    "clearTags": "Limpar tags",
+    "splicePlaceholder": "Buscar samples do Splice, ex.: lofi drum / amen break…",
+    "agreementLocked": "Consentimento necessário",
+    "agreementAccepted": "Termos aceitos — canal Splice ativado",
+    "agreementDeclined": "Termos recusados — o canal Splice continua bloqueado",
+    "agreementRequired": "Aceite os termos para usar o canal Splice",
+    "viewAgreement": "Ver termos",
+    "filterAll": "Todos",
+    "filterLoop": "Loop",
+    "filterOneshot": "One-shot",
+    "sortRelevance": "Relevância",
+    "sortPopularity": "Populares",
+    "sortRecent": "Recentes",
+    "sortRandom": "Aleatório",
+    "bpmMin": "BPM mín.",
+    "bpmMax": "BPM máx.",
+    "resultCountText": "{{count}} samples encontrados",
+    "noPreview": "Sem prévia disponível",
+    "spliceLockTitle": "O canal Splice está bloqueado",
+    "readAgree": "Ler e aceitar os termos"
   },
   "pad": {
     "title": "Pad de Bateria",
@@ -490,7 +525,19 @@
     "exportMidi": "Exportar MIDI",
     "randomize": "Aleatório",
     "savePattern": "Salvar Pattern",
-    "loadPattern": "Carregar Pattern"
+    "loadPattern": "Carregar Pattern",
+    "steps": "Passos",
+    "bpm": "BPM",
+    "clickToActivate": "Clique para ativar",
+    "rightClickToChangeVelocity": "Clique com o botão direito para alterar a velocidade",
+    "trackType": "Tipo de faixa",
+    "drum": "Bateria",
+    "loop": "Loop",
+    "stepCount": "Quantidade de passos",
+    "timeSignature": "Fórmula de compasso",
+    "addTrack": "Adicionar faixa",
+    "removeTrack": "Remover faixa",
+    "trackName": "Nome da faixa"
   },
   "mixer": {
     "show": "Mostrar mixer",
@@ -673,5 +720,11 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "app": {
+    "closeTitle": "Fechar janela",
+    "closeMessage": "Minimize para a bandeja para reabrir pelo ícone da bandeja.",
+    "minimizeToTray": "Minimizar para a bandeja",
+    "forceQuit": "Sair"
   }
 }

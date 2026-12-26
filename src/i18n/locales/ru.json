@@ -9,10 +9,6 @@
     "readyToPlay": "Готов к воспроизведению",
     "docs": "Документация"
   },
-  "app": {
-    "name": "SamplerHub",
-    "subtitle": "Jima's Sample Manager"
-  },
   "sidebar": {
     "library": "Библиотека",
     "playlists": "Плейлисты",
@@ -40,7 +36,9 @@
     "deletePlaylist": "Удалить",
     "defaultPlaylist": "Список по умолчанию",
     "playlistName": "Плейлист {{index}}",
-    "onlineSample": "Онлайн-сэмплы"
+    "onlineSample": "Онлайн-сэмплы",
+    "aiFinder": "ИИ-подбор",
+    "stacks": "Stacks"
   },
   "library": {
     "search": "Поиск сэмплов, тегов...",
@@ -105,13 +103,22 @@
       "deleteConfirmContent": "Это удалит записи из базы данных, но не удалит оригинальные файлы.",
       "deleteConfirmOk": "Удалить",
       "deleteConfirmCancel": "Отмена",
-      "deleteSuccess": "Удалено {{count}} сэмплов",
-      "history": {
-        "deleteSamples": "Удалить {{count}} сэмплов",
-        "undoSuccess": "Отменено",
-        "redoSuccess": "Повторено"
-      }
-    }
+      "deleteSuccess": "Удалено {{count}} сэмплов"
+    },
+    "importAllSkipped": "Файлы уже в библиотеке или не поддерживаются — пропущено ({{skipped}} пропущено)",
+    "semanticSearch": "Семантический поиск",
+    "audioSegments": "Звуковые события",
+    "history": {
+      "deleteSamples": "Удалить {{count}} сэмплов",
+      "undoSuccess": "Отменено",
+      "redoSuccess": "Повторено"
+    },
+    "waveformLabel": "Форма волны",
+    "batchDeleteConfirmTitle": "Удалить {{count}} сэмплов?",
+    "batchDeleteConfirmContent": "Это можно отменить в течение текущего сеанса.",
+    "batchDeleteConfirmOk": "Удалить",
+    "batchDeleteConfirmCancel": "Отмена",
+    "batchDeleteSuccess": "Удалено сэмплов: {{count}}"
   },
   "player": {
     "play": "Воспроизвести",
@@ -128,7 +135,10 @@
     "exportSelection": "Экспортировать выделение",
     "exportSuccess": "Выделение экспортировано в {{path}}",
     "progress": "Прогресс воспроизведения",
-    "noSample": "Сэмпл не выбран"
+    "noSample": "Сэмпл не выбран",
+    "mute": "Выключить звук",
+    "unmute": "Включить звук",
+    "volumeTip": "Прокрутка — регулировка · Shift — точная настройка · Двойной клик — сброс до 75 %"
   },
   "settings": {
     "title": "Настройки",
@@ -242,7 +252,10 @@
     "memoryUsage": "Использование памяти",
     "databaseSize": "Размер базы данных",
     "sampleCount": "Количество сэмплов",
-    "detailedMetrics": "Подробные метрики"
+    "detailedMetrics": "Подробные метрики",
+    "aiAssistant": "ИИ-помощник",
+    "subtitle": "Внешний вид, звук и воспроизведение · Изменения сохраняются автоматически",
+    "layoutTip": "Настроить ширину боковой панели или высоту строк?"
   },
   "detail": {
     "title": "Подробности сэмплов",
@@ -261,7 +274,6 @@
     "playCount": "Воспроизведения",
     "similar": "Похожие сэмплы",
     "tags": "Теги",
-    "inferredTags": "Автотеги",
     "openFolder": "Открыть папку",
     "copyPath": "Копировать путь",
     "dragToDAW": "Перетащить в DAW",
@@ -327,7 +339,10 @@
     "notes": "Ноты",
     "duration": "Длительность",
     "instruments": "Инструменты",
-    "noPreviewData": "Не удалось загрузить данные предпросмотра"
+    "noPreviewData": "Не удалось загрузить данные предпросмотра",
+    "pianoRoll": "Пиано-ролл",
+    "notesShort": "ноты",
+    "rollHint": "Наведите на ноту для подсказки · Клик — переход"
   },
   "empty": {
     "noSamples": {
@@ -406,7 +421,8 @@
     "targetCategory": "Целевая категория",
     "save": "Сохранить",
     "cancel": "Отмена",
-    "edit": "Редактировать"
+    "edit": "Редактировать",
+    "resetDefaults": "Сбросить по умолчанию"
   },
   "search": {
     "all": "Все",
@@ -452,7 +468,26 @@
     "orderDesc": "По убыванию (нажмите для возрастания)",
     "orderAsc": "По возрастанию (нажмите для убывания)",
     "shuffleNow": "Перемешать случайные результаты",
-    "clearTags": "Сбросить теги"
+    "clearTags": "Сбросить теги",
+    "splicePlaceholder": "Поиск сэмплов во Splice, напр. lofi drum / amen break…",
+    "agreementLocked": "Требуется согласие",
+    "agreementAccepted": "Условия приняты — канал Splice включён",
+    "agreementDeclined": "Условия отклонены — канал Splice остаётся заблокированным",
+    "agreementRequired": "Примите условия, чтобы использовать канал Splice",
+    "viewAgreement": "Просмотреть условия",
+    "filterAll": "Все",
+    "filterLoop": "Лупы",
+    "filterOneshot": "Ваншоты",
+    "sortRelevance": "Релевантность",
+    "sortPopularity": "Популярные",
+    "sortRecent": "Новые",
+    "sortRandom": "Случайно",
+    "bpmMin": "Мин. BPM",
+    "bpmMax": "Макс. BPM",
+    "resultCountText": "Найдено сэмплов: {{count}}",
+    "noPreview": "Предпросмотр недоступен",
+    "spliceLockTitle": "Канал Splice заблокирован",
+    "readAgree": "Прочитать и принять условия"
   },
   "pad": {
     "title": "Драм-Пад",
@@ -490,7 +525,19 @@
     "exportMidi": "Экспорт MIDI",
     "randomize": "Случайно",
     "savePattern": "Сохранить Pattern",
-    "loadPattern": "Загрузить Pattern"
+    "loadPattern": "Загрузить Pattern",
+    "steps": "Шаги",
+    "bpm": "BPM",
+    "clickToActivate": "Нажмите для активации",
+    "rightClickToChangeVelocity": "Правый клик — изменить силу нажатия",
+    "trackType": "Тип дорожки",
+    "drum": "Ударные",
+    "loop": "Луп",
+    "stepCount": "Количество шагов",
+    "timeSignature": "Размер",
+    "addTrack": "Добавить дорожку",
+    "removeTrack": "Удалить дорожку",
+    "trackName": "Название дорожки"
   },
   "mixer": {
     "show": "Показать микшер",
@@ -673,5 +720,11 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "app": {
+    "closeTitle": "Закрыть окно",
+    "closeMessage": "Сверните в трей — окно можно снова открыть через значок в трее.",
+    "minimizeToTray": "Свернуть в трей",
+    "forceQuit": "Выйти"
   }
 }

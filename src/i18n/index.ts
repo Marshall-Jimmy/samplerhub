@@ -30,7 +30,11 @@ i18n
       'it': { translation: it },
       'ug': { translation: ug },
     },
-    fallbackLng: 'zh-CN',
+    // 维吾尔语（ug）当前为部分翻译（缺键由 en 兜底，避免回落成中文）；其余语言键集与 zh-CN 完全一致。
+    fallbackLng: {
+      ug: ['en', 'zh-CN'],
+      default: ['zh-CN', 'en'],
+    },
     interpolation: {
       escapeValue: false,
     },

@@ -657,7 +657,7 @@ const LibraryPage: React.FC = () => {
       const history = useHistoryStore.getState();
       if (history.canUndo()) {
         await history.undo();
-        toast.success(t('history.undoSuccess'));
+        toast.success(t('library.history.undoSuccess'));
       }
     }, [t]),
     onRedo: useCallback(async () => {
@@ -665,7 +665,7 @@ const LibraryPage: React.FC = () => {
       const history = useHistoryStore.getState();
       if (history.canRedo()) {
         await history.redo();
-        toast.success(t('history.redoSuccess'));
+        toast.success(t('library.history.redoSuccess'));
       }
     }, [t]),
   });
@@ -692,7 +692,7 @@ const LibraryPage: React.FC = () => {
             useHistoryStore.getState().execute({
               id: `delete-${Date.now()}`,
               type: 'deleteSamples',
-              label: t('history.deleteSamples', { count: ids.length }),
+              label: t('library.history.deleteSamples', { count: ids.length }),
               timestamp: Date.now(),
               do: async () => { /* 已执行 */ },
               undo: async () => {

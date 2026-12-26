@@ -119,7 +119,12 @@
       "undoSuccess": "已撤销",
       "redoSuccess": "已重做"
     },
-    "waveformLabel": "波形"
+    "waveformLabel": "波形",
+    "batchDeleteConfirmTitle": "确认删除 {{count}} 个采样？",
+    "batchDeleteConfirmContent": "删除后可在本次会话内撤销恢复。",
+    "batchDeleteConfirmOk": "删除",
+    "batchDeleteConfirmCancel": "取消",
+    "batchDeleteSuccess": "已删除 {{count}} 个采样"
   },
   "player": {
     "play": "播放",

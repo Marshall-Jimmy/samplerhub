@@ -9,10 +9,6 @@
     "readyToPlay": "재생 준비 완료",
     "docs": "문서"
   },
-  "app": {
-    "name": "SamplerHub",
-    "subtitle": "Jima's Sample Manager"
-  },
   "sidebar": {
     "library": "라이브러리",
     "playlists": "재생 목록",
@@ -40,7 +36,9 @@
     "deletePlaylist": "삭제",
     "defaultPlaylist": "기본 목록",
     "playlistName": "재생 목록 {{index}}",
-    "onlineSample": "온라인 샘플"
+    "onlineSample": "온라인 샘플",
+    "aiFinder": "AI 픽",
+    "stacks": "Stacks"
   },
   "library": {
     "search": "샘플 이름, 태그 검색...",
@@ -105,13 +103,22 @@
       "deleteConfirmContent": "데이터베이스에서 레코드를 제거하지만 원본 파일은 삭제되지 않습니다.",
       "deleteConfirmOk": "삭제",
       "deleteConfirmCancel": "취소",
-      "deleteSuccess": "{{count}}개의 샘플이 삭제되었습니다",
-      "history": {
-        "deleteSamples": "{{count}}개의 샘플 삭제",
-        "undoSuccess": "실행 취소됨",
-        "redoSuccess": "다시 실행됨"
-      }
-    }
+      "deleteSuccess": "{{count}}개의 샘플이 삭제되었습니다"
+    },
+    "importAllSkipped": "파일이 이미 라이브러리에 있거나 지원되지 않아 건너뛰었습니다 ({{skipped}}개 건너뜀)",
+    "semanticSearch": "시맨틱 검색",
+    "audioSegments": "사운드 이벤트",
+    "history": {
+      "deleteSamples": "샘플 {{count}}개 삭제",
+      "undoSuccess": "실행 취소됨",
+      "redoSuccess": "다시 실행됨"
+    },
+    "waveformLabel": "파형",
+    "batchDeleteConfirmTitle": "샘플 {{count}}개를 삭제할까요?",
+    "batchDeleteConfirmContent": "현재 세션에서는 실행 취소할 수 있습니다.",
+    "batchDeleteConfirmOk": "삭제",
+    "batchDeleteConfirmCancel": "취소",
+    "batchDeleteSuccess": "샘플 {{count}}개를 삭제했습니다"
   },
   "player": {
     "play": "재생",
@@ -128,7 +135,10 @@
     "exportSelection": "선택 영역 내보내기",
     "exportSuccess": "선택 영역을 {{path}}에 내보냈습니다",
     "progress": "재생 진행률",
-    "noSample": "샘플 미선택"
+    "noSample": "샘플 미선택",
+    "mute": "음소거",
+    "unmute": "음소거 해제",
+    "volumeTip": "스크롤로 조절 · Shift로 미세 조정 · 두 번 클릭하면 75%로 복원"
   },
   "settings": {
     "title": "설정",
@@ -242,7 +252,10 @@
     "memoryUsage": "메모리 사용량",
     "databaseSize": "데이터베이스 크기",
     "sampleCount": "샘플 수",
-    "detailedMetrics": "상세 지표"
+    "detailedMetrics": "상세 지표",
+    "aiAssistant": "AI 도우미",
+    "subtitle": "모양·오디오·재생 환경설정 · 모든 변경 사항은 자동 저장됩니다",
+    "layoutTip": "사이드바 너비나 행 높이를 조정하시겠습니까?"
   },
   "detail": {
     "title": "샘플 상세",
@@ -261,7 +274,6 @@
     "playCount": "재생 횟수",
     "similar": "유사 샘플",
     "tags": "태그",
-    "inferredTags": "추론 태그",
     "openFolder": "폴더 열기",
     "copyPath": "경로 복사",
     "dragToDAW": "DAW로 드래그",
@@ -327,7 +339,10 @@
     "notes": "노트",
     "duration": "길이",
     "instruments": "악기",
-    "noPreviewData": "미리보기 데이터를 로드할 수 없습니다"
+    "noPreviewData": "미리보기 데이터를 로드할 수 없습니다",
+    "pianoRoll": "피아노 롤",
+    "notesShort": "음표",
+    "rollHint": "마우스를 올려 노트 확인 · 클릭하여 이동"
   },
   "empty": {
     "noSamples": {
@@ -406,7 +421,8 @@
     "targetCategory": "대상 카테고리",
     "save": "저장",
     "cancel": "취소",
-    "edit": "편집"
+    "edit": "편집",
+    "resetDefaults": "기본값으로 복원"
   },
   "search": {
     "all": "전체",
@@ -452,7 +468,26 @@
     "orderDesc": "내림차순(클릭하여 오름차순)",
     "orderAsc": "오름차순(클릭하여 내림차순)",
     "shuffleNow": "랜덤 결과 섞기",
-    "clearTags": "태그 지우기"
+    "clearTags": "태그 지우기",
+    "splicePlaceholder": "Splice 샘플 검색 (예: lofi drum / amen break…)",
+    "agreementLocked": "동의 필요",
+    "agreementAccepted": "약관에 동의함 — Splice 채널이 활성화되었습니다",
+    "agreementDeclined": "약관을 거부하여 Splice 채널은 잠긴 상태로 유지됩니다",
+    "agreementRequired": "Splice 채널을 사용하려면 약관에 동의해야 합니다",
+    "viewAgreement": "약관 보기",
+    "filterAll": "전체",
+    "filterLoop": "루프",
+    "filterOneshot": "원샷",
+    "sortRelevance": "관련도",
+    "sortPopularity": "인기",
+    "sortRecent": "최신",
+    "sortRandom": "무작위",
+    "bpmMin": "최소 BPM",
+    "bpmMax": "최대 BPM",
+    "resultCountText": "샘플 {{count}}개를 찾았습니다",
+    "noPreview": "미리 듣기를 사용할 수 없습니다",
+    "spliceLockTitle": "Splice 채널이 잠겨 있습니다",
+    "readAgree": "약관을 읽고 동의"
   },
   "pad": {
     "title": "드럼 패드",
@@ -490,7 +525,19 @@
     "exportMidi": "MIDI 낳아내기",
     "randomize": "무작위",
     "savePattern": "패턴 저장",
-    "loadPattern": "패턴 불러오기"
+    "loadPattern": "패턴 불러오기",
+    "steps": "스텝",
+    "bpm": "BPM",
+    "clickToActivate": "클릭하여 활성화",
+    "rightClickToChangeVelocity": "오른쪽 클릭으로 벨로시티 변경",
+    "trackType": "트랙 유형",
+    "drum": "드럼",
+    "loop": "루프",
+    "stepCount": "스텝 수",
+    "timeSignature": "박자표",
+    "addTrack": "트랙 추가",
+    "removeTrack": "트랙 삭제",
+    "trackName": "트랙 이름"
   },
   "mixer": {
     "show": "믹서 표시",
@@ -673,5 +720,11 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "app": {
+    "closeTitle": "창 닫기",
+    "closeMessage": "트레이로 최소화하면 트레이 아이콘에서 다시 열 수 있습니다.",
+    "minimizeToTray": "트레이로 최소화",
+    "forceQuit": "종료"
   }
 }

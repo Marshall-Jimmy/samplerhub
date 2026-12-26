@@ -117,7 +117,14 @@
       "undoSuccess": "Undone",
       "redoSuccess": "Redone"
     },
-    "waveformLabel": "Waveform"
+    "waveformLabel": "Waveform",
+    "batchDeleteConfirmTitle": "Delete {{count}} samples?",
+    "batchDeleteConfirmContent": "You can undo this during the current session.",
+    "batchDeleteConfirmOk": "Delete",
+    "batchDeleteConfirmCancel": "Cancel",
+    "batchDeleteSuccess": "Deleted {{count}} samples",
+    "inferredTags": "Audio Features",
+    "audioSegments": "Sound Events"
   },
   "player": {
     "play": "Play",

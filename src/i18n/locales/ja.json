@@ -9,10 +9,6 @@
     "readyToPlay": "再生準備完了",
     "docs": "ドキュメント"
   },
-  "app": {
-    "name": "SamplerHub",
-    "subtitle": "Jima's Sample Manager"
-  },
   "sidebar": {
     "library": "ライブラリ",
     "playlists": "プレイリスト",
@@ -40,7 +36,9 @@
     "deletePlaylist": "削除",
     "defaultPlaylist": "デフォルトリスト",
     "playlistName": "プレイリスト {{index}}",
-    "onlineSample": "オンラインサンプル"
+    "onlineSample": "オンラインサンプル",
+    "aiFinder": "AI ピック",
+    "stacks": "Stacks"
   },
   "library": {
     "search": "サンプル名、タグを検索...",
@@ -105,13 +103,22 @@
       "deleteConfirmContent": "データベースからレコードを削除しますが、元のファイルは削除されません。",
       "deleteConfirmOk": "削除",
       "deleteConfirmCancel": "キャンセル",
-      "deleteSuccess": "{{count}} 個のサンプルを削除しました",
-      "history": {
-        "deleteSamples": "{{count}} 個のサンプルを削除",
-        "undoSuccess": "元に戻しました",
-        "redoSuccess": "やり直しました"
-      }
-    }
+      "deleteSuccess": "{{count}} 個のサンプルを削除しました"
+    },
+    "importAllSkipped": "ファイルは既にライブラリにあるか未対応のためスキップしました（{{skipped}} 件スキップ）",
+    "semanticSearch": "セマンティック検索",
+    "audioSegments": "サウンドイベント",
+    "history": {
+      "deleteSamples": "{{count}} 個のサンプルを削除",
+      "undoSuccess": "元に戻しました",
+      "redoSuccess": "やり直しました"
+    },
+    "waveformLabel": "波形",
+    "batchDeleteConfirmTitle": "{{count}} 個のサンプルを削除しますか？",
+    "batchDeleteConfirmContent": "このセッション中であれば元に戻せます。",
+    "batchDeleteConfirmOk": "削除",
+    "batchDeleteConfirmCancel": "キャンセル",
+    "batchDeleteSuccess": "{{count}} 個のサンプルを削除しました"
   },
   "player": {
     "play": "再生",
@@ -128,7 +135,10 @@
     "exportSelection": "選択範囲をエクスポート",
     "exportSuccess": "選択範囲を {{path}} にエクスポートしました",
     "progress": "再生プログレス",
-    "noSample": "サンプル未選択"
+    "noSample": "サンプル未選択",
+    "mute": "ミュート",
+    "unmute": "ミュート解除",
+    "volumeTip": "スクロールで調節・Shift で微調整・ダブルクリックで 75% に戻す"
   },
   "settings": {
     "title": "設定",
@@ -242,7 +252,10 @@
     "memoryUsage": "メモリ使用量",
     "databaseSize": "データベースサイズ",
     "sampleCount": "サンプル数",
-    "detailedMetrics": "詳細メトリクス"
+    "detailedMetrics": "詳細メトリクス",
+    "aiAssistant": "AI アシスタント",
+    "subtitle": "外観・オーディオ・再生の設定 · 変更は自動で保存されます",
+    "layoutTip": "サイドバーの幅や行の高さを調整しますか？"
   },
   "detail": {
     "title": "サンプル詳細",
@@ -261,7 +274,6 @@
     "playCount": "再生回数",
     "similar": "類似サンプル",
     "tags": "タグ",
-    "inferredTags": "推定タグ",
     "openFolder": "フォルダを開く",
     "copyPath": "パスをコピー",
     "dragToDAW": "DAWにドラッグ",
@@ -327,7 +339,10 @@
     "notes": "ノート",
     "duration": "長さ",
     "instruments": "楽器",
-    "noPreviewData": "プレビューデータを読み込めません"
+    "noPreviewData": "プレビューデータを読み込めません",
+    "pianoRoll": "ピアノロール",
+    "notesShort": "音符",
+    "rollHint": "ホバーで音符を表示 · クリックでシーク"
   },
   "empty": {
     "noSamples": {
@@ -406,7 +421,8 @@
     "targetCategory": "対象カテゴリ",
     "save": "保存",
     "cancel": "キャンセル",
-    "edit": "編集"
+    "edit": "編集",
+    "resetDefaults": "既定に戻す"
   },
   "search": {
     "all": "すべて",
@@ -452,7 +468,26 @@
     "orderDesc": "降順（クリックで昇順）",
     "orderAsc": "昇順（クリックで降順）",
     "shuffleNow": "ランダム結果をシャッフル",
-    "clearTags": "タグをクリア"
+    "clearTags": "タグをクリア",
+    "splicePlaceholder": "Splice サンプルを検索（例: lofi drum / amen break…）",
+    "agreementLocked": "同意が必要",
+    "agreementAccepted": "規約に同意済み — Splice チャンネルが有効になりました",
+    "agreementDeclined": "規約に同意しないため、Splice チャンネルはロックされたままです",
+    "agreementRequired": "Splice チャンネルを使うには規約に同意してください",
+    "viewAgreement": "規約を見る",
+    "filterAll": "すべて",
+    "filterLoop": "ループ",
+    "filterOneshot": "ワンショット",
+    "sortRelevance": "関連度",
+    "sortPopularity": "人気",
+    "sortRecent": "新着",
+    "sortRandom": "ランダム",
+    "bpmMin": "最小 BPM",
+    "bpmMax": "最大 BPM",
+    "resultCountText": "{{count}} 件のサンプルが見つかりました",
+    "noPreview": "試聴は利用できません",
+    "spliceLockTitle": "Splice チャンネルはロックされています",
+    "readAgree": "規約を読んで同意"
   },
   "pad": {
     "title": "ドラムパッド",
@@ -490,7 +525,19 @@
     "exportMidi": "MIDIをエクスポート",
     "randomize": "ランダム生成",
     "savePattern": "パターンを保存",
-    "loadPattern": "パターンを読込"
+    "loadPattern": "パターンを読込",
+    "steps": "ステップ数",
+    "bpm": "BPM",
+    "clickToActivate": "クリックで有効化",
+    "rightClickToChangeVelocity": "右クリックでベロシティを変更",
+    "trackType": "トラック種別",
+    "drum": "ドラム",
+    "loop": "ループ",
+    "stepCount": "ステップ数",
+    "timeSignature": "拍子",
+    "addTrack": "トラックを追加",
+    "removeTrack": "トラックを削除",
+    "trackName": "トラック名"
   },
   "mixer": {
     "show": "ミキサーを表示",
@@ -673,5 +720,11 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "app": {
+    "closeTitle": "ウィンドウを閉じる",
+    "closeMessage": "トレイに最小化すると、トレイアイコンから再び開けます。",
+    "minimizeToTray": "トレイに最小化",
+    "forceQuit": "終了"
   }
 }

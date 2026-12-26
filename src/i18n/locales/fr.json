@@ -9,10 +9,6 @@
     "readyToPlay": "Prêt à lire",
     "docs": "Voir la doc"
   },
-  "app": {
-    "name": "SamplerHub",
-    "subtitle": "Jima's Sample Manager"
-  },
   "sidebar": {
     "library": "Bibliothèque",
     "playlists": "Playlists",
@@ -40,7 +36,9 @@
     "deletePlaylist": "Supprimer",
     "defaultPlaylist": "Liste par défaut",
     "playlistName": "Playlist {{index}}",
-    "onlineSample": "Samples en ligne"
+    "onlineSample": "Samples en ligne",
+    "aiFinder": "Sélection IA",
+    "stacks": "Stacks"
   },
   "library": {
     "search": "Rechercher des samples, tags...",
@@ -105,13 +103,22 @@
       "deleteConfirmContent": "Cela supprimera les enregistrements de la base de données, mais pas les fichiers originaux.",
       "deleteConfirmOk": "Supprimer",
       "deleteConfirmCancel": "Annuler",
-      "deleteSuccess": "{{count}} échantillons supprimés",
-      "history": {
-        "deleteSamples": "Supprimer {{count}} échantillons",
-        "undoSuccess": "Annulation effectuée",
-        "redoSuccess": "Rétablissement effectué"
-      }
-    }
+      "deleteSuccess": "{{count}} échantillons supprimés"
+    },
+    "importAllSkipped": "Fichiers déjà dans la bibliothèque ou non pris en charge — ignorés ({{skipped}} ignorés)",
+    "semanticSearch": "Recherche sémantique",
+    "audioSegments": "Événements sonores",
+    "history": {
+      "deleteSamples": "Supprimer {{count}} samples",
+      "undoSuccess": "Annulé",
+      "redoSuccess": "Rétabli"
+    },
+    "waveformLabel": "Forme d’onde",
+    "batchDeleteConfirmTitle": "Supprimer {{count}} samples ?",
+    "batchDeleteConfirmContent": "Vous pouvez annuler cette action pendant la session en cours.",
+    "batchDeleteConfirmOk": "Supprimer",
+    "batchDeleteConfirmCancel": "Annuler",
+    "batchDeleteSuccess": "{{count}} samples supprimés"
   },
   "player": {
     "play": "Lecture",
@@ -128,7 +135,10 @@
     "exportSelection": "Exporter la sélection",
     "exportSuccess": "Sélection exportée vers {{path}}",
     "progress": "Progression de la lecture",
-    "noSample": "Aucun sample sélectionné"
+    "noSample": "Aucun sample sélectionné",
+    "mute": "Muet",
+    "unmute": "Rétablir le son",
+    "volumeTip": "Molette pour ajuster · Maj pour un réglage fin · Double-clic pour 75 %"
   },
   "settings": {
     "title": "Paramètres",
@@ -242,7 +252,10 @@
     "memoryUsage": "Utilisation mémoire",
     "databaseSize": "Taille de la base de données",
     "sampleCount": "Nombre de samples",
-    "detailedMetrics": "Métriques détaillées"
+    "detailedMetrics": "Métriques détaillées",
+    "aiAssistant": "Assistant IA",
+    "subtitle": "Apparence, audio et lecture · Les modifications sont enregistrées automatiquement",
+    "layoutTip": "Ajuster la largeur de la barre latérale ou la hauteur des lignes ?"
   },
   "detail": {
     "title": "Détails du sample",
@@ -261,7 +274,6 @@
     "playCount": "Nombre de lectures",
     "similar": "Samples similaires",
     "tags": "Tags",
-    "inferredTags": "Tags déduits",
     "openFolder": "Ouvrir le dossier",
     "copyPath": "Copier le chemin",
     "dragToDAW": "Glisser vers le DAW",
@@ -327,7 +339,10 @@
     "notes": "Notes",
     "duration": "Durée",
     "instruments": "Instruments",
-    "noPreviewData": "Impossible de charger les données d'aperçu"
+    "noPreviewData": "Impossible de charger les données d'aperçu",
+    "pianoRoll": "Piano roll",
+    "notesShort": "notes",
+    "rollHint": "Survolez pour voir les notes · Cliquez pour naviguer"
   },
   "empty": {
     "noSamples": {
@@ -406,7 +421,8 @@
     "targetCategory": "Catégorie cible",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "resetDefaults": "Réinitialiser par défaut"
   },
   "search": {
     "all": "Tout",
@@ -452,7 +468,26 @@
     "orderDesc": "Décroissant (clic pour croissant)",
     "orderAsc": "Croissant (clic pour décroissant)",
     "shuffleNow": "Mélanger les résultats aléatoires",
-    "clearTags": "Effacer les tags"
+    "clearTags": "Effacer les tags",
+    "splicePlaceholder": "Rechercher des samples Splice, ex. lofi drum / amen break…",
+    "agreementLocked": "Consentement requis",
+    "agreementAccepted": "Conditions acceptées — canal Splice activé",
+    "agreementDeclined": "Conditions refusées — le canal Splice reste verrouillé",
+    "agreementRequired": "Acceptez les conditions pour utiliser le canal Splice",
+    "viewAgreement": "Voir les conditions",
+    "filterAll": "Tous",
+    "filterLoop": "Loop",
+    "filterOneshot": "One-shot",
+    "sortRelevance": "Pertinence",
+    "sortPopularity": "Populaire",
+    "sortRecent": "Récents",
+    "sortRandom": "Aléatoire",
+    "bpmMin": "BPM min",
+    "bpmMax": "BPM max",
+    "resultCountText": "{{count}} samples trouvés",
+    "noPreview": "Aucun aperçu disponible",
+    "spliceLockTitle": "Le canal Splice est verrouillé",
+    "readAgree": "Lire et accepter les conditions"
   },
   "pad": {
     "title": "Pad de Batterie",
@@ -490,7 +525,19 @@
     "exportMidi": "Exporter MIDI",
     "randomize": "Aléatoire",
     "savePattern": "Sauvegarder Pattern",
-    "loadPattern": "Charger Pattern"
+    "loadPattern": "Charger Pattern",
+    "steps": "Pas",
+    "bpm": "BPM",
+    "clickToActivate": "Cliquez pour activer",
+    "rightClickToChangeVelocity": "Clic droit pour modifier la vélocité",
+    "trackType": "Type de piste",
+    "drum": "Batterie",
+    "loop": "Loop",
+    "stepCount": "Nombre de pas",
+    "timeSignature": "Mesure",
+    "addTrack": "Ajouter une piste",
+    "removeTrack": "Supprimer la piste",
+    "trackName": "Nom de la piste"
   },
   "mixer": {
     "show": "Afficher le mixeur",
@@ -673,5 +720,11 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "app": {
+    "closeTitle": "Fermer la fenêtre",
+    "closeMessage": "Réduisez dans la zone de notification pour rouvrir la fenêtre depuis son icône.",
+    "minimizeToTray": "Réduire dans la zone de notification",
+    "forceQuit": "Quitter"
   }
 }
