@@ -7,15 +7,12 @@ const localeDir = path.join(root, 'src/i18n/locales')
 
 /**
  * 翻译完整度守护：
- * - 以 zh-CN 为源；除 PARTIAL_LOCALES 外，所有语言的键集合必须与 zh-CN 完全一致
+ * - 以 zh-CN 为源；所有语言（含 ug 维吾尔语）的键集合必须与 zh-CN 完全一致
  *   （既不允许缺键、也不允许残留已改名的旧键——旧实现正是因旧键残留、新键缺失导致
  *    非中文界面回退显示中文或裸露 key）。
- * - ug（维吾尔语）允许部分缺译，但不得含 zh-CN 之外的键；缺译由 i18n/index.ts 的
- *   fallbackLng 回退到 en（再回退 zh-CN）。
  * - 所有语言里 {{占位符}} 必须与 zh-CN 一致，避免翻译时漏写或写错变量。
  * - 源码中不带默认文案的 t('x.y') 字面量键必须存在于 zh-CN（防止新增文案忘记登记）。
  */
-const PARTIAL_LOCALES = new Set(['ug'])
 const SOURCE_LOCALE = 'zh-CN'
 
 type FlatLocale = Record<string, string>
@@ -71,22 +68,12 @@ describe('i18n locale integrity', () => {
     }
   })
 
-  it('完整语言（除 ug）的键集合与 zh-CN 完全一致', () => {
+  it('所有语言的键集合与 zh-CN 完全一致（含 ug）', () => {
     for (const name of localeNames) {
-      if (name === SOURCE_LOCALE || PARTIAL_LOCALES.has(name)) continue
+      if (name === SOURCE_LOCALE) continue
       const keys = new Set(Object.keys(locales[name]))
       const missing = [...sourceKeys].filter((k) => !keys.has(k))
       expect(missing, `${name}.json 缺少键`).toEqual([])
-    }
-  })
-
-  it('部分翻译语言（ug）只允许缺译，不得超出 zh-CN 键集', () => {
-    for (const name of PARTIAL_LOCALES) {
-      const extra = Object.keys(locales[name]).filter((k) => !sourceKeys.has(k))
-      expect(extra, `${name}.json 存在 zh-CN 之外的键`).toEqual([])
-      const missing = [...sourceKeys].filter((k) => !(k in locales[name]))
-      // 缺译数量不增长即可（新增文案优先补 en 等完整语言；ug 由 en 兜底）
-      expect(missing.length, 'ug 缺译数量异常增长，请补译或确认回退策略').toBeLessThanOrEqual(332)
     }
   })
 
