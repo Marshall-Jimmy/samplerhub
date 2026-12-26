@@ -82,26 +82,3 @@ export function validateAudioExtension(filePath: string): void {
     throw new Error(`Unsupported audio format: .${ext}`);
   }
 }
-
-/**
- * Wrap an ipcMain.handle handler with input validation.
- * Returns a standardized error response on validation failure.
- */
-export function withValidation<TArgs>(
-  handler: (event: Electron.IpcMainInvokeEvent, args: TArgs) => Promise<any>,
-  validator?: (args: TArgs) => void
-) {
-  return async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
-    try {
-      if (validator) {
-        validator(args);
-      }
-      return await handler(event, args);
-    } catch (err) {
-      if (err instanceof Error) {
-        return { success: false, error: err.message };
-      }
-      return { success: false, error: String(err) };
-    }
-  };
-}
