@@ -60,12 +60,46 @@ const AVG_TIME_MS = { clap: 800, panns: 1500, essentia: 200 };
  * @param config 分析配置
  * @returns 预估耗时（毫秒）
  */
+/** 配置损坏/缺失时的回退（与 custom 预设一致） */
+const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
+  enableCLAP: true,
+  enablePANNs: true,
+  enableEssentia: true,
+  concurrency: 2,
+};
+
+/** Coerce renderer-supplied config into a safe shape (booleans + concurrency 1..4). */
+export function normalizeAnalysisConfig(input: unknown): AnalysisConfig {
+  const cfg = (input && typeof input === 'object' ? input : {}) as Partial<AnalysisConfig>;
+  const rawConc = Math.trunc(Number(cfg.concurrency));
+  return {
+    enableCLAP: Boolean(cfg.enableCLAP),
+    enablePANNs: Boolean(cfg.enablePANNs),
+    enableEssentia: Boolean(cfg.enableEssentia),
+    concurrency: Number.isFinite(rawConc) && rawConc > 0
+      ? Math.min(Math.max(rawConc, 1), 4)
+      : DEFAULT_ANALYSIS_CONFIG.concurrency,
+  };
+}
+
+/** Parse the JSON stored in analysis_sessions.config; corrupt payloads fall back to defaults. */
+export function parseStoredAnalysisConfig(raw: unknown): AnalysisConfig {
+  if (typeof raw !== 'string' || raw.length === 0) return { ...DEFAULT_ANALYSIS_CONFIG };
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return normalizeAnalysisConfig(parsed);
+  } catch { /* corrupt config -> defaults */ }
+  return { ...DEFAULT_ANALYSIS_CONFIG };
+}
+
 export function estimateAnalysisTime(fileCount: number, config: AnalysisConfig): number {
   let perFile = 0;
   if (config.enableCLAP) perFile += AVG_TIME_MS.clap;
   if (config.enablePANNs) perFile += AVG_TIME_MS.panns;
   if (config.enableEssentia) perFile += AVG_TIME_MS.essentia;
-  return Math.ceil(fileCount * perFile / config.concurrency);
+  const rawConc = Math.trunc(Number(config.concurrency));
+  const conc = Number.isFinite(rawConc) && rawConc > 0 ? rawConc : 1;
+  return Math.ceil(fileCount * perFile / conc);
 }
 
 // ── 分析队列管理器 ────────────────────────────────────────────────────
@@ -94,14 +128,15 @@ export class AnalysisQueueManager {
     config: AnalysisConfig,
   ): Promise<{ sessionId: number; estimatedTimeMs: number }> {
     const db = getDatabase();
+    const safeConfig = normalizeAnalysisConfig(config);
 
     // 1. 计算预估时间
-    const estimatedTimeMs = estimateAnalysisTime(sampleIds.length, config);
+    const estimatedTimeMs = estimateAnalysisTime(sampleIds.length, safeConfig);
 
     // 2. 创建 session 记录
     const [session] = await db.insert(analysisSessions).values({
       name,
-      config: JSON.stringify(config),
+      config: JSON.stringify(safeConfig),
       totalFiles: sampleIds.length,
       completedFiles: 0,
       failedFiles: 0,
@@ -113,7 +148,7 @@ export class AnalysisQueueManager {
     const sessionId = session.id;
 
     // 3. 为每个 sampleId 创建 queue item（taskType 根据配置决定）
-    const taskType = this.resolveTaskType(config);
+    const taskType = this.resolveTaskType(safeConfig);
     const queueItems = sampleIds.map((sampleId) => ({
       sessionId,
       sampleId,
@@ -485,7 +520,7 @@ export class AnalysisQueueManager {
 
     if (!session) throw new Error(`分析会话 ${sessionId} 不存在`);
 
-    const config: AnalysisConfig = JSON.parse(session.config);
+    const config = parseStoredAnalysisConfig(session.config);
     const concurrency = Math.min(Math.max(config.concurrency, 1), 4);
 
     // Set 会在任务 settled 时立即移除，避免 Promise.allSettled 把并发退化成批处理。
@@ -675,7 +710,7 @@ export class AnalysisQueueManager {
 
       if (!sessionRow) return;
 
-      const config: AnalysisConfig = JSON.parse(sessionRow[0].config);
+      const config = parseStoredAnalysisConfig(sessionRow[0].config);
       const taskStart = Date.now();
 
       // 对接 Python sidecar 进行 CLAP 分析

@@ -395,16 +395,19 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 智能推荐：基于 CLAP embedding 的全库 cosine similarity 搜索
   ipcMain.handle(IPC_CHANNELS.GET_SIMILAR_SAMPLES, async (_event, data: { sampleId: number; limit?: number }) => {
     try {
-      const limit = data.limit ?? 20;
+      const sampleId = Math.trunc(Number(data?.sampleId));
+      if (!Number.isInteger(sampleId) || sampleId <= 0) return { success: false, error: 'Invalid sample id' };
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 20;
 
       // 1. 取目标采样的 clap_embedding
       const target = sqlite.prepare(
         'SELECT id, file_name, clap_embedding FROM samples WHERE id = ?'
-      ).get(data.sampleId) as any;
+      ).get(sampleId) as any;
 
       // 若目标无 CLAP embedding，回退到 BPM/Key/分类 匹配
       if (!target?.clap_embedding) {
-        const sample = await db.select().from(samples).where(eq(samples.id, data.sampleId)).get();
+        const sample = await db.select().from(samples).where(eq(samples.id, sampleId)).get();
         if (!sample) return { success: true, data: { sourceSample: null, similar: [] } };
 
         let result: any[] = [];
@@ -416,7 +419,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
               gte(samples.bpm, sample.bpm - 5),
               lte(samples.bpm, sample.bpm + 5),
               eq(samples.key, sample.key),
-              sql`${samples.id} != ${data.sampleId}`
+              sql`${samples.id} != ${sampleId}`
             ))
             .limit(limit)
             .execute();
@@ -429,7 +432,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
               eq(samples.categoryId, sample.categoryId),
               gte(samples.bpm, sample.bpm - 5),
               lte(samples.bpm, sample.bpm + 5),
-              sql`${samples.id} != ${data.sampleId}`,
+              sql`${samples.id} != ${sampleId}`,
               sql`${samples.id} NOT IN (${existingIds})`
             ))
             .limit(limit - result.length)
@@ -442,7 +445,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
           const more = await db.select(sampleListFields).from(samples)
             .where(and(
               eq(samples.categoryId, sample.categoryId),
-              sql`${samples.id} != ${data.sampleId}`,
+              sql`${samples.id} != ${sampleId}`,
               sql`${samples.id} NOT IN (${existingIds})`
             ))
             .limit(limit - result.length)
@@ -465,7 +468,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       const rows = sqlite.prepare(`
         SELECT id, clap_embedding FROM samples
         WHERE clap_embedding IS NOT NULL AND id != ?
-      `).all(data.sampleId) as Array<{ id: number; clap_embedding: string }>;
+      `).all(sampleId) as Array<{ id: number; clap_embedding: string }>;
 
       // 3. 计算 cosine similarity 并排序取 Top-K
       const scored = rows
@@ -502,7 +505,10 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 文本语义搜索：通过 CLAP text embedding 搜索相似音频采样
   ipcMain.handle(IPC_CHANNELS.TEXT_SIMILARITY_SEARCH, async (_event, data: { query: string; limit?: number }) => {
     try {
-      const limit = data.limit ?? 20;
+      const query = typeof data?.query === 'string' ? data.query.trim() : '';
+      if (!query) return { success: false, error: 'Search query is required' };
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 20;
 
       // 通过 Python sidecar 获取文本的 CLAP embedding
       const { analyzerSidecar } = await import('./analyzerSidecar');
@@ -515,7 +521,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         return { success: false, error: 'CLAP Sidecar 不可用' };
       }
 
-      const textResult = await analyzerSidecar.analyzeText(data.query);
+      const textResult = await analyzerSidecar.analyzeText(query);
       if (!textResult.success || !textResult.embedding_b64) {
         return { success: false, error: `文本嵌入失败: ${textResult.error || '未知错误'}` };
       }
@@ -740,18 +746,28 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 基于频谱特征的相似度搜索
   ipcMain.handle('samples:findSimilarByFeatures', async (_event, data: { sampleId: number; limit?: number }) => {
     try {
+      const sampleId = Math.trunc(Number(data?.sampleId));
+      if (!Number.isInteger(sampleId) || sampleId <= 0) return { success: false, error: 'Invalid sample id' };
       // 获取源采样的特征向量
       const source = await db.select({
         id: samples.id,
         featureVector: samples.featureVector,
-      }).from(samples).where(eq(samples.id, data.sampleId)).get();
+      }).from(samples).where(eq(samples.id, sampleId)).get();
 
       if (!source || !source.featureVector) {
         return { success: false, error: 'Source sample has no feature vector' };
       }
 
-      const sourceVector = JSON.parse(source.featureVector) as number[];
-      const limit = data.limit ?? 20;
+      let sourceVector: number[];
+      try {
+        const parsed = JSON.parse(source.featureVector);
+        if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('invalid feature vector');
+        sourceVector = parsed as number[];
+      } catch {
+        return { success: false, error: 'Source sample has an invalid feature vector' };
+      }
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 20;
 
       // 获取所有有特征向量的采样（限制查询范围以提高性能）
       // 优先查询同分类的采样
@@ -763,7 +779,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         categoryId: samples.categoryId,
         featureVector: samples.featureVector,
       }).from(samples)
-        .where(sql`${samples.id} != ${data.sampleId} AND ${samples.featureVector} IS NOT NULL`)
+        .where(sql`${samples.id} != ${sampleId} AND ${samples.featureVector} IS NOT NULL`)
         .limit(5000); // 限制候选集大小
 
       // 计算相似度并排序
@@ -790,8 +806,13 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 语义搜索：基于 CLAP embedding 的向量相似度搜索
   ipcMain.handle('samples:semanticSearch', async (_event, data: { keywords: string[]; limit?: number }) => {
     try {
-      const text = data.keywords.join(' ');
-      const limit = data.limit ?? 50;
+      const keywordList = Array.isArray(data?.keywords)
+        ? data.keywords.map((k) => (typeof k === 'string' ? k.trim() : '')).filter(Boolean)
+        : [];
+      if (keywordList.length === 0) return { success: false, error: 'No keywords provided' };
+      const text = keywordList.join(' ');
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 50;
 
       // 1. 通过 sidecar 获取文本的 CLAP embedding
       const { analyzerSidecar } = await import('./analyzerSidecar');
@@ -803,7 +824,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       if (!analyzerSidecar.isReady) {
         // Sidecar 不可用，降级为标签关键词搜索
         console.warn('[SemanticSearch] Sidecar 不可用，降级为关键词搜索');
-        const keywords = data.keywords.map(k => k.toLowerCase());
+        const keywords = keywordList.map(k => k.toLowerCase());
         const conditions = keywords.map(k => sql`LOWER(${samples.tags}) LIKE ${`%${k}%`}`);
         const whereClause = conditions.length > 1 ? sql.join(conditions, sql` OR `) : conditions[0];
         const results = await db.select({

@@ -3,6 +3,7 @@ import {
   analysisQueueManager,
   ANALYSIS_PRESETS,
   estimateAnalysisTime,
+  normalizeAnalysisConfig,
   type AnalysisConfig,
 } from './analysisQueue';
 
@@ -130,7 +131,7 @@ export function registerAnalysisIpcHandlers(): void {
     config: AnalysisConfig;
   }) => {
     try {
-      const estimatedTimeMs = estimateAnalysisTime(data.fileCount, data.config);
+      const estimatedTimeMs = estimateAnalysisTime(data.fileCount, normalizeAnalysisConfig(data.config));
       // 格式化预估时间为可读字符串
       const seconds = Math.ceil(estimatedTimeMs / 1000);
       const minutes = Math.floor(seconds / 60);
