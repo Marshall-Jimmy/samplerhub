@@ -135,12 +135,13 @@ export interface ModNotifications {
   show: (...args: any[]) => void;
 }
 
+/** 模组 KV 存储（主进程磁盘 kv.json，按 manifest.permissions 权威校验；全部为异步 API） */
 export interface ModStorage {
-  get: <T = any>(key: string) => T | undefined;
-  set: <T = any>(key: string, value: T) => void;
-  remove: (key: string) => void;
-  keys?: () => string[];
-  clear?: () => void;
+  get: <T = any>(key: string) => Promise<T | undefined>;
+  set: <T = any>(key: string, value: T) => Promise<void>;
+  remove: (key: string) => Promise<void>;
+  keys: () => Promise<string[]>;
+  clear: () => Promise<void>;
 }
 
 export interface ModUI {

@@ -212,41 +212,42 @@ function makeStoreProxy(store: { getState: () => any; subscribe: (cb: (s: any) =
 }
 
 function createModStorage(modId: string, perms: string[]): ModStorage {
-  const prefix = `mod:data:${modId}:`;
   const canRead = () => perms.includes('storage:read') || perms.includes('storage:write');
   const canWrite = () => perms.includes('storage:write');
-  const deny = (need: string) => { throw new Error(`Permission denied: 模组需要权限 "${need}"`); };
+  const deny = (need: string): never => { throw new Error(`Permission denied: 模组需要权限 "${need}"`); };
+  const MAX_KEY_LENGTH = 256;
+  const validKey = (key: unknown): string => {
+    if (typeof key !== 'string' || !key.trim() || key.length > MAX_KEY_LENGTH) {
+      throw new Error(`无效的存储键（需为非空字符串且不超过 ${MAX_KEY_LENGTH} 字符）`);
+    }
+    return key;
+  };
 
   return {
-    get: <T = any>(key: string): T | undefined => {
+    get: async <T = any>(key: string): Promise<T | undefined> => {
       if (!canRead()) deny('storage:read');
-      try {
-        const raw = localStorage.getItem(prefix + key);
-        return raw ? JSON.parse(raw) : undefined;
-      } catch { return undefined; }
+      validKey(key);
+      const res = await invokeMainMod<{ found: boolean; value: T | null }>(IPC_CHANNELS.MOD_KV_GET, { modId, key });
+      return res?.found ? (res.value as T) : undefined;
     },
-    set: (key: string, value: any) => {
+    set: async (key: string, value: any): Promise<void> => {
       if (!canWrite()) deny('storage:write');
-      localStorage.setItem(prefix + key, JSON.stringify(value));
+      validKey(key);
+      await invokeMainMod(IPC_CHANNELS.MOD_KV_SET, { modId, key, value });
     },
-    remove: (key: string) => {
+    remove: async (key: string): Promise<void> => {
       if (!canWrite()) deny('storage:write');
-      localStorage.removeItem(prefix + key);
+      validKey(key);
+      await invokeMainMod(IPC_CHANNELS.MOD_KV_DELETE, { modId, key });
     },
-    keys: () => {
+    keys: async (): Promise<string[]> => {
       if (!canRead()) deny('storage:read');
-      const out: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(prefix)) out.push(k.slice(prefix.length));
-      }
-      return out;
+      const res = await invokeMainMod<string[]>(IPC_CHANNELS.MOD_KV_KEYS, { modId });
+      return Array.isArray(res) ? res : [];
     },
-    clear: () => {
+    clear: async (): Promise<void> => {
       if (!canWrite()) deny('storage:write');
-      for (const k of Array.from(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)))) {
-        if (k && k.startsWith(prefix)) localStorage.removeItem(k);
-      }
+      await invokeMainMod(IPC_CHANNELS.MOD_KV_CLEAR, { modId });
     },
   };
 }

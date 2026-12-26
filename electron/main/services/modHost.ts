@@ -20,6 +20,7 @@ import type { IpcContext } from './ipcTypes';
 import { parseMidiFile, isMidiFile } from './midiParser';
 import { listBackups, createBackup } from './backupService';
 import { perfMonitor } from './performanceMonitor';
+import { ModKvStore } from './modKvStore';
 
 interface ModHostStateFile {
   enabled: Record<string, boolean>;
@@ -148,17 +149,16 @@ function dbInsert(modId: string, table: unknown, data: unknown): { changes: numb
   return { changes: Number(info.changes || 0), lastInsertRowid: Number(info.lastInsertRowid || 0) };
 }
 
-// ── KV 存储（主进程沙箱磁盘） ──
-function kvFile(modId: string): string {
-  const dir = path.resolve(getModDataRoot(modId));
-  fs.mkdirSync(dir, { recursive: true });
-  return path.join(dir, 'kv.json');
-}
-function readKv(modId: string): Record<string, any> {
-  try { return JSON.parse(fs.readFileSync(kvFile(modId), 'utf8')) || {}; } catch { return {}; }
-}
-function writeKv(modId: string, kv: Record<string, any>): void {
-  fs.writeFileSync(kvFile(modId), JSON.stringify(kv), 'utf8');
+// ── KV 存储（主进程磁盘，按 manifest.permissions 权威校验） ──
+let kvStore: ModKvStore | null = null;
+function getKvStore(): ModKvStore {
+  if (!kvStore) {
+    kvStore = new ModKvStore({
+      rootDir: path.join(app.getPath('userData'), 'mods-data'),
+      getPermissions: (modId) => Array.from(getPerms(modId)),
+    });
+  }
+  return kvStore;
 }
 
 // ── 通用 App IPC 代理（显式白名单 + 权限 + 参数校验） ──
@@ -489,9 +489,9 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
       },
     },
     storage: {
-      get: (key: string) => readKv(modId)[key],
-      set: (key: string, val: any) => { const kv = readKv(modId); kv[key] = val; writeKv(modId, kv); },
-      remove: (key: string) => { const kv = readKv(modId); delete kv[key]; writeKv(modId, kv); },
+      get: (key: string) => getKvStore().get(modId, key),
+      set: (key: string, val: any) => { getKvStore().set(modId, key, val); },
+      remove: (key: string) => { getKvStore().remove(modId, key); },
     },
     classifier: {
       registerRule: (rule: any) => {
@@ -794,6 +794,41 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       const modId = safeModId(payload?.modId);
       const res = await httpProxy(modId, payload);
       return { success: true, data: res };
+    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+  });
+
+  // ── 模组 KV 存储（渲染层 api.storage 的权威落盘实现） ──
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_GET, async (_ev, payload: { modId: string; key: string }) => {
+    try {
+      const value = getKvStore().get(safeModId(payload?.modId), payload?.key);
+      return { success: true, data: { found: value !== undefined, value: value === undefined ? null : value } };
+    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_SET, async (_ev, payload: { modId: string; key: string; value: unknown }) => {
+    try {
+      getKvStore().set(safeModId(payload?.modId), payload?.key, payload?.value);
+      return { success: true, data: { saved: true } };
+    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_DELETE, async (_ev, payload: { modId: string; key: string }) => {
+    try {
+      const removed = getKvStore().remove(safeModId(payload?.modId), payload?.key);
+      return { success: true, data: { removed } };
+    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_KEYS, async (_ev, payload: { modId: string }) => {
+    try {
+      return { success: true, data: getKvStore().keys(safeModId(payload?.modId)) };
+    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_CLEAR, async (_ev, payload: { modId: string }) => {
+    try {
+      getKvStore().clear(safeModId(payload?.modId));
+      return { success: true, data: { cleared: true } };
     } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 

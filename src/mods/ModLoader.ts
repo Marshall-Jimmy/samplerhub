@@ -17,20 +17,13 @@
  */
 import { logger } from '../utils/logger';
 
-import React from 'react';
 import { ModManifest, ModInstance, ModAPI, isApiCompatible } from './types';
 import { createVersionedApi } from './createModAPI';
 import { IPC_CHANNELS } from '../../shared/types/ipc.types';
+import { createModRuntimeArgs, loadModFactory, type ModTimerApi } from './modSandbox';
 
 const LEGACY_STORAGE_KEY = 'samplerhub-mods';
 const APP_VERSION = '1.0.0';
-
-interface TimerApi {
-  setTimeout: typeof window.setTimeout;
-  clearTimeout: typeof window.clearTimeout;
-  setInterval: typeof window.setInterval;
-  clearInterval: typeof window.clearInterval;
-}
 
 interface ModScope {
   disposables: Set<() => void>;
@@ -48,99 +41,39 @@ interface CompiledModule {
   deactivateFn?: (api: ModAPI) => void | Promise<void>;
 }
 
-const factoryCache = new Map<string, Function>();
-let sonnerModulePromise: Promise<any> | null = null;
-
-function ensureModGlobals(): void {
-  if (typeof window === 'undefined') return;
-  const w = window as any;
-  w.React = React;
-  // 兼容部分模组 `const { React, useState, ... } = window` 的写法
-  const hooks = [
-    'useState', 'useEffect', 'useLayoutEffect', 'useMemo', 'useRef',
-    'useCallback', 'useReducer', 'useContext', 'useId', 'useSyncExternalStore',
-  ] as const;
-  for (const h of hooks) {
-    if (!w[h] && (React as any)[h]) w[h] = (React as any)[h];
-  }
-  if (!w.__modImport) {
-    w.__modImport = (specifier: string): Promise<any> => {
-      if (specifier === 'sonner') {
-        if (!sonnerModulePromise) sonnerModulePromise = import('sonner');
-        return sonnerModulePromise;
-      }
-      if (specifier === 'react') {
-        return Promise.resolve({ ...(React as any), default: React });
-      }
-      if (specifier === 'tone') {
-        if (w.Tone) return Promise.resolve({ ...w.Tone, default: w.Tone });
-        return Promise.reject(new Error('Tone.js 尚未加载完成，请稍后再试'));
-      }
-      return Promise.reject(new Error(`模组沙箱不允许动态导入模块: "${specifier}"（支持 sonner / react / tone）`));
-    };
-  }
-}
-
-function transformModCode(code: string): string {
-  return code
-    // 去掉顶层静态 import 行（ESM 语法不能在 Function 体内执行）
-    .replace(/^[ \t]*import\s+[\s\S]*?from\s*['"][^'"]+['"]\s*;?[ \t]*$/gm, '// import removed')
-    .replace(/^[ \t]*import\s*['"][^'"]+['"]\s*;?[ \t]*$/gm, '// import removed')
-    // export default -> module.exports =
-    .replace(/(^|\n)[ \t]*export\s+default\s+/g, '$1module.exports = ')
-    // export function/const/... -> 去掉 export 关键字（保留顶层声明供 __localActivate 捕获）
-    .replace(/(^|\n)[ \t]*export\s+(?=(async\s+function|function|const|let|var|class)\b)/g, '$1')
-    // 动态 import('...') -> 受控 __modImport('...')
-    .replace(/\bimport\s*\(/g, '__modImport(')
-    + '\n;return { __localActivate: (typeof activate === "function" ? activate : undefined), __localDeactivate: (typeof deactivate === "function" ? deactivate : undefined) };';
-}
-
-function getModuleFactory(code: string): Function {
-  let fn = factoryCache.get(code);
-  if (!fn) {
-    if (factoryCache.size >= 48) {
-      const oldest = factoryCache.keys().next().value;
-      if (oldest) factoryCache.delete(oldest);
-    }
-    fn = new Function(
-      'module', 'exports', 'window', 'document', 'globalThis', 'self',
-      'React', 'Tone', '__modImport',
-      'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
-      transformModCode(code),
-    );
-    factoryCache.set(code, fn);
-  }
-  return fn;
-}
-
-const NOOP_TIMERS: TimerApi = {
+const NOOP_TIMERS: ModTimerApi = {
   setTimeout: (() => 0) as any,
   clearTimeout: (() => {}) as any,
   setInterval: (() => 0) as any,
   clearInterval: (() => {}) as any,
+  requestAnimationFrame: (() => 0) as any,
+  cancelAnimationFrame: (() => {}) as any,
 };
 
-/** 实例化一次模组代码，返回全新的 modObj（内部可变字段互不共享）与生命周期函数 */
-function instantiateModule(code: string, timers: TimerApi): CompiledModule {
-  ensureModGlobals();
-  const w = window as any;
+const idHintPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 
+/**
+ * 实例化一次模组代码：原生 ES 模块工厂 + 每实例全新受控作用域。
+ * 模组顶层 let/const 与默认导出对象内的可变字段都是全新实例，互不共享。
+ */
+async function instantiateModule(
+  code: string,
+  timers: ModTimerApi,
+  opts: { modId: string; track: (dispose: () => void) => void },
+): Promise<CompiledModule> {
   if (!code || !code.trim()) {
     return { modObj: {}, manifestData: {} };
   }
 
-  const origExports: any = {};
-  const moduleObj: { exports: any } = { exports: origExports };
-  const factory = getModuleFactory(code);
+  const factory = await loadModFactory(code);
+  const { args, moduleObj, exportsObj } = createModRuntimeArgs({
+    modId: opts.modId,
+    timers,
+    track: opts.track,
+  });
+  const localFns = factory(args) || {};
 
-  const localFns = factory(
-    moduleObj, origExports,
-    w, document, w, w,
-    React, w.Tone, w.__modImport,
-    timers.setTimeout, timers.clearTimeout, timers.setInterval, timers.clearInterval,
-  );
-
-  let modObj: any = { ...origExports };
+  let modObj: any = { ...exportsObj };
   if (moduleObj.exports && typeof moduleObj.exports === 'object') {
     modObj = { ...modObj, ...moduleObj.exports };
   }
@@ -148,8 +81,8 @@ function instantiateModule(code: string, timers: TimerApi): CompiledModule {
     modObj = { ...modObj.default, ...modObj };
   }
 
-  const rawActivate = typeof modObj.activate === 'function' ? modObj.activate : localFns?.__localActivate;
-  const rawDeactivate = typeof modObj.deactivate === 'function' ? modObj.deactivate : localFns?.__localDeactivate;
+  const rawActivate = typeof modObj.activate === 'function' ? modObj.activate : localFns.__localActivate;
+  const rawDeactivate = typeof modObj.deactivate === 'function' ? modObj.deactivate : localFns.__localDeactivate;
 
   const manifestData: Partial<ModManifest> = {};
   const metaKeys = ['id', 'name', 'version', 'author', 'description', 'apiVersion', 'minAppVersion', 'homepage', 'permissions', 'entry', 'hooks'];
@@ -170,6 +103,57 @@ function instantiateModule(code: string, timers: TimerApi): CompiledModule {
     activateFn: typeof rawActivate === 'function' ? rawActivate.bind(modObj) : undefined,
     deactivateFn: typeof rawDeactivate === 'function' ? rawDeactivate.bind(modObj) : undefined,
   };
+}
+
+/** 启用作用域内被追踪的定时器、rAF 与事件监听（停用时统一回收） */
+function createTrackedTimers(modId: string, scope: ModScope): ModTimerApi {
+  const rafIds = new Set<any>();
+  const hasNativeRaf = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function';
+  const timers: ModTimerApi = {
+    setTimeout: ((fn: any, ms?: any, ...args: any[]) => {
+      const h = setTimeout(() => {
+        scope.timers.delete(h);
+        try { fn(...args); } catch (e) { logger.error(`[Mod:${modId}] timer error`, e); }
+      }, ms);
+      scope.timers.add(h);
+      return h;
+    }) as any,
+    clearTimeout: ((h: any) => { clearTimeout(h); scope.timers.delete(h); }) as any,
+    setInterval: ((fn: any, ms?: any, ...args: any[]) => {
+      const h = setInterval(() => {
+        try { fn(...args); } catch (e) { logger.error(`[Mod:${modId}] interval error`, e); }
+      }, ms);
+      scope.timers.add(h);
+      return h;
+    }) as any,
+    clearInterval: ((h: any) => { clearInterval(h); scope.timers.delete(h); }) as any,
+    requestAnimationFrame: ((cb: FrameRequestCallback) => {
+      const run = (ts: number) => {
+        rafIds.delete(id);
+        try { cb(ts); } catch (e) { logger.error(`[Mod:${modId}] rAF error`, e); }
+      };
+      const id: any = hasNativeRaf
+        ? window.requestAnimationFrame(run)
+        : timers.setTimeout(() => run(Date.now()), 16);
+      rafIds.add(id);
+      return id;
+    }) as any,
+    cancelAnimationFrame: ((id: any) => {
+      rafIds.delete(id);
+      if (hasNativeRaf) {
+        try { window.cancelAnimationFrame(id); } catch { /* noop */ }
+      } else {
+        timers.clearTimeout(id);
+      }
+    }) as any,
+  };
+  scope.disposables.add(() => {
+    for (const id of Array.from(rafIds)) {
+      try { timers.cancelAnimationFrame(id); } catch { /* noop */ }
+    }
+    rafIds.clear();
+  });
+  return timers;
 }
 
 function compareSemver(a: string, b: string): number {
@@ -204,7 +188,6 @@ export class ModLoader {
 
   constructor(private baseApi?: ModAPI) {
     void this.baseApi;
-    ensureModGlobals();
   }
 
   subscribe(listener: () => void): () => void {
@@ -300,7 +283,13 @@ export class ModLoader {
     extras?: { mainCode?: string; styles?: string },
     persist: boolean = true,
   ): Promise<ModInstance> {
-    const compiled = code?.trim() ? instantiateModule(code, NOOP_TIMERS) : { modObj: {}, manifestData: {} };
+    const idHintRaw = typeof explicitManifest?.id === 'string'
+      ? explicitManifest.id
+      : code.match(/\bid\s*:\s*['"]([a-zA-Z0-9][a-zA-Z0-9._-]{0,127})['"]/)?.[1] || 'pending';
+    const idHint = idHintPattern.test(idHintRaw) ? idHintRaw : 'pending';
+    const compiled = code?.trim()
+      ? await instantiateModule(code, NOOP_TIMERS, { modId: idHint, track: () => {} })
+      : { modObj: {}, manifestData: {} };
     const mergedMeta: Partial<ModManifest> = { ...compiled.manifestData, ...(explicitManifest || {}) };
     // permissions 特殊处理：若显式 manifest 未提供 permissions 才用代码内提取的
     if (explicitManifest && explicitManifest.permissions === undefined && compiled.manifestData.permissions) {
@@ -427,32 +416,14 @@ export class ModLoader {
       api: null,
     };
 
-    const timers: TimerApi = {
-      setTimeout: ((fn: any, ms?: any, ...args: any[]) => {
-        const h = setTimeout(() => {
-          scope.timers.delete(h);
-          try { fn(...args); } catch (e) { logger.error(`[Mod:${id}] timer error`, e); }
-        }, ms);
-        scope.timers.add(h);
-        return h;
-      }) as any,
-      clearTimeout: ((h: any) => { clearTimeout(h); scope.timers.delete(h); }) as any,
-      setInterval: ((fn: any, ms?: any, ...args: any[]) => {
-        const h = setInterval(() => {
-          try { fn(...args); } catch (e) { logger.error(`[Mod:${id}] interval error`, e); }
-        }, ms);
-        scope.timers.add(h);
-        return h;
-      }) as any,
-      clearInterval: ((h: any) => { clearInterval(h); scope.timers.delete(h); }) as any,
-    };
+    const timers = createTrackedTimers(id, scope);
 
     try {
-      const inst = instantiateModule(mod.code || '', timers);
+      const track = (dispose: () => void) => { scope.disposables.add(dispose); };
+      const inst = await instantiateModule(mod.code || '', timers, { modId: id, track });
       scope.modObj = inst.modObj;
       scope.deactivateFn = inst.deactivateFn;
 
-      const track = (dispose: () => void) => { scope.disposables.add(dispose); };
       const api = createVersionedApi(id, mod.manifest.apiVersion, {
         permissions: mod.manifest.permissions || [],
         track,

@@ -111,6 +111,8 @@ let enabledSetCalls: Array<{ id: string; enabled: boolean }>;
 let mainInvokeCalls: Array<{ channel: string; payload: any }>;
 let customRpc: Record<string, (...args: any[]) => any>;
 let installOrderLog: string[];
+let kvStore: Map<string, Map<string, any>>;
+let winListenerCount: number;
 
 function makeElectronInvokeMock() {
   return vi.fn(async (channel: string, payload?: any, ...rest: any[]) => {
@@ -170,6 +172,26 @@ function makeElectronInvokeMock() {
         return { success: true, data: 'file-content' };
       case IPC_CHANNELS.MOD_FS_LIST:
         return { success: true, data: [{ name: 'a.txt', isDirectory: false }] };
+      case IPC_CHANNELS.MOD_KV_GET: {
+        const bucket = kvStore.get(payload.modId);
+        const found = !!bucket && bucket.has(payload.key);
+        return { success: true, data: { found, value: found ? bucket!.get(payload.key) : null } };
+      }
+      case IPC_CHANNELS.MOD_KV_SET: {
+        if (!kvStore.has(payload.modId)) kvStore.set(payload.modId, new Map());
+        kvStore.get(payload.modId)!.set(payload.key, payload.value);
+        return { success: true, data: { saved: true } };
+      }
+      case IPC_CHANNELS.MOD_KV_DELETE: {
+        const bucket = kvStore.get(payload.modId);
+        const removed = !!bucket && bucket.delete(payload.key);
+        return { success: true, data: { removed } };
+      }
+      case IPC_CHANNELS.MOD_KV_KEYS:
+        return { success: true, data: Array.from(kvStore.get(payload.modId)?.keys() || []) };
+      case IPC_CHANNELS.MOD_KV_CLEAR:
+        kvStore.set(payload.modId, new Map());
+        return { success: true, data: { cleared: true } };
       default:
         // ipcClient 镜像刷新等辅助调用
         if (channel.includes('categories')) return { success: true, data: [] };
@@ -193,6 +215,8 @@ beforeAll(async () => {
   mainInvokeCalls = [];
   customRpc = {};
   installOrderLog = [];
+  kvStore = new Map();
+  winListenerCount = 0;
 
   (globalThis as any).localStorage = createStorageShim();
   const documentElement = {
@@ -218,6 +242,8 @@ beforeAll(async () => {
       };
       return el;
     },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
     addEventListener() {},
     removeEventListener() {},
   };
@@ -230,8 +256,8 @@ beforeAll(async () => {
     clearInterval: globalThis.clearInterval.bind(globalThis),
     AudioContext: FakeAudioContext,
     electronAPI: { invoke: makeElectronInvokeMock(), on: () => () => {}, send: () => {} },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener() { winListenerCount++; },
+    removeEventListener() { winListenerCount--; },
   };
   (globalThis as any).window = windowMock;
 
@@ -255,6 +281,8 @@ beforeEach(() => {
   mainInvokeCalls = [];
   customRpc = {};
   installOrderLog = [];
+  kvStore = new Map();
+  winListenerCount = 0;
   vi.clearAllMocks();
   useSettingsStoreObj.setState({ theme: 'glass-light', customThemes: [] });
 });
@@ -266,62 +294,61 @@ afterEach(async () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('ModLoader 多格式解析与生命周期', () => {
-  it('支持 export default { activate }、顶层 function activate 混合写法、module.exports 三种格式，且立即同步激活（无 idle 竞态）', async () => {
+  it('支持 export default { activate }、顶层 function activate 混合写法、module.exports 三种格式，且启用即激活（无 idle 竞态）', async () => {
     const loader = new ModLoaderCtor();
-    const calls: string[] = [];
-    (window as any).__modTestCalls = calls;
 
     const code1 = `
       export default {
         id: 'com.test.fmt1', name: 'F1', version: '1.0.0', permissions: ['ui:inject'],
-        activate(api) { window.__modTestCalls.push('fmt1:' + api.ui.toolbar.addButton('b1', { icon: '1' })); },
-        deactivate(api) { window.__modTestCalls.push('fmt1:bye'); },
+        activate(api) { api.ui.toolbar.addButton('fmt1-btn', { icon: '1' }); },
+        deactivate(api) { api.ui.toolbar.removeButton('fmt1-btn'); },
       };`;
     const code2 = `
       export default { id: 'com.test.fmt2', name: 'F2', permissions: ['ui:inject'] };
-      async function activate(api) { window.__modTestCalls.push('fmt2:start'); }
-      function deactivate(api) { window.__modTestCalls.push('fmt2:bye'); }`;
+      async function activate(api) { api.ui.toolbar.addButton('fmt2-btn', { icon: '2' }); }
+      function deactivate(api) { api.ui.toolbar.removeButton('fmt2-btn'); }`;
     const code3 = `
-      module.exports = { id: 'com.test.fmt3', name: 'F3', permissions: [],
-        activate(api) { window.__modTestCalls.push('fmt3'); } };`;
+      module.exports = { id: 'com.test.fmt3', name: 'F3', permissions: ['ui:inject'],
+        activate(api) { api.ui.toolbar.addButton('fmt3-btn', { icon: '3' }); } };`;
 
     await loader.loadModFromCode(code1, true);
     await loader.loadModFromCode(code2, true);
     await loader.loadModFromCode(code3, true);
 
-    expect(calls).toEqual(['fmt1:b1', 'fmt2:start', 'fmt3']);
+    expect(modUIRegistryObj.getButtons().map((b: any) => b.id).sort()).toEqual(['fmt1-btn', 'fmt2-btn', 'fmt3-btn']);
     expect(loader.getMod('com.test.fmt1')?.enabled).toBe(true);
     expect(loader.getMod('com.test.fmt2')?.manifest.name).toBe('F2');
 
     await loader.disableMod('com.test.fmt1');
-    expect(calls).toContain('fmt1:bye');
+    expect(modUIRegistryObj.getButtons().map((b: any) => b.id).sort()).toEqual(['fmt2-btn', 'fmt3-btn']);
   });
 
   it('每次启用重新实例化独立作用域，this 正确绑定到模组实例（修复 scale-keyboard 类 this/self 依赖）', async () => {
     const loader = new ModLoaderCtor();
-    (window as any).__actCounts = [];
-    (window as any).__deactCounts = [];
     const code = `
       export default {
-        id: 'com.test.fresh', name: 'Fresh', permissions: [], count: 0,
-        activate(api) { this.count = (this.count || 0) + 1; window.__actCounts.push(this.count); },
-        deactivate(api) { window.__deactCounts.push(this.count); },
+        id: 'com.test.fresh', name: 'Fresh', permissions: ['ui:inject'], count: 0, topLevel: { n: 0 },
+        activate(api) {
+          this.count = (this.count || 0) + 1;
+          this.topLevel.n += 1;
+          api.ui.toolbar.addButton('fresh-btn', { icon: String(this.count) + ':' + this.topLevel.n });
+        },
+        deactivate(api) { api.ui.toolbar.removeButton('fresh-btn'); },
       };`;
 
+    const label = () => modUIRegistryObj.getButtons().find((b: any) => b.id === 'fresh-btn')?.icon;
     await loader.loadModFromCode(code, true);
-    expect((window as any).__actCounts).toEqual([1]);
+    expect(label()).toBe('1:1');
     await loader.disableMod('com.test.fresh');
-    expect((window as any).__deactCounts).toEqual([1]);
+    expect(label()).toBeUndefined();
 
     await loader.enableMod('com.test.fresh');
-    expect((window as any).__actCounts).toEqual([1, 1]); // 全新实例，而非 2
+    expect(label()).toBe('1:1'); // 全新实例（this.count 与顶层对象都是 1，而非 2）
   });
 
   it('deactivate 抛错时仍强制清理全部 UI、hooks、定时器、样式、主题与音频效果（Scope 零残留）', async () => {
     vi.useFakeTimers();
     const loader = new ModLoaderCtor();
-    const disposablesRan: string[] = [];
-    (globalThis as any).__disposablesRan = disposablesRan;
 
     const code = `
       export default {
@@ -333,12 +360,13 @@ describe('ModLoader 多格式解析与生命周期', () => {
           api.ui.settings.addTab('leaky-tab', { title: 'T', render: () => null });
           api.ui.mixer.addKnob({ id: 'leaky-knob', label: 'K', min: 0, max: 10, value: 5 });
           api.ui.theme.register({ id: 'leaky-theme', name: 'LT', variables: { '--bg-base': '#000000' } });
-          api.hooks.register('leaky-event', () => { globalThis.__hookCalled = true; });
+          api.hooks.register('leaky-event', () => { api.ui.toolbar.addButton('leaky-hook-fired', {}); });
           const ctx = api.audio.getContext();
           const osc = ctx.createOscillator ? ctx.createOscillator() : null;
           api.audio.insertEffect('leaky-fx', { gain: 0.5 });
-          setInterval(() => { globalThis.__intervalRan = (globalThis.__intervalRan || 0) + 1; }, 50);
-          setTimeout(() => { globalThis.__timeoutRan = true; }, 50);
+          setInterval(() => { api.ui.toolbar.addButton('leaky-interval-fired', {}); }, 50);
+          setTimeout(() => { api.ui.toolbar.addButton('leaky-timeout-fired', {}); }, 50);
+          window.addEventListener('resize', () => { api.ui.toolbar.addButton('leaky-listener-fired', {}); });
         },
         deactivate(api) { throw new Error('intentional deactivate crash'); }
       };`;
@@ -354,6 +382,7 @@ describe('ModLoader 多格式解析与生命周期', () => {
     expect(useSettingsStoreObj.getState().customThemes.some((t: any) => t.id === 'mod-leaky-theme')).toBe(true);
     expect(getMasterEffectIdsFn()).toContain('leaky-fx');
     expect((globalThis as any).document.head.children.length).toBe(1);
+    expect(winListenerCount).toBe(1);
 
     await loader.disableMod('com.test.leaky');
 
@@ -366,15 +395,13 @@ describe('ModLoader 多格式解析与生命周期', () => {
     expect(getMasterEffectIdsFn()).not.toContain('leaky-fx');
     expect((globalThis as any).document.head.children.length).toBe(0);
     expect(loader.getMod('com.test.leaky')?.enabled).toBe(false);
+    expect(winListenerCount).toBe(0);
 
-    (globalThis as any).__hookCalled = false;
     apiEmitHelper('leaky-event');
-    expect((globalThis as any).__hookCalled).toBe(false);
+    expect(modUIRegistryObj.getButtons()).toHaveLength(0);
 
     vi.advanceTimersByTime(200);
-    expect((globalThis as any).__intervalRan || 0).toBe(0);
-    expect((globalThis as any).__timeoutRan || false).toBe(false);
-    void disposablesRan;
+    expect(modUIRegistryObj.getButtons()).toHaveLength(0);
   });
 
   it('activate 中途抛错会回滚已注册的副作用并记录 lastError', async () => {
@@ -414,19 +441,19 @@ describe('ModLoader 多格式解析与生命周期', () => {
       id: 'com.test.zippack',
       name: 'Zip Pack',
       version: '1.2.3',
-      permissions: ['ui:inject'],
+      permissions: ['ui:inject', 'storage:write'],
       entry: { renderer: 'src/view.js', main: 'backend' },
     }));
     zip.file('my-pack/src/view.js', `
       export default {
-        activate(api) {
-          (window.__orderLog || []).push('renderer:activate');
+        async activate(api) {
+          await api.storage.set('activated', true);
+          api.ui.toolbar.addButton('zip-btn', { icon: 'Z' });
         }
       };`);
     zip.file('my-pack/main.js', `module.exports = { activate(api) {} };`);
     zip.file('my-pack/styles.css', `.zipped { display: block; }`);
 
-    (window as any).__orderLog = installOrderLog;
     const zipBuf = await zip.generateAsync({ type: 'uint8array' });
     (zipBuf as any).name = 'zippack.zip';
     const mod = await loader.loadModFromZip(zipBuf as any);
@@ -440,11 +467,14 @@ describe('ModLoader 多格式解析与生命周期', () => {
     expect(disk?.mainCode).toContain('activate');
     expect(disk?.styles).toContain('.zipped');
 
-    // setEnabled:true 必须先于 renderer:activate
+    // setEnabled:true 必须先于渲染端 activate（activate 内的 storage.set 发生在之后）
     const setEnabledIdx = installOrderLog.indexOf('setEnabled:com.test.zippack:true');
-    const rendererActIdx = installOrderLog.indexOf('renderer:activate');
+    const rendererActIdx = mainInvokeCalls.findIndex(
+      (c) => c.channel === IPC_CHANNELS.MOD_KV_SET && c.payload?.modId === 'com.test.zippack',
+    );
     expect(setEnabledIdx).toBeGreaterThanOrEqual(0);
     expect(rendererActIdx).toBeGreaterThan(setEnabledIdx);
+    expect(kvStore.get('com.test.zippack')?.get('activated')).toBe(true);
   });
 
   it('磁盘持久化与 loadSavedMods 恢复启用状态；自动迁移旧 localStorage 模组', async () => {
@@ -473,26 +503,51 @@ function apiEmitHelper(name: string, ...args: any[]) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('createModAPI 权限、隔离与双签名', () => {
-  it('storage 按模组隔离，未声明权限时抛出清晰 Permission denied', () => {
+  it('storage 走主进程 KV 按模组隔离，未声明权限时抛出清晰 Permission denied', async () => {
     const a = createModAPIFn('mod-a', { permissions: ['storage:read', 'storage:write'] });
     const b = createModAPIFn('mod-b', { permissions: ['storage:read', 'storage:write'] });
-    a.storage.set('k', 1);
-    b.storage.set('k', 2);
-    expect(a.storage.get('k')).toBe(1);
-    expect(b.storage.get('k')).toBe(2);
-    expect(a.storage.keys()).toEqual(['k']);
+    await a.storage.set('k', 1);
+    await b.storage.set('k', 2);
+    expect(await a.storage.get('k')).toBe(1);
+    expect(await b.storage.get('k')).toBe(2);
+    expect(await a.storage.keys()).toEqual(['k']);
+    // 主进程按 modId 分桶落盘（mock KV 观测）
+    expect(kvStore.get('mod-a')?.get('k')).toBe(1);
+    expect(kvStore.get('mod-b')?.get('k')).toBe(2);
 
-    a.storage.clear();
-    expect(a.storage.get('k')).toBeUndefined();
-    expect(b.storage.get('k')).toBe(2);
+    await a.storage.clear();
+    expect(await a.storage.get('k')).toBeUndefined();
+    expect(await b.storage.get('k')).toBe(2);
 
     const noPerm = createModAPIFn('mod-c', { permissions: [] });
-    expect(() => noPerm.storage.set('x', 1)).toThrow(/Permission denied/);
-    expect(() => noPerm.storage.get('x')).toThrow(/Permission denied/);
+    await expect(noPerm.storage.set('x', 1)).rejects.toThrow(/Permission denied/);
+    await expect(noPerm.storage.get('x')).rejects.toThrow(/Permission denied/);
+    await expect(noPerm.storage.keys()).rejects.toThrow(/Permission denied/);
+    await expect(noPerm.storage.clear()).rejects.toThrow(/Permission denied/);
 
     const readOnly = createModAPIFn('mod-d', { permissions: ['storage:read'] });
-    expect(readOnly.storage.get('x')).toBeUndefined();
-    expect(() => readOnly.storage.set('x', 1)).toThrow(/Permission denied/);
+    expect(await readOnly.storage.get('x')).toBeUndefined();
+    await expect(readOnly.storage.set('x', 1)).rejects.toThrow(/Permission denied/);
+    await expect(readOnly.storage.remove('x')).rejects.toThrow(/Permission denied/);
+    // 无权限调用不应到达主进程
+    const callsBefore = mainInvokeCalls.length;
+    await expect(noPerm.storage.set('x', 1)).rejects.toThrow();
+    expect(mainInvokeCalls.length).toBe(callsBefore);
+  });
+
+  it('storage 主进程拒绝时渲染层透传错误（权威校验）', async () => {
+    const api = createModAPIFn('mod-kv-denied', { permissions: ['storage:write'] });
+    // 模拟主进程按磁盘 manifest 校验失败（例如安装后权限被修改）
+    const orig = (window as any).electronAPI.invoke;
+    (window as any).electronAPI.invoke = vi.fn(async (channel: string) => {
+      if (channel === IPC_CHANNELS.MOD_KV_SET) return { success: false, error: 'Permission denied: 模组需要权限 "storage:write"' };
+      return { success: true, data: null };
+    });
+    try {
+      await expect(api.storage.set('k', 1)).rejects.toThrow(/Permission denied/);
+    } finally {
+      (window as any).electronAPI.invoke = orig;
+    }
   });
 
   it('ipc.invoke 解包 data、透传主进程错误，并在渲染端前置拦截权限不足的 App 通道', async () => {
@@ -596,5 +651,105 @@ describe('createModAPI 权限、隔离与双签名', () => {
     const api = createModAPIFn('mod-midi-denied', { permissions: [] });
     await expect(api.audio.midi.play('D:/a.mid')).rejects.toThrow(/Permission denied/);
     expect(() => api.audio.midi.isPlaying('D:/a.mid')).toThrow(/Permission denied/);
+  });
+});
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('渲染端模组沙箱（原生 ESM + 受控全局门面）', () => {
+  it('window 门面不暴露真实 window / electronAPI，并拒绝未授权能力', async () => {
+    const cases: Array<{ id: string; body: string; pattern: RegExp }> = [
+      { id: 'com.test.sbx-electron', body: `window.electronAPI.invoke('mod:list', {});`, pattern: /禁止访问主进程桥接/ },
+      { id: 'com.test.sbx-ipcr', body: `window.ipcRenderer.send('x');`, pattern: /禁止访问主进程桥接/ },
+      { id: 'com.test.sbx-fetch', body: `fetch('https://example.com');`, pattern: /api\.network/ },
+      { id: 'com.test.sbx-xhr', body: `new XMLHttpRequest();`, pattern: /api\.network/ },
+      { id: 'com.test.sbx-ws', body: `new WebSocket('wss://example.com');`, pattern: /api\.network/ },
+      { id: 'com.test.sbx-ls', body: `localStorage.getItem('x');`, pattern: /api\.storage/ },
+      { id: 'com.test.sbx-ss', body: `sessionStorage.setItem('x', '1');`, pattern: /api\.storage/ },
+      { id: 'com.test.sbx-idb', body: `indexedDB.open('x');`, pattern: /api\.storage/ },
+      { id: 'com.test.sbx-audio', body: `new AudioContext();`, pattern: /api\.audio\.getContext/ },
+      { id: 'com.test.sbx-win-audio', body: `new (window.AudioContext || window.webkitAudioContext)();`, pattern: /api\.audio\.getContext/ },
+      { id: 'com.test.sbx-fn', body: `new Function('return 1')();`, pattern: /禁止动态代码生成/ },
+      { id: 'com.test.sbx-req', body: `require('fs');`, pattern: /require/ },
+      { id: 'com.test.sbx-proc', body: `window.process.exit(1);`, pattern: /禁止访问 process/ },
+      { id: 'com.test.sbx-doc', body: `document.body.innerHTML = 'x';`, pattern: /只读对象|只读查询/ },
+      { id: 'com.test.sbx-nav', body: `navigator.sendBeacon('https://example.com', 'x');`, pattern: /navigator\.sendBeacon 不可用/ },
+      { id: 'com.test.sbx-write', body: `window.React = {};`, pattern: /受保护属性/ },
+    ];
+    for (const c of cases) {
+      const loader = new ModLoaderCtor();
+      const code = `export default { id: '${c.id}', name: '${c.id}', permissions: [], activate() { ${c.body} } };`;
+      await expect(loader.loadModFromCode(code, true), c.id).rejects.toThrow(c.pattern);
+    }
+  });
+
+  it('window 扩展属性只落在模组私有门面，不污染真实 window；React/Tone 只读', async () => {
+    const loader = new ModLoaderCtor();
+    const code = `
+      export default {
+        id: 'com.test.sbx-expando', name: 'Expando', permissions: ['ui:inject'],
+        activate(api) {
+          window.__sandbox_expando = 42;
+          const el = window.React.createElement('div', null, 'ok');
+          api.ui.toolbar.addButton('expando-btn', { icon: el ? 'R' : 'N' });
+        }
+      };`;
+    await loader.loadModFromCode(code, true);
+    expect((window as any).__sandbox_expando).toBeUndefined();
+    expect((globalThis as any).__sandbox_expando).toBeUndefined();
+    expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'expando-btn')?.icon).toBe('R');
+    await loader.disableMod('com.test.sbx-expando');
+  });
+
+  it('window 事件监听随模组停用自动移除（Scoped addEventListener）', async () => {
+    const loader = new ModLoaderCtor();
+    const code = `
+      export default {
+        id: 'com.test.sbx-listener', name: 'Listener', permissions: [],
+        activate() {
+          window.addEventListener('resize', () => {});
+          window.addEventListener('keydown', () => {});
+        }
+      };`;
+    await loader.loadModFromCode(code, true);
+    expect(winListenerCount).toBe(2);
+    await loader.disableMod('com.test.sbx-listener');
+    expect(winListenerCount).toBe(0);
+  });
+
+  it('受控动态 import 白名单保持可用，未知模块被拒绝', async () => {
+    const loader = new ModLoaderCtor();
+    const okCode = `
+      export default {
+        id: 'com.test.sbx-import-ok', name: 'ImportOk', permissions: ['ui:inject'],
+        async activate(api) {
+          const sonnerMod = await import('sonner');
+          const reactMod = await import('react');
+          api.ui.toolbar.addButton('import-opened', { icon: (sonnerMod.toast && reactMod.createElement) ? 'Y' : 'N' });
+        }
+      };`;
+    await loader.loadModFromCode(okCode, true);
+    expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'import-opened')?.icon).toBe('Y');
+
+    const badCode = `
+      export default {
+        id: 'com.test.sbx-import-bad', name: 'ImportBad', permissions: [],
+        async activate() { await import('node:fs'); }
+      };`;
+    await expect(loader.loadModFromCode(badCode, true)).rejects.toThrow(/不允许动态导入模块/);
+  });
+
+  it('document 只读查询可用（querySelector 返回真实结果）', async () => {
+    const loader = new ModLoaderCtor();
+    const code = `
+      export default {
+        id: 'com.test.sbx-doc-ok', name: 'DocOk', permissions: ['ui:inject'],
+        activate(api) {
+          const el = document.querySelector('.not-exist');
+          api.ui.toolbar.addButton('doc-btn', { icon: el === null ? 'Q' : 'X' });
+        }
+      };`;
+    await loader.loadModFromCode(code, true);
+    expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'doc-btn')?.icon).toBe('Q');
   });
 });

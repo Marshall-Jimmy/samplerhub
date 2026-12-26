@@ -155,16 +155,17 @@ api.notifications.show('标题', { body: '正文', type: 'success' })           
 api.notifications.show('标题', '正文')                                            // 2 参数文本
 ```
 
-### 4.3 Storage（按模组隔离 KV）
+### 4.3 Storage（按模组隔离 KV · 主进程权威校验）
 
-存储在 `localStorage` 的 `mod:data:<modId>:<key>` 下，不同模组之间完全隔离。
+数据由主进程写入 `<userData>/mods-data/<modId>/kv.json`（原子替换，单值上限 512 KB、单模组总量上限 5 MB），
+每次读写都会按磁盘 manifest 的 `storage:read` / `storage:write` 权限二次校验。API 全部为**异步**，不同模组按 `modId` 分目录隔离。
 
 ```js
-api.storage.set('preset', { cutoff: 1200 }); // storage:write
-api.storage.get('preset');                   // { cutoff: 1200 } 或 undefined（storage:read）
-api.storage.keys();                          // ['preset']
-api.storage.remove('preset');                // storage:write
-api.storage.clear();                         // 仅删除本模组前缀键
+await api.storage.set('preset', { cutoff: 1200 }); // storage:write
+await api.storage.get('preset');                   // { cutoff: 1200 } 或 undefined（storage:read）
+await api.storage.keys();                          // ['preset']
+await api.storage.remove('preset');                // storage:write
+await api.storage.clear();                         // 仅清空本模组的键
 ```
 
 ### 4.4 FS（沙箱文件系统）
@@ -394,7 +395,9 @@ export default {
 
 ## 6. 沙箱与动态模块规则（渲染端）
 
-渲染端模组代码在 `new Function(...)` 包装的作用域中执行：
+渲染端模组代码不再用 `new Function` 编译，而是包装成**原生 ES 模块**由浏览器 `import()` 加载
+（渲染页 CSP 已移除 `'unsafe-eval'`，与主进程 `vm` 的 `codeGeneration: { strings: false, wasm: false }` 对齐）。
+每次启用都会重新实例化独立的模块作用域与受控全局门面：
 
 - `export default`、顶层 `function activate` / `export function activate` 均被支持。
 - 顶层静态 `import ... from '...'` 会被剥离为注释（请勿在模组内写裸 import 第三方包）。
@@ -405,6 +408,27 @@ export default {
   const React = window.React;                // 也可用 window.useState / window.useEffect 等 hooks
   ```
 - 其他模块名的动态 `import(...)` 会 reject 并报错：`模组沙箱不允许动态导入模块: "..."`。
+
+### 6.1 渲染端可用全局（收窄后的门面）
+
+模组函数体内的全局名被参数遮蔽为受控门面，**不再直接暴露真实 `window` / `electronAPI`**：
+
+| 能力 | 模组可见形式 | 说明 |
+|---|---|---|
+| React / Tone | `window.React`、`window.Tone`、hooks | 只读代理，禁止改写共享模块 |
+| 定时器 / 动画帧 | `setTimeout`、`setInterval`、`requestAnimationFrame` | 自动追踪，模组停用时统一清理 |
+| window 事件 | `window.addEventListener / removeEventListener` | 启用期间监听，停用时自动移除 |
+| DOM 查询 | `document.querySelector / querySelectorAll / getElementById` 等只读方法 | 只读；写 DOM 请走 `api.ui` |
+| 剪贴板 | `navigator.clipboard.writeText` | 只开放写入；其余 `navigator.*` 会抛错 |
+| 扩展属性 | `window.xxx = ...` | 写入每个模组独立的沙箱存储对象，不污染真实 `window` |
+| 线程/音频上下文 | 无 | 新增 AudioContext 请用 `api.audio.getContext()`（需要 `audio:engine`） |
+| 网络 | 仅 `api.network`（主进程 `net.fetch` + `network` 权限校验） | 直接 `fetch` / `XMLHttpRequest` / `WebSocket` / `EventSource` 会抛错 |
+| 存储 | 仅 `api.storage`（主进程 KV + `storage:read/write` 权限校验） | 直接 `localStorage` / `sessionStorage` / `indexedDB` 会抛错 |
+| 主进程桥接 | 仅 `api.ipc` / `api.db` / `api.fs`（均需对应权限） | `window.electronAPI`、`require`、`process` 访问直接抛错 |
+| 动态代码 | 无 | `new Function` / `eval` 被 CSP 与遮蔽拦截；CSP 缺失时仍有门面拦截 `Function` |
+
+> 说明：这是与主进程权限校验配套的纵深防御，不是独立安全边界——只安装可信来源的模组；主进程仍是所有
+> 数据/文件/网络请求的权威校验点。模组内 `console.*` 已统一转发到应用日志（带 `[Mod:<id>]` 前缀）。
 
 ---
 
@@ -455,7 +479,10 @@ export default {
 ## 9. 常见问题
 
 **Q: 模组可以访问 Node.js 原生 API（require('fs') 等）吗？**
-A: 不可以。主进程 `main.js` 运行在 Node `vm` 隔离沙箱中，不注入 `require`/`process`；请使用 `api.fs`（沙箱文件系统）、`api.db`（受控数据库）、`api.storage` 与 `api.ipc`。
+A: 不可以。主进程 `main.js` 运行在 Node `vm` 隔离沙箱中，不注入 `require`/`process`；渲染端同样不暴露 `require`/`process`/`electronAPI`。请使用 `api.fs`（沙箱文件系统）、`api.db`（受控数据库）、`api.storage`、`api.network` 与 `api.ipc`。
+
+**Q: 模组里直接写 `fetch()` / `localStorage` / `new AudioContext()` 为什么会报错？**
+A: 渲染端全局门面只开放受控能力：网络走 `api.network`（需要 `network` 权限，由主进程代理并校验），存储走 `api.storage`（主进程 `kv.json` + 权限校验），音频上下文走 `api.audio.getContext()`（需要 `audio:engine`）。这样每项敏感能力都会在主进程按 manifest 权限再次校验。
 
 **Q: 多个模组注册同名按钮/面板怎么办？**
 A: UI 注册表以 `id` 为键，后注册的同 `id` 会覆盖先注册的。请使用带模组前缀的 id（如 `com.myname.my-feature-btn`）避免冲突。

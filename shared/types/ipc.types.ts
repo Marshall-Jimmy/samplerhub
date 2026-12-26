@@ -196,6 +196,11 @@ export const IPC_CHANNELS = {
   MOD_FS_WRITE: 'mod:fsWrite',
   MOD_FS_LIST: 'mod:fsList',
   MOD_HTTP: 'mod:http',
+  MOD_KV_GET: 'mod:kv:get',
+  MOD_KV_SET: 'mod:kv:set',
+  MOD_KV_DELETE: 'mod:kv:delete',
+  MOD_KV_KEYS: 'mod:kv:keys',
+  MOD_KV_CLEAR: 'mod:kv:clear',
 } as const;
 
 export type IpcChannel = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS];

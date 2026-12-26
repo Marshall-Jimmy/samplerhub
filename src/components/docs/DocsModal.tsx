@@ -168,11 +168,11 @@ api.notifications.show('Title', 'Content')`}</div>
       <h3 style={headingStyle}>{t('docs.apiStorage')}</h3>
       <div style={codeStyle}>{`// 每个模组独立命名空间（localStorage: mod:data:<modId>:<key>），互不污染
 // 读需 storage:read，写需 storage:write
-api.storage.get('key')
-api.storage.set('key', { any: 'json' })
-api.storage.remove('key')
-api.storage.keys()   // string[]
-api.storage.clear()  // 只清空本模组的键
+await api.storage.get('key')
+await api.storage.set('key', { any: 'json' })
+await api.storage.remove('key')
+await api.storage.keys()   // string[]
+await api.storage.clear()  // 只清空本模组的键（主进程 kv.json，按权限校验）
 
 // 沙箱文件系统（严格限制在 <userData>/mods-data/<modId>/ 内，禁止 ../ 逃逸）
 await api.fs.writeFile('data/config.json', JSON.stringify({ ok: 1 })) // storage:write

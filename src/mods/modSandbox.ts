@@ -1,0 +1,380 @@
+/**
+ * 渲染层模组沙箱运行时（替代 new Function 动态编译）
+ *
+ * 设计：
+ * 1. 模组代码不再交给 `new Function`/`eval` 编译，而是包装成原生 ES 模块，
+ *    由浏览器通过 Blob URL `import()` 加载（Node 测试环境回退 data: URL）。
+ *    配合 index.html 的 CSP（移除 'unsafe-eval'），渲染层获得与主进程 vm
+ *    (`codeGeneration: { strings: false, wasm: false }`) 对等的动态代码生成约束。
+ * 2. 包装后的模块只导出一个工厂函数；工厂把模组源码体放在一个带参数遮蔽的
+ *    严格模式函数体里，`window / document / navigator / localStorage / fetch /
+ *    XMLHttpRequest / WebSocket / Function / require / process / AudioContext ...`
+ *    全部被收窄的 facade 遮蔽，模组只能看到白名单能力：
+ *    - window.React / window.Tone / 受控 import('sonner' | 'react' | 'tone')
+ *    - 受追踪的定时器 / requestAnimationFrame / window 事件监听（停用时自动回收）
+ *    - 只读 document（仅查询）、只读基础 navigator 信息与 clipboard.writeText
+ *    - 网络只能走 api.network（主进程 mod:http + network 权限二次校验）
+ *    - 存储只能走 api.storage（主进程 mod:kv:* + storage 权限二次校验）
+ * 3. 同 source 的模块命名空间按 LRU 缓存；每次启用重新调用工厂，模组顶层
+ *    `let/const` 与默认导出对象都是全新实例，互不残留状态。
+ */
+import React from 'react';
+import { logger } from '../utils/logger';
+
+export interface ModTimerApi {
+  setTimeout: typeof window.setTimeout;
+  clearTimeout: typeof window.clearTimeout;
+  setInterval: typeof window.setInterval;
+  clearInterval: typeof window.clearInterval;
+  requestAnimationFrame: (cb: FrameRequestCallback) => number;
+  cancelAnimationFrame: (id: number) => void;
+}
+
+export interface ModRuntimeHooks {
+  modId: string;
+  timers: ModTimerApi;
+  track: (dispose: () => void) => void;
+}
+
+export interface ModRuntimeArgs {
+  args: unknown[];
+  moduleObj: { exports: any };
+  exportsObj: Record<string, any>;
+}
+
+export interface ModFactoryResult {
+  __localActivate?: (api: any) => void | Promise<void>;
+  __localDeactivate?: (api: any) => void | Promise<void>;
+}
+
+export type ModModuleFactory = (args: unknown[]) => ModFactoryResult | undefined;
+
+/** 模组源码体里被参数遮蔽的全局名（顺序与 args 一一对应） */
+const SHADOWED_PARAMS = [
+  'module', 'exports',
+  'window', 'self', 'globalThis', 'document', 'navigator', 'console',
+  'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource',
+  'localStorage', 'sessionStorage', 'indexedDB',
+  'Function', 'require', 'process', 'Buffer', 'global',
+  'AudioContext', 'webkitAudioContext', 'OfflineAudioContext',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'requestAnimationFrame', 'cancelAnimationFrame',
+  'React', 'Tone', '__modImport',
+] as const;
+
+const FACTORY_CACHE_LIMIT = 48;
+const factoryCache = new Map<string, Promise<ModModuleFactory>>();
+let sonnerModulePromise: Promise<any> | null = null;
+
+function isNodeRuntime(): boolean {
+  // Node / Vitest：有 process 且 UA 不是 Electron；Electron 渲染进程使用 Blob URL
+  try {
+    if (typeof process === 'undefined' || !process.versions?.node) return false;
+    const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+    return !/electron/i.test(ua);
+  } catch {
+    return false;
+  }
+}
+
+/** 与旧实现保持兼容的 ESM → 工厂体 转换（仅做语法改写，不做任何代码执行） */
+export function transformModCode(code: string): string {
+  return code
+    // 去掉顶层静态 import 行（模组不能解析裸模块名，受控动态 import 走 __modImport）
+    .replace(/^[ \t]*import\s+[\s\S]*?from\s*['"][^'"]+['"]\s*;?[ \t]*$/gm, '// import removed')
+    .replace(/^[ \t]*import\s*['"][^'"]+['"]\s*;?[ \t]*$/gm, '// import removed')
+    // export default -> module.exports =
+    .replace(/(^|\n)[ \t]*export\s+default\s+/g, '$1module.exports = ')
+    // export function/const/... -> 去掉 export 关键字（保留顶层声明供 __localActivate 捕获）
+    .replace(/(^|\n)[ \t]*export\s+(?=(async\s+function|function|const|let|var|class)\b)/g, '$1')
+    // 动态 import('...') -> 受控 __modImport('...')
+    .replace(/\bimport\s*\(/g, '__modImport(');
+}
+
+/** 生成原生 ES 模块源码：导出以受控参数调用模组函数体的工厂 */
+export function buildModModuleSource(code: string): string {
+  const body = transformModCode(code);
+  return [
+    '// SamplerHub mod module (native ESM; wrapped in a lexical scope with shadowed globals)',
+    'export default function (__samplerhubArgs) {',
+    `  return (function (${SHADOWED_PARAMS.join(', ')}) {`,
+    body,
+    '  ;return { __localActivate: typeof activate === "function" ? activate : undefined, __localDeactivate: typeof deactivate === "function" ? deactivate : undefined };',
+    '  }).apply(undefined, __samplerhubArgs);',
+    '}',
+    '',
+  ].join('\n');
+}
+
+async function importModModule(source: string): Promise<ModModuleFactory> {
+  if (isNodeRuntime()) {
+    // Node（Vitest）环境不支持 import(blob:)，改用 data: URL（同样是原生 ESM 加载，不走 new Function）
+    const url = `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`;
+    const ns = await import(/* @vite-ignore */ url);
+    return ns.default as ModModuleFactory;
+  }
+  const blob = new Blob([source], { type: 'text/javascript' });
+  const url = URL.createObjectURL(blob);
+  try {
+    const ns = await import(/* @vite-ignore */ url);
+    return ns.default as ModModuleFactory;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** 按源码缓存模块命名空间工厂（LRU 48）；加载失败自动移除缓存便于修复后重试 */
+export function loadModFactory(code: string): Promise<ModModuleFactory> {
+  let pending = factoryCache.get(code);
+  if (!pending) {
+    if (factoryCache.size >= FACTORY_CACHE_LIMIT) {
+      const oldest = factoryCache.keys().next().value;
+      if (oldest !== undefined) factoryCache.delete(oldest);
+    }
+    pending = importModModule(buildModModuleSource(code)).catch((err: unknown) => {
+      factoryCache.delete(code);
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`模组代码加载失败: ${msg}`);
+    });
+    factoryCache.set(code, pending);
+  }
+  return pending;
+}
+
+/** 仅供测试：清空模块缓存 */
+export function clearModFactoryCache(): void {
+  factoryCache.clear();
+  sonnerModulePromise = null;
+}
+
+function blockedCall(label: string, hint: string): (...args: unknown[]) => never {
+  // 普通函数（非箭头函数），既能被直接调用也能被 `new` 调用（如 new XMLHttpRequest()）
+  return function blocked(): never {
+    throw new Error(`${label} 不可用：${hint}`);
+  } as (...args: unknown[]) => never;
+}
+
+function blockedStorage(name: string): any {
+  return new Proxy(Object.create(null), {
+    get(_target, prop) {
+      if (typeof prop === 'symbol') return undefined;
+      throw new Error(`${name} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）`);
+    },
+    set() {
+      throw new Error(`${name} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）`);
+    },
+  });
+}
+
+function readonlyObject<T extends object>(obj: T, name: string): T {
+  return new Proxy(obj, {
+    set() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
+    defineProperty() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
+    deleteProperty() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
+  });
+}
+
+const HOOK_NAMES = [
+  'useState', 'useEffect', 'useLayoutEffect', 'useMemo', 'useRef',
+  'useCallback', 'useReducer', 'useContext', 'useId', 'useSyncExternalStore',
+] as const;
+
+const WINDOW_SELF_KEYS = new Set(['window', 'self', 'globalThis', 'top', 'parent', 'frames']);
+const WINDOW_BLOCKED: Record<string, string> = {
+  electronAPI: '模组沙箱禁止访问主进程桥接 electronAPI，请使用 api.ipc / api.network / api.storage 等受权限控制的 API',
+  ipcRenderer: '模组沙箱禁止访问主进程桥接 ipcRenderer',
+  require: '模组沙箱禁止访问 require()',
+  module: '模组沙箱禁止访问 module 对象',
+  exports: '模组沙箱禁止访问 exports 对象',
+  process: '模组沙箱禁止访问 process',
+  Buffer: '模组沙箱禁止访问 Buffer',
+  global: '模组沙箱禁止访问 global',
+  __modImport: '请直接使用受控 import(\'sonner\' | \'react\' | \'tone\')',
+};
+const WINDOW_RESERVED_WRITE = new Set([
+  ...Object.keys(WINDOW_BLOCKED), ...WINDOW_SELF_KEYS, 'React', 'Tone', 'document', 'navigator', 'location',
+  'localStorage', 'sessionStorage', 'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource',
+  'addEventListener', 'removeEventListener', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'console',
+]);
+
+const DOCUMENT_QUERY_METHODS = new Set([
+  'querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName', 'getElementsByTagName', 'contains',
+]);
+
+/** 构建单次模组实例受控的运行时参数与 facade */
+export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
+  const { modId, timers, track } = hooks;
+  const prefix = `[Mod:${modId}]`;
+  const realWindow: any = typeof window !== 'undefined' ? window : undefined;
+  const tone = realWindow?.Tone;
+  const reactFacade = readonlyObject(React as object, 'React') as typeof React;
+  const toneFacade = tone && (typeof tone === 'object' || typeof tone === 'function')
+    ? readonlyObject(tone as object, 'Tone')
+    : undefined;
+
+  const modImport = (specifier: string): Promise<any> => {
+    if (specifier === 'sonner') {
+      if (!sonnerModulePromise) sonnerModulePromise = import('sonner');
+      return sonnerModulePromise;
+    }
+    if (specifier === 'react') {
+      return Promise.resolve({ ...(React as any), default: reactFacade });
+    }
+    if (specifier === 'tone') {
+      if (toneFacade) return Promise.resolve({ ...(toneFacade as any), default: toneFacade });
+      return Promise.reject(new Error('Tone.js 尚未加载完成，请稍后再试'));
+    }
+    return Promise.reject(new Error(`模组沙箱不允许动态导入模块: "${specifier}"（支持 sonner / react / tone）`));
+  };
+
+  const consoleFacade = Object.freeze({
+    log: (...args: unknown[]) => logger.info(prefix, ...args),
+    info: (...args: unknown[]) => logger.info(prefix, ...args),
+    debug: (...args: unknown[]) => logger.debug(prefix, ...args),
+    warn: (...args: unknown[]) => logger.warn(prefix, ...args),
+    error: (...args: unknown[]) => logger.error(prefix, ...args),
+  });
+
+  const navigatorFacade = new Proxy(Object.create(null), {
+    get(_target, prop) {
+      if (typeof prop === 'symbol') return undefined;
+      if (prop === 'clipboard') {
+        return Object.freeze({
+          writeText: async (text: unknown) => {
+            if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+              throw new Error('当前环境不支持剪贴板写入');
+            }
+            await navigator.clipboard.writeText(String(text ?? ''));
+          },
+        });
+      }
+      if (prop === 'userAgent' || prop === 'language' || prop === 'languages' || prop === 'platform') {
+        return typeof navigator !== 'undefined' ? (navigator as any)[prop] : undefined;
+      }
+      throw new Error(`navigator.${String(prop)} 不可用：模组沙箱仅开放 clipboard.writeText 与基础只读信息`);
+    },
+    set() { throw new Error('navigator 是只读对象'); },
+  });
+
+  const documentFacade = new Proxy(Object.create(null), {
+    get(_target, prop) {
+      if (typeof prop === 'symbol') return undefined;
+      if (typeof document === 'undefined') return undefined;
+      if (DOCUMENT_QUERY_METHODS.has(prop)) return (document as any)[prop].bind(document);
+      if (prop === 'readyState') return document.readyState;
+      if (prop === 'visibilityState') return document.visibilityState;
+      throw new Error(`document.${String(prop)} 不可用：模组沙箱只允许只读查询（如 querySelector），界面请使用 api.ui 注册`);
+    },
+    set() { throw new Error('document 是只读对象，界面请使用 api.ui 注册'); },
+  });
+
+  const addEventListenerFacade = (type: string, listener: any, options?: any) => {
+    if (typeof listener !== 'function' && typeof listener !== 'object') {
+      throw new TypeError('addEventListener 的 listener 必须是函数或对象');
+    }
+    realWindow?.addEventListener(type, listener, options);
+    let removed = false;
+    track(() => {
+      if (removed) return;
+      removed = true;
+      try { realWindow?.removeEventListener(type, listener, options); } catch { /* noop */ }
+    });
+  };
+  const removeEventListenerFacade = (type: string, listener: any, options?: any) => {
+    try { realWindow?.removeEventListener(type, listener, options); } catch { /* noop */ }
+  };
+
+  const locationFacade = (() => {
+    try {
+      const loc = typeof location !== 'undefined' ? location : null;
+      return Object.freeze({
+        href: loc?.href ?? '', origin: loc?.origin ?? '', pathname: loc?.pathname ?? '',
+        search: loc?.search ?? '', hash: loc?.hash ?? '',
+      });
+    } catch {
+      return Object.freeze({ href: '', origin: '', pathname: '', search: '', hash: '' });
+    }
+  })();
+
+  const blockedAudioContext = function (): never {
+    throw new Error('直接创建 AudioContext 不可用：请使用 api.audio.getContext()（需要 audio:engine 权限）');
+  };
+
+  const expando: Record<string, any> = Object.create(null);
+  const windowFacade: any = new Proxy(expando, {
+    get(target, prop) {
+      if (typeof prop === 'symbol') return undefined;
+      switch (prop) {
+        case 'React': return reactFacade;
+        case 'Tone': return toneFacade;
+        case 'document': return documentFacade;
+        case 'navigator': return navigatorFacade;
+        case 'location': return locationFacade;
+        case 'console': return consoleFacade;
+        case 'localStorage': return blockedStorage('localStorage');
+        case 'sessionStorage': return blockedStorage('sessionStorage');
+        case 'indexedDB': return blockedStorage('indexedDB');
+        case 'fetch': return blockedCall('fetch', '请使用 api.network（需要 network 权限）');
+        case 'XMLHttpRequest': return blockedCall('XMLHttpRequest', '请使用 api.network（需要 network 权限）');
+        case 'WebSocket': return blockedCall('WebSocket', '请使用 api.network（需要 network 权限）');
+        case 'EventSource': return blockedCall('EventSource', '请使用 api.network（需要 network 权限）');
+        case 'AudioContext': case 'webkitAudioContext': case 'OfflineAudioContext':
+          return blockedAudioContext;
+        case 'addEventListener': return addEventListenerFacade;
+        case 'removeEventListener': return removeEventListenerFacade;
+        case 'setTimeout': return timers.setTimeout;
+        case 'clearTimeout': return timers.clearTimeout;
+        case 'setInterval': return timers.setInterval;
+        case 'clearInterval': return timers.clearInterval;
+        case 'requestAnimationFrame': return timers.requestAnimationFrame;
+        case 'cancelAnimationFrame': return timers.cancelAnimationFrame;
+        case '__modImport': return modImport;
+        default: break;
+      }
+      if (WINDOW_SELF_KEYS.has(prop)) return windowFacade;
+      if (prop in WINDOW_BLOCKED) throw new Error(WINDOW_BLOCKED[prop]);
+      if ((HOOK_NAMES as readonly string[]).includes(prop)) return (React as any)[prop];
+      if (prop in target) return target[prop];
+      return undefined;
+    },
+    set(target, prop, value) {
+      if (typeof prop === 'symbol') return false;
+      if (WINDOW_RESERVED_WRITE.has(prop) || prop in WINDOW_BLOCKED) {
+        throw new Error(`window.${prop} 是受保护属性，模组不能修改`);
+      }
+      target[prop] = value;
+      return true;
+    },
+    deleteProperty(target, prop) {
+      if (typeof prop === 'symbol') return true;
+      if (WINDOW_RESERVED_WRITE.has(prop) || prop in WINDOW_BLOCKED) {
+        throw new Error(`window.${prop} 是受保护属性，模组不能删除`);
+      }
+      delete target[prop];
+      return true;
+    },
+  });
+
+  const exportsObj: Record<string, any> = {};
+  const moduleObj = { exports: exportsObj };
+
+  const args: unknown[] = [
+    moduleObj, exportsObj,
+    windowFacade, windowFacade, windowFacade, documentFacade, navigatorFacade, consoleFacade,
+    blockedCall('fetch', '请使用 api.network（需要 network 权限）'),
+    blockedCall('XMLHttpRequest', '请使用 api.network（需要 network 权限）'),
+    blockedCall('WebSocket', '请使用 api.network（需要 network 权限）'),
+    blockedCall('EventSource', '请使用 api.network（需要 network 权限）'),
+    blockedStorage('localStorage'), blockedStorage('sessionStorage'), blockedStorage('indexedDB'),
+    blockedCall('Function', '模组沙箱禁止动态代码生成（Function / eval）'),
+    blockedCall('require', '模组不支持 CommonJS require()，请使用受控 import() 或 api.*'),
+    undefined, undefined, undefined,
+    blockedAudioContext, blockedAudioContext, blockedAudioContext,
+    timers.setTimeout, timers.clearTimeout, timers.setInterval, timers.clearInterval,
+    timers.requestAnimationFrame, timers.cancelAnimationFrame,
+    reactFacade, toneFacade, modImport,
+  ];
+
+  return { args, moduleObj, exportsObj };
+}

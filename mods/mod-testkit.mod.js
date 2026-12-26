@@ -37,7 +37,7 @@ async function assertRejects(promiseOrFn, expectKeyword) {
 export default {
   id: 'com.samplerhub.mod-testkit',
   name: '模组测试套件',
-  version: '2.0.2',
+  version: '2.0.3',
   apiVersion: '1.0.0',
   author: 'SamplerHub QA',
   description: '全能 ModAPI 测试工具：48 项硬断言用例，验证日志、存储、通知、Store、IPC、DB、FS 沙箱、Hooks、音频机架、MIDI、网络与 UI 扩展。',
@@ -71,36 +71,36 @@ export default {
         name: 'Storage（模组隔离）',
         icon: 'save',
         tests: [
-          { id: 'st-set-get', name: 'set / get 对象往返一致', fn: async () => {
-            api.storage.set('roundtrip', { foo: 'bar', num: 42, arr: [1, 2, 3] });
-            const v = api.storage.get('roundtrip');
+          { id: 'st-set-get', name: 'set / get 对象往返一致（异步主进程 KV）', fn: async () => {
+            await api.storage.set('roundtrip', { foo: 'bar', num: 42, arr: [1, 2, 3] });
+            const v = await api.storage.get('roundtrip');
             assert(v && v.foo === 'bar' && v.num === 42 && v.arr.length === 3, '读取值与写入不一致: ' + JSON.stringify(v));
             return 'roundtrip 一致';
           } },
           { id: 'st-keys', name: 'keys() 返回模组键名', fn: async () => {
-            api.storage.set('list-me', 1);
-            const keys = api.storage.keys();
+            await api.storage.set('list-me', 1);
+            const keys = await api.storage.keys();
             assert(Array.isArray(keys) && keys.includes('list-me') && keys.includes('roundtrip'), 'keys() 缺少刚写入的键: ' + JSON.stringify(keys));
-            api.storage.remove('list-me');
+            await api.storage.remove('list-me');
             return `keys: [${keys.join(', ')}]`;
           } },
-          { id: 'st-ns', name: 'localStorage 按 modId 前缀隔离', fn: async () => {
-            const rawKey = `mod:data:${api.stores.settings ? 'com.samplerhub.mod-testkit' : ''}:roundtrip`;
-            const raw = localStorage.getItem(rawKey);
-            assert(raw !== null, 'localStorage 中不存在按模组隔离的键 ' + rawKey);
-            return '命名空间隔离生效';
+          { id: 'st-ns', name: '存储按 modId 隔离（不暴露应用键）', fn: async () => {
+            const keys = await api.storage.keys();
+            assert(Array.isArray(keys) && !keys.some((k) => k.startsWith('samplerhub-') || k.indexOf(':') >= 0), '键空间混入了其他来源: ' + JSON.stringify(keys));
+            assert(typeof api.storage.rawLocalStorage === 'undefined', '不应暴露原始 localStorage');
+            return '命名空间隔离生效（主进程按 modId 分文件）';
           } },
           { id: 'st-remove', name: 'remove() 删除指定键', fn: async () => {
-            api.storage.set('to-remove', 'x');
-            api.storage.remove('to-remove');
-            assert(api.storage.get('to-remove') === undefined, 'remove 后仍能读到值');
+            await api.storage.set('to-remove', 'x');
+            await api.storage.remove('to-remove');
+            assert(await api.storage.get('to-remove') === undefined, 'remove 后仍能读到值');
             return '已删除并验证';
           } },
           { id: 'st-clear', name: 'clear() 清空本模组键', fn: async () => {
-            api.storage.set('tmp-a', 1);
-            api.storage.set('tmp-b', 2);
-            api.storage.clear();
-            const keys = api.storage.keys();
+            await api.storage.set('tmp-a', 1);
+            await api.storage.set('tmp-b', 2);
+            await api.storage.clear();
+            const keys = await api.storage.keys();
             assert(keys.length === 0, 'clear 后仍有残留键: ' + JSON.stringify(keys));
             return '本模组键已清空';
           } },
