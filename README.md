@@ -89,7 +89,7 @@ SamplerHub is an intelligent sample management workstation built for music produ
 - **Continuous drag painting & erasing**: press on an empty cell and drag across the grid to draw notes, or press on an active cell and drag to erase — each cell toggles at most once per stroke; click and keyboard (Enter/Space) also work
 - **Per-track accent palette**, clean transport bar, velocity / step-count controls, loop tracks with waveforms, and docked mixer drawer
 - **9-pad tactile Drum Pad** (`Q W E` / `A S D` / `Z X C`): color-coded velocity pads with physical press feedback, compact core **VOL / PAN** faders plus an expandable **Pitch / Delay / Reverb** tuning drawer, collapsible pattern sequencer, so **all 9 pads fit on one screen**
-- **11 languages**: English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, Uyghur — all 11 locales carry the full 654-key set (enforced by a locale integrity test)
+- **11 languages**: English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, Uyghur — all 11 locales carry the full 675-key set (enforced by a locale integrity test)
 
 ### Screenshots
 
@@ -151,7 +151,7 @@ The Rust accelerator lives in `rust-core/` (see `rust-core/README.md`). If it is
 
 ```bash
 pnpm typecheck   # TypeScript check
-pnpm test        # Vitest unit tests (312 tests)
+pnpm test        # Vitest unit tests (327 tests)
 pnpm test:coverage # Vitest unit tests with v8 coverage report (./coverage)
 pnpm test:e2e    # Playwright Electron E2E tests (run after `pnpm exec vite build`)
 ```
@@ -198,8 +198,8 @@ All bindings except the built-in `Ctrl + F` / `Ctrl + ←→` / `Ctrl + ↑↓` 
 - **Secure IPC Bridge**: Channel allowlists in preload; native drag accepts DB IDs for local files and opaque tokens for staged online files (`drag:start`, `drag:start-prepared`)
 - **Custom Protocols**: `local-audio://` (whitelist-restricted local playback) and `online-preview://` (in-memory cache with HTTP `Range` / `206` support and `stream` privileges)
 - **Main-Process Agreement Gate**: Versioned consent persisted in `userData/channel-agreements.json`; even `splice-direct://` resource URLs without a `source` hint are blocked before consent
-- **Mod System**: JavaScript plugin API for extensibility. Renderer mods are loaded as native ES modules (Blob URL import, no `new Function` / `eval`) inside a lexical sandbox with shadowed globals (`window` facade, read-only DOM query, tracked timers/listeners, blocked `electronAPI`/`fetch`/`localStorage`/`AudioContext`); the page CSP has no `'unsafe-eval'`, and mod storage/network/files run through main-process permission checks (`mod:kv:*` writes `<userData>/mods-data/<modId>/kv.json`)
-- **AI Credentials & Endpoint Policy**: AI API keys are encrypted at rest with the OS keystore (Electron `safeStorage` → Windows DPAPI / macOS Keychain / Linux libsecret) and never written to localStorage or exported config; chat requests are rejected for private, link-local or CGNAT base URLs (only public hosts and loopback such as `localhost` for local models are allowed)
+- **Mod System**: JavaScript plugin API for extensibility. Renderer mods are loaded as native ES modules (Blob URL import, no `new Function` / `eval`) inside a lexical sandbox with shadowed globals (`window` facade, read-only DOM query, tracked timers/listeners, blocked `electronAPI`/`fetch`/`localStorage`/`AudioContext`); the production CSP has neither `'unsafe-eval'` nor `'unsafe-inline'` (`blob:` allowed for mod modules), and mod storage/network/files run through main-process permission checks plus a per-activation capability token (`mod:kv:*` writes `<userData>/mods-data/<modId>/kv.json`)
+- **AI Credentials & Endpoint Policy**: AI API keys are encrypted at rest with the OS keystore (Electron `safeStorage` → Windows DPAPI / macOS Keychain / Linux libsecret) and never written to localStorage or exported config; chat requests are rejected for private, link-local or CGNAT base URLs (only public hosts and loopback such as `localhost` for local models are allowed), then DNS is resolved and validated so the connection is pinned to a verified IP (anti DNS rebinding / SSRF)
 
 ### Important Note on Online Audio Quality & Licensing
 
@@ -259,8 +259,8 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 - **在线采样同样可直接拖入 DAW**：直接按住在线卡片（卡片上的点阵拖拽手柄或非按钮区域均可拖动），或按住**底部播放栏的拖拽手柄**拖动
 - 后台提前把在线音频准备为本地真实文件（`userData/online-drag-cache` 缓存区），拖动发起时已就绪、即拖即用；Splice 自动导出 **16-bit WAV**，本地采样保持**原始格式不重编码**
 - 安全设计：在线拖拽只向渲染层返回**不可伪造的 token**（`drag:start-prepared` 在主进程解析路径），不接受任意路径，并同样强制校验协议门禁
-- AI 配置安全：AI API Key 仅以系统级加密（Electron `safeStorage` → Windows DPAPI / macOS 钥匙串 / Linux libsecret）保存在本机，不写入 localStorage 或导出配置；接口地址拒绝内网 / 链路本地 / CGNAT 网段（仅允许公网地址，以及 `localhost` 等本机回环供本地模型使用）
-- 模组沙箱：渲染层模组以原生 ES 模块加载（Blob URL `import()`，不再使用 `new Function` / `eval`），页面 CSP 已移除 `'unsafe-eval'`；模组全局被收窄为受控门面（`window` 门面、只读 DOM 查询、自动追踪的定时器/事件监听，直接访问 `electronAPI` / `fetch` / `localStorage` / `AudioContext` 会被拒绝），存储、网络与文件均经主进程按磁盘 manifest 权限二次校验（`api.storage` 由主进程写入 `<userData>/mods-data/<modId>/kv.json`）
+- AI 配置安全：AI API Key 仅以系统级加密（Electron `safeStorage` → Windows DPAPI / macOS 钥匙串 / Linux libsecret）保存在本机，不写入 localStorage 或导出配置；接口地址拒绝内网 / 链路本地 / CGNAT 网段（仅允许公网地址，以及 `localhost` 等本机回环供本地模型使用），并在发起请求前解析 DNS 校验全部 IP 且将连接钉在已校验 IP（防 DNS rebinding / SSRF）
+- 模组沙箱：渲染层模组以原生 ES 模块加载（Blob URL `import()`，不再使用 `new Function` / `eval`），生产 CSP 已移除 `'unsafe-eval'` 与 `'unsafe-inline'`（仅放行 `blob:` 供模组原生 ESM 加载）；模组全局被收窄为受控门面（`window` 门面、只读 DOM 快照、净化事件对象、自动追踪的定时器/事件监听，直接访问 `electronAPI` / `fetch` / `localStorage` / `AudioContext` 会被拒绝），存储、网络与文件均经主进程按磁盘 manifest 权限与一次性能力令牌二次校验（`api.storage` 由主进程写入 `<userData>/mods-data/<modId>/kv.json`）
 - 兼容 Ableton Live、FL Studio、Logic Pro、Cubase、Studio One、Reaper 等所有支持文件拖放的 DAW
 
 **页面比例与布局自定义（拖拽实时预览）**
@@ -280,7 +280,7 @@ SamplerHub 是一款专为音乐制作人打造的智能采样管理工作站。
 - **按住拖动连续刷格**：在空格上按住左键拖动连续**刷入音符**，在亮格上按住左键拖动连续**擦除**（一次笔画同一格只翻转一次），同样支持单击与键盘回车/空格操作
 - 轨道专属配色、全宽弹性列宽、Loop 轨道波形与底部混音台抽屉
 - **9 键彩色触觉打击垫**（`QWE / ASD / ZXC`）：物理按压反馈、默认只显示精简 **VOL / PAN** 推子、一键展开 **Pitch / Delay / Reverb** 精调抽屉，折叠步进音序器，**9 个垫一屏完整呈现**
-- **11 种语言**：中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语、俄语、维吾尔语 —— 11 种语言均为完整 654 键（由语言键一致性测试守护）
+- **11 种语言**：中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语、俄语、维吾尔语 —— 11 种语言均为完整 675 键（由语言键一致性测试守护）
 
 ### 界面截图
 
@@ -334,7 +334,7 @@ pnpm build        # 生产打包
 
 ```bash
 pnpm typecheck   # 类型检查
-pnpm test        # Vitest 单元测试（312 项）
+pnpm test        # Vitest 单元测试（327 项）
 pnpm test:coverage # Vitest 单元测试并生成 v8 覆盖率报告（./coverage）
 pnpm test:e2e    # Playwright Electron 端到端测试（需先执行 `pnpm exec vite build`）
 ```

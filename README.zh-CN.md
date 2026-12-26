@@ -66,7 +66,7 @@ pnpm build        # 生产打包（electron-builder）
 - 启用 `contextIsolation` 的沙箱化预加载桥接；`ipcRenderer.invoke` / `send` / `on` 均有白名单校验。
 - 自定义音频协议：`local-audio://`（限制在监视目录白名单内）与 `online-preview://`（预览内存缓存，支持 HTTP Range 206 流式播放）。
 - 可选的 Python 语义 sidecar 不会自动 pip 安装依赖；缺少依赖时优雅禁用语义搜索，不影响其他功能。
-- AI API Key 以系统级加密（Electron `safeStorage`）保存在本机，不写入 localStorage 或导出配置；AI 接口地址拒绝内网 / 链路本地网段，仅支持公网地址与 `localhost` 等本机回环地址。
+- AI API Key 以系统级加密（Electron `safeStorage`）保存在本机，不写入 localStorage 或导出配置；AI 接口地址拒绝内网 / 链路本地网段，仅支持公网地址与 `localhost` 等本机回环地址；请求前解析 DNS 校验并钉住已验证 IP，防止 DNS rebinding / SSRF。
 
 ## 在线音频质量与版权边界
 
