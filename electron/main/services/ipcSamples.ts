@@ -160,8 +160,10 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
   // 分页获取采样列表
   ipcMain.handle(IPC_CHANNELS.GET_SAMPLES_PAGINATED, async (_event, data: { offset?: number; limit?: number }) => {
     try {
-      const offset = data?.offset || 0;
-      const limit = data?.limit || 200;
+      const rawOffset = Math.trunc(Number(data?.offset));
+      const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 1000) : 200;
 
       const result = await db.select(sampleListFields).from(samples)
         .orderBy(desc(samples.playCount), samples.fileName)
@@ -182,8 +184,9 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
       const conditions = [];
 
       // FTS5 全文搜索 + 同义词扩展
-      if (filters.query) {
-        const terms = sanitizeFtsQuery(filters.query).split(/\s+/).filter(Boolean);
+      const rawQuery = typeof filters.query === 'string' ? filters.query : '';
+      if (rawQuery) {
+        const terms = sanitizeFtsQuery(rawQuery).split(/\s+/).filter(Boolean);
         if (terms.length === 0) {
           return { success: true, data: { items: [], total: 0, page: 1, pageSize: 0 } };
         }
@@ -193,11 +196,19 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         // 宽泛查询在 10 万级库上会命中数万行，旧实现会撞 SQLite 变量上限
         // 并把整张 ID 列表交给 ORM，导致搜索直接失败。
         const { buildSynonymFtsQuery } = await import('./semanticSearch');
-        const synonymFtsQuery = buildSynonymFtsQuery(filters.query);
+        const synonymFtsQuery = buildSynonymFtsQuery(rawQuery);
         const originalFtsQuery = terms.map(t => `"${t}" *`).join(' AND ');
-        const hasFtsHit = (query: string): boolean => Boolean(
-          sqlite.prepare('SELECT 1 AS hit FROM samples_fts WHERE samples_fts MATCH ? LIMIT 1').get(query)
-        );
+        // A syntactically invalid MATCH expression (e.g. odd tokenizer edge cases)
+        // must be treated as "no hit" so the LIKE fallback still serves results
+        // instead of failing the entire search request.
+        const hasFtsHit = (query: string): boolean => {
+          if (!query) return false;
+          try {
+            return Boolean(sqlite.prepare('SELECT 1 AS hit FROM samples_fts WHERE samples_fts MATCH ? LIMIT 1').get(query));
+          } catch {
+            return false;
+          }
+        };
         const ftsCondition = (query: string) =>
           sql`${samples.id} IN (SELECT rowid FROM samples_fts WHERE samples_fts MATCH ${query})`;
 
@@ -210,7 +221,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         } else {
           // FTS 未命中：回退文件名/标签 LIKE 子串匹配（兼容中文、特殊符号、未分词词根），
           // 保证只要文件名存在就能搜到；不再每次未命中都去拉 embedding 模型或 Python sidecar。
-          const likePattern = `%${filters.query.replace(/[%_]/g, '').trim().slice(0, 80)}%`;
+          const likePattern = `%${rawQuery.replace(/[%_]/g, '').trim().slice(0, 80)}%`;
           if (likePattern.length > 2) {
             conditions.push(sql`(${samples.fileName} LIKE ${likePattern} OR ${samples.tags} LIKE ${likePattern})`);
           } else {
@@ -323,17 +334,19 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         : [desc(sortCol), samples.fileName];
       // Filename matches rank ahead of FTS synonym/tag-only matches so searching
       // "snare" shows real *snare* filenames first instead of unrelated tag hits.
-      if (filters.query && filters.query.trim().length > 0) {
-        const cleanQ = filters.query.replace(/[%_]/g, '').trim().slice(0, 80);
+      if (rawQuery && rawQuery.trim().length > 0) {
+        const cleanQ = rawQuery.replace(/[%_]/g, '').trim().slice(0, 80);
         if (cleanQ.length > 0) {
           const likePat = `%${cleanQ}%`;
           orderByClause.unshift(sql`CASE WHEN ${samples.fileName} LIKE ${likePat} THEN 0 ELSE 1 END ASC`);
         }
       }
 
-      // 分页
-      const offset = filters.offset ?? 0;
-      const limit = filters.limit ?? 200;
+      // 分页（限制在合理范围内，避免 limit=0/负数导致 page 计算出 Infinity/NaN）
+      const rawOffset = Math.trunc(Number(filters.offset));
+      const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+      const rawLimit = Math.trunc(Number(filters.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 1000) : 200;
 
       // 查数据
       const result = await db.select(sampleListFields).from(samples).where(whereClause)
@@ -654,14 +667,35 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
     }
   });
 
-  // 批量更新分类
+  // 批量更新分类（与单条更新语义一致：手动分类会被锁定，并同步 sample_categories 主分类行，
+  // 否则下次自动分类会覆盖用户选择，按分类做 embedding 搜索也会漏掉这些样本）
   ipcMain.handle(IPC_CHANNELS.UPDATE_SAMPLES_CATEGORY, async (_event, data: { ids: number[]; categoryId: number }) => {
     try {
-      const ids = (data.ids || []).map((v) => Math.trunc(Number(v))).filter((n) => Number.isInteger(n) && n > 0);
-      const stmt = sqlite.prepare('UPDATE samples SET category_id = ? WHERE id = ?');
+      const ids = Array.from(new Set(
+        (Array.isArray(data?.ids) ? data.ids : [])
+          .map((v) => Math.trunc(Number(v)))
+          .filter((n) => Number.isInteger(n) && n > 0)
+      ));
+      const categoryId = Math.trunc(Number(data?.categoryId));
+      if (!Number.isFinite(categoryId) || categoryId <= 0) return { success: false, error: 'Invalid category id' };
+      if (ids.length === 0) return { success: true };
+
+      const hasLockedCol = (sqlite.prepare('PRAGMA table_info(samples)').all() as Array<{ name: string }>)
+        .some((c) => c.name === 'category_locked');
+      const hasJoinTable = Boolean(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sample_categories'").get());
+      const setCategoryStmt = sqlite.prepare(hasLockedCol
+        ? 'UPDATE samples SET category_id = ?, category_locked = 1 WHERE id = ?'
+        : 'UPDATE samples SET category_id = ? WHERE id = ?');
+      const clearJoinStmt = hasJoinTable ? sqlite.prepare('DELETE FROM sample_categories WHERE sample_id = ?') : null;
+      const insertJoinStmt = hasJoinTable ? sqlite.prepare('INSERT OR IGNORE INTO sample_categories (sample_id, category_id, is_primary) VALUES (?, ?, 1)') : null;
+
       sqlite.exec('BEGIN IMMEDIATE');
       try {
-        for (const id of ids) stmt.run(data.categoryId, id);
+        for (const id of ids) {
+          setCategoryStmt.run(categoryId, id);
+          if (clearJoinStmt) clearJoinStmt.run(id);
+          if (insertJoinStmt) insertJoinStmt.run(id, categoryId);
+        }
         sqlite.exec('COMMIT');
       } catch (e) {
         sqlite.exec('ROLLBACK');

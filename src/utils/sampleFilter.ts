@@ -60,20 +60,23 @@ export function getSampleSearchHints(targetName: string, trackType?: 'drum' | 'l
   return { categoryNames: short ? [clean] : [], keywords: n ? [n] : [], label: short || '推荐' };
 }
 
-/** 分类名称缓存 */
+/** 分类名称缓存（带短 TTL，避免长时间会话里分类重建后映射一直过期） */
 let categoryCache: Map<string, number> | null = null;
+let categoryCacheAt = 0;
+const CATEGORY_CACHE_TTL_MS = 30_000;
 
 /** 获取分类名称到 ID 的映射 */
 async function getCategoryMap(): Promise<Map<string, number>> {
-  if (categoryCache) return categoryCache;
+  if (categoryCache && Date.now() - categoryCacheAt < CATEGORY_CACHE_TTL_MS) return categoryCache;
 
   const result = await ipcClient.getCategories();
   const map = new Map<string, number>();
-  result.forEach((cat) => {
+  (result || []).forEach((cat) => {
     map.set(cat.name.toLowerCase(), cat.id);
     map.set(cat.name, cat.id);
   });
   categoryCache = map;
+  categoryCacheAt = Date.now();
   return map;
 }
 
@@ -129,4 +132,5 @@ export async function getAllAudioSamples(): Promise<Array<{ id: number; fileName
  */
 export function clearCategoryCache(): void {
   categoryCache = null;
+  categoryCacheAt = 0;
 }

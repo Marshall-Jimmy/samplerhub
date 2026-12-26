@@ -77,4 +77,25 @@ describe('waveformCache', () => {
       expect(getCachedWaveformByPath('/old.wav')).toEqual([0.1]);
     });
   });
+
+  describe('getCachedWaveform buffer view handling', () => {
+    it('decodes only the slice covered by a typed-array view', () => {
+      const backing = new Float32Array([9, 9, 0.2, 0.4, 0.8, 9]);
+      const view = backing.subarray(2, 5); // [0.2, 0.4, 0.8]
+      const result = getCachedWaveform(42, view);
+      expect(result).toHaveLength(3);
+      expect(result![0]).toBeCloseTo(0.2, 5);
+      expect(result![1]).toBeCloseTo(0.4, 5);
+      expect(result![2]).toBeCloseTo(0.8, 5);
+    });
+
+    it('handles very large waveforms without spreading into Math.max', () => {
+      const big = new Float32Array(300000);
+      for (let i = 0; i < big.length; i++) big[i] = (i % 100) / 100;
+      const result = getCachedWaveform(43, big.buffer);
+      expect(result).not.toBeNull();
+      expect(result!.length).toBe(300000);
+      expect(Math.max(...result!.slice(0, 10))).toBeLessThanOrEqual(1);
+    });
+  });
 });

@@ -51,8 +51,10 @@ export function getCachedWaveform(sampleId: number, rawData: unknown): number[] 
     if (Array.isArray(rawData)) {
       arr = rawData as number[];
     } else if (ArrayBuffer.isView(rawData)) {
-      const u8 = new Uint8Array((rawData as ArrayBufferView).buffer, (rawData as ArrayBufferView).byteOffset, (rawData as ArrayBufferView).byteLength);
-      arr = Array.from(new Float32Array(u8.buffer));
+      // Respect the view's offset/length instead of decoding the whole buffer from byte 0.
+      const view = rawData as ArrayBufferView;
+      const floatCount = Math.floor(view.byteLength / 4);
+      arr = floatCount > 0 ? Array.from(new Float32Array(view.buffer, view.byteOffset, floatCount)) : [];
     } else if (rawData instanceof ArrayBuffer) {
       arr = Array.from(new Float32Array(rawData));
     } else if (typeof rawData === 'object' && Array.isArray((rawData as any).data)) {
@@ -60,7 +62,7 @@ export function getCachedWaveform(sampleId: number, rawData: unknown): number[] 
     }
     if (arr.length > 0) {
       const norm = arr.map(v => Math.abs(v));
-      const mx = Math.max(...norm);
+      const mx = norm.reduce((m, v) => (v > m ? v : m), 0);
       const finalArr = mx > 1.5 ? norm.map(v => v / mx) : norm;
       sampleIdCache.set(sampleId, finalArr);
       bumpVersion(sampleId);
@@ -207,8 +209,18 @@ function scheduleRealWaveformLoad(sampleId: number, filePath: string) {
     let i = 0;
     for (const key of filePathBySampleId.keys()) {
       if (i++ >= dropCount) break;
+      const oldPath = filePathBySampleId.get(key);
       filePathBySampleId.delete(key);
       lastCheckedAt.delete(key);
+      // Also drop the reverse index entry, otherwise pathToSampleIds (and the id
+      // sets inside it) grows without bound across long browsing sessions.
+      if (oldPath) {
+        const ids = pathToSampleIds.get(oldPath);
+        if (ids) {
+          ids.delete(key);
+          if (ids.size === 0) pathToSampleIds.delete(oldPath);
+        }
+      }
     }
   }
 

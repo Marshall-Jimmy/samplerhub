@@ -267,9 +267,17 @@ export function registerPlaylistHandlers(ctx: IpcContext): void {
       const folder = sqlite.prepare('SELECT * FROM smart_folders WHERE id = ?').get(data.id) as any;
       if (!folder) return { success: false, error: 'Smart folder not found' };
 
-      const filters = JSON.parse(folder.filters || '{}');
-      const page = data.page || 1;
-      const pageSize = data.pageSize || 100;
+      let filters: Record<string, any> = {};
+      try {
+        const parsed = JSON.parse(folder.filters || '{}');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) filters = parsed;
+      } catch {
+        // Corrupt filter payload: keep the folder usable with its text query only.
+      }
+      const rawPage = Math.trunc(Number(data.page));
+      const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+      const rawPageSize = Math.trunc(Number(data.pageSize));
+      const pageSize = Number.isFinite(rawPageSize) && rawPageSize > 0 ? Math.min(rawPageSize, 500) : 100;
       const offset = (page - 1) * pageSize;
 
       // 构建查询条件
@@ -277,8 +285,17 @@ export function registerPlaylistHandlers(ctx: IpcContext): void {
       const params: any[] = [];
 
       if (folder.query) {
-        conditions.push('s.id IN (SELECT rowid FROM samples_fts WHERE samples_fts MATCH ?)');
-        params.push(folder.query);
+        try {
+          sqlite.prepare('SELECT 1 FROM samples_fts WHERE samples_fts MATCH ? LIMIT 1').get(folder.query);
+          conditions.push('s.id IN (SELECT rowid FROM samples_fts WHERE samples_fts MATCH ?)');
+          params.push(folder.query);
+        } catch {
+          // Saved query is not valid FTS5 syntax (e.g. contains a bare double quote):
+          // fall back to substring matching so the smart folder still returns rows.
+          const like = `%${String(folder.query).replace(/[%_]/g, '').trim().slice(0, 80)}%`;
+          conditions.push('(s.file_name LIKE ? OR s.tags LIKE ?)');
+          params.push(like, like);
+        }
       }
       if (filters.categoryId) {
         conditions.push('s.category_id = ?');

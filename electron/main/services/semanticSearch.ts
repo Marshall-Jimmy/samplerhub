@@ -313,8 +313,13 @@ for (const [word, group] of synonymIndex) {
  * @returns 扩展后的所有同义词（去重）
  */
 export function expandQueryWithSynonyms(query: string): string[] {
-  const terms = query
+  // Strip FTS5 operator characters before expansion so a query like `"kick`
+  // still expands to the `kick` synonym group instead of producing an invalid
+  // MATCH expression that fails the whole search.
+  const normalized = (typeof query === 'string' ? query : String(query ?? ''))
     .toLowerCase()
+    .replace(/["*()^:]/g, ' ');
+  const terms = normalized
     .split(/[\s,，、;；]+/)
     .filter(Boolean);
 
@@ -373,9 +378,15 @@ export function expandQueryWithSynonyms(query: string): string[] {
  * @returns FTS5 MATCH 查询字符串，使用 OR 连接所有同义词
  */
 export function buildSynonymFtsQuery(query: string): string {
-  const expanded = expandQueryWithSynonyms(query);
+  // Defensive: even if a synonym list entry ever contains a double quote (which
+  // would terminate the quoted FTS5 token early and raise "unterminated
+  // string"), the built MATCH expression must stay syntactically valid.
+  const expanded = expandQueryWithSynonyms(query)
+    .map(t => t.replace(/["*()^:]/g, '').trim())
+    .filter(Boolean);
+  const unique = Array.from(new Set(expanded));
   // 每个词使用前缀匹配 "term"*
-  return expanded.map(t => `"${t}"*`).join(' OR ');
+  return unique.map(t => `"${t}"*`).join(' OR ');
 }
 
 // ── 文本 Embedding 搜索接口（已由 textEmbeddingSearch.ts 实现）──────────
