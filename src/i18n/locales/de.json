@@ -726,5 +726,44 @@
     "closeMessage": "In den Infobereich minimieren – über das Symbol dort lässt sich das Fenster wieder öffnen.",
     "minimizeToTray": "In Infobereich minimieren",
     "forceQuit": "Beenden"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "Ihre intelligente Sample-Verwaltungsstation",
+      "description": "Scannen, klassifizieren, durchsuchen und spielen Sie Ihre Samples mit KI-Tools. Richten wir alles ein."
+    },
+    "common": {
+      "getStarted": "Loslegen",
+      "next": "Weiter",
+      "back": "Zurück",
+      "finish": "Jetzt starten"
+    },
+    "language": {
+      "title": "Sprache wählen",
+      "subtitle": "Wählen Sie Ihre bevorzugte Sprache. Sie können sie später in den Einstellungen ändern."
+    },
+    "mode": {
+      "title": "Modus wählen",
+      "subtitle": "Wählen Sie den passenden Workflow. Sie können später wechseln.",
+      "music": {
+        "label": "Musikproduktion",
+        "desc": "Samples für die Musikproduktion verwalten"
+      },
+      "game": {
+        "label": "Spiel-Audio",
+        "desc": "Spiel-Effekte und SFX organisieren"
+      },
+      "post": {
+        "label": "Postproduktion",
+        "desc": "Audio für die Postproduktion bearbeiten"
+      }
+    },
+    "folder": {
+      "title": "Sample-Bibliothek hinzufügen",
+      "subtitle": "Wählen Sie Ordner mit Ihren Audio-Samples. Sie können später weitere hinzufügen.",
+      "adding": "Wird hinzugefügt...",
+      "clickToAdd": "Klicken, um Sample-Ordner hinzuzufügen"
+    }
   }
 }

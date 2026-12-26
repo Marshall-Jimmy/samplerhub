@@ -726,5 +726,44 @@
     "closeMessage": "Riduci nell’area di notifica per riaprirla dall’icona.",
     "minimizeToTray": "Riduci nell’area di notifica",
     "forceQuit": "Esci"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "La tua postazione intelligente per la gestione dei campioni",
+      "description": "Scansiona, classifica, cerca e riproduci i tuoi campioni con strumenti basati sull'IA. Iniziamo la configurazione."
+    },
+    "common": {
+      "getStarted": "Inizia",
+      "next": "Avanti",
+      "back": "Indietro",
+      "finish": "Inizia a usare"
+    },
+    "language": {
+      "title": "Scegli la lingua",
+      "subtitle": "Seleziona la lingua preferita. Puoi cambiarla in seguito nelle impostazioni."
+    },
+    "mode": {
+      "title": "Scegli la modalità",
+      "subtitle": "Scegli il flusso di lavoro più adatto alle tue esigenze. Puoi cambiarlo in seguito.",
+      "music": {
+        "label": "Produzione musicale",
+        "desc": "Gestisci campioni per la produzione musicale"
+      },
+      "game": {
+        "label": "Audio per giochi",
+        "desc": "Organizza effetti sonori e SFX per giochi"
+      },
+      "post": {
+        "label": "Post-produzione",
+        "desc": "Gestisci l'audio per la post-produzione"
+      }
+    },
+    "folder": {
+      "title": "Aggiungi la tua libreria di campioni",
+      "subtitle": "Seleziona le cartelle con i tuoi campioni audio. Potrai aggiungerne altre in seguito.",
+      "adding": "Aggiunta...",
+      "clickToAdd": "Fai clic per aggiungere cartelle di campioni"
+    }
   }
 }

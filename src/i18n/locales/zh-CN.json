@@ -726,5 +726,44 @@
     "dragDetail": "拖动调整详情面板宽度",
     "dragRow": "拖动调整列表行高",
     "dragPlayer": "拖动调整播放栏高度"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "你的智能采样管理工作站",
+      "description": "用 AI 驱动的工具扫描、分类、搜索并试听你的采样。让我们先完成初始设置。"
+    },
+    "common": {
+      "getStarted": "开始使用",
+      "next": "下一步",
+      "back": "上一步",
+      "finish": "开始使用"
+    },
+    "language": {
+      "title": "选择语言",
+      "subtitle": "选择你偏好的语言，之后可以在设置中随时修改。"
+    },
+    "mode": {
+      "title": "选择模式",
+      "subtitle": "选择适合你的工作流，之后可以随时切换。",
+      "music": {
+        "label": "音乐制作",
+        "desc": "管理音乐制作所需的采样素材"
+      },
+      "game": {
+        "label": "游戏音频",
+        "desc": "整理游戏音效与 SFX 素材"
+      },
+      "post": {
+        "label": "后期制作",
+        "desc": "处理影视后期音频素材"
+      }
+    },
+    "folder": {
+      "title": "添加采样库",
+      "subtitle": "选择包含音频采样的文件夹，之后还可以继续添加。",
+      "adding": "添加中...",
+      "clickToAdd": "点击添加采样文件夹"
+    }
   }
 }

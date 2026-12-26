@@ -726,5 +726,44 @@
     "dragDetail": "Drag to resize detail panel",
     "dragRow": "Drag to resize list row height",
     "dragPlayer": "Drag to resize player bar height"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "Your intelligent sample management workstation",
+      "description": "Scan, classify, search, and play your samples with AI-powered tools. Let's get you set up."
+    },
+    "common": {
+      "getStarted": "Get Started",
+      "next": "Next",
+      "back": "Back",
+      "finish": "Start Using"
+    },
+    "language": {
+      "title": "Choose Your Language",
+      "subtitle": "Select your preferred language. You can change it later in settings."
+    },
+    "mode": {
+      "title": "Select Your Mode",
+      "subtitle": "Choose the workflow that fits your needs. You can switch later.",
+      "music": {
+        "label": "Music Production",
+        "desc": "Manage samples for music production"
+      },
+      "game": {
+        "label": "Game Audio",
+        "desc": "Organize game sound effects & SFX"
+      },
+      "post": {
+        "label": "Post Production",
+        "desc": "Handle post-production audio"
+      }
+    },
+    "folder": {
+      "title": "Add Your Sample Library",
+      "subtitle": "Select folders containing your audio samples. You can add more later.",
+      "adding": "Adding...",
+      "clickToAdd": "Click to add sample folders"
+    }
   }
 }

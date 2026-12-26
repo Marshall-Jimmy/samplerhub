@@ -726,5 +726,44 @@
     "closeMessage": "트레이로 최소화하면 트레이 아이콘에서 다시 열 수 있습니다.",
     "minimizeToTray": "트레이로 최소화",
     "forceQuit": "종료"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "지능형 샘플 관리 워크스테이션",
+      "description": "AI 기반 도구로 샘플을 스캔, 분류, 검색, 재생하세요. 먼저 초기 설정을 진행합니다."
+    },
+    "common": {
+      "getStarted": "시작하기",
+      "next": "다음",
+      "back": "이전",
+      "finish": "사용 시작"
+    },
+    "language": {
+      "title": "언어 선택",
+      "subtitle": "원하는 언어를 선택하세요. 나중에 설정에서 변경할 수 있습니다."
+    },
+    "mode": {
+      "title": "모드 선택",
+      "subtitle": "용도에 맞는 워크플로를 선택하세요. 나중에 언제든 전환할 수 있습니다.",
+      "music": {
+        "label": "음악 제작",
+        "desc": "음악 제작용 샘플 관리"
+      },
+      "game": {
+        "label": "게임 오디오",
+        "desc": "게임 효과음 및 SFX 정리"
+      },
+      "post": {
+        "label": "포스트 프로덕션",
+        "desc": "포스트 프로덕션 오디오 작업"
+      }
+    },
+    "folder": {
+      "title": "샘플 라이브러리 추가",
+      "subtitle": "오디오 샘플이 있는 폴더를 선택하세요. 나중에 더 추가할 수 있습니다.",
+      "adding": "추가 중...",
+      "clickToAdd": "클릭하여 샘플 폴더 추가"
+    }
   }
 }

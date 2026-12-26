@@ -77,6 +77,22 @@ describe('i18n locale integrity', () => {
     }
   })
 
+  it('引导页（Onboarding）使用的文案键全部登记在语言包中（避免 t(key, 默认值) 永久落到硬编码默认文案）', () => {
+    const onboarding = fs.readFileSync(path.join(root, 'src/components/onboarding/Onboarding.tsx'), 'utf8');
+    const required = new Set<string>();
+    for (const m of onboarding.matchAll(/['"`](onboarding\.[a-zA-Z0-9_.-]+)['"`]/g)) {
+      if (!m[1].includes('${')) required.add(m[1]);
+    }
+    // 动态键 onboarding.mode.${mode.id}.label / .desc
+    for (const mode of ['music', 'game', 'post']) {
+      required.add(`onboarding.mode.${mode}.label`);
+      required.add(`onboarding.mode.${mode}.desc`);
+    }
+    expect(required.size).toBeGreaterThanOrEqual(21);
+    const missing = [...required].filter((k) => !sourceKeys.has(k));
+    expect(missing, 'Onboarding 文案键未登记到 zh-CN.json').toEqual([]);
+  });
+
   it('各语言 {{占位符}} 与 zh-CN 一致', () => {
     const placeholder = /\{\{\s*([\w-]+)\s*\}\}/g
     const names = (s: string) => [...s.matchAll(placeholder)].map((m) => m[1]).sort()

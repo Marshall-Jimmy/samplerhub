@@ -726,5 +726,44 @@
     "closeMessage": "Minimize para a bandeja para reabrir pelo ícone da bandeja.",
     "minimizeToTray": "Minimizar para a bandeja",
     "forceQuit": "Sair"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "Sua estação inteligente de gerenciamento de samples",
+      "description": "Escaneie, classifique, pesquise e reproduza seus samples com ferramentas de IA. Vamos configurar tudo."
+    },
+    "common": {
+      "getStarted": "Começar",
+      "next": "Próximo",
+      "back": "Voltar",
+      "finish": "Começar a usar"
+    },
+    "language": {
+      "title": "Escolha seu idioma",
+      "subtitle": "Selecione seu idioma preferido. Você pode alterá-lo depois nas configurações."
+    },
+    "mode": {
+      "title": "Escolha seu modo",
+      "subtitle": "Escolha o fluxo de trabalho ideal para você. Você pode trocar depois.",
+      "music": {
+        "label": "Produção musical",
+        "desc": "Gerencie samples para produção musical"
+      },
+      "game": {
+        "label": "Áudio para jogos",
+        "desc": "Organize efeitos sonoros e SFX de jogos"
+      },
+      "post": {
+        "label": "Pós-produção",
+        "desc": "Gerencie áudio de pós-produção"
+      }
+    },
+    "folder": {
+      "title": "Adicione sua biblioteca de samples",
+      "subtitle": "Selecione pastas com seus samples de áudio. Você pode adicionar mais depois.",
+      "adding": "Adicionando...",
+      "clickToAdd": "Clique para adicionar pastas de samples"
+    }
   }
 }

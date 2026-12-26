@@ -726,5 +726,44 @@
     "closeMessage": "Réduisez dans la zone de notification pour rouvrir la fenêtre depuis son icône.",
     "minimizeToTray": "Réduire dans la zone de notification",
     "forceQuit": "Quitter"
+  },
+  "onboarding": {
+    "welcome": {
+      "title": "Jima's SamplerHub",
+      "subtitle": "Votre station de gestion d'échantillons intelligente",
+      "description": "Analysez, classez, recherchez et jouez vos échantillons avec des outils IA. Configurons votre espace."
+    },
+    "common": {
+      "getStarted": "Commencer",
+      "next": "Suivant",
+      "back": "Retour",
+      "finish": "Commencer à utiliser"
+    },
+    "language": {
+      "title": "Choisissez votre langue",
+      "subtitle": "Sélectionnez votre langue préférée. Vous pourrez la modifier dans les paramètres."
+    },
+    "mode": {
+      "title": "Choisissez votre mode",
+      "subtitle": "Choisissez le flux de travail adapté à vos besoins. Vous pourrez changer plus tard.",
+      "music": {
+        "label": "Production musicale",
+        "desc": "Gérer les échantillons pour la production musicale"
+      },
+      "game": {
+        "label": "Audio de jeu",
+        "desc": "Organiser les effets sonores et SFX de jeu"
+      },
+      "post": {
+        "label": "Post-production",
+        "desc": "Traiter l'audio de post-production"
+      }
+    },
+    "folder": {
+      "title": "Ajoutez votre bibliothèque d'échantillons",
+      "subtitle": "Sélectionnez les dossiers contenant vos échantillons audio. Vous pourrez en ajouter d'autres plus tard.",
+      "adding": "Ajout...",
+      "clickToAdd": "Cliquez pour ajouter des dossiers d'échantillons"
+    }
   }
 }
