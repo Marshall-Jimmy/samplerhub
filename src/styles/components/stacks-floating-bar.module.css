@@ -84,3 +84,23 @@
 .btnPrimary:hover {
   background: var(--brand-primary-hover, var(--brand-primary));
 }
+
+.closeBtn {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.closeBtn:hover {
+  background: var(--ui-fill-3, var(--bg-active));
+  color: var(--text-primary);
+}

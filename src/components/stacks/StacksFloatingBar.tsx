@@ -1,5 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { LineIcon } from '../common/LineIcon';
 import { useStacksEngineState } from '../../hooks/useStacksEngine';
 import { useStacksStore } from '../../services/stacks/stacksStore';
@@ -18,8 +18,14 @@ const StacksFloatingBar: React.FC<Props> = ({ visible, onOpen }) => {
   const engine = useStacksEngineState();
   const layerCount = useStacksStore(st => st.activeProject.layers.length);
   const bpm = useStacksStore(st => st.activeProject.bpm);
+  const [dismissed, setDismissed] = useState(false);
 
-  if (!visible || layerCount === 0) return null;
+  // 用户主动关掉后，本次离开期间不再出现；回到 Stacks 页再离开时重新允许显示
+  useEffect(() => {
+    if (!visible) setDismissed(false);
+  }, [visible]);
+
+  if (!visible || dismissed || layerCount === 0) return null;
 
   return (
     <div className={s.bar} data-testid="stacks-floating-bar" data-ui={u(s.bar)}>
@@ -53,6 +59,16 @@ const StacksFloatingBar: React.FC<Props> = ({ visible, onOpen }) => {
       )}
       <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={onOpen} data-ui={u(s.btn, s.btnPrimary)}>
         打开 Stacks
+      </button>
+      <button
+        type="button"
+        className={s.closeBtn}
+        onClick={() => setDismissed(true)}
+        aria-label="关闭 Stacks 悬浮条"
+        title="关闭悬浮条（回到 Stacks 页再离开时会重新出现）"
+        data-ui={u(s.closeBtn)}
+      >
+        <LineIcon name="xmark" size={12} />
       </button>
     </div>
   );
