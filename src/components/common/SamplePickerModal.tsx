@@ -17,6 +17,7 @@ import { FixedSizeList as List } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
 import { useModalPresence } from '../../hooks/useModalPresence';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ipcClient } from '../../services/ipcClient';
@@ -66,6 +67,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   );
 
   const { mounted, leaving } = useModalPresence(open);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<PickerTab>('recommended');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -73,6 +75,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   const [previewingId, setPreviewingId] = useState<number | null>(null);
   const [assigning, setAssigning] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  useFocusTrap({ active: mounted, containerRef: cardRef, initialFocusRef: searchInputRef });
 
   // Preview audio resources (shared AudioContext, dedicated gain node so master volume is respected independently)
   const previewGainRef = useRef<GainNode | null>(null);
@@ -99,8 +102,6 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     setDebouncedQuery('');
     setSelectedId(null);
     setAssigning(false);
-    const t = setTimeout(() => searchInputRef.current?.focus(), 40);
-    return () => clearTimeout(t);
   }, [open, targetLabel]);
 
   useEffect(() => {
@@ -390,7 +391,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
 
   return createPortal(
     <div className={`${s.overlay} sh-modal-backdrop`} data-modal-state={leaving ? 'leaving' : 'open'} onMouseDown={(e) => { if (!leaving && e.target === e.currentTarget) onClose(); }} data-ui={uiClassTokens([s], (`${s.overlay} sh-modal-backdrop`))}>
-      <div className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'} data-ui={uiClassTokens([s], (`${s.card} sh-modal-card`))}>
+      <div ref={cardRef} tabIndex={-1} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'} data-ui={uiClassTokens([s], (`${s.card} sh-modal-card`))}>
         <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
           <h3 className={s.title} data-ui={uiClassTokens([s], (s.title))}>
             {title || '选择音色'}

@@ -2,6 +2,7 @@ import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState } from 'react';
 import { useModalPresence } from '../../hooks/useModalPresence';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { CloseOutlined } from '@ant-design/icons';
@@ -48,6 +49,7 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
 
   // 全应用统一模态框进出场（与其它弹窗完全一致的曲线与时长）
   const { mounted, leaving } = useModalPresence(open);
+  useFocusTrap({ active: mounted, containerRef: cardRef });
 
   // Esc = decline, body scroll lock while open
   useEffect(() => {
@@ -95,6 +97,7 @@ const ChannelAgreementModal: React.FC<ChannelAgreementModalProps> = ({
      data-ui={uiClassTokens([s], (`${s.backdrop} sh-modal-backdrop`))}>
       <div
         ref={cardRef}
+        tabIndex={-1}
         className={`${s.card} sh-modal-card`}
         data-modal-state={leaving ? 'leaving' : 'open'}
         role="dialog"

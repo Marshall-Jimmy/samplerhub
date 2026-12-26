@@ -15,6 +15,7 @@ import { getCategoryColor } from '../utils/categoryColors';
 import type { Category, FolderNode } from '@shared/types/sample.types';
 import s from '../styles/components/category-tree.module.css';
 import { gsap, motionEnabled } from '../utils/motion';
+import { getRovingTabIndex, computeTreeNavigation, type TreeNodeMeta } from '../utils/treeNavigation';
 import sInline from './CategoryTree.module.css';
 
 interface CategoryNode {
@@ -111,6 +112,16 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
     });
   }, []);
 
+  const setExpanded = useCallback((id: string, expanded: boolean) => {
+    setExpandedIds(prev => {
+      if (prev.has(id) === expanded) return prev;
+      const next = new Set(prev);
+      if (expanded) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const handleNodeClick = useCallback((node: CategoryNode) => {
     if (node.dbId) {
       setActiveCategory(node.dbId);
@@ -128,6 +139,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   }, [setActiveFolder, onSectionChange]);
 
   const treeRef = useRef<HTMLDivElement>(null);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
 
   // Keep sidebar counts fresh when background analysis / library changes reclassify samples.
   useEffect(() => {
@@ -188,14 +200,85 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
     }
   }, [activeSection, activeCategoryId]);
 
+  const { visibleNodeIds, metaById } = React.useMemo(() => {
+    const ids: string[] = [];
+    const meta: Record<string, TreeNodeMeta> = {};
+    if (!categoriesCollapsed) {
+      const walkCats = (nodes: CategoryNode[], parentId: string | null) => {
+        for (const n of nodes) {
+          const hasChildren = !!(n.children && n.children.length > 0);
+          const expanded = hasChildren && expandedIds.has(n.id);
+          ids.push(n.id);
+          meta[n.id] = { parentId, hasChildren, expanded };
+          if (expanded) walkCats(n.children!, n.id);
+        }
+      };
+      walkCats(dbCategoryNodes, null);
+    }
+    if (folderTree && !filesCollapsed) {
+      const walkFolders = (nodes: FolderNode[], parentId: string | null) => {
+        for (const n of nodes) {
+          const id = `folder:${n.path}`;
+          const hasChildren = !!(n.children && n.children.length > 0);
+          const expanded = hasChildren && expandedIds.has(id);
+          ids.push(id);
+          meta[id] = { parentId, hasChildren, expanded };
+          if (expanded) walkFolders(n.children, id);
+        }
+      };
+      walkFolders(folderTree, null);
+    }
+    return { visibleNodeIds: ids, metaById: meta };
+  }, [categoriesCollapsed, filesCollapsed, expandedIds, dbCategoryNodes, folderTree]);
+
+  const focusTreeNode = useCallback((id: string) => {
+    setFocusedNodeId(id);
+    const escaped = id.replace(/["\\]/g, '\\$&');
+    treeRef.current?.querySelector<HTMLElement>(`[data-tree-node-id="${escaped}"]`)?.focus();
+  }, []);
+
+  const handleTreeKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]');
+    const currentId = el?.dataset.treeNodeId || null;
+    if (!currentId) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      el?.querySelector<HTMLElement>('[data-tree-select]')?.click();
+      return;
+    }
+    const childIds: Record<string, string[]> = {};
+    for (const id of visibleNodeIds) {
+      const pid = metaById[id]?.parentId;
+      if (pid) (childIds[pid] ||= []).push(id);
+    }
+    const result = computeTreeNavigation(e.key, currentId, visibleNodeIds, metaById, childIds);
+    if (result.setExpanded) {
+      e.preventDefault();
+      setExpanded(result.setExpanded.id, result.setExpanded.expanded);
+      setFocusedNodeId(currentId);
+    } else if (result.focusId) {
+      e.preventDefault();
+      focusTreeNode(result.focusId);
+    }
+  }, [visibleNodeIds, metaById, setExpanded, focusTreeNode]);
+
   const renderNode = (node: CategoryNode, depth: number = 0) => {
     const isExpanded = expandedIds.has(node.id);
     const hasChildren = node.children && node.children.length > 0;
     const isActive = activeSection === 'category' && activeCategoryId !== null && node.dbId === activeCategoryId;
 
     return (
-      <div key={node.id} role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-selected={isActive}>
+      <div
+        key={node.id}
+        role="treeitem"
+        data-tree-node-id={node.id}
+        data-tree-depth={depth}
+        tabIndex={getRovingTabIndex(node.id, focusedNodeId, visibleNodeIds)}
+        onFocus={() => setFocusedNodeId(node.id)}
+        aria-expanded={hasChildren ? isExpanded : undefined}
+        aria-selected={isActive}>
         <div
+          data-tree-select
           onClick={() => {
             if (hasChildren) toggleExpand(node.id);
             handleNodeClick(node);
@@ -203,14 +286,6 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           data-tree-active={isActive ? 'true' : undefined}
           className={`${s.node} ${isActive ? s.nodeActive : ''}`}
           style={{ paddingLeft: `${12 + depth * 18}px`, '--node-color': node.color || 'var(--brand-accent)' } as React.CSSProperties}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              if (hasChildren) toggleExpand(node.id);
-              handleNodeClick(node);
-            }
-          }}
          data-ui={uiClassTokens([s, sInline], (`${s.node} ${isActive ? s.nodeActive : ''}`))}>
           {isActive && (
             <div
@@ -273,8 +348,17 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
     const isActive = activeSection === 'folder' && activeFolderPath === node.path;
 
     return (
-      <div key={nodeId} role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-selected={isActive}>
+      <div
+        key={nodeId}
+        role="treeitem"
+        data-tree-node-id={nodeId}
+        data-tree-depth={depth}
+        tabIndex={getRovingTabIndex(nodeId, focusedNodeId, visibleNodeIds)}
+        onFocus={() => setFocusedNodeId(nodeId)}
+        aria-expanded={hasChildren ? isExpanded : undefined}
+        aria-selected={isActive}>
         <div
+          data-tree-select
           onClick={(e) => {
             e.stopPropagation();
             if (hasChildren) toggleExpand(nodeId);
@@ -283,14 +367,6 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           data-tree-active={isActive ? 'true' : undefined}
           className={`${s.node} ${isActive ? s.nodeActive : ''}`}
           style={{ paddingLeft: `${12 + depth * 18}px`, '--node-color': '#F59E0B' } as React.CSSProperties}
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              if (hasChildren) toggleExpand(nodeId);
-              handleFolderClick(node.path);
-            }
-          }}
          data-ui={uiClassTokens([s, sInline], (`${s.node} ${isActive ? s.nodeActive : ''}`))}>
           {isActive && (
             <div className={`${s.activeIndicator} ${sInline.c1}`} data-active-indicator   data-ui={uiClassTokens([s, sInline], (`${s.activeIndicator} ${sInline.c1}`))}/>
@@ -339,7 +415,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   };
 
   return (
-    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef} data-ui={uiClassTokens([s, sInline], (s.tree))}>
+    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef} onKeyDown={handleTreeKeyDown} data-ui={uiClassTokens([s, sInline], (s.tree))}>
       {/* 分类组 - 可折叠 */}
       <div
         className={s.groupHeader}

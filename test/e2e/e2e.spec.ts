@@ -17,6 +17,7 @@ let electronApp: ElectronApplication
 let page: Page
 let xvfbProcess: ChildProcess | undefined
 let userDataDir: string | undefined
+let sampleDir: string | undefined
 
 /** 启动前清理会干扰 Electron 的环境变量（例如终端里继承的 ELECTRON_RUN_AS_NODE） */
 function buildLaunchEnv(): NodeJS.ProcessEnv {
@@ -45,6 +46,28 @@ function startXvfbOnLinux(): Promise<void> {
       resolve()
     }, 500)
   })
+}
+
+/** 生成最小 16-bit 单声道静音 WAV，供键盘交互 E2E 建立真实采样列表 */
+function makeSilentWav(filePath: string, durationSec = 0.2): void {
+  const sampleRate = 22050
+  const numSamples = Math.floor(sampleRate * durationSec)
+  const dataSize = numSamples * 2
+  const buf = Buffer.alloc(44 + dataSize)
+  buf.write('RIFF', 0)
+  buf.writeUInt32LE(36 + dataSize, 4)
+  buf.write('WAVE', 8)
+  buf.write('fmt ', 12)
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(1, 22)
+  buf.writeUInt32LE(sampleRate, 24)
+  buf.writeUInt32LE(sampleRate * 2, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36)
+  buf.writeUInt32LE(dataSize, 40)
+  fs.writeFileSync(filePath, buf)
 }
 
 /** 主窗口异步加载完成；启动画面（data: URL）先出现，必须等到真正的 index.html 窗口 */
@@ -76,7 +99,7 @@ test.beforeAll(async () => {
   userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-e2e-'))
 
   electronApp = await electron.launch({
-    args: ['.', '--no-sandbox', `--user-data-dir=${userDataDir}`],
+    args: ['.', '--no-sandbox', '--lang=zh-CN', `--user-data-dir=${userDataDir}`],
     cwd: root,
     env: buildLaunchEnv(),
   })
@@ -90,6 +113,35 @@ test.beforeAll(async () => {
     { timeout: 20000 },
   )
   await page.waitForTimeout(1200)
+
+  // 跳过首次引导，避免向导遮罩拦截键盘交互
+  await page.evaluate(() => {
+    let raw: { state?: Record<string, unknown>; version?: number } | null = null
+    try { raw = JSON.parse(localStorage.getItem('samplerhub-settings') || 'null') } catch { raw = null }
+    if (raw && raw.state) raw.state.hasCompletedOnboarding = true
+    else raw = { state: { hasCompletedOnboarding: true }, version: 1 }
+    localStorage.setItem('samplerhub-settings', JSON.stringify(raw))
+  })
+
+  // 建立两个真实采样，供列表方向键 + Enter 用例验证播放状态变化
+  sampleDir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-e2e-samples-'))
+  makeSilentWav(path.join(sampleDir, 'e2e-kick.wav'))
+  makeSilentWav(path.join(sampleDir, 'e2e-snare.wav'), 0.15)
+  const scanRes = await page.evaluate(async (folderPath) => {
+    const invoke = (window as unknown as { electronAPI?: { invoke?: (ch: string, data?: unknown) => Promise<unknown> } }).electronAPI?.invoke
+    if (!invoke) return { added: false, scanned: false }
+    const added = await invoke('folders:add', { path: folderPath })
+    const scanned = await invoke('folders:scan', { folderPath })
+    return { added, scanned }
+  }, sampleDir)
+  expect(scanRes).toBeTruthy()
+  await page.reload()
+  await page.waitForFunction(
+    () => (document.getElementById('root')?.childElementCount ?? 0) > 0,
+    undefined,
+    { timeout: 20000 },
+  )
+  await expect(page.locator('button[aria-label="播放采样 e2e-kick"]')).toBeVisible({ timeout: 10000 })
 })
 
 test.afterAll(async () => {
@@ -131,6 +183,15 @@ test.afterAll(async () => {
     }
     userDataDir = undefined
   }
+
+  if (sampleDir) {
+    try {
+      fs.rmSync(sampleDir, { recursive: true, force: true, maxRetries: 3 })
+    } catch {
+      // best-effort cleanup
+    }
+    sampleDir = undefined
+  }
 })
 
 test.describe("Jima's SamplerHub E2E", () => {
@@ -164,5 +225,44 @@ test.describe("Jima's SamplerHub E2E", () => {
 
     expect(bounds.width).toBeGreaterThan(800)
     expect(bounds.height).toBeGreaterThan(600)
+  })
+
+  test('Esc closes settings modal and restores focus to the trigger', async () => {
+    const trigger = page.locator('button[aria-label="设置"], button[aria-label="Settings"]').first()
+    await expect(trigger).toBeVisible({ timeout: 10000 })
+    await trigger.click()
+    await expect(page.locator('.ui-settings-modal')).toBeVisible({ timeout: 10000 })
+
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.ui-settings-modal')).toBeHidden({ timeout: 10000 })
+    const activeLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || '')
+    expect(activeLabel).toMatch(/设置|Settings/)
+  })
+
+  test('sample list ArrowDown + Enter plays the focused sample', async () => {
+    const songName = page.locator('[data-player-song-name]')
+    await expect(songName).toHaveCount(0)
+    const list = page.locator('[class*="contentArea"]').first()
+    await list.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(songName).toContainText('e2e-', { timeout: 10000 })
+  })
+
+  test('NiceSelect changes value with ArrowDown + Enter', async () => {
+    const stacksNav = page.locator('button[aria-label="Stacks"], button[aria-label*="Stacks"]').first()
+    await stacksNav.click()
+    const advBtn = page.locator('button', { hasText: /渠道与层数设置|Advanced/ }).first()
+    await advBtn.click({ timeout: 10000 })
+    const select = page.locator('button[aria-label="生成层数"]').first()
+    await expect(select).toBeVisible({ timeout: 10000 })
+    expect(await select.getAttribute('data-value')).toBe('6')
+    await select.focus()
+    await page.keyboard.press('Enter')
+    await expect(select).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(select).toHaveAttribute('aria-expanded', 'false')
+    expect(await select.getAttribute('data-value')).toBe('8')
   })
 })

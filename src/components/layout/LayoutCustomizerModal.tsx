@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined, ColumnWidthOutlined } from '@ant-design/icons';
 import { useSettingsStore, DEFAULT_LAYOUT_PREFS, type LayoutPrefs } from '../../stores/settingsStore';
 import { useModalPresence } from '../../hooks/useModalPresence';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import s from '../../styles/components/layout-customizer.module.css';
 import sInline from './LayoutCustomizerModal.module.css';
 
@@ -97,6 +98,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
 
   // 全应用统一模态框进出场动效（CSS 驱动，无 3D 翻转差异）
   const { mounted, leaving } = useModalPresence(open);
+  useFocusTrap({ active: mounted, containerRef: cardRef });
 
   const handleCancel = useCallback(() => {
     dragRef.current = null;
@@ -182,7 +184,7 @@ const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({ open, onC
       data-modal-state={leaving ? 'leaving' : 'open'}
       onMouseDown={(e) => { if (!leaving && e.target === backdropRef.current && !dragRef.current) handleCancel(); }}
      data-ui={uiClassTokens([s, sInline], (`${s.backdrop} sh-modal-backdrop`))}>
-      <div ref={cardRef} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer data-ui={uiClassTokens([s, sInline], (`${s.card} sh-modal-card`))}>
+      <div ref={cardRef} tabIndex={-1} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={t('layoutCustomizer.title', '页面比例与布局定制')} data-layout-customizer data-ui={uiClassTokens([s, sInline], (`${s.card} sh-modal-card`))}>
         <div className={s.header} data-ui={uiClassTokens([s, sInline], (s.header))}>
           <div className={s.headerLeft} data-ui={uiClassTokens([s, sInline], (s.headerLeft))}>
             <div className={s.headerIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.headerIcon))}>

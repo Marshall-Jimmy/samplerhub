@@ -1,5 +1,7 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState, useCallback } from 'react';
+import { nextMenuIndex, canActivateMenuItem } from '../../utils/menuKeyboard';
+import { useOverlayPosition } from '../../hooks/useOverlayPosition';
 import s from '../../styles/components/context-menu.module.css';
 import sInline from './ContextMenu.module.css';
 
@@ -23,55 +25,56 @@ interface ContextMenuProps {
 
 const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
   const [adjustedPos, setAdjustedPos] = useState({ x, y });
   const [focusedIdx, setFocusedIdx] = useState(-1);
 
-  const nonDividerItems = items.filter(i => !i.divider);
+  const nonDividerItems = useMemo(() => items.filter(i => !i.divider), [items]);
+  // 用 ref 保存最新状态，避免每次方向键高亮都卸载重挂 document 级监听
+  const focusedIdxRef = useRef(focusedIdx);
+  focusedIdxRef.current = focusedIdx;
+  const itemsRef = useRef(nonDividerItems);
+  itemsRef.current = nonDividerItems;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useOverlayPosition({
+    open: true,
+    overlayRef: menuRef,
+    anchorPoint: { x, y },
+    padding: 8,
+    followViewport: false,
+    onPosition: (pos) => setAdjustedPos({ x: pos.left, y: pos.top }),
+  });
 
   useEffect(() => {
-    if (!menuRef.current) return;
-    const rect = menuRef.current.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    let nx = x;
-    let ny = y;
-    if (x + rect.width > vw - 8) nx = vw - rect.width - 8;
-    if (ny + rect.height > vh - 8) ny = vh - rect.height - 8;
-    if (nx < 8) nx = 8;
-    if (ny < 8) ny = 8;
-    setAdjustedPos({ x: nx, y: ny });
-  }, [x, y]);
+    // 容器取得焦点后 aria-activedescendant 才能被读屏正确播报
+    menuRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose();
+        onCloseRef.current();
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return; }
-      if (e.key === 'ArrowDown') {
+      const list = itemsRef.current;
+      if (e.key === 'Escape') { onCloseRef.current(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setFocusedIdx(prev => {
-          let next = prev + 1;
-          while (next < nonDividerItems.length && nonDividerItems[next]?.disabled) next++;
-          return next >= nonDividerItems.length ? prev : next;
-        });
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setFocusedIdx(prev => {
-          let next = prev - 1;
-          while (next >= 0 && nonDividerItems[next]?.disabled) next--;
-          return next < 0 ? prev : next;
-        });
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        setFocusedIdx(prev => nextMenuIndex(dir, prev, list));
       } else if (e.key === 'Enter') {
-        e.preventDefault();
-        if (focusedIdx >= 0 && focusedIdx < nonDividerItems.length) {
-          const item = nonDividerItems[focusedIdx];
-          if (!item.disabled) { item.onClick?.(); onClose(); }
+        const idx = focusedIdxRef.current;
+        if (canActivateMenuItem(idx, list)) {
+          e.preventDefault();
+          list[idx].onClick?.();
+          onCloseRef.current();
         }
       }
     };
+    // 延后一拍挂载，避开打开菜单的那次 contextmenu 事件；监听只随组件生命周期挂一次
     const timer = setTimeout(() => {
       document.addEventListener('mousedown', handleClick);
       document.addEventListener('keydown', handleKeyDown);
@@ -81,13 +84,17 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
       document.removeEventListener('mousedown', handleClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [onClose, focusedIdx, nonDividerItems]);
+  }, []);
 
   let itemIdx = 0;
 
   return (
     <div
       ref={menuRef} data-context-menu
+      role="menu"
+      tabIndex={-1}
+      aria-label="上下文菜单"
+      aria-activedescendant={focusedIdx >= 0 ? `${menuId}-item-${focusedIdx}` : undefined}
       className={`${s.menu} ui-menu`}
       style={{ left: adjustedPos.x, top: adjustedPos.y }}
      data-ui={uiClassTokens([s, sInline], (`${s.menu} ui-menu`))}>
@@ -100,6 +107,9 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
             {isDivider && <div className={`${s.divider} ui-menu__divider`}  data-ui={uiClassTokens([s, sInline], (`${s.divider} ui-menu__divider`))}/>}
             {!isDivider && (
               <div
+                id={`${menuId}-item-${currentIdx}`}
+                role="menuitem"
+                aria-disabled={item.disabled || undefined}
                 onClick={() => {
                   if (!item.disabled) {
                     item.onClick?.();

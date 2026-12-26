@@ -1,5 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { LineIcon } from '../common/LineIcon';
@@ -46,6 +46,33 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
     const builtin = ['general', 'shortcuts', 'rules', 'mods', 'ai'];
     if (!builtin.includes(activeTab) && !modTabs.some(t => t.id === activeTab)) setActiveTab('general');
   }, [modTabs, activeTab]);
+
+  // rc-dialog 的 Esc 监听挂在 .ant-modal-wrap 上：必须先把焦点移入弹窗，
+  // 否则按 Esc 关不掉设置；关闭后把焦点还给触发按钮（与自绘弹窗的焦点契约一致）。
+  const triggerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open) {
+      triggerRef.current = (typeof document !== 'undefined' ? document.activeElement : null) as HTMLElement | null;
+      const raf = requestAnimationFrame(() => {
+        const dialog = document.querySelector<HTMLElement>('.ui-settings-modal');
+        const closeBtn = dialog?.querySelector<HTMLElement>('[data-settings-close]');
+        (closeBtn || dialog)?.focus();
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+    const trigger = triggerRef.current;
+    triggerRef.current = null;
+    if (trigger?.isConnected) trigger.focus();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   const { t } = useTranslation();
 
   const shortcuts = useShortcutStore(st => st.shortcuts);
