@@ -9,9 +9,9 @@ import { toCompactKey } from '@shared/audio/keyTheory';
 import { resolvePlan, type GroupRole } from '../aiMusicAdvisor';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { getOnlineChannelAvailability, sanitizeChannelsForRun, searchCompatibleLayersForSeed, searchOnlineGroup } from './onlineStacksSource';
-import { buildStackSlotPlan, inferRoleFromSample, isValidSeedLoop, keywordsForTargetKind, kindToRole, makeStackLayer, parseSampleBpm, parseSampleKey, selectStackComposition, stackTargetLabel, detectSimpleBpm, type StackSlotPlan, type StackTargetKind } from './stackTheory';
+import { buildStackSlotPlan, inferRoleFromSample, isStackLayerLocked, isValidSeedLoop, keywordsForTargetKind, kindToRole, makeStackLayer, parseSampleBpm, parseSampleKey, selectStackComposition, stackTargetLabel, detectSimpleBpm, type StackSlotPlan, type StackTargetKind } from './stackTheory';
 import { fetchOnlineAudioBuffer } from './onlineStacksSource';
-import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type OnlineSampleItem, type StackCandidate, type StackLayer } from './stackTypes';
+import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type OnlineSampleItem, type StackCandidate, type StackLayer, type StackProject } from './stackTypes';
 
 /** 各分层的默认起始音量，让刚生成的 Stack 不用手动压 pad / fx */
 export function defaultVolumeForRole(role: GroupRole): number {
@@ -403,4 +403,117 @@ export async function flipStackStyle(
   }
   gen.name = `${stylePrompt.slice(0, 18)} ${seedLayer ? 'Flip' : 'Stack'}`;
   return gen;
+}
+
+/**
+ * 重抽所有未锁定层 (Spin / Shuffle Unlocked)：
+ * 保留所有已锁定层（含种子锁与单层锁），并行拉取每个未锁定层的新候选并确保整套无重复采样。
+ */
+export async function spinUnlockedLayers(
+  project: StackProject,
+  opts: { channels?: OnlineChannelId[] | 'auto'; harmonicMode?: boolean } = {},
+): Promise<Array<{ uid: string; sample: OnlineSampleItem }>> {
+  const unlocked = project.layers.filter(l => !isStackLayerLocked(project, l));
+  if (!unlocked.length) return [];
+
+  const { channels } = await resolveRunChannels(opts.channels || 'auto');
+  const harmonic = opts.harmonicMode !== false;
+  const seedBase = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+
+  const poolResults = await Promise.all(unlocked.map(async (layer, idx) => {
+    try {
+      const kws = roleKeywordsForSwap(layer.role);
+      const match = await searchOnlineGroup({
+        title: layer.sample.name,
+        role: layer.role,
+        type: layer.sample.extras?.category === 'oneshot' ? 'oneshot' : 'loop',
+        keywords: kws,
+        pitchMatched: harmonic ? layer.autoPitch : false,
+      }, {
+        genre: '', genreZh: '', summary: '', grooveTips: [],
+        bpm: project.bpm,
+        bpmMin: Math.round(project.bpm * 0.85),
+        bpmMax: Math.round(project.bpm * 1.15),
+        keys: [project.targetKey],
+        groups: [],
+      }, {
+        channels,
+        strictKeys: harmonic && (layer.role === 'bass' || layer.role === 'melody' || layer.role === 'pad' || layer.role === 'vocal'),
+        randomSeed: String(seedBase + idx * 97),
+        enforceType: true,
+        maxCandidates: 24,
+      });
+      return { layer, pool: match.pool };
+    } catch {
+      return { layer, pool: [] as StackCandidate[] };
+    }
+  }));
+
+  const used = new Set(project.layers.map(l => l.sample.id));
+  const replacements: Array<{ uid: string; sample: OnlineSampleItem }> = [];
+  for (const { layer, pool } of poolResults) {
+    const picked = pool.find(c => !used.has(c.sample.id));
+    if (picked) {
+      used.add(picked.sample.id);
+      replacements.push({ uid: layer.uid, sample: picked.sample });
+    }
+  }
+  return replacements;
+}
+
+/**
+ * 右侧「实时叠听挑层抽屉」专用搜索：Splice 优先，支持按角色、类型、关键词及是否贴合当前 Stack 的 BPM/调性过滤。
+ */
+export async function searchStackDrawerSamples(opts: {
+  query: string;
+  role: GroupRole | 'all';
+  type: 'loop' | 'oneshot' | 'all';
+  bpm: number;
+  targetKey: string;
+  matchStack: boolean;
+  channels?: OnlineChannelId[] | 'auto';
+}): Promise<OnlineSampleItem[]> {
+  const { channels } = await resolveRunChannels(opts.channels || 'auto');
+  const q = opts.query.trim();
+  const baseKws = opts.role === 'all'
+    ? (q ? [q] : ['loop', 'drum loop', 'synth loop'])
+    : roleKeywordsForSwap(opts.role);
+  const kws = q
+    ? [q, ...baseKws.filter(k => !q.toLowerCase().includes(k.toLowerCase()))].slice(0, 4)
+    : baseKws.slice(0, 3);
+  const effRole: GroupRole = opts.role === 'all' ? 'melody' : opts.role;
+  const effType = opts.type === 'all' ? 'loop' : opts.type;
+  const melodicRole = opts.role === 'bass' || opts.role === 'melody' || opts.role === 'pad' || opts.role === 'vocal';
+
+  const match = await searchOnlineGroup({
+    title: q || effRole,
+    role: effRole,
+    type: effType,
+    keywords: kws,
+    pitchMatched: opts.matchStack && melodicRole,
+  }, {
+    genre: '', genreZh: '', summary: '', grooveTips: [],
+    bpm: opts.bpm || 120,
+    bpmMin: opts.matchStack ? Math.round((opts.bpm || 120) * 0.85) : 60,
+    bpmMax: opts.matchStack ? Math.round((opts.bpm || 120) * 1.15) : 200,
+    keys: opts.matchStack ? [opts.targetKey] : [],
+    groups: [],
+  }, {
+    channels,
+    strictKeys: opts.matchStack && melodicRole,
+    enforceType: opts.type !== 'all',
+    randomSeed: String(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)),
+    maxCandidates: 36,
+  });
+
+  const seen = new Set<string>();
+  const out: OnlineSampleItem[] = [];
+  for (const c of match.pool) {
+    const key = `${c.sample.source}:${c.sample.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(c.sample);
+    if (out.length >= 32) break;
+  }
+  return out;
 }

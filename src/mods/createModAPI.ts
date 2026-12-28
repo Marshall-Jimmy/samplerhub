@@ -19,7 +19,7 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { usePadStore } from '../stores/padStore';
 import { useProfileStore } from '../stores/profileStore';
 import { ipcClient } from '../services/ipcClient';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import { midiPlay, midiStop, midiIsPlaying } from '../hooks/useMidiPreview';
 import { getSharedAudioContext, insertMasterEffect, removeMasterEffect } from '../services/audio/masterRack';
 import { IPC_CHANNELS } from '../../shared/types/ipc.types';
@@ -439,11 +439,11 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
         }
 
         switch (kind) {
-          case 'success': toast.success(title, { description: body }); break;
-          case 'error': toast.error(title, { description: body }); break;
-          case 'warning': toast.warning(title, { description: body }); break;
-          case 'info': toast.info(title, { description: body }); break;
-          default: toast(title, { description: body }); break;
+          case 'success': feedback.toast.success(title, { description: body }); break;
+          case 'error': feedback.toast.error(title, { description: body }); break;
+          case 'warning': feedback.toast.warning(title, { description: body }); break;
+          case 'info': feedback.toast.info(title, { description: body }); break;
+          default: feedback.toast.message(title, { description: body }); break;
         }
       },
     },

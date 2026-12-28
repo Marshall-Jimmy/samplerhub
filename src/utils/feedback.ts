@@ -23,6 +23,30 @@ export const feedback = {
     info: toast.info,
     warning: toast.warning,
     error: toast.error,
+    message: (...args: Parameters<typeof toast.message>) => {
+      const api = toast as unknown as {
+        message?: typeof toast.message;
+        info: typeof toast.info;
+      };
+      if (typeof api.message === 'function') return api.message(...args);
+      const callable: unknown = toast;
+      if (typeof callable === 'function') {
+        return (callable as typeof toast.message)(...args);
+      }
+      return api.info(...args);
+    },
+    loading: (...args: Parameters<typeof toast.loading>) => {
+      const api = toast as unknown as {
+        loading?: typeof toast.loading;
+        info: typeof toast.info;
+      };
+      if (typeof api.loading === 'function') return api.loading(...args);
+      return api.info(...args);
+    },
+    dismiss: (...args: Parameters<typeof toast.dismiss>) => {
+      const api = toast as unknown as { dismiss?: typeof toast.dismiss };
+      return typeof api.dismiss === 'function' ? api.dismiss(...args) : undefined;
+    },
     ipcError: handleIpcError,
   },
   dialog: {

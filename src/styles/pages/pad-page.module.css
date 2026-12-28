@@ -65,7 +65,7 @@
 .modalOverlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
 .modalContent { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: 14px; padding: 20px; width: 100%; max-width: 480px; max-height: 70vh; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow-lg); }
 .modalHeader { display: flex; flex-direction: column; gap: 4px; }
-.modalTitle { font-size: 15px; font-weight: 650; color: var(--text-primary); margin: 0; }
+.modalTitle { font-size: 15px; font-weight: 600; color: var(--text-primary); margin: 0; }
 .filterHint { font-size: 11px; color: var(--text-tertiary); }
 .emptyState { padding: 20px; text-align: center; color: var(--text-tertiary); font-size: 13px; }
 .sampleList { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 40vh; }

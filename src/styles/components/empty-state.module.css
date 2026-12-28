@@ -13,6 +13,6 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
   animation: fadeInScale var(--duration-slow) var(--ease-out);
 }
-.title { font-size: 16px; font-weight: 650; color: var(--text-primary); margin: 0; letter-spacing: -0.015em; }
+.title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0; letter-spacing: -0.015em; }
 .description { font-size: 13px; color: var(--text-tertiary); margin: 0; max-width: 320px; line-height: 1.6; }
 .actionArea { margin-top: 10px; }

@@ -1,6 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { useSettingsStore, type AiConfig } from '../../stores/settingsStore';
 import { ipcClient } from '../../services/ipcClient';
 import { LineIcon } from '../common/LineIcon';
@@ -61,7 +61,7 @@ export const AiSettingsTab: React.FC = () => {
         timeoutMs: 30000,
       });
       setTestResult({ ok: true, text: `连接成功 · 延迟 ${res.latencyMs}ms · 模型回复：${res.content.trim().slice(0, 30)}` });
-      toast.success('AI 接口连接成功');
+      feedback.toast.success('AI 接口连接成功');
     } catch (err) {
       setTestResult({ ok: false, text: (err as Error).message || '连接失败' });
     } finally {

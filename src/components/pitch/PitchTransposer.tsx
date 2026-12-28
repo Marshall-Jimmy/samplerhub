@@ -1,6 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { LineIcon } from '../common/LineIcon';
 import { NiceSelect } from '../common/NiceSelect';
 import { usePitchStore } from '../../stores/pitchStore';
@@ -184,7 +184,7 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
       return;
     }
     void preparePitchedDragToken(descriptor, semitones).then(() => setDragTokenReady(true));
-    toast.info('正在渲染变调 WAV，请 1 秒后再次拖动即可导入 DAW');
+    feedback.toast.info('正在渲染变调 WAV，请 1 秒后再次拖动即可导入 DAW');
   };
 
   const handleExport = async () => {
@@ -194,10 +194,10 @@ const PitchTransposer: React.FC<PitchTransposerProps> = ({
       const saved = await exportPitchedWavWithDialog(descriptor, semitones);
       if (saved) {
         const base = saved.split(/[\\/]/).pop() || fileInfo.fileName;
-        toast.success(`已导出变调采样：${base}`);
+        feedback.toast.success(`已导出变调采样：${base}`);
       }
     } catch (err) {
-      toast.error(`导出失败：${(err as Error).message || '未知错误'}`);
+      feedback.toast.error(`导出失败：${(err as Error).message || '未知错误'}`);
     } finally {
       setExporting(false);
     }

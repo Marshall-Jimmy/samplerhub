@@ -11,7 +11,7 @@
 
 .section { margin-bottom: 16px; }
 .sectionLabel {
-  font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
   color: var(--text-tertiary); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
 }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

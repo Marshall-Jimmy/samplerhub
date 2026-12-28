@@ -2,7 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React from 'react';
 import { Button, Popconfirm } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { CloudDownloadOutlined } from '@ant-design/icons';
 import { handleIpcError } from '../../utils/ipcError';
 import { useQuery } from '@tanstack/react-query';
@@ -65,9 +65,9 @@ const BackupList: React.FC = () => {
               try {
                 const result = await ipcClient.restoreBackup(backup.name);
                 if (result.success) {
-                  toast.success(t('settings.restoreSuccess'));
+                  feedback.toast.success(t('settings.restoreSuccess'));
                 } else {
-                  toast.error(result.error || t('settings.restoreFailed'));
+                  feedback.toast.error(result.error || t('settings.restoreFailed'));
                 }
               } catch (err) {
                 handleIpcError(err, t('settings.restoreFailed'));

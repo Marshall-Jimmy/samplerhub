@@ -46,6 +46,16 @@
   --ui-brand-border: var(--brand-border, rgba(0, 122, 255, 0.26));
   --ui-brand-ring: var(--brand-ring, 0 0 0 3.5px rgba(0, 122, 255, 0.24));
 
+  /* ── Semantic Status ── */
+  --ui-success: var(--status-success, #1E9E44);
+  --ui-success-soft: color-mix(in srgb, var(--ui-success) 14%, transparent);
+  --ui-warning: var(--status-warning, #C87900);
+  --ui-warning-soft: color-mix(in srgb, var(--ui-warning) 14%, transparent);
+  --ui-danger: var(--status-danger, #FF3B30);
+  --ui-danger-soft: color-mix(in srgb, var(--ui-danger) 12%, transparent);
+  --ui-favorite: var(--status-favorite, #FF2D55);
+  --ui-favorite-soft: color-mix(in srgb, var(--ui-favorite) 12%, transparent);
+
   /* ── Typography ── */
   --ui-text-primary: var(--text-primary);
   --ui-text-secondary: var(--text-secondary);

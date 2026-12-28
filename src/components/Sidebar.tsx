@@ -4,7 +4,7 @@ import { Tooltip, Modal, Input, InputNumber, Select } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { LineIcon } from './common/LineIcon';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import { handleIpcError } from '../utils/ipcError';
 import CategoryTree from './CategoryTree';
 import { useProfileStore } from '../stores/profileStore';
@@ -87,7 +87,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
         return;
       }
       // 导入成功，显示提示并刷新列表
-      toast.success(t('library.scanComplete', { added: result.added, updated: result.updated }));
+      feedback.toast.success(t('library.scanComplete', { added: result.added, updated: result.updated }));
     } catch (err) {
       handleIpcError(err, t('sidebar.addFolder'));
       setScanning(false);

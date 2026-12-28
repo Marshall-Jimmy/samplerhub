@@ -8,7 +8,7 @@
   border: 1px solid var(--border-default);
   border-radius: 12px;
   padding: 5px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--ui-shadow-menu);
   animation: contextMenuIn 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -24,8 +24,8 @@
 }
 .item:hover { background: var(--bg-hover); color: var(--text-primary); }
 
-.itemDanger { color: #F87171; }
-.itemDanger:hover { background: rgba(248, 113, 113, 0.12); color: #FCA5A5; }
+.itemDanger { color: var(--ui-danger); }
+.itemDanger:hover { background: var(--ui-danger-soft); color: var(--ui-danger); }
 
 .itemDisabled { cursor: default; color: var(--text-disabled); }
 .itemDisabled:hover { background: transparent; color: var(--text-disabled); }

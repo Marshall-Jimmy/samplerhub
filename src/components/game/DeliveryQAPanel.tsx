@@ -1,7 +1,7 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import { CloseCircleFilled, WarningFilled, InfoCircleFilled } from '@ant-design/icons';
 import React, { useState } from 'react';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { ipcClient } from '../../services/ipcClient';
 import s from './DeliveryQAPanel.module.css';
 
@@ -22,9 +22,9 @@ const DeliveryQAPanel: React.FC = () => {
     try {
       const result = await ipcClient.runDeliveryQA([]);
       setIssues(result.issues || []);
-      toast.success(`质检完成: ${result.summary.total} 个问题`);
+      feedback.toast.success(`质检完成: ${result.summary.total} 个问题`);
     } catch (err: any) {
-      toast.error(err.message || '质检失败');
+      feedback.toast.error(err.message || '质检失败');
     } finally {
       setRunning(false);
     }

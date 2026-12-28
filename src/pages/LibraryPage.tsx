@@ -1,10 +1,10 @@
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Input, Button, Dropdown, Modal } from 'antd';
+import { Input, Button, Dropdown } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../utils/ipcError';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import {
   UnorderedListOutlined,
@@ -586,7 +586,7 @@ const LibraryPage: React.FC = () => {
         return;
       }
       // 导入成功，显示提示并刷新列表
-      toast.success(t('library.scanComplete', { added: result.added, updated: result.updated }));
+      feedback.toast.success(t('library.scanComplete', { added: result.added, updated: result.updated }));
       if (typeof window !== 'undefined') {
         (window as any).__modEventBus?.emit('scan:complete', result);
         (window as any).__modEventBus?.emit('library:afterScan', result);
@@ -649,7 +649,7 @@ const LibraryPage: React.FC = () => {
       const history = useHistoryStore.getState();
       if (history.canUndo()) {
         await history.undo();
-        toast.success(t('library.history.undoSuccess'));
+        feedback.toast.success(t('library.history.undoSuccess'));
       }
     }, [t]),
     onRedo: useCallback(async () => {
@@ -657,7 +657,7 @@ const LibraryPage: React.FC = () => {
       const history = useHistoryStore.getState();
       if (history.canRedo()) {
         await history.redo();
-        toast.success(t('library.history.redoSuccess'));
+        feedback.toast.success(t('library.history.redoSuccess'));
       }
     }, [t]),
   });
@@ -669,7 +669,7 @@ const LibraryPage: React.FC = () => {
     const ids = idsOverride ?? Array.from(useLibraryStore.getState().selectedIds);
     if (ids.length === 0) return;
 
-    Modal.confirm({
+    feedback.dialog.confirm({
       title: t('library.batchDeleteConfirmTitle', { count: ids.length }),
       content: t('library.batchDeleteConfirmContent'),
       okText: t('library.batchDeleteConfirmOk'),
@@ -696,7 +696,7 @@ const LibraryPage: React.FC = () => {
               queryClient.invalidateQueries({ queryKey: ['folderTree'] });
             },
           });
-          toast.success(t('library.batchDeleteSuccess', { count: ids.length }));
+          feedback.toast.success(t('library.batchDeleteSuccess', { count: ids.length }));
           clearSelection();
           queryClient.invalidateQueries({ queryKey: ['samples'] });
           queryClient.invalidateQueries({ queryKey: ['folderTree'] });
@@ -973,10 +973,10 @@ const LibraryPage: React.FC = () => {
         const result = await ipcClient.importFiles(paths) as { imported: number; skipped: number; internalIgnored?: boolean };
         if (result.internalIgnored) return;
         if (result.imported > 0) {
-          toast.success(t('library.importSuccess', { imported: result.imported, skipped: result.skipped }));
+          feedback.toast.success(t('library.importSuccess', { imported: result.imported, skipped: result.skipped }));
           queryClient.invalidateQueries({ queryKey: ['samples'] });
         } else {
-          toast.info(t('library.importAllSkipped', { skipped: result.skipped }));
+          feedback.toast.info(t('library.importAllSkipped', { skipped: result.skipped }));
         }
       } catch (err) {
         handleIpcError(err);
@@ -1403,7 +1403,7 @@ const LibraryPage: React.FC = () => {
                     try {
                       await ipcClient.batchAddTag(Array.from(selectedIds), tag.id);
                       queryClient.invalidateQueries({ queryKey: ['samples'] });
-                      toast.success(t('library.batch.tagAdded'));
+                      feedback.toast.success(t('library.batch.tagAdded'));
                     } catch (err) { handleIpcError(err); }
                   },
                 })),
@@ -1420,7 +1420,7 @@ const LibraryPage: React.FC = () => {
                     try {
                       await ipcClient.updateSamplesCategory(Array.from(selectedIds), cat.id);
                       queryClient.invalidateQueries({ queryKey: ['samples'] });
-                      toast.success(t('library.batch.categoryMoved'));
+                      feedback.toast.success(t('library.batch.categoryMoved'));
                     } catch (err) { handleIpcError(err); }
                   },
                 })),
@@ -1434,10 +1434,10 @@ const LibraryPage: React.FC = () => {
                   ...(usePlaylistStore.getState().playlists || []).map(pl => ({
                     key: String(pl.id),
                     label: pl.name,
-                    onClick: () => { usePlaylistStore.getState().addToPlaylist(pl.id, Array.from(selectedIds)); toast.success(t('library.batch.addedToList', '已添加到播放列表')); },
+                    onClick: () => { usePlaylistStore.getState().addToPlaylist(pl.id, Array.from(selectedIds)); feedback.toast.success(t('library.batch.addedToList', '已添加到播放列表')); },
                   })),
                   { key: 'new', label: `+ ${t('library.batch.newPlaylist', '新建播放列表')}`, onClick: () => {
-                    usePlaylistStore.getState().createPlaylist(t('sidebar.defaultPlaylist')).then(p => { usePlaylistStore.getState().addToPlaylist(p.id, Array.from(selectedIds)); toast.success(t('library.batch.addedToList', '已添加到播放列表')); });
+                    usePlaylistStore.getState().createPlaylist(t('sidebar.defaultPlaylist')).then(p => { usePlaylistStore.getState().addToPlaylist(p.id, Array.from(selectedIds)); feedback.toast.success(t('library.batch.addedToList', '已添加到播放列表')); });
                   }},
                 ],
               }} trigger={['click']}>
@@ -1448,7 +1448,7 @@ const LibraryPage: React.FC = () => {
               <Button size="small" icon={<FileZipOutlined />} onClick={async () => {
                 try {
                   const result = await ipcClient.exportSamplesPackage(Array.from(selectedIds));
-                  if (result) toast.success(t('library.batch.exported', '已导出 {{count}} 个采样', { count: result.count }));
+                  if (result) feedback.toast.success(t('library.batch.exported', '已导出 {{count}} 个采样', { count: result.count }));
                 } catch (err) { handleIpcError(err); }
               }}>{t('library.batch.exportZip', '导出ZIP')}</Button>
 

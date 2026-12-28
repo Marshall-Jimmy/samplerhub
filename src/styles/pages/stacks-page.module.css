@@ -14,17 +14,18 @@
 /* ── 空状态：曲库式简洁居中引导 ── */
 .emptyWrap {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 56px 24px 32px;
+  padding: 40px 24px 32px;
   box-sizing: border-box;
 }
 
 .emptyInner {
   width: 100%;
-  max-width: 620px;
+  max-width: 720px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -156,6 +157,115 @@
   margin-top: 3px;
 }
 
+/* ── 空状态：一键曲风起手卡 + 最近保存 ── */
+.starterSection,
+.savedSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sectionLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-text-tertiary);
+  letter-spacing: 0.02em;
+}
+
+.starterGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starterCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: var(--ui-radius-lg);
+  border: none;
+  background: var(--ui-surface-card);
+  box-shadow: 0 0 0 0.5px var(--ui-card-border), var(--ui-shadow-card);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.starterCard:hover:not(:disabled) {
+  background: var(--ui-fill-hover);
+  box-shadow: 0 0 0 0.5px var(--ui-brand-border), var(--ui-shadow-card);
+  transform: translateY(-1px);
+}
+
+.starterCard:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.starterTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.starterMeta {
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.savedGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.savedCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--ui-radius-lg);
+  border: none;
+  background: var(--ui-surface-card);
+  box-shadow: 0 0 0 0.5px var(--ui-card-border), var(--ui-shadow-card);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.savedCard:hover {
+  background: var(--ui-fill-hover);
+  box-shadow: 0 0 0 0.5px var(--ui-hairline), var(--ui-shadow-card);
+}
+
+.savedCardInfo {
+  min-width: 0;
+  flex: 1;
+}
+
+.savedCardName {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.savedCardMeta {
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 编辑态：曲库式页头 + 透明紧凑行列表 ── */
 .header {
   flex-shrink: 0;
@@ -226,6 +336,103 @@
   gap: 6px;
 }
 
+.workspaceSplit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.mixerColumn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.masterVolWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-text-secondary);
+}
+
+.masterVolSlider {
+  width: 72px;
+  margin: 0;
+}
+
+.timelineRuler {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 27px 4px;
+  flex-shrink: 0;
+}
+
+.barTrack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.barSegment {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: none;
+  background: var(--ui-fill-3);
+  color: var(--ui-text-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.barSegment:hover {
+  background: var(--ui-fill-2);
+  color: var(--ui-text-primary);
+}
+
+.barSegmentActive {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--ui-brand) 55%, var(--ui-hairline));
+  color: var(--ui-text-primary);
+}
+
+.barPlayhead {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ui-brand) 22%, transparent);
+  border-right: 1.5px solid var(--ui-brand);
+  pointer-events: none;
+}
+
+.barLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.barReadout {
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
 .progressWrap {
   padding: 8px 27px 0;
   line-height: 0;
@@ -244,7 +451,7 @@
 
 .listGrid {
   display: grid;
-  grid-template-columns: 60px 212px minmax(0, 1fr) 326px;
+  grid-template-columns: 78px 186px minmax(0, 1fr) 368px;
   column-gap: 12px;
   align-items: center;
   width: 100%;
@@ -319,6 +526,20 @@
   margin-top: 10px;
 }
 
+.bpmStepRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bpmStepBtns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .keyStepRow {
   display: flex;
   align-items: center;
@@ -333,6 +554,57 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--ui-text-primary);
+}
+
+.keyGridSection {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--ui-hairline-soft);
+}
+
+.keyGridLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ui-text-tertiary);
+}
+
+.keyGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.keyCell {
+  height: 24px;
+  padding: 0 2px;
+  border-radius: 5px;
+  border: none;
+  background: var(--ui-fill-3);
+  color: var(--ui-text-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+
+.keyCell:hover {
+  background: var(--ui-fill-2);
+  color: var(--ui-text-primary);
+}
+
+.keyCellActive {
+  background: var(--ui-brand);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 0.5px var(--ui-brand-border);
+}
+
+.keyCellActive:hover {
+  background: var(--ui-brand);
+  color: #fff;
 }
 
 .modalBody {

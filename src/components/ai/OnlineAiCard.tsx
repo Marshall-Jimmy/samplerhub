@@ -1,6 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { DownloadOutlined, LoadingOutlined } from '@ant-design/icons';
 import { LineIcon } from '../common/LineIcon';
 import type { GroupRole } from '../../services/aiMusicAdvisor';
@@ -98,7 +98,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
     try {
       await previewOnlineSampleSmart(sample);
     } catch (err) {
-      toast.error(`试听失败：${(err as Error).message}`);
+      feedback.toast.error(`试听失败：${(err as Error).message}`);
     } finally {
       setPreviewLoading(false);
     }
@@ -107,7 +107,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
   const handleAddStacks = (e: React.MouseEvent) => {
     e.stopPropagation();
     const res = addOnlineSampleToStacks(sample, groupRole);
-    if (res.ok) toast.success('已加入 Stacks', { description: sample.name, duration: 1800 });
+    if (res.ok) feedback.toast.success('已加入 Stacks', { description: sample.name, duration: 1800 });
   };
 
   const handleDownload = async (e: React.MouseEvent) => {

@@ -3,7 +3,7 @@
  * - Stack 正在播放且开启“同步试听”时，试听自动走 Stacks 引擎（对齐 BPM/拍点/调性）
  * - 否则回退到应用标准 Howler 在线试听（完全保持原有行为）
  */
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { ipcClient } from '../ipcClient';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -43,7 +43,7 @@ export async function previewOnlineSampleSmart(sample: OnlineSampleItem): Promis
       const ok = await stacksEngine.playSyncedPreview(sample);
       if (ok) return 'synced';
     } catch (err) {
-      toast.warning(`同步试听失败（${(err as Error).message}），已改用普通试听`);
+      feedback.toast.warning(`同步试听失败（${(err as Error).message}），已改用普通试听`);
     }
   }
   await previewOnlineSampleStandard(sample);
@@ -58,7 +58,7 @@ export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: imp
   if (stacksEngine.isPlaying()) {
     const compat = isCompatibleLoopForStack(sample, stacksEngine.getSnapshot().bpm);
     if (!compat.ok) {
-      toast.info('当前 Stack 播放中：仅兼容的 Loop 可一键加入', { description: compat.reason });
+      feedback.toast.info('当前 Stack 播放中：仅兼容的 Loop 可一键加入', { description: compat.reason });
       return { ok: false, reason: 'incompatible' };
     }
   }
@@ -67,9 +67,9 @@ export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: imp
     stacksEngine.stopSyncedPreview();
 
   } else if (res.reason === 'full') {
-    toast.warning('Stacks 最多叠 8 层，请先删掉一层再加');
+    feedback.toast.warning('Stacks 最多叠 8 层，请先删掉一层再加');
   } else if (res.reason === 'duplicate') {
-    toast.info('这层已经在当前 Stack 里了');
+    feedback.toast.info('这层已经在当前 Stack 里了');
   }
   return res;
 }
@@ -82,7 +82,7 @@ export async function downloadOnlineSampleWithToast(sample: OnlineSampleItem): P
   const st = useSettingsStore.getState();
   const rawUrl = sample.downloadUrl || sample.previewUrl;
   if (!rawUrl) {
-    toast.warning('该采样没有可下载地址');
+    feedback.toast.warning('该采样没有可下载地址');
     return false;
   }
   const base = sample.name.replace(/[<>:"/\\|?*]/g, '_').slice(0, 80);
@@ -101,12 +101,12 @@ export async function downloadOnlineSampleWithToast(sample: OnlineSampleItem): P
       st.onlineDownloadFolder || undefined,
       sample.source,
     );
-    toast.success('采样已下载并导入曲库', { description: result.path, duration: 5000 });
+    feedback.toast.success('采样已下载并导入曲库', { description: result.path, duration: 5000 });
     return true;
   } catch (err) {
     const msg = (err as Error)?.message || '下载失败';
-    if (msg.includes('文件已存在')) toast.info('该采样已在下载目录中存在');
-    else toast.error(msg);
+    if (msg.includes('文件已存在')) feedback.toast.info('该采样已在下载目录中存在');
+    else feedback.toast.error(msg);
     return false;
   }
 }

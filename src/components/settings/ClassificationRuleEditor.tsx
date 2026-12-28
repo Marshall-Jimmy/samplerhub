@@ -1,8 +1,8 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Input, Button, Switch, Select, Empty, Modal } from 'antd';
-import { toast } from 'sonner';
+import { Input, Button, Switch, Select, Empty } from 'antd';
+import { feedback } from '../../utils/feedback';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../../utils/ipcError';
 import {
@@ -87,7 +87,7 @@ const ClassificationRuleEditor: React.FC = () => {
         priority: 100,
       });
       queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-      toast.success(t('rules.ruleCreated'));
+      feedback.toast.success(t('rules.ruleCreated'));
     } catch (err) {
       handleIpcError(err, t('rules.createFailed'));
     }
@@ -97,7 +97,7 @@ const ClassificationRuleEditor: React.FC = () => {
     try {
       await ipcClient.deleteRule(id);
       queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-      toast.success(t('rules.ruleDeleted'));
+      feedback.toast.success(t('rules.ruleDeleted'));
     } catch (err) {
       handleIpcError(err, t('rules.deleteFailed'));
     }
@@ -133,7 +133,7 @@ const ClassificationRuleEditor: React.FC = () => {
       });
       setEditingId(null);
       queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-      toast.success(t('rules.ruleUpdated'));
+      feedback.toast.success(t('rules.ruleUpdated'));
     } catch (err) {
       handleIpcError(err, t('rules.updateFailed'));
     }
@@ -157,7 +157,7 @@ const ClassificationRuleEditor: React.FC = () => {
   const handleClassifyAll = useCallback(async () => {
     try {
       const count = await ipcClient.classifyAll();
-      toast.success(t('rules.classified', { count }));
+      feedback.toast.success(t('rules.classified', { count }));
       queryClient.invalidateQueries({ queryKey: ['samples'] });
       queryClient.invalidateQueries({ queryKey: ['categories'] });
     } catch (err) {
@@ -166,7 +166,7 @@ const ClassificationRuleEditor: React.FC = () => {
   }, [queryClient, t]);
 
   const handleResetDefaults = useCallback(() => {
-    Modal.confirm({
+    feedback.dialog.confirm({
       title: '恢复默认内置分类规则？',
       content: '将恢复为软件内置的优化规则（不影响你自建的自定义规则）。恢复后点击“重新分类”即可应用。',
       okText: '恢复默认',
@@ -175,7 +175,7 @@ const ClassificationRuleEditor: React.FC = () => {
         try {
           await ipcClient.resetClassificationRules();
           queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-          toast.success('已恢复默认内置规则');
+          feedback.toast.success('已恢复默认内置规则');
         } catch (err) {
           handleIpcError(err, t('rules.updateFailed'));
         }
@@ -215,7 +215,7 @@ const ClassificationRuleEditor: React.FC = () => {
           });
         }
         queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-        toast.success(t('rules.imported', { count: imported.length }));
+        feedback.toast.success(t('rules.imported', { count: imported.length }));
       } catch (err) {
         handleIpcError(err, t('rules.importFailed'));
       }

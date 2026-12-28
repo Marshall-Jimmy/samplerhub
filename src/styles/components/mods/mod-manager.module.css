@@ -39,7 +39,7 @@
 
 /* Drop zone */
 .dropZone {
-  border: 2px dashed var(--border-default);
+  border: 1px dashed var(--ui-hairline);
   border-radius: 12px;
   padding: 32px;
   text-align: center;
@@ -94,10 +94,10 @@
 .error {
   margin-top: 12px;
   padding: 10px 16px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--ui-danger-soft);
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 30%, transparent);
   border-radius: 8px;
-  color: #ef4444;
+  color: var(--ui-danger);
   font-size: 13px;
   display: flex;
   align-items: center;
@@ -242,8 +242,8 @@
 }
 
 .uninstallBtn:hover {
-  border-color: #ef4444;
-  color: #ef4444;
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
 }
 
 /* Dev hint */
@@ -286,8 +286,8 @@
   margin-top: 8px;
   padding: 6px 9px;
   border-radius: 6px;
-  background: rgba(239, 68, 68, 0.08);
-  color: #DC2626;
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
   font-size: 11.5px;
   line-height: 1.4;
   display: flex;

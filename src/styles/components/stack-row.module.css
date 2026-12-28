@@ -3,13 +3,25 @@
 
 .row {
   width: 100%;
-  height: 52px;
+  min-height: 52px;
   padding: 0 12px;
   box-sizing: border-box;
   border-radius: var(--ui-radius-lg, 8px);
   background: transparent;
   border: 1px solid transparent;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.rowShell {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--ui-radius-lg, 8px);
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.rowShellLocked {
+  background: transparent;
 }
 
 .row:hover {
@@ -18,6 +30,11 @@
 
 .rowSolo,
 .rowSolo:hover {
+  background: var(--ui-brand-soft);
+}
+
+.rowSwapTarget {
+  border-color: var(--ui-brand);
   background: var(--ui-brand-soft);
 }
 
@@ -30,6 +47,29 @@
   min-width: 0;
   display: flex;
   align-items: center;
+  gap: 4px;
+}
+
+.dragGripBtn {
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 4px;
+  opacity: 0.65;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.dragGripBtn:hover {
+  opacity: 1;
+  color: var(--ui-brand);
+  background: var(--ui-fill-hover);
 }
 
 .roleTag {
@@ -67,16 +107,32 @@
 
 .waveArea {
   min-width: 0;
-  height: 32px;
+  height: 36px;
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
 }
 
 .waveCanvas {
   width: 100%;
-  height: 28px;
+  height: 26px;
   display: block;
+}
+
+.meterTrack {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ui-hairline-soft);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 60ms linear;
 }
 
 .retryChip {
@@ -96,29 +152,43 @@
 }
 
 .controls {
-  width: 326px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .lockSlot {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.controls .lockBtnActive,
+.lockSlot .lockBtnActive {
+  color: var(--ui-warning);
+  background: var(--ui-warning-soft);
+}
+
+.controls .favBtnActive {
+  color: var(--ui-favorite);
+}
+
+.controls .doneBtnActive {
+  color: var(--ui-success);
+}
+
 .volBox {
-  width: 156px;
+  width: 118px;
   height: 28px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .volMuted {
@@ -132,23 +202,23 @@
 }
 
 .volNum {
-  width: 28px;
+  width: 24px;
   flex-shrink: 0;
   text-align: right;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   color: var(--ui-text-secondary);
 }
 
 .msBtn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   padding: 0;
@@ -157,8 +227,8 @@
 }
 
 .iconBtn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -166,6 +236,105 @@
   padding: 0;
   border: none;
   cursor: pointer;
+  font-size: 13px;
+}
+
+.mixerPanel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 14px 10px 76px;
+  border-top: 0.5px solid var(--ui-hairline-soft);
+  background: color-mix(in srgb, var(--ui-fill-3) 55%, transparent);
+  font-size: 11.5px;
+  color: var(--ui-text-secondary);
+  border-radius: 0 0 var(--ui-radius-lg, 8px) var(--ui-radius-lg, 8px);
+}
+
+.mixerGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mixerLabel {
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+  white-space: nowrap;
+}
+
+.mixerVal {
+  min-width: 34px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.panSliderWrap {
+  width: 92px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.panSlider.panSlider {
+  width: 100%;
+  margin: 0;
+}
+
+.barsGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.barPill {
+  height: 22px;
+  min-width: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: none;
+  background: var(--ui-fill-3);
+  color: var(--ui-text-secondary);
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.barPill:hover {
+  background: var(--ui-fill-2);
+  color: var(--ui-text-primary);
+}
+.barPillActive {
+  background: var(--ui-segment-active-bg);
+  color: var(--ui-brand);
+  box-shadow: var(--ui-segment-active-shadow);
+}
+
+.mixerDrawerBtn {
+  margin-left: auto;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: none;
+  background: var(--ui-bezel-bg);
+  box-shadow: var(--ui-bezel-shadow);
+  color: var(--ui-brand);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.mixerDrawerBtn:hover:not(:disabled) {
+  background: var(--ui-brand-soft);
+}
+.mixerDrawerBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .spinIcon {

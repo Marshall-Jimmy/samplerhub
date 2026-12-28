@@ -15,6 +15,7 @@ const toastMock = {
   default: vi.fn(),
 };
 vi.mock('sonner', () => ({ toast: toastMock }));
+vi.mock('antd', () => ({ Modal: { confirm: vi.fn() } }));
 vi.mock('howler', () => ({
   Howler: { ctx: null, masterGain: null },
   Howl: class MockHowl {

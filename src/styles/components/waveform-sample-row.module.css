@@ -41,7 +41,7 @@
 
 .nameCol { width: 240px; flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .name {
-  font-size: 13px; font-weight: 550; color: var(--text-primary);
+  font-size: 13px; font-weight: 500; color: var(--text-primary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .namePlaying { color: var(--brand-primary); font-weight: 600; }
@@ -70,4 +70,4 @@
   flex-shrink: 0; opacity: 0.45; transition: opacity 0.14s, color 0.14s;
 }
 .favBtn:hover { opacity: 1; color: var(--text-primary); }
-.favBtnActive { opacity: 1; color: #FB7185; }
+.favBtnActive { opacity: 1; color: var(--ui-favorite); }

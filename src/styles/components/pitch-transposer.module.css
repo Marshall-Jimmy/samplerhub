@@ -372,7 +372,7 @@ html[data-theme^="glass-"] .stepBtn {
 }
 
 .readyDotOn {
-  background: #30d158;
+  background: var(--ui-success);
   animation: none;
 }
 

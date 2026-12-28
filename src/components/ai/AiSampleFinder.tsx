@@ -1,7 +1,7 @@
 import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import type { Sample } from '@shared/types/sample.types';
 import { LineIcon } from '../common/LineIcon';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -201,7 +201,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       if (effMode !== 'online') {
         tasks.push(searchGroupsForPlan(plan.plan, { strictKeys: strict })
           .then(r => { setMatches(r); })
-          .catch(err => { toast.error(`曲库匹配失败：${(err as Error).message}`); }));
+          .catch(err => { feedback.toast.error(`曲库匹配失败：${(err as Error).message}`); }));
       } else {
         setMatches([]);
       }
@@ -210,7 +210,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           const a = await getOnlineChannelAvailability();
           setAvail(a);
           const { channels, spliceBlocked } = sanitizeChannelsForRun(effChans === 'auto' ? 'auto' : [effChans], a);
-          if (spliceBlocked) toast.info('Splice 渠道尚未同意协议，本次已自动改用其它在线渠道');
+          if (spliceBlocked) feedback.toast.info('Splice 渠道尚未同意协议，本次已自动改用其它在线渠道');
           const res = await searchOnlineGroupsForPlan(plan.plan, {
             channels,
             strictKeys: strict,
@@ -219,7 +219,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           });
           setOnlineMatches(res);
         })().catch(err => {
-          toast.error(`在线采样搜索失败：${(err as Error).message}`);
+          feedback.toast.error(`在线采样搜索失败：${(err as Error).message}`);
           setOnlineMatches([]);
         }));
       } else {
@@ -237,7 +237,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
   const handleAnalyze = useCallback(async (overridePrompt?: string) => {
     const text = (overridePrompt !== undefined ? overridePrompt : prompt).trim();
     if (!text) {
-      toast.info('先描述一下你想做的音乐风格，比如「我想做个 afrobeat」');
+      feedback.toast.info('先描述一下你想做的音乐风格，比如「我想做个 afrobeat」');
       return;
     }
     setPrompt(text);
@@ -246,10 +246,10 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
     try {
       const planRes = await resolvePlan(text, useSettingsStore.getState().aiConfig);
       setResolved(planRes);
-      if (planRes.warning) toast.warning(planRes.warning, { duration: 6000 });
+      if (planRes.warning) feedback.toast.warning(planRes.warning, { duration: 6000 });
       await runSearch(planRes, strictKeys);
     } catch (err) {
-      toast.error(`风格分析失败：${(err as Error).message}`);
+      feedback.toast.error(`风格分析失败：${(err as Error).message}`);
       setPhase('idle');
     }
   }, [prompt, strictKeys, runSearch]);
@@ -273,7 +273,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       }
     }
     if (ids.length === 0) {
-      toast.info('当前没有可打包的采样（曲库匹配为空）');
+      feedback.toast.info('当前没有可打包的采样（曲库匹配为空）');
       return;
     }
     setPacking(true);
@@ -283,9 +283,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       await ipcClient.addToPlaylist(pl.id, ids);
       await usePlaylistStore.getState().fetchPlaylists();
       setPackedCount(ids.length);
-      toast.success(`已打包 ${ids.length} 个推荐采样到播放列表「${plName}」`);
+      feedback.toast.success(`已打包 ${ids.length} 个推荐采样到播放列表「${plName}」`);
     } catch (err) {
-      toast.error(`创建播放列表失败：${(err as Error).message}`);
+      feedback.toast.error(`创建播放列表失败：${(err as Error).message}`);
     } finally {
       setPacking(false);
     }
@@ -322,14 +322,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
       setAvail(await getOnlineChannelAvailability());
       setAgreementOpen(false);
-      toast.success('已同意协议，Splice 渠道已启用');
+      feedback.toast.success('已同意协议，Splice 渠道已启用');
       if (sourceMode !== 'local' && resolved) {
         const nextChans = onlineChannelMode === 'auto' ? 'splice' : onlineChannelMode;
         setOnlineChannelMode(nextChans);
         void runSearch(resolved, strictKeys, sourceMode, nextChans);
       }
     } catch (err) {
-      toast.error(`启用失败：${(err as Error).message}`);
+      feedback.toast.error(`启用失败：${(err as Error).message}`);
     } finally {
       setAgreementBusy(false);
     }
@@ -384,9 +384,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       }
       stacksEngine.stop();
       window.dispatchEvent(new CustomEvent('samplerhub:open-stacks'));
-      toast.success('已把在线推荐组成 Stack，进入 Stacks 页播放微调');
+      feedback.toast.success('已把在线推荐组成 Stack，进入 Stacks 页播放微调');
     } catch (err) {
-      toast.error(`组成 Stacks 失败：${(err as Error).message}`);
+      feedback.toast.error(`组成 Stacks 失败：${(err as Error).message}`);
     } finally {
       setStacking(false);
     }

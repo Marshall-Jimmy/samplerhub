@@ -38,6 +38,8 @@ export interface StackLayer {
   pitchOffset: number;
   /** Loop 小节数（官方 numBars：1/2/4/8，决定循环周期 maxBeat = max(numBars)*4） */
   numBars?: number;
+  /** 单层锁定：重抽未锁定层 (Spin) / 替换 / 删除时保留该层 */
+  locked?: boolean;
 }
 
 export interface StackProject {

@@ -51,6 +51,9 @@ interface StacksStoreState {
   addSampleLayer: (sample: OnlineSampleItem, role?: GroupRole, keepPausedLayers?: boolean) => AddLayerResult;
   removeLayer: (uid: string) => void;
   swapLayerSample: (uid: string, sample: OnlineSampleItem) => void;
+  toggleLayerLock: (uid: string) => void;
+  setLayerBars: (uid: string, numBars: number) => void;
+  replaceUnlockedLayers: (replacements: Array<{ uid: string; sample: OnlineSampleItem }>) => void;
   setLayerVolume: (uid: string, volume: number) => void;
   setLayerPan: (uid: string, pan: number) => void;
   setLayerMuted: (uid: string, muted: boolean) => void;
@@ -389,6 +392,73 @@ export const useStacksStore = create<StacksStoreState>()(
             future: [],
             dirty: true,
             activeProject: { ...s.activeProject, seedId: clearsSeed ? undefined : s.activeProject.seedId, layers, updatedAt: nowMs() },
+          };
+        });
+      },
+
+      toggleLayerLock: (uid) => {
+        set(s => {
+          const target = s.activeProject.layers.find(l => l.uid === uid);
+          if (!target) return s;
+          const isSeed = Boolean(s.activeProject.seedId && target.sample.id === s.activeProject.seedId);
+          const currentlyLocked = isStackLayerLocked(s.activeProject, target);
+          const nextLocked = !currentlyLocked;
+          return {
+            past: withUserPast(s.past, s.activeProject),
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              seedLocked: isSeed && !nextLocked ? false : s.activeProject.seedLocked,
+              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, locked: nextLocked } : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      setLayerBars: (uid, numBars) => {
+        const validBars = [1, 2, 4, 8];
+        const snapped = validBars.reduce((best, cur) => (Math.abs(cur - numBars) < Math.abs(best - numBars) ? cur : best), 4);
+        set(s => {
+          if (!s.activeProject.layers.some(l => l.uid === uid)) return s;
+          return {
+            past: withUserPast(s.past, s.activeProject),
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              layers: s.activeProject.layers.map(l => (l.uid === uid ? { ...l, numBars: snapped } : l)),
+              updatedAt: nowMs(),
+            },
+          };
+        });
+      },
+
+      replaceUnlockedLayers: (replacements) => {
+        if (!replacements.length) return;
+        const map = new Map(replacements.map(r => [r.uid, r.sample]));
+        set(s => {
+          let changed = false;
+          let clearsSeed = false;
+          const layers = s.activeProject.layers.map(l => {
+            const nextSample = map.get(l.uid);
+            if (!nextSample || isStackLayerLocked(s.activeProject, l)) return l;
+            if (s.activeProject.seedId && l.sample.id === s.activeProject.seedId) clearsSeed = true;
+            changed = true;
+            return { ...l, sample: nextSample, pitchOffset: 0, numBars: makeStackLayer(nextSample, l.role).numBars };
+          });
+          if (!changed) return s;
+          return {
+            past: withUserPast(s.past, s.activeProject),
+            future: [],
+            dirty: true,
+            activeProject: {
+              ...s.activeProject,
+              seedId: clearsSeed ? undefined : s.activeProject.seedId,
+              layers,
+              updatedAt: nowMs(),
+            },
           };
         });
       },

@@ -1,9 +1,9 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
-import { Input, Tag, Empty, Tooltip, Popover } from 'antd';
+import React, { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { Input, Tag, Empty, Tooltip, Popover, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { NiceSelect } from '../common/NiceSelect';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import InlineLoader from '../common/InlineLoader';
 import {
   SearchOutlined,
@@ -20,10 +20,25 @@ import {
   ArrowUpOutlined,
   ReloadOutlined,
   HolderOutlined,
+  HeartOutlined,
+  HeartFilled,
+  CheckOutlined,
+  ClockCircleOutlined,
+  CloseOutlined,
+  PlusOutlined,
+  TagsOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { ipcClient } from '../../services/ipcClient';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useOnlineLibraryStore,
+  onlineSampleKey,
+  buildFilterSummaryLabel,
+  type OnlineFilterSnapshot,
+} from '../../stores/onlineLibraryStore';
 import ChannelAgreementModal from './ChannelAgreementModal';
 import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
@@ -38,8 +53,11 @@ import { preparePitchedDragToken } from '../../services/pitchService';
 import { transposeMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
 import { stacksEngine } from '../../services/stacks/stacksEngine';
 import { useStacksEngineState } from '../../hooks/useStacksEngine';
-import { addOnlineSampleToStacks, getStacksSyncedPreviewEnabled } from '../../services/stacks/onlinePreviewBridge';
-import { isCompatibleLoopForStack } from '../../services/stacks/stackTheory';
+import { useStacksStore } from '../../services/stacks/stacksStore';
+import { generateStackFromSeed } from '../../services/stacks/stackGenerator';
+import { addOnlineSampleToStacks, getStacksSyncedPreviewEnabled, requestOpenStacksPage } from '../../services/stacks/onlinePreviewBridge';
+import { isCompatibleLoopForStack, isValidSeedLoop } from '../../services/stacks/stackTheory';
+import type { Category } from '@shared/types/sample.types';
 import sInline from './OnlineSampleBrowser.module.css';
 
 type SampleSource = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
@@ -174,6 +192,9 @@ const OnlineSampleBrowser: React.FC = () => {
   const setOnlineDownloadFolder = useSettingsStore(st => st.setOnlineDownloadFolder);
 
   const [activeSource, setActiveSource] = useState<SampleSource>('splice');
+  const queryClient = useQueryClient();
+  const [viewMode, setViewMode] = useState<'browse' | 'favorites'>('browse');
+  const [favSourceFilter, setFavSourceFilter] = useState<'all' | SampleSource>('all');
   const [query, setQuery] = useState('');
   const [samples, setSamples] = useState<OnlineSampleItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -183,6 +204,45 @@ const OnlineSampleBrowser: React.FC = () => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(new Set());
+  const [seedingId, setSeedingId] = useState<string | null>(null);
+  const [batchImporting, setBatchImporting] = useState(false);
+
+  // Local categories for one-click import target
+  const [localCategories, setLocalCategories] = useState<Category[]>([]);
+  const [importTargetOpen, setImportTargetOpen] = useState(false);
+  const [customTagsInput, setCustomTagsInput] = useState('');
+
+  // Preset saving state
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Persisted cross-source favorites, presets, history, import defaults & imported map
+  const favorites = useOnlineLibraryStore(st => st.favorites);
+  const searchHistory = useOnlineLibraryStore(st => st.searchHistory);
+  const filterPresets = useOnlineLibraryStore(st => st.filterPresets);
+  const importDefaults = useOnlineLibraryStore(st => st.importDefaults);
+  const importedMap = useOnlineLibraryStore(st => st.importedMap);
+  const toggleFavorite = useOnlineLibraryStore(st => st.toggleFavorite);
+  const removeFavorite = useOnlineLibraryStore(st => st.removeFavorite);
+  const recordSearchHistory = useOnlineLibraryStore(st => st.recordSearchHistory);
+  const removeSearchHistory = useOnlineLibraryStore(st => st.removeSearchHistory);
+  const clearSearchHistory = useOnlineLibraryStore(st => st.clearSearchHistory);
+  const saveFilterPreset = useOnlineLibraryStore(st => st.saveFilterPreset);
+  const deleteFilterPreset = useOnlineLibraryStore(st => st.deleteFilterPreset);
+  const setImportDefaults = useOnlineLibraryStore(st => st.setImportDefaults);
+  const markImported = useOnlineLibraryStore(st => st.markImported);
+
+  const stackLayers = useStacksStore(st => st.activeProject.layers);
+  const stackTargetKey = useStacksStore(st => st.activeProject.targetKey);
+  const stackLayerKeySet = useMemo(
+    () => new Set(stackLayers.map(l => onlineSampleKey(l.sample.source, l.sample.id))),
+    [stackLayers],
+  );
+  const favoriteKeySet = useMemo(
+    () => new Set(favorites.map(f => f.key)),
+    [favorites],
+  );
 
 
   // Splice-specific state
@@ -231,8 +291,20 @@ const OnlineSampleBrowser: React.FC = () => {
   const rootRef = useRef<HTMLDivElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const suggestSeqRef = useRef(0);
-  const doSearchRef = useRef<(q: string, pageNum?: number, sourceArg?: SampleSource, force?: boolean) => Promise<void>>(async () => {});
+  const doSearchRef = useRef<(q: string, pageNum?: number, sourceArg?: SampleSource, force?: boolean, seedOverride?: string, overrideFilters?: Partial<OnlineFilterSnapshot>) => Promise<void>>(async () => {});
   const handleLoadMoreRef = useRef<() => void>(() => {});
+  const buildCurrentFilterSnapshot = useCallback((): OnlineFilterSnapshot => ({
+    source: activeSource,
+    query,
+    spliceType,
+    spliceSort,
+    spliceOrder,
+    spliceKey,
+    spliceChord,
+    bpmMin: bpmMinInput,
+    bpmMax: bpmMaxInput,
+    tagIds: selectedTagIds,
+  }), [activeSource, query, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, bpmMinInput, bpmMaxInput, selectedTagIds]);
 
   // ===== Entrance choreography =====
   useLayoutEffect(() => {
@@ -244,14 +316,21 @@ const OnlineSampleBrowser: React.FC = () => {
     return () => ctx.revert();
   }, []);
 
-  // Agreement status on mount
+  // Agreement status + local categories on mount
   useEffect(() => {
     let cancelled = false;
     ipcClient.onlineChannelAgreementStatus('splice')
       .then((st) => { if (!cancelled) setSpliceStatus({ accepted: st.accepted, currentVersion: st.currentVersion, acceptedVersion: st.acceptedVersion }); })
       .catch(() => { if (!cancelled) setSpliceStatus({ accepted: false, currentVersion: SPLICE_AGREEMENT.version, acceptedVersion: null }); });
+    ipcClient.getCategories()
+      .then((cats) => { if (!cancelled && Array.isArray(cats)) setLocalCategories(cats); })
+      .catch(() => { /* optional in non-electron previews */ });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    setCustomTagsInput(importDefaults.tagNames.join(', '));
+  }, [importDefaults.tagNames]);
 
   // Unmount cleanup: clear hover timers only; online audio continues in bottom PlayerBar
   useEffect(() => {
@@ -263,13 +342,30 @@ const OnlineSampleBrowser: React.FC = () => {
   }, []);
 
   // ===== Search =====
-  const runSearch = useCallback(async (searchQuery: string, pageNum: number = 1, sourceArg?: SampleSource, force: boolean = false, seedOverride?: string) => {
-    const source = sourceArg ?? activeSource;
+  const runSearch = useCallback(async (
+    searchQuery: string,
+    pageNum: number = 1,
+    sourceArg?: SampleSource,
+    force: boolean = false,
+    seedOverride?: string,
+    overrideFilters?: Partial<OnlineFilterSnapshot>,
+  ) => {
+    const source = overrideFilters?.source ?? sourceArg ?? activeSource;
     if (source === 'splice' && !spliceStatus?.accepted) return;
 
+    const effType = overrideFilters?.spliceType ?? spliceType;
+    const effSort = (overrideFilters?.spliceSort as SpliceSort | undefined) ?? spliceSort;
+    const effOrder = overrideFilters?.spliceOrder ?? spliceOrder;
+    const effKey = overrideFilters?.spliceKey ?? spliceKey;
+    const effChord = effKey ? (overrideFilters?.spliceChord ?? spliceChord) : '';
+    const effTags = overrideFilters?.tagIds ?? selectedTagIds;
+    const effBpmMinStr = overrideFilters?.bpmMin !== undefined ? overrideFilters.bpmMin : debouncedBpmMin;
+    const effBpmMaxStr = overrideFilters?.bpmMax !== undefined ? overrideFilters.bpmMax : debouncedBpmMax;
+    const effBpmMin = /^\d{2,3}$/.test(effBpmMinStr) ? Number(effBpmMinStr) : undefined;
+    const effBpmMax = /^\d{2,3}$/.test(effBpmMaxStr) ? Number(effBpmMaxStr) : undefined;
     const effSeed = seedOverride ?? randomSeed;
     const key = source === 'splice'
-      ? `${source}|${searchQuery}|${pageNum}|${spliceType}|${spliceSort}|${spliceOrder}|${bpmMin ?? ''}|${bpmMax ?? ''}|${spliceKey}|${spliceChord}|${selectedTagIds.join(',')}|${effSeed}`
+      ? `${source}|${searchQuery}|${pageNum}|${effType}|${effSort}|${effOrder}|${effBpmMin ?? ''}|${effBpmMax ?? ''}|${effKey}|${effChord}|${effTags.join(',')}|${effSeed}`
       : `${source}|${searchQuery}|${pageNum}`;
     if (pageNum === 1 && !force && key === lastKeyRef.current) return;
     if (pageNum > 1 && loadingMoreRef.current) return;
@@ -296,15 +392,15 @@ const OnlineSampleBrowser: React.FC = () => {
         pixabayApiKey: source === 'pixabay' ? pixabayApiKey : undefined,
         filter: source === 'snddev' ? searchQuery : undefined,
         ...(source === 'splice' ? {
-          type: spliceType,
-          sort: spliceSort || 'relevance',
-          order: spliceOrder,
-          tagIds: selectedTagIds,
-          key: spliceKey || undefined,
-          chordType: spliceKey ? spliceChord : undefined,
+          type: effType,
+          sort: effSort || 'relevance',
+          order: effOrder,
+          tagIds: effTags,
+          key: effKey || undefined,
+          chordType: effKey ? effChord : undefined,
           randomSeed: effSeed,
-          minBpm: bpmMin,
-          maxBpm: bpmMax,
+          minBpm: effBpmMin,
+          maxBpm: effBpmMax,
         } : {}),
       });
       // Stale response (user switched source / typed a new query) → drop
@@ -316,7 +412,7 @@ const OnlineSampleBrowser: React.FC = () => {
           const nextTags: TagSummaryItem[] = result.tagSummary ? [...result.tagSummary] : prev;
           const present = new Set(nextTags.map(t => t.uuid));
           for (const item of prev) {
-            if (selectedTagIds.includes(item.uuid) && !present.has(item.uuid)) nextTags.push(item);
+            if (effTags.includes(item.uuid) && !present.has(item.uuid)) nextTags.push(item);
           }
           return nextTags;
         });
@@ -338,7 +434,7 @@ const OnlineSampleBrowser: React.FC = () => {
         setSpliceStatus(prev => ({ accepted: false, currentVersion: SPLICE_AGREEMENT.version, acceptedVersion: prev?.acceptedVersion ?? null }));
         setAgreementOpen(true);
       }
-      toast.error(message);
+      feedback.toast.error(message);
       if (pageNum === 1) {
         setSamples([]);
         setTotal(0);
@@ -353,11 +449,12 @@ const OnlineSampleBrowser: React.FC = () => {
         setLoadingMore(false);
       }
     }
-  }, [activeSource, spliceStatus?.accepted, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, bpmMin, bpmMax, freesoundApiKey, pixabayApiKey, samples.length, t]);
+  }, [activeSource, spliceStatus?.accepted, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, debouncedBpmMin, debouncedBpmMax, freesoundApiKey, pixabayApiKey, samples.length, t]);
 
   doSearchRef.current = runSearch;
 
   const activateSource = useCallback((source: SampleSource) => {
+    setViewMode('browse');
     requestSeqRef.current++;
     lastKeyRef.current = '';
     prevCountRef.current = 0;
@@ -380,9 +477,37 @@ const OnlineSampleBrowser: React.FC = () => {
       setAgreementOpen(true);
       return;
     }
+    if (viewMode === 'favorites') {
+      setViewMode('browse');
+      if (src === activeSource) return;
+    }
     if (src === activeSource) return;
     activateSource(src);
-  }, [activeSource, spliceStatus?.accepted, activateSource]);
+  }, [activeSource, viewMode, spliceStatus?.accepted, activateSource]);
+
+  const applyFilterSnapshot = useCallback((snap: OnlineFilterSnapshot) => {
+    if (snap.source === 'splice' && !spliceStatus?.accepted) {
+      setAgreementOpen(true);
+      return;
+    }
+    const nextSeed = snap.spliceSort === 'random' ? makeRandomSeed() : randomSeed;
+    setViewMode('browse');
+    setSuggestOpen(false);
+    setHistoryOpen(false);
+    setActiveSource(snap.source);
+    setQuery(snap.query);
+    setSpliceType(snap.spliceType);
+    setSpliceSort((snap.spliceSort as SpliceSort) || 'relevance');
+    setSpliceOrder(snap.spliceOrder);
+    setSpliceKey(snap.spliceKey);
+    setSpliceChord(snap.spliceChord);
+    setBpmMinInput(snap.bpmMin);
+    setBpmMaxInput(snap.bpmMax);
+    setSelectedTagIds(snap.tagIds);
+    if (snap.spliceSort === 'random') setRandomSeed(nextSeed);
+    recordSearchHistory(snap);
+    void runSearch(snap.query, 1, snap.source, true, nextSeed, snap);
+  }, [spliceStatus?.accepted, randomSeed, recordSearchHistory, runSearch]);
 
   // Splice auto-search (debounced query + filters + initial load once accepted)
   useEffect(() => {
@@ -411,32 +536,37 @@ const OnlineSampleBrowser: React.FC = () => {
     return () => clearTimeout(timer);
   }, [query, isSplice, spliceStatus?.accepted, suggestOpen]);
 
-  // Close suggestion popup on outside click
+  // Close suggestion/history popup on outside click
   useEffect(() => {
-    if (!suggestOpen) return;
+    if (!suggestOpen && !historyOpen) return;
     const onDocDown = (e: MouseEvent) => {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
         setSuggestOpen(false);
+        setHistoryOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocDown);
     return () => document.removeEventListener('mousedown', onDocDown);
-  }, [suggestOpen]);
+  }, [suggestOpen, historyOpen]);
 
   const applySuggestion = useCallback((term: string) => {
     setQuery(term);
     setSuggestOpen(false);
+    setHistoryOpen(false);
     setSuggestions([]);
     setSuggestIndex(-1);
+    recordSearchHistory({ ...buildCurrentFilterSnapshot(), query: term });
     void runSearch(term, 1, 'splice', true);
-  }, [runSearch]);
+  }, [runSearch, recordSearchHistory, buildCurrentFilterSnapshot]);
 
   const handleSearch = useCallback(() => {
     setSuggestOpen(false);
+    setHistoryOpen(false);
     const nextSeed = isSplice && spliceSort === 'random' ? makeRandomSeed() : undefined;
     if (nextSeed) setRandomSeed(nextSeed);
+    recordSearchHistory(buildCurrentFilterSnapshot());
     void runSearch(query, 1, activeSource, true, nextSeed);
-  }, [query, activeSource, runSearch, isSplice, spliceSort]);
+  }, [query, activeSource, runSearch, isSplice, spliceSort, recordSearchHistory, buildCurrentFilterSnapshot]);
 
   const handleSearchKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isSplice || !suggestOpen || suggestions.length === 0) {
@@ -554,7 +684,7 @@ const OnlineSampleBrowser: React.FC = () => {
         const ok = await stacksEngine.playSyncedPreview(sample);
         if (ok) return;
       } catch (err: any) {
-        toast.warning(`${err?.message || '同步试听失败'}，已改用普通试听`);
+        feedback.toast.warning(`${err?.message || '同步试听失败'}，已改用普通试听`);
       } finally {
         setLoadingPreviewId(null);
       }
@@ -567,7 +697,7 @@ const OnlineSampleBrowser: React.FC = () => {
       return;
     }
     if (!sample.previewUrl) {
-      toast.warning(t('onlineSample.noPreview', '该采样暂无试听'));
+      feedback.toast.warning(t('onlineSample.noPreview', '该采样暂无试听'));
       return;
     }
     setLoadingPreviewId(sample.id);
@@ -588,7 +718,7 @@ const OnlineSampleBrowser: React.FC = () => {
         source: sample.source,
       }, getHeadersForSample(sample));
     } catch (err: any) {
-      toast.error(err?.message || t('onlineSample.previewFailed'));
+      feedback.toast.error(err?.message || t('onlineSample.previewFailed'));
     } finally {
       setLoadingPreviewId(null);
     }
@@ -624,7 +754,7 @@ const OnlineSampleBrowser: React.FC = () => {
       downloadUrl: sample.downloadUrl,
       source: sample.source,
     }, getHeadersForSample(sample));
-    toast.info(t('onlineSample.dragPreparing', '正在准备可拖入 DAW 的音频文件，请 1 秒后再次拖动'));
+    feedback.toast.info(t('onlineSample.dragPreparing', '正在准备可拖入 DAW 的音频文件，请 1 秒后再次拖动'));
   }, [getHeadersForSample, t]);
 
   const handleCardPointerDown = useCallback((e: React.PointerEvent, sample: OnlineSampleItem) => {
@@ -688,10 +818,10 @@ const OnlineSampleBrowser: React.FC = () => {
     return () => { cancelled = true; };
   }, [samples, activeSource, isSplice, spliceStatus?.accepted, getHeadersForSample]);
 
-  const handleDownload = useCallback(async (sample: OnlineSampleItem) => {
+  const handleDownload = useCallback(async (sample: OnlineSampleItem, silent = false) => {
     if (!sample.downloadUrl) {
-      toast.warning(t('onlineSample.noDownload'));
-      return;
+      if (!silent) feedback.toast.warning(t('onlineSample.noDownload'));
+      return false;
     }
     setDownloadingIds(prev => new Set(prev).add(sample.id));
     try {
@@ -713,18 +843,51 @@ const OnlineSampleBrowser: React.FC = () => {
         Object.keys(headers).length > 0 ? headers : undefined,
         onlineDownloadFolder || undefined,
         sample.source,
+        {
+          categoryId: importDefaults.categoryId,
+          tagNames: importDefaults.tagNames,
+          markFavorite: importDefaults.markFavorite,
+          dedup: true,
+        },
       );
 
-      const savedName = (result.path || fileName).split(/[\\/]/).pop() || fileName;
-      const formatLabel = result.format === 'wav16' ? ' · 16-bit WAV' : '';
-      toast.success(
-        <div>
-          <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}</div>
-          <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>保存到: {result.saveDir}</div>
-        </div>,
-      );
+      markImported(sample.source, sample.id, {
+        path: result.path,
+        sampleId: result.sampleId,
+        deduplicated: result.deduplicated,
+      });
+
+      void queryClient.invalidateQueries({ queryKey: ['samples'] });
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['tags'] });
+      void queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+
+      if (!silent) {
+        const savedName = (result.path || fileName).split(/[\\/]/).pop() || fileName;
+        const catLabel = importDefaults.categoryId
+          ? localCategories.find(c => c.id === importDefaults.categoryId)?.name
+          : undefined;
+        const formatLabel = result.format === 'wav16' ? ' · 16-bit WAV' : '';
+        if (result.deduplicated) {
+          feedback.toast.info(
+            <div>
+              <div>已在本地曲库中（已自动去重）{catLabel ? ` · 已同步「${catLabel}」` : ''}</div>
+              <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{savedName}</div>
+            </div>,
+          );
+        } else {
+          feedback.toast.success(
+            <div>
+              <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}{catLabel ? ` → ${catLabel}` : ''}</div>
+              <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>保存到: {result.saveDir}</div>
+            </div>,
+          );
+        }
+      }
+      return true;
     } catch (err: any) {
-      toast.error(err?.message || t('onlineSample.downloadFailed'));
+      if (!silent) feedback.toast.error(err?.message || t('onlineSample.downloadFailed'));
+      return false;
     } finally {
       setDownloadingIds(prev => {
         const next = new Set(prev);
@@ -732,7 +895,76 @@ const OnlineSampleBrowser: React.FC = () => {
         return next;
       });
     }
-  }, [freesoundApiKey, onlineDownloadFolder, t]);
+  }, [freesoundApiKey, onlineDownloadFolder, importDefaults, localCategories, markImported, queryClient, t]);
+
+  const handleSeedStackFromSample = useCallback(async (sample: OnlineSampleItem) => {
+    if (seedingId) return;
+    if (!isValidSeedLoop(sample as never)) {
+      feedback.toast.info('请选择时长完整的 Loop 作为 Stack 种子');
+      return;
+    }
+    setSeedingId(sample.id);
+    const toastId = feedback.toast.loading(`正在以「${sample.name}」为种子生成 Stack…`);
+    try {
+      const gen = await generateStackFromSeed(sample as never, { channels: 'auto' });
+      useStacksStore.getState().replaceGeneratedLayers(gen);
+      stacksEngine.stop();
+      stacksEngine.play();
+      feedback.toast.success(`已生成 ${gen.layers.length} 层 Stack · ${gen.bpm} BPM · ${gen.targetKey}`, {
+        id: toastId,
+        action: { label: '打开 Stacks', onClick: () => requestOpenStacksPage() },
+      });
+      requestOpenStacksPage();
+    } catch (err: any) {
+      feedback.toast.error(err?.message || '生成 Stack 失败', { id: toastId });
+    } finally {
+      setSeedingId(null);
+    }
+  }, [seedingId]);
+
+  const handleAddSampleToStacks = useCallback((sample: OnlineSampleItem) => {
+    const res = addOnlineSampleToStacks(sample as never);
+    if (res.ok) {
+      feedback.toast.success(
+        stacksEngineState.playing ? `已叠入 Stack（实时贴合播放中）` : `已加入 Stack（${sample.name}）`,
+        { action: { label: '查看 Stacks', onClick: () => requestOpenStacksPage() } },
+      );
+    }
+  }, [stacksEngineState.playing]);
+
+  const visibleFavorites = useMemo(() => {
+    if (favSourceFilter === 'all') return favorites;
+    return favorites.filter(f => f.sample.source === favSourceFilter);
+  }, [favorites, favSourceFilter]);
+
+  const handleBatchImportFavorites = useCallback(async () => {
+    const targets = visibleFavorites.filter(f => f.sample.downloadUrl && !importedMap[f.key]);
+    if (targets.length === 0) {
+      feedback.toast.info('当前收藏均已入库或无可下载地址');
+      return;
+    }
+    setBatchImporting(true);
+    let okCount = 0;
+    for (const item of targets) {
+      const ok = await handleDownload(item.sample, true);
+      if (ok) okCount++;
+    }
+    setBatchImporting(false);
+    feedback.toast.success(`已完成批量入库：${okCount}/${targets.length} 条（已自动去重）`);
+  }, [visibleFavorites, importedMap, handleDownload]);
+
+  const handleSaveCurrentPreset = useCallback(() => {
+    const snap = buildCurrentFilterSnapshot();
+    const preset = saveFilterPreset(presetNameInput || buildFilterSummaryLabel(snap), snap);
+    setSavingPreset(false);
+    setPresetNameInput('');
+    feedback.toast.success(`已保存筛选预设「${preset.name}」`);
+  }, [buildCurrentFilterSnapshot, presetNameInput, saveFilterPreset]);
+
+  const displaySamples = viewMode === 'favorites' ? visibleFavorites.map(f => f.sample) : samples;
+  const activeImportCatName = importDefaults.categoryId
+    ? localCategories.find(c => c.id === importDefaults.categoryId)?.name
+    : undefined;
 
   // ===== Agreement handlers =====
   const handleAgreementAccept = useCallback(async () => {
@@ -741,10 +973,10 @@ const OnlineSampleBrowser: React.FC = () => {
       const st = await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
       setSpliceStatus({ accepted: st.accepted, currentVersion: st.currentVersion, acceptedVersion: st.acceptedVersion });
       setAgreementOpen(false);
-      toast.success(t('onlineSample.agreementAccepted', '已同意协议，Splice 渠道已启用'));
+      feedback.toast.success(t('onlineSample.agreementAccepted', '已同意协议，Splice 渠道已启用'));
       activateSource('splice');
     } catch (err: any) {
-      toast.error(err?.message || '启用失败');
+      feedback.toast.error(err?.message || '启用失败');
     } finally {
       setAgreementBusy(false);
     }
@@ -753,7 +985,7 @@ const OnlineSampleBrowser: React.FC = () => {
   const handleAgreementDecline = useCallback(() => {
     if (agreementBusy) return;
     setAgreementOpen(false);
-    toast.message(t('onlineSample.agreementDeclined', '未同意协议，无法使用 Splice 渠道'));
+    feedback.toast.message(t('onlineSample.agreementDeclined', '未同意协议，无法使用 Splice 渠道'));
   }, [agreementBusy, t]);
 
   const formatDuration = (d: number) => {
@@ -791,6 +1023,71 @@ const OnlineSampleBrowser: React.FC = () => {
         </div>
         <div className={s.headerRight} data-ui={uiClassTokens([s, sInline], (s.headerRight))}>
           {(!isSplice || isSpliceReady) && (
+            <Popover
+              open={importTargetOpen}
+              onOpenChange={setImportTargetOpen}
+              trigger="click"
+              placement="bottomRight"
+              content={
+                <div className={s.importPopover}>
+                  <div className={s.importPopoverField}>
+                    <span>默认入库分类</span>
+                    <NiceSelect
+                      size="md"
+                      value={importDefaults.categoryId ? String(importDefaults.categoryId) : ''}
+                      onChange={(val) => setImportDefaults({ categoryId: val ? Number(val) : null })}
+                      options={[
+                        { value: '', label: '自动识别（默认）' },
+                        ...localCategories.map(c => ({ value: String(c.id), label: c.name })),
+                      ]}
+                      aria-label="default import category"
+                      menuWidth={240}
+                    />
+                  </div>
+                  <div className={s.importPopoverField}>
+                    <span>自动添加标签（逗号分隔）</span>
+                    <Input
+                      size="small"
+                      value={customTagsInput}
+                      onChange={(e) => setCustomTagsInput(e.target.value)}
+                      onBlur={() => setImportDefaults({ tagNames: customTagsInput.split(/[,，]+/).map(x => x.trim()).filter(Boolean) })}
+                      onPressEnter={() => {
+                        setImportDefaults({ tagNames: customTagsInput.split(/[,，]+/).map(x => x.trim()).filter(Boolean) });
+                        feedback.toast.success('已更新默认入库标签');
+                      }}
+                      placeholder="例如: Splice, Tech House"
+                    />
+                  </div>
+                  <div className={s.importPopoverRow}>
+                    <span>入库时同步标记为本地收藏</span>
+                    <Switch
+                      size="small"
+                      checked={importDefaults.markFavorite}
+                      onChange={(checked) => setImportDefaults({ markFavorite: checked })}
+                    />
+                  </div>
+                  <div className={s.importPopoverHint} data-ui={uiClassTokens([s, sInline], (s.importPopoverHint))}>
+                    一键入库会自动按路径、文件名和内容哈希与本地曲库去重。
+                  </div>
+                </div>
+              }
+            >
+              <button
+                type="button"
+                className={`${s.importTargetBtn} ${(activeImportCatName || importDefaults.tagNames.length > 0 || importDefaults.markFavorite) ? s.importTargetBtnActive : ''}`}
+                title="设置一键入库的默认分类、标签和去重选项"
+                data-testid="online-import-target-btn"
+                data-ui={uiClassTokens([s, sInline], (`${s.importTargetBtn} ${(activeImportCatName || importDefaults.tagNames.length > 0 || importDefaults.markFavorite) ? s.importTargetBtnActive : ''}`))}
+              >
+                <TagsOutlined />
+                <span>
+                  {activeImportCatName ? `入库: ${activeImportCatName}` : '入库目标'}
+                  {importDefaults.tagNames.length > 0 ? ` +${importDefaults.tagNames.length}` : ''}
+                </span>
+              </button>
+            </Popover>
+          )}
+          {(!isSplice || isSpliceReady) && (
             <div className={s.downloadPathBar} data-ui={uiClassTokens([s, sInline], (s.downloadPathBar))}>
               <span className={s.downloadPathLabel} data-ui={uiClassTokens([s, sInline], (s.downloadPathLabel))}><FolderOpenOutlined /> 下载目录</span>
               <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'} data-ui={uiClassTokens([s, sInline], (s.downloadPathValue))}>
@@ -803,14 +1100,14 @@ const OnlineSampleBrowser: React.FC = () => {
                   try {
                     const result = await ipcClient.selectOnlineDownloadFolder();
                     setOnlineDownloadFolder(result.folder);
-                    toast.success('下载目录已设置: ' + result.folder);
+                    feedback.toast.success('下载目录已设置: ' + result.folder);
                   } catch { /* user cancelled */ }
                 }}
                data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
                 更改
               </button>
               {onlineDownloadFolder && (
-                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); toast.success('已恢复默认下载目录'); }} title="恢复默认" data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
+                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); feedback.toast.success('已恢复默认下载目录'); }} title="恢复默认" data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
                   默认
                 </button>
               )}
@@ -824,48 +1121,167 @@ const OnlineSampleBrowser: React.FC = () => {
         </div>
       </div>
 
-      {/* Source Tabs */}
-      <div className={`${s.sourceTabs} ui-tabs`} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-online-enter data-ui={uiClassTokens([s, sInline], (`${s.sourceTabs} ui-tabs`))}>
-        {SOURCE_CONFIG.map(src => {
-          const isActive = activeSource === src.key;
-          return (
-            <button
-              key={src.key}
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => handleSelectSource(src.key)}
-              className={`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`}
-              data-source-tab={src.key}
-             data-ui={uiClassTokens([s, sInline], (`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`))}>
-              <span className={s.channelTabIcon} style={{ color: src.color }} data-ui={uiClassTokens([s, sInline], (s.channelTabIcon))}>{src.icon}</span>
-              <span>{src.label}</span>
-              {src.key === 'splice' && !isSpliceReady && spliceStatus !== null && (
-                <span className={s.lockBadge} data-ui={uiClassTokens([s, sInline], (s.lockBadge))}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
-              )}
-              {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge} data-ui={uiClassTokens([s, sInline], (s.spliceBadge))}>PRO</span>}
-              {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
-              {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
-            </button>
-          );
-        })}
+      {/* Source Tabs + Cross-source Favorites */}
+      <div className={s.sourceTabsRow} data-online-enter data-ui={uiClassTokens([s, sInline], (s.sourceTabsRow))}>
+        <div className={`${s.sourceTabs} ui-tabs`} role="tablist" aria-label={t('onlineSample.title', '在线采样')} data-ui={uiClassTokens([s, sInline], (`${s.sourceTabs} ui-tabs`))}>
+          {SOURCE_CONFIG.map(src => {
+            const isActive = viewMode === 'browse' && activeSource === src.key;
+            return (
+              <button
+                key={src.key}
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleSelectSource(src.key)}
+                className={`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`}
+                data-source-tab={src.key}
+               data-ui={uiClassTokens([s, sInline], (`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`))}>
+                <span className={s.channelTabIcon} style={{ color: src.color }} data-ui={uiClassTokens([s, sInline], (s.channelTabIcon))}>{src.icon}</span>
+                <span>{src.label}</span>
+                {src.key === 'splice' && !isSpliceReady && spliceStatus !== null && (
+                  <span className={s.lockBadge} data-ui={uiClassTokens([s, sInline], (s.lockBadge))}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
+                )}
+                {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge} data-ui={uiClassTokens([s, sInline], (s.spliceBadge))}>PRO</span>}
+                {src.needKey && src.keyName === 'freesound' && !freesoundApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
+                {src.needKey && src.keyName === 'pixabay' && !pixabayApiKey && <span className={s.keyBadge} data-ui={uiClassTokens([s, sInline], (s.keyBadge))}>KEY</span>}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className={`${s.favoritesTabBtn} ${viewMode === 'favorites' ? s.favoritesTabBtnActive : ''}`}
+          onClick={() => setViewMode(prev => prev === 'favorites' ? 'browse' : 'favorites')}
+          data-testid="online-favorites-tab"
+          data-ui={uiClassTokens([s, sInline], (`${s.favoritesTabBtn} ${viewMode === 'favorites' ? s.favoritesTabBtnActive : ''}`))}
+        >
+          {viewMode === 'favorites' ? <HeartFilled /> : <HeartOutlined />}
+          <span>收藏夹</span>
+          <span className={s.favCountBadge}>{favorites.length}</span>
+        </button>
       </div>
 
+      {/* Favorites Filter & Batch Import Bar */}
+      {viewMode === 'favorites' && (
+        <div className={s.favoritesBar} data-online-enter data-ui={uiClassTokens([s, sInline], (s.favoritesBar))}>
+          <div className={s.favoritesBarLeft} data-ui={uiClassTokens([s, sInline], (s.favoritesBarLeft))}>
+            <div className={s.chipGroup} role="group" data-ui={uiClassTokens([s, sInline], (s.chipGroup))}>
+              <button
+                type="button"
+                className={`${s.chip} ${favSourceFilter === 'all' ? s.chipActive : ''}`}
+                onClick={() => setFavSourceFilter('all')}
+                data-ui={uiClassTokens([s, sInline], (`${s.chip} ${favSourceFilter === 'all' ? s.chipActive : ''}`))}
+              >
+                全部 ({favorites.length})
+              </button>
+              {SOURCE_CONFIG.map(src => {
+                const count = favorites.filter(f => f.sample.source === src.key).length;
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={src.key}
+                    type="button"
+                    className={`${s.chip} ${favSourceFilter === src.key ? s.chipActive : ''}`}
+                    onClick={() => setFavSourceFilter(src.key)}
+                    data-ui={uiClassTokens([s, sInline], (`${s.chip} ${favSourceFilter === src.key ? s.chipActive : ''}`))}
+                  >
+                    {src.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={s.favoritesBatchBtn}
+            disabled={batchImporting || visibleFavorites.filter(f => f.sample.downloadUrl && !importedMap[f.key]).length === 0}
+            onClick={() => void handleBatchImportFavorites()}
+            data-testid="online-batch-import-btn"
+            data-ui={uiClassTokens([s, sInline], (s.favoritesBatchBtn))}
+          >
+            {batchImporting ? <InlineLoader size="small" /> : <DownloadOutlined />}
+            <span>全部一键入库（自动去重）</span>
+          </button>
+        </div>
+      )}
+
+      {/* Saved Filter Presets Strip */}
+      {viewMode === 'browse' && (
+        <div className={s.presetStrip} data-online-enter data-testid="online-preset-strip" data-ui={uiClassTokens([s, sInline], (s.presetStrip))}>
+          <span className={s.presetLabel} data-ui={uiClassTokens([s, sInline], (s.presetLabel))}>常用预设</span>
+          {filterPresets.map(preset => (
+            <span key={preset.id} className={s.presetChip} onClick={() => applyFilterSnapshot(preset.filters)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') applyFilterSnapshot(preset.filters); }} data-ui={uiClassTokens([s, sInline], (s.presetChip))}>
+              <span>{preset.name}</span>
+              <button
+                type="button"
+                className={s.presetChipDelete}
+                aria-label={`删除预设 ${preset.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteFilterPreset(preset.id);
+                }}
+              >
+                <CloseOutlined />
+              </button>
+            </span>
+          ))}
+          {savingPreset ? (
+            <div className={s.presetSaveBox}>
+              <input
+                className={s.presetSaveInput}
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveCurrentPreset();
+                  if (e.key === 'Escape') { setSavingPreset(false); setPresetNameInput(''); }
+                }}
+                placeholder={buildFilterSummaryLabel(buildCurrentFilterSnapshot())}
+                autoFocus
+              />
+              <button type="button" className={s.presetAddBtn} onClick={handleSaveCurrentPreset} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>保存</button>
+              <button type="button" className={s.presetAddBtn} onClick={() => { setSavingPreset(false); setPresetNameInput(''); }} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>取消</button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={s.presetAddBtn}
+              onClick={() => {
+                setPresetNameInput(buildFilterSummaryLabel(buildCurrentFilterSnapshot()));
+                setSavingPreset(true);
+              }}
+              data-testid="online-save-preset-btn"
+              data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}
+            >
+              <PlusOutlined /> 保存当前筛选
+            </button>
+          )}
+        </div>
+      )}
+
       {/* API Key hints */}
-      {activeSource === 'freesound' && !freesoundApiKey && (
+      {viewMode === 'browse' && activeSource === 'freesound' && !freesoundApiKey && (
         <div className={s.keyHint} data-ui={uiClassTokens([s, sInline], (s.keyHint))}><span>{t('onlineSample.freesoundKeyHint')}</span></div>
       )}
-      {activeSource === 'pixabay' && !pixabayApiKey && (
+      {viewMode === 'browse' && activeSource === 'pixabay' && !pixabayApiKey && (
         <div className={s.keyHint} data-ui={uiClassTokens([s, sInline], (s.keyHint))}><span>{t('onlineSample.pixabayKeyHint')}</span></div>
       )}
 
-      {/* Search Bar + Splicerr autocomplete */}
-      {activeSource !== 'snddev' && (
+      {/* Search Bar + Search History + Splicerr autocomplete */}
+      {viewMode === 'browse' && activeSource !== 'snddev' && (
         <div className={s.searchBarWrap} ref={searchWrapRef} data-online-enter data-ui={uiClassTokens([s, sInline], (s.searchBarWrap))}>
           <div className={s.searchBar} data-ui={uiClassTokens([s, sInline], (s.searchBar))}>
             <Input
               value={query}
-              onChange={e => { setQuery(e.target.value); if (isSplice) setSuggestOpen(true); setSuggestIndex(-1); }}
-              onFocus={() => { if (isSplice && query.trim()) setSuggestOpen(true); }}
+              onChange={e => {
+                const v = e.target.value;
+                setQuery(v);
+                if (isSplice && v.trim()) { setSuggestOpen(true); setHistoryOpen(false); }
+                else { setSuggestOpen(false); setHistoryOpen(searchHistory.length > 0); }
+                setSuggestIndex(-1);
+              }}
+              onFocus={() => {
+                if (isSplice && query.trim()) { setSuggestOpen(true); setHistoryOpen(false); }
+                else if (searchHistory.length > 0) setHistoryOpen(true);
+              }}
               onKeyDown={handleSearchKeyDown}
               placeholder={isSplice
                 ? t('onlineSample.splicePlaceholder', '搜索 Splice 采样，例如 lofi drum / amen break…')
@@ -879,6 +1295,39 @@ const OnlineSampleBrowser: React.FC = () => {
               {(loading && samples.length === 0) ? <LoadingOutlined /> : t('onlineSample.search', '搜索')}
             </button>
           </div>
+          {historyOpen && !query.trim() && searchHistory.length > 0 && (
+            <div className={s.suggestDropdown} role="listbox" aria-label="search history" data-testid="online-search-history">
+              <div className={s.suggestSectionHeader}>
+                <span>最近搜索</span>
+                <button type="button" className={s.suggestClearBtn} onMouseDown={(e) => { e.preventDefault(); clearSearchHistory(); setHistoryOpen(false); }}>
+                  清空
+                </button>
+              </div>
+              {searchHistory.slice(0, 8).map(item => (
+                <div key={item.id} className={s.suggestItemRow}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    className={s.suggestItem}
+                    onMouseDown={(e) => { e.preventDefault(); applyFilterSnapshot(item.filters); }}
+                  >
+                    <ClockCircleOutlined className={sInline.c3} />
+                    <span>{item.label}</span>
+                    <span className={s.suggestItemMeta}>{item.filters.source.toUpperCase()}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={s.suggestDelBtn}
+                    aria-label="删除历史"
+                    onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); removeSearchHistory(item.id); }}
+                  >
+                    <CloseOutlined />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {isSplice && suggestOpen && query.trim() && suggestions.length > 0 && (
             <div className={s.suggestDropdown} role="listbox" aria-label="search suggestions" data-ui={uiClassTokens([s, sInline], (s.suggestDropdown))}>
               {suggestions.map((item, idx) => (
@@ -901,7 +1350,7 @@ const OnlineSampleBrowser: React.FC = () => {
       )}
 
       {/* Splice filters (Splicerr native parameters) */}
-      {isSplice && isSpliceReady && (
+      {viewMode === 'browse' && isSplice && isSpliceReady && (
         <div className={s.filtersColumn} data-online-enter data-ui={uiClassTokens([s, sInline], (s.filtersColumn))}>
           <div className={s.filterBar} data-ui={uiClassTokens([s, sInline], (s.filterBar))}>
             <div className={s.chipGroup} role="group" data-ui={uiClassTokens([s, sInline], (s.chipGroup))}>
@@ -1030,7 +1479,7 @@ const OnlineSampleBrowser: React.FC = () => {
         </div>
       )}
 
-      {activeSource === 'snddev' && (
+      {viewMode === 'browse' && activeSource === 'snddev' && (
         <div className={s.snddevHint} data-ui={uiClassTokens([s, sInline], (s.snddevHint))}>
           <SoundOutlined className={sInline.c4} />
           {t('onlineSample.snddevHint')}
@@ -1039,7 +1488,35 @@ const OnlineSampleBrowser: React.FC = () => {
 
       {/* Results */}
       <div className={s.results} ref={resultsRef} data-ui={uiClassTokens([s, sInline], (s.results))}>
-        {isSplice && spliceStatus !== null && !isSpliceReady ? (
+        {(stacksEngineState.playing || stacksEngineState.syncedPreview) && (
+          <div className={s.stacksLiveBanner} data-testid="online-stacks-live-banner" data-ui={uiClassTokens([s, sInline], (s.stacksLiveBanner))}>
+            <div className={s.stacksLiveLeft} data-ui={uiClassTokens([s, sInline], (s.stacksLiveLeft))}>
+              <span className={s.stacksLiveDot} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.stacksLiveDot))} />
+              <span className={s.stacksLiveText} data-ui={uiClassTokens([s, sInline], (s.stacksLiveText))}>
+                {stacksEngineState.syncedPreview
+                  ? `正在按 ${Math.round(stacksEngineState.bpm)} BPM · ${stackTargetKey} 贴合试听：${stacksEngineState.syncedPreview.name}`
+                  : `Stacks 播放中 · ${Math.round(stacksEngineState.bpm)} BPM · ${stackTargetKey}（试听 Loop 自动对齐）`}
+              </span>
+            </div>
+            <div className={s.stacksLiveActions} data-ui={uiClassTokens([s, sInline], (s.stacksLiveActions))}>
+              {stacksEngineState.syncedPreview && (
+                <button
+                  type="button"
+                  className={`${s.stacksLiveBtn} ${s.stacksLiveBtnPrimary}`}
+                  onClick={() => handleAddSampleToStacks(stacksEngineState.syncedPreview!.sample as OnlineSampleItem)}
+                  data-ui={uiClassTokens([s, sInline], (`${s.stacksLiveBtn} ${s.stacksLiveBtnPrimary}`))}
+                >
+                  + 保留进 Stack
+                </button>
+              )}
+              <button type="button" className={s.stacksLiveBtn} onClick={() => requestOpenStacksPage()} data-ui={uiClassTokens([s, sInline], (s.stacksLiveBtn))}>
+                打开 Stacks →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {viewMode === 'browse' && isSplice && spliceStatus !== null && !isSpliceReady ? (
           <div className={s.lockPanel} data-splice-lock data-ui={uiClassTokens([s, sInline], (s.lockPanel))}>
             <div className={s.lockGlow} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.lockGlow))}/>
             <div className={s.lockIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.lockIcon))}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
@@ -1050,7 +1527,7 @@ const OnlineSampleBrowser: React.FC = () => {
             </button>
             <div className={s.lockFoot} data-ui={uiClassTokens([s, sInline], (s.lockFoot))}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
           </div>
-        ) : loading && samples.length === 0 ? (
+        ) : viewMode === 'browse' && loading && samples.length === 0 ? (
           <div className={s.skeletonList} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.skeletonList))}>
             {Array.from({ length: 6 }).map((_, i) => (
               <div className={s.skeletonCard} key={i} data-ui={uiClassTokens([s, sInline], (s.skeletonCard))}>
@@ -1062,19 +1539,19 @@ const OnlineSampleBrowser: React.FC = () => {
               </div>
             ))}
           </div>
-        ) : samples.length === 0 ? (
+        ) : displaySamples.length === 0 ? (
           <Empty
-            description={isSplice && !isSpliceReady
-              ? t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')
-              : t('onlineSample.noResults', '暂无结果，试试搜索')}
+            description={viewMode === 'favorites'
+              ? '收藏夹还是空的，试听时点击红心即可跨源收藏'
+              : isSplice && !isSpliceReady
+                ? t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')
+                : t('onlineSample.noResults', '暂无结果，试试搜索')}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         ) : (
           <>
-            
-
             <div className={s.sampleList} ref={listRef} data-ui={uiClassTokens([s, sInline], (s.sampleList))}>
-              {samples.map(sample => {
+              {displaySamples.map(sample => {
                 const isCurrentOnlineTrack = currentOnlineKey === sample.id;
                 const playing = (isCurrentOnlineTrack && globalIsPlaying) || stacksEngineState.syncedPreview?.id === sample.id;
                 const loadingPreview = loadingPreviewId === sample.id;
@@ -1085,10 +1562,15 @@ const OnlineSampleBrowser: React.FC = () => {
                 const key = sample.extras?.key;
                 const category = sample.extras?.category;
                 const pack = sample.extras?.pack;
+                const sampleKey = onlineSampleKey(sample.source, sample.id);
+                const isFav = favoriteKeySet.has(sampleKey);
+                const isInStack = stackLayerKeySet.has(sampleKey);
+                const isImported = Boolean(importedMap[sampleKey]);
+                const canSeed = isValidSeedLoop(sample as never);
 
                 return (
                   <div
-                    key={sample.id}
+                    key={sampleKey}
                     data-sample-card
                     data-playing={playing ? 'true' : 'false'}
                     data-online-id={sample.id}
@@ -1141,6 +1623,12 @@ const OnlineSampleBrowser: React.FC = () => {
                         {isSpliceItem && key && (
                           <OnlineKeyPitchTrigger sample={sample} hasKeyBadge label={key} isCurrentOnlineTrack={isCurrentOnlineTrack} />
                         )}
+                        {isImported && (
+                          <span className={`${s.pill} ${s.pillImported}`} title="已入库本地曲库" data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillImported}`))}>已入库</span>
+                        )}
+                        {isInStack && (
+                          <span className={`${s.pill} ${s.pillInStack}`} title="已在当前 Stack 中" data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillInStack}`))}>已在 Stack</span>
+                        )}
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
@@ -1187,51 +1675,99 @@ const OnlineSampleBrowser: React.FC = () => {
                       </span>
                     </Tooltip>
 
+                    {/* Cross-source Favorite */}
+                    <Tooltip title={isFav ? '取消跨源收藏' : '加入跨源收藏夹'}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (viewMode === 'favorites') {
+                            removeFavorite(sampleKey);
+                            feedback.toast.info('已从收藏夹移除');
+                          } else {
+                            const added = toggleFavorite(sample as never);
+                            feedback.toast.success(added ? '已加入跨源收藏夹' : '已从收藏夹移除');
+                          }
+                        }}
+                        className={`${s.rowActionBtn} ${isFav ? s.rowActionBtnFav : ''}`}
+                        data-favorite-btn={sample.id}
+                        aria-label={isFav ? '取消收藏' : '收藏'}
+                        data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isFav ? s.rowActionBtnFav : ''}`))}
+                      >
+                        {isFav ? <HeartFilled /> : <HeartOutlined />}
+                      </button>
+                    </Tooltip>
+
+                    {/* Seed Stack */}
+                    {canSeed && (
+                      <Tooltip title="以此 Loop 为种子自动生成一套 Stack">
+                        <button
+                          type="button"
+                          onClick={() => void handleSeedStackFromSample(sample)}
+                          disabled={Boolean(seedingId)}
+                          className={s.rowActionBtn}
+                          data-seed-stacks-btn={sample.id}
+                          aria-label="以此开局 Stack"
+                          data-ui={uiClassTokens([s, sInline], (s.rowActionBtn))}
+                        >
+                          {seedingId === sample.id ? <LoadingOutlined spin /> : <ThunderboltOutlined />}
+                        </button>
+                      </Tooltip>
+                    )}
+
                     {/* Add to Stacks（官方规则：Stack 播放时只对兼容 Loop 开放 +） */}
                     {(() => {
                       const compat = isCompatibleLoopForStack(sample as never, stacksEngineState.bpm);
-                      const blockedByCompat = stacksEngineState.playing && !compat.ok;
-                      const tip = blockedByCompat
-                        ? (compat.reason || '不兼容当前 Stack')
-                        : stacksEngineState.playing
-                          ? '加入当前 Stacks（已自动对齐速度与调性）'
-                          : '加入 Stacks（点击播放 Stack 时只显示兼容 Loop）';
+                      const blockedByCompat = stacksEngineState.playing && !compat.ok && !isInStack;
+                      const tip = isInStack
+                        ? '已在当前 Stacks 中'
+                        : blockedByCompat
+                          ? (compat.reason || '不兼容当前 Stack')
+                          : stacksEngineState.playing
+                            ? '叠入当前 Stacks（实时对齐速度与调性）'
+                            : '加入 Stacks（可点提示直接跳转查看）';
                       return (
                         <Tooltip title={tip}>
                           <button
                             type="button"
-                            onClick={() => addOnlineSampleToStacks(sample as never)}
-                            disabled={blockedByCompat}
-                            className={s.downloadBtn}
-                            style={blockedByCompat ? { opacity: 0.32, cursor: 'not-allowed' } : undefined}
+                            onClick={() => handleAddSampleToStacks(sample)}
+                            disabled={blockedByCompat || isInStack}
+                            className={`${s.rowActionBtn} ${isInStack ? s.rowActionBtnActive : ''}`}
                             data-add-stacks-btn={sample.id}
                             data-stacks-compat={compat.ok ? 'true' : 'false'}
-                            aria-label="加入 Stacks"
-                            data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}
+                            aria-label={isInStack ? '已在 Stacks' : '加入 Stacks'}
+                            data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isInStack ? s.rowActionBtnActive : ''}`))}
                           >
-                            <LineIcon name="plus" size={14} />
+                            {isInStack ? <CheckOutlined /> : <LineIcon name="plus" size={14} />}
                           </button>
                         </Tooltip>
                       );
                     })()}
 
-                    {/* Download */}
-                    <button
-                      onClick={() => handleDownload(sample)}
-                      data-download-btn={sample.id}
-                      className={s.downloadBtn}
-                      disabled={!sample.downloadUrl || downloadingIds.has(sample.id)}
-                      title={t('onlineSample.download')}
-                      aria-label={t('onlineSample.download')}
-                     data-ui={uiClassTokens([s, sInline], (s.downloadBtn))}>
-                      {downloadingIds.has(sample.id) ? <InlineLoader size="small" /> : <DownloadOutlined />}
-                    </button>
+                    {/* One-click Import / Download (auto-dedup + target category/tags) */}
+                    <Tooltip title={isImported
+                      ? '已入库本地曲库（点击可重新检查去重/同步分类标签）'
+                      : `一键入库（自动去重${activeImportCatName ? ` → ${activeImportCatName}` : ''}）`}>
+                      <button
+                        onClick={() => void handleDownload(sample)}
+                        data-download-btn={sample.id}
+                        className={`${s.rowActionBtn} ${isImported ? s.rowActionBtnDone : ''}`}
+                        disabled={!sample.downloadUrl || downloadingIds.has(sample.id)}
+                        aria-label={isImported ? '已入库' : t('onlineSample.download')}
+                        data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isImported ? s.rowActionBtnDone : ''}`))}
+                      >
+                        {downloadingIds.has(sample.id)
+                          ? <InlineLoader size="small" />
+                          : isImported
+                            ? <CheckOutlined />
+                            : <DownloadOutlined />}
+                      </button>
+                    </Tooltip>
                   </div>
                 );
               })}
             </div>
 
-            {hasMore && (
+            {viewMode === 'browse' && hasMore && (
               <>
                 <div ref={sentinelRef} className={s.sentinel} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.sentinel))}/>
                 <button onClick={handleLoadMore} className={s.loadMoreBtn} disabled={loading || loadingMore} data-ui={uiClassTokens([s, sInline], (s.loadMoreBtn))}>

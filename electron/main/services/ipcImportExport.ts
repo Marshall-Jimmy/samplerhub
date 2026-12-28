@@ -25,6 +25,8 @@ import {
   type DragSampleRow,
 } from './nativeDrag';
 import { runTrackedNativeDrag, setInternalDragBroadcaster } from './internalDragState';
+import { findExistingSampleByPathOrName, findDuplicateSampleByHash, applyImportedSampleMetadata } from './onlineImportDedup';
+import { deleteSampleRows } from './sampleDeletion';
 
 const FALLBACK_DRAG_ICON_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAACTSURBVHgBpZKBCYAgEEV/TeAIjuIIbdQIuUGt0CS1gW1iZ2jIVaTnhw+Cvs8/OYDJA4Y8kR3ZR2/kmazxJbpUEfQ/Dm/UG7wVwHkjlQdMFfDdJMFaACebnjJGyDWgcnZu1/lrCrl6NCoEHJBrDwEr5NrT6ko/UV8xdLAC2N49mlc5CylpYh8wCwqrvbBGLoKGvz8Bfq0QPWEUo/EAAAAASUVORK5CYII=';
 const approvedDownloadDirectories = new Set<string>();
@@ -494,17 +496,29 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
     }
   });
 
-  // ===== 在线采样下载 =====
+  // ===== 在线采样下载（支持自动去重 + 分类/标签/收藏一键落盘） =====
   ipcMain.handle(IPC_CHANNELS.ONLINE_DOWNLOAD, async (_event, data: {
     url: string;
     fileName: string;
     headers?: Record<string, string>;
     saveDir?: string;
     source?: string;
+    categoryId?: number | null;
+    tagIds?: number[];
+    tagNames?: string[];
+    markFavorite?: boolean;
+    dedup?: boolean;
   }) => {
     try {
       const rawUrl = validateString(data?.url, 'url');
       const isDirectSplice = isSpliceDirectUrl(rawUrl);
+      const dedupEnabled = data?.dedup !== false;
+      const meta = {
+        categoryId: typeof data?.categoryId === 'number' && data.categoryId > 0 ? data.categoryId : null,
+        tagIds: Array.isArray(data?.tagIds) ? data.tagIds : undefined,
+        tagNames: Array.isArray(data?.tagNames) ? data.tagNames : undefined,
+        markFavorite: Boolean(data?.markFavorite),
+      };
       // Splice 渠道下载同样受协议门禁保护（按 source 或 URL 来源判定，防止绕过）
       if ((data.source === 'splice' || isDirectSplice || (rawUrl.startsWith('http') && isSpliceApiUrl(rawUrl))) && !hasAcceptedChannelAgreement('splice')) {
         return { success: false, error: '需要先同意《Splice 在线采样渠道使用协议》才能下载', code: 'AGREEMENT_REQUIRED' };
@@ -560,18 +574,99 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         return { success: false, error: 'Resolved download directory is outside the sample library' };
       }
 
+      // 前置去重：按路径 / 文件名（Splice 兼顾 .wav/.mp3）检查本地曲库
+      if (dedupEnabled) {
+        const candidatePath = data.source === 'splice' || isDirectSplice ? undefined : path.resolve(realSaveDir, fileName);
+        const existing = findExistingSampleByPathOrName(sqlite, {
+          targetPath: candidatePath,
+          fileName,
+          source: data.source,
+        });
+        if (existing) {
+          applyImportedSampleMetadata(sqlite, existing.id, meta);
+          return {
+            success: true,
+            data: {
+              path: existing.file_path,
+              saveDir: path.dirname(existing.file_path),
+              deduplicated: true,
+              sampleId: existing.id,
+              fileName: existing.file_name,
+            },
+          };
+        }
+      }
+
+      const finalizeImportedFile = async (finalPath: string, existedBefore: boolean, extra?: { format?: string; bytes?: number }) => {
+        try {
+          await doScan(realSaveDir);
+        } catch (err) {
+          logger.error('[Download] Rescan failed:', err);
+        }
+        const scannedRow = sqlite
+          .prepare('SELECT id, file_path, file_name, file_hash FROM samples WHERE LOWER(file_path) = LOWER(?) LIMIT 1')
+          .get(finalPath) as { id: number; file_path: string; file_name: string; file_hash: string } | undefined;
+
+        if (scannedRow && dedupEnabled && scannedRow.file_hash) {
+          const hashDup = findDuplicateSampleByHash(sqlite, {
+            fileHash: scannedRow.file_hash,
+            excludeId: scannedRow.id,
+          });
+          if (hashDup) {
+            if (!existedBefore) {
+              try { fs.unlinkSync(finalPath); } catch { /* ignore cleanup failure */ }
+              try { deleteSampleRows(sqlite, [scannedRow.id]); } catch { /* ignore cleanup failure */ }
+            }
+            applyImportedSampleMetadata(sqlite, hashDup.id, meta);
+            return {
+              success: true,
+              data: {
+                path: hashDup.file_path,
+                saveDir: path.dirname(hashDup.file_path),
+                deduplicated: true,
+                sampleId: hashDup.id,
+                fileName: hashDup.file_name,
+                ...extra,
+              },
+            };
+          }
+        }
+
+        if (scannedRow) {
+          applyImportedSampleMetadata(sqlite, scannedRow.id, meta);
+        }
+
+        return {
+          success: true,
+          data: {
+            path: finalPath,
+            saveDir: realSaveDir,
+            deduplicated: existedBefore,
+            sampleId: scannedRow?.id,
+            fileName: scannedRow?.file_name || path.basename(finalPath),
+            ...extra,
+          },
+        };
+      };
+
       // Splicerr 原生直连导出：去扰 → Rust 裁延迟/BPM 对齐 → 16-bit WAV（按包名归档）
       if (data.source === 'splice' || isDirectSplice) {
         if (!isDirectSplice) {
           return { success: false, error: '该 Splice 下载地址非直连资源，请重新搜索后再下载' };
         }
+        const beforeFiles = new Set<string>();
+        const existingBefore = sqlite
+          .prepare('SELECT file_path FROM samples WHERE LOWER(file_name) IN (?, ?)')
+          .all(fileName.toLowerCase(), fileName.replace(/\.[a-z0-9]+$/i, '.wav').toLowerCase()) as Array<{ file_path: string }>;
+        for (const r of existingBefore) beforeFiles.add(comparablePath(r.file_path));
+
         const exported = await exportSpliceDirectSample(rawUrl, realSaveDir);
         const targetReal = fs.realpathSync(exported.path);
         if (!isWithinDirectory(targetReal, realSaveDir)) {
           return { success: false, error: 'Download path escapes the selected directory' };
         }
-        try { await doScan(realSaveDir); } catch (err) { logger.error('[Download] Rescan failed:', err); }
-        return { success: true, data: { path: targetReal, saveDir: realSaveDir, format: exported.format, bytes: exported.bytes } };
+        const existedBefore = beforeFiles.has(comparablePath(targetReal));
+        return finalizeImportedFile(targetReal, existedBefore, { format: exported.format, bytes: exported.bytes });
       }
 
       const targetPath = path.resolve(realSaveDir, fileName);
@@ -581,19 +676,14 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
 
       // 检查文件是否已存在
       if (fs.existsSync(targetPath)) {
+        if (dedupEnabled) {
+          return finalizeImportedFile(targetPath, true);
+        }
         return { success: false, error: '文件已存在' };
       }
 
       await downloadOnlineSample(downloadUrl!.toString(), targetPath, data.headers);
-
-      // 触发重新扫描该文件夹
-      try {
-        await doScan(realSaveDir);
-      } catch (err) {
-        logger.error('[Download] Rescan failed:', err);
-      }
-
-      return { success: true, data: { path: targetPath, saveDir: realSaveDir } };
+      return finalizeImportedFile(targetPath, false);
     } catch (error) {
       return { success: false, error: (error as Error).message };
     }

@@ -1,11 +1,11 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
-import { Switch, Button, Divider, Select, Input, Popconfirm, Modal } from 'antd';
+import { Switch, Button, Divider, Select, Input, Popconfirm } from 'antd';
 import VolumeControl from '../player/VolumeControl';
 import { useTranslation } from 'react-i18next';
 import { useProfileStore } from '../../stores/profileStore';
 import { PROFILE_CONFIGS, type AppMode } from '@shared/types/profile.types';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { handleIpcError } from '../../utils/ipcError';
 import {
   SoundOutlined,
@@ -320,7 +320,7 @@ const GeneralTab: React.FC = () => {
         {/* 自定义主题编辑器 */}
         {showCustomThemeEditor && (
           <CustomThemeEditor
-            onSave={(theme) => { addCustomTheme(theme); setTheme(`custom-${theme.id}`); setShowCustomThemeEditor(false); toast.success(t('settings.themeCreated')); }}
+            onSave={(theme) => { addCustomTheme(theme); setTheme(`custom-${theme.id}`); setShowCustomThemeEditor(false); feedback.toast.success(t('settings.themeCreated')); }}
             onCancel={() => setShowCustomThemeEditor(false)}
           />
         )}
@@ -331,7 +331,7 @@ const GeneralTab: React.FC = () => {
             <Button size="small" onClick={() => {
               const json = exportCustomThemes();
               navigator.clipboard.writeText(json);
-              toast.success(t('settings.themeExported'));
+              feedback.toast.success(t('settings.themeExported'));
             }}>{t('settings.exportThemes')}</Button>
             <Button size="small" onClick={() => {
               const input = document.createElement('input');
@@ -342,7 +342,7 @@ const GeneralTab: React.FC = () => {
                 if (!file) return;
                 const text = await file.text();
                 const result = importCustomThemes(text);
-                toast.success(t('settings.themeImported', { imported: result.imported, skipped: result.skipped }));
+                feedback.toast.success(t('settings.themeImported', { imported: result.imported, skipped: result.skipped }));
               };
               input.click();
             }}>{t('settings.importThemes')}</Button>
@@ -418,7 +418,7 @@ const GeneralTab: React.FC = () => {
                     await ipcClient.scanFolder(folder.path);
                   }
                   queryClient.invalidateQueries({ queryKey: ['samples'] });
-                  toast.success(t('settings.rescanComplete'));
+                  feedback.toast.success(t('settings.rescanComplete'));
                 } catch (err) {
                   handleIpcError(err, t('settings.rescanFailed'));
                 }
@@ -492,7 +492,7 @@ const GeneralTab: React.FC = () => {
               onClick={async () => {
                 try {
                   const dupes = await ipcClient.getDuplicates();
-                  toast.success(t('settings.detectComplete', { count: dupes.length }));
+                  feedback.toast.success(t('settings.detectComplete', { count: dupes.length }));
                 } catch (err) { handleIpcError(err, t('settings.detectFailed')); }
               }}
             >
@@ -507,7 +507,7 @@ const GeneralTab: React.FC = () => {
               onClick={async () => {
                 try {
                   const count = await ipcClient.cleanCorrupted();
-                  toast.success(t('settings.cleanComplete', { count }));
+                  feedback.toast.success(t('settings.cleanComplete', { count }));
                   queryClient.invalidateQueries({ queryKey: ['samples'] });
                 } catch (err) { handleIpcError(err, t('settings.cleanFailed')); }
               }}
@@ -536,7 +536,7 @@ const GeneralTab: React.FC = () => {
                 try {
                   const result = await ipcClient.exportConfig();
                   if (result?.path) {
-                    toast.success(t('settings.configExported'));
+                    feedback.toast.success(t('settings.configExported'));
                   }
                 } catch (err) {
                   handleIpcError(err, t('settings.exportConfig'));
@@ -555,7 +555,7 @@ const GeneralTab: React.FC = () => {
                 try {
                   const result = await ipcClient.importConfig();
                   if (result.imported) {
-                    toast.success(t('settings.configImported'));
+                    feedback.toast.success(t('settings.configImported'));
                   }
                 } catch (err) {
                   handleIpcError(err, t('settings.importConfig'));
@@ -586,10 +586,10 @@ const GeneralTab: React.FC = () => {
                 try {
                   const result = await ipcClient.createBackup();
                   if (result.success) {
-                    toast.success(t('settings.backupSuccess'));
+                    feedback.toast.success(t('settings.backupSuccess'));
                     queryClient.invalidateQueries({ queryKey: ['backups'] });
                   } else {
-                    toast.error(result.error || t('settings.backupFailed'));
+                    feedback.toast.error(result.error || t('settings.backupFailed'));
                   }
                 } catch (err) {
                   handleIpcError(err, t('settings.manualBackup'));
@@ -634,7 +634,7 @@ const GeneralTab: React.FC = () => {
               size="small"
               danger
               onClick={async () => {
-                Modal.confirm({
+                feedback.dialog.confirm({
                   title: t('settings.initializeConfirmTitle'),
                   content: t('settings.initializeConfirmContent'),
                   okText: t('settings.initializeConfirmOk'),
@@ -643,7 +643,7 @@ const GeneralTab: React.FC = () => {
                   onOk: async () => {
                     try {
                       await ipcClient.resetDatabase();
-                      toast.success(t('settings.initializeSuccess'));
+                      feedback.toast.success(t('settings.initializeSuccess'));
                       // 刷新页面以重新加载空数据库
                       window.location.reload();
                     } catch (err) {

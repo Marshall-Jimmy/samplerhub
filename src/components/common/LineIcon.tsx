@@ -5,6 +5,7 @@ export type LineIconName =
   | 'waveform'
   | 'music'
   | 'heart'
+  | 'heartFilled'
   | 'clock'
   | 'cloud'
   | 'folderPlus'
@@ -33,6 +34,7 @@ export type LineIconName =
   | 'download'
   | 'pin'
   | 'lock'
+  | 'unlock'
   | 'trash'
   | 'stack'
   | 'mic'
@@ -51,7 +53,7 @@ interface LineIconProps {
   style?: React.CSSProperties;
 }
 
-const STROKED: Record<Exclude<LineIconName, 'play' | 'pause' | 'backward' | 'forward'>, React.ReactNode> = {
+const STROKED: Record<Exclude<LineIconName, 'play' | 'pause' | 'backward' | 'forward' | 'heartFilled'>, React.ReactNode> = {
   sidebar: (
     <>
       <rect x="3.2" y="4.2" width="17.6" height="15.6" rx="3.2" />
@@ -178,6 +180,12 @@ const STROKED: Record<Exclude<LineIconName, 'play' | 'pause' | 'backward' | 'for
       <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
     </>
   ),
+  unlock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.4" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7" />
+    </>
+  ),
   trash: <path d="M4 6.5h16M9 6.5V4.8A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8v1.7m3 0-.8 12.3a1.8 1.8 0 0 1-1.8 1.7H8.6a1.8 1.8 0 0 1-1.8-1.7L6 6.5M10 10.5v6m4-6v6" />,
   stack: (
     <>
@@ -226,6 +234,13 @@ export const LineIcon: React.FC<LineIconProps> = ({ name, size = 16, strokeWidth
           strokeWidth="1"
           strokeLinejoin="round"
         />
+      </svg>
+    );
+  }
+  if (name === 'heartFilled') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0, ...style }} aria-hidden="true">
+        <path d="M12 20.3s-7.7-4.6-9.2-9C1.5 7.6 3.6 4.6 7 4.6c2.1 0 3.7 1.1 5 2.8 1.3-1.7 2.9-2.8 5-2.8 3.4 0 5.5 3 4.2 6.7-1.5 4.4-9.2 9-9.2 9Z" />
       </svg>
     );
   }

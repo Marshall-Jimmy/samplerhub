@@ -4,7 +4,7 @@ import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next';
 import { Select } from 'antd';
 import { CaretRightOutlined, BorderOutlined, RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, CustomerServiceOutlined, DownloadOutlined, ShakeOutlined, PlusOutlined, CloseOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import { useShallow } from 'zustand/react/shallow';
 import { SequencerEngine } from '../components/sequencer/SequencerEngine';
 import { Mixer } from '../components/mixer/Mixer';
@@ -347,7 +347,7 @@ const SequencerPage: React.FC = () => {
       engine.loadBuffer(trackId, audioBuffer, filePath);
       setTrackSample(trackId, 0, filePath, fileName.replace(/\.[^.]+$/, ''));
     } catch (err) {
-      toast.error('无法加载拖入的音频', { description: `${fileName}: ${(err as Error)?.message?.slice(0, 80) ?? ''}` });
+      feedback.toast.error('无法加载拖入的音频', { description: `${fileName}: ${(err as Error)?.message?.slice(0, 80) ?? ''}` });
     }
   }, [setTrackSample]);
 
@@ -368,19 +368,19 @@ const SequencerPage: React.FC = () => {
   const handleExportMidi = useCallback(async () => {
     try {
       const result = await ipcClient.exportSequencerMidi(tracks, bpm, timeSignature);
-      if (result?.filePath) toast.success(`MIDI 已导出：${result.filePath}`);
-      else toast.info('已取消导出');
+      if (result?.filePath) feedback.toast.success(`MIDI 已导出：${result.filePath}`);
+      else feedback.toast.info('已取消导出');
     } catch (err) {
-      toast.error('导出 MIDI 失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error('导出 MIDI 失败', { description: (err as Error)?.message?.slice(0, 120) });
     }
   }, [tracks, bpm, timeSignature]);
 
   const handleSavePattern = useCallback(async () => {
     try {
       await ipcClient.saveSequencerPattern(exportPattern());
-      toast.success('Pattern 已保存');
+      feedback.toast.success('Pattern 已保存');
     } catch (err) {
-      toast.error('保存失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error('保存失败', { description: (err as Error)?.message?.slice(0, 120) });
     }
   }, [exportPattern]);
 
@@ -389,10 +389,10 @@ const SequencerPage: React.FC = () => {
       const result = await ipcClient.loadSequencerPattern();
       if (!result?.patternJson) return;
       const ok = importPattern(result.patternJson);
-      if (ok) toast.success('Pattern 已加载');
-      else toast.error('Pattern 文件格式无效');
+      if (ok) feedback.toast.success('Pattern 已加载');
+      else feedback.toast.error('Pattern 文件格式无效');
     } catch (err) {
-      toast.error('加载失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error('加载失败', { description: (err as Error)?.message?.slice(0, 120) });
     }
   }, [importPattern]);
 

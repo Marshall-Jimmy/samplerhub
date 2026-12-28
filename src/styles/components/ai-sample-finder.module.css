@@ -87,12 +87,8 @@
 }
 
 .statusBadgeOn {
-  background: rgba(48, 209, 88, 0.12);
-  color: #1f7a38;
-}
-
-html[data-theme="glass-dark"] .statusBadgeOn {
-  color: #30d158;
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
 }
 
 .statusDot {
@@ -104,7 +100,7 @@ html[data-theme="glass-dark"] .statusBadgeOn {
 }
 
 .statusDotOn {
-  background: #30d158;
+  background: var(--ui-success);
 }
 
 .settingsLinkBtn {

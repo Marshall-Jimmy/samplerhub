@@ -15,7 +15,7 @@ import {
   SettingOutlined,
   SaveOutlined,
 } from '@ant-design/icons';
-import { toast } from 'sonner';
+import { feedback } from '../utils/feedback';
 import sInline from './PostSceneEditor.module.css';
 
 /* ──────────────────────────── Types ──────────────────────────── */
@@ -223,7 +223,7 @@ const PostSceneEditor: React.FC = () => {
     saveScenes([...scenes, newScene]);
     setSceneForm({ name: '', color: DEFAULT_SCENE_COLORS[scenes.length % DEFAULT_SCENE_COLORS.length] });
     setShowSceneModal(false);
-    toast.success(t('post.sceneAdded', '场次已添加'));
+    feedback.toast.success(t('post.sceneAdded', '场次已添加'));
   }, [sceneForm, scenes, saveScenes, t]);
 
   const handleDeleteScene = useCallback((id: string) => {
@@ -242,7 +242,7 @@ const PostSceneEditor: React.FC = () => {
     saveCharacters([...characters, newChar]);
     setCharForm({ name: '', color: DEFAULT_CHAR_COLORS[characters.length % DEFAULT_CHAR_COLORS.length] });
     setShowCharModal(false);
-    toast.success(t('post.characterAdded', '角色已添加'));
+    feedback.toast.success(t('post.characterAdded', '角色已添加'));
   }, [charForm, characters, saveCharacters, t]);
 
   const handleDeleteChar = useCallback((id: string) => {

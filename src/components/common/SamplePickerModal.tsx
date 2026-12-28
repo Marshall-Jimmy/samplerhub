@@ -19,7 +19,7 @@ import { CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
 import { useModalPresence } from '../../hooks/useModalPresence';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { ipcClient } from '../../services/ipcClient';
 import { AudioContextManager } from '../../services/audioContextManager';
 import { getSampleSearchHints, type SampleSearchHints } from '../../utils/sampleFilter';
@@ -278,7 +278,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
       src.start(0, 0, Math.min(MAX_PREVIEW_SECONDS, buffer.duration || MAX_PREVIEW_SECONDS));
     } catch (err) {
       setPreviewingId(null);
-      toast.error(`试听失败：${sample.fileName}`, { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(`试听失败：${sample.fileName}`, { description: (err as Error)?.message?.slice(0, 120) });
     }
   }, [previewingId, stopPreview]);
 
@@ -296,7 +296,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         onClose();
       }
     } catch (err) {
-      toast.error('加载音色失败', { description: (err as Error)?.message?.slice(0, 140) });
+      feedback.toast.error('加载音色失败', { description: (err as Error)?.message?.slice(0, 140) });
     } finally {
       setAssigning(false);
     }

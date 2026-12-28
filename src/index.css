@@ -21,6 +21,10 @@
   --brand-primary-hover: #0066D6;
   --brand-accent: #34C759;
   --brand-accent-dim: rgba(52, 199, 89, 0.14);
+  --status-success: #1E9E44;
+  --status-warning: #C87900;
+  --status-danger: #FF3B30;
+  --status-favorite: #FF2D55;
   --scrollbar-thumb: rgba(0, 0, 0, 0.18);
   --scrollbar-thumb-hover: rgba(0, 0, 0, 0.32);
   --selection-bg: rgba(0, 122, 255, 0.2);
@@ -49,6 +53,10 @@
   --brand-primary-hover: #2B96FF;
   --brand-accent: #30D158;
   --brand-accent-dim: rgba(48, 209, 88, 0.16);
+  --status-success: #30D158;
+  --status-warning: #FF9F0A;
+  --status-danger: #FF453A;
+  --status-favorite: #FF375F;
   --scrollbar-thumb: rgba(255, 255, 255, 0.18);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
   --selection-bg: rgba(10, 132, 255, 0.32);
@@ -88,7 +96,6 @@
   --category-vocal: #FB7185;
   --category-fx: #34D399;
   --category-loop: #F472B6;
-  --waveform-bg: #151B26;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;

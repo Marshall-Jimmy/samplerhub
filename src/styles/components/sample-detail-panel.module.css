@@ -33,7 +33,7 @@
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
-.headerTitle { font-size: 12px; font-weight: 650; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.07em; }
+.headerTitle { font-size: 12px; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.07em; }
 
 .closeBtn {
   border: none; background: transparent; color: var(--text-tertiary);
@@ -46,7 +46,7 @@
 .content { flex: 1; overflow-y: auto; padding: 16px 18px 24px; }
 
 .heroTitle {
-  font-size: 15px; font-weight: 650; color: var(--text-primary);
+  font-size: 15px; font-weight: 600; color: var(--text-primary);
   letter-spacing: -0.015em; line-height: 1.35; margin: 0 0 8px;
   word-break: break-word;
 }
@@ -68,8 +68,8 @@
   padding: 9px 10px 8px;
   display: flex; flex-direction: column; gap: 3px;
 }
-.statLabel { font-size: 10px; font-weight: 650; letter-spacing: 0.08em; color: var(--text-tertiary); text-transform: uppercase; }
-.statValue { font-family: var(--font-mono); font-size: 17px; font-weight: 650; color: var(--text-primary); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.statLabel { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; color: var(--text-tertiary); text-transform: uppercase; }
+.statValue { font-family: var(--font-mono); font-size: 17px; font-weight: 600; color: var(--text-primary); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .statValueAccent { color: var(--brand-accent); }
 
 .waveCard {
@@ -107,7 +107,7 @@
   transition: all 0.14s ease;
 }
 .favBtn:hover { background: var(--bg-hover); color: var(--text-primary); }
-.favBtnActive { color: #FB7185; border-color: rgba(251, 113, 133, 0.35); }
+.favBtnActive { color: var(--ui-favorite); border-color: color-mix(in srgb, var(--ui-favorite) 35%, transparent); }
 
 .quickActions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 16px; }
 .quickBtn {

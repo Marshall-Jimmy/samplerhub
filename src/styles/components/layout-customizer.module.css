@@ -19,7 +19,7 @@
   border-radius: 20px;
   background: linear-gradient(160deg, var(--bg-surface), var(--bg-base));
   border: 1px solid var(--brand-border);
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.6), 0 0 50px transparent;
+  box-shadow: var(--ui-shadow-modal);
   overflow: hidden;
   transform-style: preserve-3d;
 }
@@ -85,7 +85,7 @@
 .previewFrame {
   position: relative; overflow: hidden; display: flex; flex-direction: column;
   background: var(--bg-base); border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); user-select: none;
+  box-shadow: var(--ui-shadow-menu); user-select: none;
 }
 
 .miniTopbar { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }

@@ -36,6 +36,7 @@ export interface StacksEngineSnapshot {
   playing: boolean;
   bpm: number;
   positionBeats: number;
+  masterVolume: number;
   levels: Record<string, number>;
   loadingUids: string[];
   loadErrors: Record<string, string>;
@@ -54,6 +55,7 @@ class StacksEngine {
   private runtimes = new Map<string, LayerRuntime>();
   private currentProject: StackProject | null = null;
   private bpm = 120;
+  private masterVolume = 0.9;
   private playing = false;
   private anchorBeat = 0;
   private anchorCtxTime = 0;
@@ -105,7 +107,7 @@ class StacksEngine {
     if (!this.ctx || !this.mixGain) {
       const ctx = getSharedAudioContext();
       const mix = ctx.createGain();
-      mix.gain.value = 0.9;
+      mix.gain.value = this.masterVolume;
       connectToMasterRack(mix);
 
       const pg = ctx.createGain();
@@ -618,10 +620,34 @@ class StacksEngine {
   }
 
   setMasterVolume(vol: number): void {
+    const clamped = Math.max(0, Math.min(1.5, vol));
+    this.masterVolume = clamped;
     this.ensureAudio();
     if (this.mixGain && this.ctx) {
-      this.mixGain.gain.setTargetAtTime(Math.max(0, Math.min(1.5, vol)), this.ctx.currentTime, 0.02);
+      this.mixGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.02);
     }
+    this.notify(true);
+  }
+
+  getMasterVolume(): number {
+    return this.masterVolume;
+  }
+
+  seekToBeat(beat: number): void {
+    const safeBeat = Math.max(0, Number.isFinite(beat) ? beat : 0);
+    this.anchorBeat = safeBeat;
+    if (this.ctx) {
+      this.anchorCtxTime = this.ctx.currentTime;
+    }
+    if (this.playing && this.currentProject && this.ctx) {
+      this.nextStep = Math.ceil((safeBeat - 0.001) / 0.25);
+      for (const layer of this.currentProject.layers) {
+        const rt = this.runtimes.get(layer.uid);
+        if (!rt || rt.isOneShot || !rt.buffer) continue;
+        this.startLoopSourceForRuntime(rt, layer);
+      }
+    }
+    this.notify(true);
   }
 
   isPlaying(): boolean {
@@ -730,6 +756,7 @@ class StacksEngine {
       playing: this.playing,
       bpm: this.bpm,
       positionBeats: this.getPositionBeats(),
+      masterVolume: this.masterVolume,
       levels: this.levels,
       loadingUids,
       loadErrors: { ...this.loadErrors },

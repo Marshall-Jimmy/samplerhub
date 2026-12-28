@@ -2,7 +2,8 @@ import { logger } from './utils/logger';
 import React, { useEffect, lazy, Suspense, useState, useCallback } from 'react';
 import { ConfigProvider, theme } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster, toast } from 'sonner';
+import { Toaster } from 'sonner';
+import { feedback } from './utils/feedback';
 import Layout from './components/layout/Layout';
 import LibraryPage from './pages/LibraryPage';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -252,13 +253,13 @@ const App: React.FC = () => {
           try {
             const mod = await modLoader.loadModFromFile(file);
             okCount++;
-            toast.success(`模组已安装并启用：${mod.manifest.name}`, {
+            feedback.toast.success(`模组已安装并启用：${mod.manifest.name}`, {
               description: `v${mod.manifest.version} · ${file.name}`,
             });
           } catch (err: any) {
             const msg = err?.message || String(err);
             errors.push(`${file.name}: ${msg}`);
-            toast.error(`模组安装失败：${file.name}`, { description: msg });
+            feedback.toast.error(`模组安装失败：${file.name}`, { description: msg });
           }
         }
         if (okCount > 0) {

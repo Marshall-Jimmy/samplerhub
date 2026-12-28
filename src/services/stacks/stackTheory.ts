@@ -583,5 +583,6 @@ export function keywordsForTargetKind(kind: StackTargetKind): string[] {
 
 /** 官方 seedLocked：锁定状态下的种子层禁止换层/删除 */
 export function isStackLayerLocked(project: { seedId?: string; seedLocked?: boolean }, layer: StackLayer): boolean {
+  if (layer.locked) return true;
   return Boolean(project.seedLocked && project.seedId && layer.sample.id === project.seedId);
 }

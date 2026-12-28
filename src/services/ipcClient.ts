@@ -306,8 +306,29 @@ export const ipcClient = {
     hasMore: boolean;
     tagSummary?: Array<{ label: string; uuid: string; count: number }>;
   }>(IPC_CHANNELS.ONLINE_SEARCH, data),
-  onlineDownload: (url: string, fileName: string, headers?: Record<string, string>, saveDir?: string, source?: string) =>
-    invoke<{ path: string; saveDir: string; format?: string; bytes?: number }>(IPC_CHANNELS.ONLINE_DOWNLOAD, { url, fileName, headers, saveDir, source }),
+  onlineDownload: (
+    url: string,
+    fileName: string,
+    headers?: Record<string, string>,
+    saveDir?: string,
+    source?: string,
+    options?: {
+      categoryId?: number | null;
+      tagIds?: number[];
+      tagNames?: string[];
+      markFavorite?: boolean;
+      dedup?: boolean;
+    },
+  ) =>
+    invoke<{
+      path: string;
+      saveDir: string;
+      format?: string;
+      bytes?: number;
+      deduplicated?: boolean;
+      sampleId?: number;
+      fileName?: string;
+    }>(IPC_CHANNELS.ONLINE_DOWNLOAD, { url, fileName, headers, saveDir, source, ...options }),
   onlineGetSnddevCategories: () =>
     invoke<Record<string, string>>(IPC_CHANNELS.ONLINE_GET_SNDDEV_CATEGORIES),
   onlineCachePreview: (url: string, source?: string, assetName?: string) =>

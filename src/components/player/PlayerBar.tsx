@@ -3,7 +3,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { usePitchStore } from '../../stores/pitchStore';
 import { usePlayerStore } from '../../stores/playerStore';
 import { getPitchedDragToken, preparePitchedDragToken, type PitchDragDescriptor } from '../../services/pitchService';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
@@ -326,7 +326,7 @@ const PlayerBar: React.FC = () => {
         return;
       }
       void preparePitchedDragToken(desc, activePitch);
-      toast.info('正在导出当前变调 WAV，请 1 秒后再次拖动');
+      feedback.toast.info('正在导出当前变调 WAV，请 1 秒后再次拖动');
       return;
     }
     if (currentOnlineKey) {
@@ -337,7 +337,7 @@ const PlayerBar: React.FC = () => {
       }
       const meta = getOnlineDragMeta(currentOnlineKey);
       if (meta) void prepareOnlineDrag(meta);
-      toast.info(t('player.dragPreparing', '正在准备可拖入 DAW 的本地音频文件，请 1 秒后再次拖动'));
+      feedback.toast.info(t('player.dragPreparing', '正在准备可拖入 DAW 的本地音频文件，请 1 秒后再次拖动'));
       return;
     }
     if (currentSampleId) ipcClient.startSampleDrag([currentSampleId]);

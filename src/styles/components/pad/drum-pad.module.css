@@ -62,7 +62,7 @@
 
 .padGlyph { font-size: 22px; color: color-mix(in srgb, var(--pad-color) 65%, var(--text-primary)); margin-top: 4px; opacity: 0.85; }
 .padName {
-  font-size: 11.5px; font-weight: 650; color: var(--text-primary);
+  font-size: 11.5px; font-weight: 600; color: var(--text-primary);
   text-transform: uppercase; letter-spacing: 0.05em;
   max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -81,7 +81,7 @@
 .slider { flex: 1; height: 3px; border-radius: 99px; background: var(--bg-active); appearance: none; cursor: pointer; outline: none; min-width: 0; }
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--pad-color, var(--brand-primary)); border: none; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  background: var(--pad-color, var(--brand-primary)); border: none; box-shadow: var(--ui-shadow-card);
 }
 
 .controlValue { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-tertiary); width: 24px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }

@@ -2,7 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, BookOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { ModLoader } from '../../mods/ModLoader';
 import { ModInstance, isApiCompatible } from '../../mods/types';
 import wavetableSynthCode from '../../../mods/wavetable-synth.mod.js?raw';
@@ -69,7 +69,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
       }
       refreshMods();
       if (errs.length) setError(errs.join('；'));
-      if (okCount > 0 && !errs.length) toast.success(`已安装并启用 ${okCount} 个模组`);
+      if (okCount > 0 && !errs.length) feedback.toast.success(`已安装并启用 ${okCount} 个模组`);
     } finally {
       setInstalling(false);
     }
@@ -102,7 +102,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
       }
       refreshMods();
       if (failed.length) setError(failed.join('；'));
-      toast.success(`官方示例：新装 ${installed} 个，更新 ${updated} 个，已是最新 ${skipped} 个${failed.length ? `，失败 ${failed.length} 个` : ''}`);
+      feedback.toast.success(`官方示例：新装 ${installed} 个，更新 ${updated} 个，已是最新 ${skipped} 个${failed.length ? `，失败 ${failed.length} 个` : ''}`);
     } finally {
       setInstalling(false);
     }

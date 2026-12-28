@@ -2,7 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { feedback } from '../../utils/feedback';
 import { KeyOutlined, ExportOutlined, ImportOutlined } from '@ant-design/icons';
 import { SHORTCUT_LABELS, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
 import s from './ShortcutsTab.module.css';
@@ -32,7 +32,7 @@ const ShortcutsPanel: React.FC<{
       if (shortcut) {
         updateShortcut(recordingRef.current, shortcut);
         setRecordingKey(null);
-        toast.success(t('settings.shortcutRecorded'));
+        feedback.toast.success(t('settings.shortcutRecorded'));
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
@@ -56,7 +56,7 @@ const ShortcutsPanel: React.FC<{
             a.download = 'shortcuts.json';
             a.click();
             URL.revokeObjectURL(url);
-            toast.success(t('settings.shortcutsExported'));
+            feedback.toast.success(t('settings.shortcutsExported'));
           }}>
             {t('settings.export')}
           </Button>
@@ -70,9 +70,9 @@ const ShortcutsPanel: React.FC<{
               const text = await file.text();
               const ok = importShortcuts(text);
               if (ok) {
-                toast.success(t('settings.shortcutsImported'));
+                feedback.toast.success(t('settings.shortcutsImported'));
               } else {
-                toast.error(t('settings.shortcutsImportFailed'));
+                feedback.toast.error(t('settings.shortcutsImportFailed'));
               }
             };
             input.click();
@@ -81,7 +81,7 @@ const ShortcutsPanel: React.FC<{
           </Button>
           <Button size="small" onClick={() => {
             resetShortcuts();
-            toast.success(t('settings.shortcutsReset'));
+            feedback.toast.success(t('settings.shortcutsReset'));
           }}>
             {t('settings.reset')}
           </Button>

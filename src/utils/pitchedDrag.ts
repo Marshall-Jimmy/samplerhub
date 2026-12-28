@@ -11,6 +11,7 @@ import {
   preparePitchedDragToken,
 } from '../services/pitchService';
 import { getOnlineDragToken } from './onlineDrag';
+import { feedback } from './feedback';
 
 export function buildLocalPitchDescriptor(sample: Pick<Sample, 'id' | 'filePath' | 'fileName' | 'key'>, effectiveKey?: string | null): PitchDragDescriptor {
   const pk = 'local:' + sample.id;
@@ -79,9 +80,7 @@ export function startSmartLocalDrag(samples: Array<Pick<Sample, 'id' | 'filePath
 
   // Fallback: if there is a single sample and its token isn't ready yet, try starting native path drag
   // only when it has zero pitch; otherwise prompt user to drag again in a moment.
-  import('sonner').then(({ toast }) => {
-    toast.info('变调音频正在后台导出 WAV，请 1 秒后再次拖动到 DAW');
-  });
+  feedback.toast.info('变调音频正在后台导出 WAV，请 1 秒后再次拖动到 DAW');
 }
 
 export function startSmartOnlineDrag(
@@ -98,9 +97,9 @@ export function startSmartOnlineDrag(
       return;
     }
     void preparePitchedDragToken(desc, semis).then(() => {
-      import('sonner').then(({ toast }) => toast.info('变调音频已准备好，请再拖一次即可导入 DAW'));
+      feedback.toast.info('变调音频已准备好，请再拖一次即可导入 DAW');
     });
-    import('sonner').then(({ toast }) => toast.info('正在导出变调后的 WAV，请 1 秒后再次拖动'));
+    feedback.toast.info('正在导出变调后的 WAV，请 1 秒后再次拖动');
     return;
   }
 
