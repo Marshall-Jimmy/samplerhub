@@ -58,3 +58,7 @@ rust-core/target/
 
 # Local scratch/verification scripts
 .cache/
+
+# Python caches
+__pycache__/
+.ruff_cache/

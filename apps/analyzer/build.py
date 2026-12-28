@@ -10,9 +10,9 @@ PyInstaller 打包脚本
 """
 
 import importlib.util
+import shutil
 import subprocess
 import sys
-import shutil
 from pathlib import Path
 
 

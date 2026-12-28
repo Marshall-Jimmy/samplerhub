@@ -20,17 +20,16 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Optional
 
+import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
-import uvicorn
 
 # 将当前目录加入路径，确保能 import analyzer
 sys.path.insert(0, str(Path(__file__).parent))
 
-from analyzer.clap_engine import ClapEngine, embedding_to_base64  # noqa: E402
-from analyzer.panns_engine import get_panns_engine, detect_sound_events  # noqa: E402
+from analyzer.clap_engine import ClapEngine, embedding_to_base64
+from analyzer.panns_engine import detect_sound_events, get_panns_engine
 
 app = FastAPI(title='SamplerHub Analyzer', version='1.1.0')
 clap_engine = ClapEngine()
@@ -39,7 +38,7 @@ panns_engine = get_panns_engine()
 AUTH_TOKEN = os.environ.get('SAMPLERHUB_SIDECAR_TOKEN', '').strip()
 
 
-def verify_token(authorization: Optional[str] = Header(default=None)) -> None:
+def verify_token(authorization: str | None = Header(default=None)) -> None:
     if not AUTH_TOKEN:
         return
     expected = f'Bearer {AUTH_TOKEN}'

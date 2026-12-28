@@ -4,10 +4,10 @@ PANNs SED (Sound Event Detection) Engine
 输出帧级 527-class AudioSet 标签概率，合并为时间段
 """
 
-import os
 import math
+import os
 import tempfile
-from typing import List, Dict, Tuple, Optional
+from typing import Optional
 
 import numpy as np
 import torch
@@ -117,13 +117,10 @@ AUDIOSET_LABELS = [
 ]
 
 # 加载完整的 AudioSet 标签映射
-def load_audioset_labels() -> List[str]:
+def load_audioset_labels() -> list[str]:
     """尝试从多个来源加载 527 个 AudioSet 标签"""
-    if PANNS_PACKAGE_AVAILABLE:
-        try:
-            return labels
-        except Exception:
-            pass
+    if PANNS_PACKAGE_AVAILABLE and labels:
+        return list(labels)
     # fallback: 使用内置列表 + 填充
     labels_copy = list(AUDIOSET_LABELS)
     while len(labels_copy) < 527:
@@ -145,8 +142,8 @@ class PannsEngine:
     def __init__(
         self,
         model_name: str = "Cnn14_DecisionLevelMax",
-        device: Optional[str] = None,
-        checkpoint_path: Optional[str] = None,
+        device: str | None = None,
+        checkpoint_path: str | None = None,
     ):
         if PannsEngine._initialized:
             return
@@ -154,7 +151,7 @@ class PannsEngine:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.checkpoint_path = checkpoint_path
         self.model = None
-        self.labels: List[str] = load_audioset_labels()
+        self.labels: list[str] = load_audioset_labels()
         self.sample_rate = 32000
         self.clip_duration = 10.0
         self.hop_duration = 0.5  # SED 帧移（秒）
@@ -201,15 +198,16 @@ class PannsEngine:
         model.eval()
         self.model = model
 
-    def _load_audio(self, file_path: str) -> Tuple[np.ndarray, float]:
+    def _load_audio(self, file_path: str) -> tuple[np.ndarray, float]:
         """加载音频并返回 (waveform, duration)"""
         try:
             import librosa
             waveform, _ = librosa.load(file_path, sr=self.sample_rate, mono=True)
         except Exception:
             # ffmpeg fallback
-            import soundfile as sf
             import subprocess
+
+            import soundfile as sf
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
                 tmp_path = tmp.name
             try:
@@ -303,7 +301,7 @@ class PannsEngine:
         threshold: float = 0.3,
         min_duration: float = 0.25,
         max_segments: int = 20,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         检测音频中的事件时间段
 
@@ -320,7 +318,7 @@ class PannsEngine:
 
         # 如果音频过长，分段处理（PANNs 通常处理 10s clip）
         segment_duration = self.clip_duration
-        all_segments: List[Dict] = []
+        all_segments: list[dict] = []
 
         num_segments = max(1, math.ceil(duration / segment_duration))
         for seg_idx in range(num_segments):
@@ -389,7 +387,7 @@ class PannsEngine:
 
     def _add_segment(
         self,
-        segments: List[Dict],
+        segments: list[dict],
         class_idx: int,
         frame_times: np.ndarray,
         probs: np.ndarray,
@@ -420,7 +418,7 @@ class PannsEngine:
         file_path: str,
         top_k: int = 10,
         threshold: float = 0.1,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         整段音频的标签分类（非时间轴，用于快速标签建议）
         Returns: List[{label, display_label, prob}]
@@ -482,7 +480,7 @@ class PannsEngine:
 
 
 # 全局单例
-_panns_engine: Optional[PannsEngine] = None
+_panns_engine: PannsEngine | None = None
 
 
 def get_panns_engine() -> PannsEngine:
@@ -497,7 +495,7 @@ def detect_sound_events(
     threshold: float = 0.3,
     min_duration: float = 0.25,
     max_segments: int = 20,
-) -> List[Dict]:
+) -> list[dict]:
     """便捷函数：检测音频事件时间段"""
     engine = get_panns_engine()
     return engine.detect_events(
@@ -512,7 +510,7 @@ def detect_clip_tags(
     file_path: str,
     top_k: int = 10,
     threshold: float = 0.1,
-) -> List[Dict]:
+) -> list[dict]:
     """便捷函数：整段音频标签"""
     engine = get_panns_engine()
     return engine.detect_clip_tags(
