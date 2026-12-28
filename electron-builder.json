@@ -56,7 +56,7 @@
   ],
   "mac": {
     "icon": "build/icon.icns",
-    "artifactName": "${productName}_${version}.${ext}",
+    "artifactName": "Jima-SamplerHub-${version}-${arch}.${ext}",
     "target": [
       {
         "target": "dmg",
@@ -106,7 +106,17 @@
     "artifactName": "${productName}_${version}_Setup.${ext}"
   },
   "linux": {
-    "icon": "build/icon.png"
+    "icon": "build/icon.png",
+    "category": "Audio",
+    "artifactName": "Jima-SamplerHub-${version}-${arch}.${ext}",
+    "target": [
+      {
+        "target": "AppImage",
+        "arch": [
+          "x64"
+        ]
+      }
+    ]
   },
   "portable": {
     "artifactName": "${productName}_${version}_Portable.${ext}"
