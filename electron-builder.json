@@ -3,7 +3,7 @@
   "appId": "com.jima.samplerhub",
   "productName": "Jima's SamplerHub",
   "executableName": "Jima SamplerHub",
-  "copyright": "Copyright © 2024 Jima",
+  "copyright": "Copyright © 2024–2026 Jima",
   "icon": "build/icon.ico",
   "asar": true,
   "asarUnpack": [

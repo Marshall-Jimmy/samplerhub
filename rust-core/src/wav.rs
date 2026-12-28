@@ -4,9 +4,11 @@ use std::io::{BufReader, Read, Seek, SeekFrom};
 pub struct WavData {
     pub sample_rate: u32,
     pub channels: u16,
+    #[allow(dead_code)]
     pub bits: u16,
     pub bit_rate: u32,
     pub duration: f64,
+    #[allow(dead_code)]
     pub total_frames: u64,
     /// Mono, normalized to [-1, 1], capped at the requested duration.
     pub samples: Vec<f32>,

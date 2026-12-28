@@ -46,11 +46,14 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run Unit Tests
-        run: pnpm test
-
       - name: Build Rust accelerator
         run: cargo build --release --manifest-path rust-core/Cargo.toml
+
+      - name: Run Rust Unit Tests
+        run: cargo test --manifest-path rust-core/Cargo.toml
+
+      - name: Run Unit Tests
+        run: pnpm test
 
       - name: Build Release Files
         run: pnpm build

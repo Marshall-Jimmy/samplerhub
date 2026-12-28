@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufWriter, Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 const WAVEFORM_POINTS: usize = 200;
@@ -36,10 +35,10 @@ impl Default for AnalyzeConfig {
     }
 }
 
-/// Precomputed FFT-bin -> pitch-class table. Computing log2(freq/440) for every
-/// spectral bin of every frame was the hottest loop in key estimation (~1.2M
-/// log2 calls per file). Doing it once per (sample_rate, fft_size) yields the
-/// exact same chroma sums with zero trig/log work per frame.
+// Precomputed FFT-bin -> pitch-class table. Computing log2(freq/440) for every
+// spectral bin of every frame was the hottest loop in key estimation (~1.2M
+// log2 calls per file). Doing it once per (sample_rate, fft_size) yields the
+// exact same chroma sums with zero trig/log work per frame.
 thread_local! {
     static CHROMA_BIN_MAP: RefCell<HashMap<(u32, usize), Rc<Vec<i16>>>> = RefCell::new(HashMap::new());
 }
@@ -498,6 +497,7 @@ const MAJOR_PROFILE: [f32; 12] = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19
 const MINOR_PROFILE: [f32; 12] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 const NOTE_NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
+#[allow(dead_code)]
 pub fn estimate_key(samples: &[f32], sample_rate: u32) -> Option<String> {
     estimate_key_with_frames(samples, sample_rate, 400)
 }
@@ -849,4 +849,70 @@ pub fn run_analyze_stream(cfg: &AnalyzeConfig) -> Result<(), String> {
     let _ = reader.join();
     let _ = writer.join();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f32::consts::PI;
+
+    #[test]
+    fn estimate_key_detects_a_minor_triad() {
+        let sr = 44100u32;
+        let len = sr as usize * 2;
+        // A3 (220 Hz) + C4 (261.63 Hz) + E4 (329.63 Hz)
+        let samples: Vec<f32> = (0..len)
+            .map(|i| {
+                let t = i as f32 / sr as f32;
+                0.4 * (2.0 * PI * 220.0 * t).sin()
+                    + 0.35 * (2.0 * PI * 261.6256 * t).sin()
+                    + 0.3 * (2.0 * PI * 329.6276 * t).sin()
+            })
+            .collect();
+        let key = estimate_key(&samples, sr);
+        assert_eq!(key.as_deref(), Some("Amin"));
+    }
+
+    #[test]
+    fn estimate_key_detects_c_major_triad() {
+        let sr = 44100u32;
+        let len = sr as usize * 2;
+        // C4 (261.63 Hz) + E4 (329.63 Hz) + G4 (392.00 Hz)
+        let samples: Vec<f32> = (0..len)
+            .map(|i| {
+                let t = i as f32 / sr as f32;
+                0.4 * (2.0 * PI * 261.6256 * t).sin()
+                    + 0.35 * (2.0 * PI * 329.6276 * t).sin()
+                    + 0.3 * (2.0 * PI * 392.0 * t).sin()
+            })
+            .collect();
+        let key = estimate_key(&samples, sr);
+        assert_eq!(key.as_deref(), Some("Cmaj"));
+    }
+
+    #[test]
+    fn estimate_bpm_detects_120_bpm_click_track() {
+        let sr = 44100u32;
+        let seconds = 4usize;
+        let len = sr as usize * seconds;
+        let mut samples = vec![0.0f32; len];
+        // 120 BPM => 1 click every 0.5 seconds (22050 samples)
+        let step = sr as usize / 2;
+        let mut pos = 0usize;
+        while pos < len {
+            for k in 0..800.min(len - pos) {
+                let env = (-(k as f32) / 140.0).exp();
+                samples[pos + k] = env * (2.0 * PI * 1000.0 * k as f32 / sr as f32).sin();
+            }
+            pos += step;
+        }
+        let bpm = estimate_bpm(&samples, sr).expect("should estimate bpm");
+        assert!((bpm - 120.0).abs() <= 2.0, "expected ~120 BPM, got {bpm}");
+    }
+
+    #[test]
+    fn estimate_key_returns_none_for_silence() {
+        let samples = vec![0.0f32; 44100];
+        assert_eq!(estimate_key(&samples, 44100), None);
+    }
 }

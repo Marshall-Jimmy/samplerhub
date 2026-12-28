@@ -50,7 +50,39 @@ function resolveStorage(storage?: ConfigStorage | null): ConfigStorage | null {
   }
 }
 
-/** 采集当前配置快照（仅包含存在且未超限的已知 store 键）。 */
+/**
+ * 在导出或导入 samplerhub-settings 快照前剥离一切明文 API Key，
+ * 避免历史遗留快照或外部手工 JSON 将凭据写进导出文件或 localStorage。
+ */
+function sanitizeSettingsSnapshot(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw) as { state?: Record<string, unknown> };
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return raw;
+    const state = parsed.state;
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return raw;
+    let mutated = false;
+    if (state.aiConfig && typeof state.aiConfig === 'object' && !Array.isArray(state.aiConfig)) {
+      const ai = state.aiConfig as Record<string, unknown>;
+      if (typeof ai.apiKey === 'string' && ai.apiKey.length > 0) {
+        ai.apiKey = '';
+        mutated = true;
+      }
+    }
+    if (typeof state.freesoundApiKey === 'string' && state.freesoundApiKey.length > 0) {
+      state.freesoundApiKey = '';
+      mutated = true;
+    }
+    if (typeof state.pixabayApiKey === 'string' && state.pixabayApiKey.length > 0) {
+      state.pixabayApiKey = '';
+      mutated = true;
+    }
+    return mutated ? JSON.stringify(parsed) : raw;
+  } catch {
+    return raw;
+  }
+}
+
+/** 采集当前配置快照（仅包含存在且未超限的已知 store 键，且剥离所有明文 API Key）。 */
 export function buildConfigExport(storage?: ConfigStorage | null): ConfigExportPayload {
   const store = resolveStorage(storage);
   const configs: Record<string, string> = {};
@@ -59,7 +91,7 @@ export function buildConfigExport(storage?: ConfigStorage | null): ConfigExportP
       try {
         const raw = store.getItem(key);
         if (typeof raw === 'string' && raw.length > 0 && raw.length <= MAX_ENTRY_CHARS) {
-          configs[key] = raw;
+          configs[key] = key === 'samplerhub-settings' ? sanitizeSettingsSnapshot(raw) : raw;
         }
       } catch {
         // 单个 key 读取失败不影响其余配置
@@ -121,7 +153,8 @@ export function applyConfigImport(
       continue;
     }
     try {
-      store.setItem(key, raw);
+      const toWrite = key === 'samplerhub-settings' ? sanitizeSettingsSnapshot(raw) : raw;
+      store.setItem(key, toWrite);
       stats.imported++;
     } catch {
       stats.skipped++;

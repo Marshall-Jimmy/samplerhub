@@ -92,4 +92,45 @@ describe('settingsStore AI secret handling', () => {
     const mod = await loadStore();
     expect(mod.DEFAULT_AI_CONFIG.apiKey).toBe('');
   });
+
+  it('strips freesoundApiKey and pixabayApiKey from localStorage and persists them via secret:set', async () => {
+    const storage = installLocalStorageStub();
+    const invoke = vi.fn().mockResolvedValue({
+      success: true,
+      data: { persisted: true, value: '', deleted: true },
+    });
+    (globalThis as { window?: unknown }).window = { electronAPI: { invoke } };
+    const mod = await loadStore();
+
+    mod.useSettingsStore.getState().setFreesoundApiKey('fs-secret-123');
+    mod.useSettingsStore.getState().setPixabayApiKey('px-secret-456');
+
+    expect(mod.useSettingsStore.getState().freesoundApiKey).toBe('fs-secret-123');
+    expect(mod.useSettingsStore.getState().pixabayApiKey).toBe('px-secret-456');
+
+    const persistedRaw = storage.getItem('samplerhub-settings') ?? '';
+    expect(persistedRaw).not.toContain('fs-secret-123');
+    expect(persistedRaw).not.toContain('px-secret-456');
+
+    await vi.waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith('secret:set', { key: mod.FREESOUND_API_KEY_SECRET, value: 'fs-secret-123' });
+      expect(invoke).toHaveBeenCalledWith('secret:set', { key: mod.PIXABAY_API_KEY_SECRET, value: 'px-secret-456' });
+    });
+  });
+
+  it('migrates legacy plaintext freesoundApiKey and pixabayApiKey out of localStorage', async () => {
+    const storage = installLocalStorageStub();
+    storage.setItem('samplerhub-settings', JSON.stringify({
+      state: {
+        freesoundApiKey: 'legacy-fs',
+        pixabayApiKey: 'legacy-px',
+      },
+      version: 1,
+    }));
+    const mod = await loadStore();
+    expect(mod.useSettingsStore.getState().freesoundApiKey).toBe('');
+    expect(mod.useSettingsStore.getState().pixabayApiKey).toBe('');
+    expect(mod.takeLegacyOnlineApiKeys()).toEqual({ freesound: 'legacy-fs', pixabay: 'legacy-px' });
+    expect(mod.takeLegacyOnlineApiKeys()).toEqual({ freesound: '', pixabay: '' });
+  });
 });

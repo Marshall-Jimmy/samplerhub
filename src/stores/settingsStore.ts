@@ -121,25 +121,38 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
 };
 
 /**
- * AI API Key 不再写入 localStorage（samplerhub-settings 快照里 apiKey 恒为 ''）：
+ * 所有 API Key（AI / Freesound / Pixabay）不再写入 localStorage（samplerhub-settings 快照里恒为 ''）：
  * 运行时保存在内存态，持久化交给主进程 safeStorage 加密存储（secret:set）。
  */
 export const AI_API_KEY_SECRET = 'ai.apiKey';
-let legacyAiApiKey = '';
+export const FREESOUND_API_KEY_SECRET = 'online.freesoundApiKey';
+export const PIXABAY_API_KEY_SECRET = 'online.pixabayApiKey';
 
-/** 旧版本明文留在 localStorage 里的 Key（merge 时捕获），由 hydrateAiSecrets 取走迁移。 */
+let legacyAiApiKey = '';
+let legacyFreesoundApiKey = '';
+let legacyPixabayApiKey = '';
+
+/** 旧版本明文留在 localStorage 里的 AI Key（merge 时捕获），由 hydrateAiSecrets 取走迁移。 */
 export function takeLegacyAiApiKey(): string {
   const key = legacyAiApiKey;
   legacyAiApiKey = '';
   return key;
 }
 
-function persistAiApiKey(value: string): void {
+/** 旧版本明文留在 localStorage 里的在线渠道 API Key（merge 时捕获），由 hydrateAiSecrets 取走迁移。 */
+export function takeLegacyOnlineApiKeys(): { freesound: string; pixabay: string } {
+  const result = { freesound: legacyFreesoundApiKey, pixabay: legacyPixabayApiKey };
+  legacyFreesoundApiKey = '';
+  legacyPixabayApiKey = '';
+  return result;
+}
+
+function persistSecret(secretKey: string, label: string, value: string): void {
   const clean = String(value ?? '').trim().slice(0, 512);
   void import('../services/ipcClient')
-    .then(({ ipcClient }) => ipcClient.secretSet(AI_API_KEY_SECRET, clean))
-    .then((res) => { if (res && res.persisted === false && clean) logger.warn('[settings] 系统加密存储不可用，AI Key 仅在本次会话有效'); })
-    .catch((err) => logger.warn('[settings] 保存 AI Key 失败:', err));
+    .then(({ ipcClient }) => ipcClient.secretSet(secretKey, clean))
+    .then((res) => { if (res && res.persisted === false && clean) logger.warn(`[settings] 系统加密存储不可用，${label}仅在本次会话有效`); })
+    .catch((err) => logger.warn(`[settings] 保存 ${label} 失败:`, err));
 }
 
 interface SettingsState extends LayoutPrefs {
@@ -186,7 +199,7 @@ export const useSettingsStore = create<SettingsState>()(
       setAiConfig: (partial) => {
         set((st) => ({ aiConfig: { ...st.aiConfig, ...partial } }));
         if (Object.prototype.hasOwnProperty.call(partial, 'apiKey')) {
-          persistAiApiKey(partial.apiKey ?? '');
+          persistSecret(AI_API_KEY_SECRET, 'AI Key', partial.apiKey ?? '');
         }
       },
       autoPlayNext: true,
@@ -250,8 +263,14 @@ export const useSettingsStore = create<SettingsState>()(
         }
       },
       setOnlineSampleEnabled: (enabled) => set({ onlineSampleEnabled: enabled }),
-      setFreesoundApiKey: (key) => set({ freesoundApiKey: key }),
-      setPixabayApiKey: (key) => set({ pixabayApiKey: key }),
+      setFreesoundApiKey: (key) => {
+        set({ freesoundApiKey: key });
+        persistSecret(FREESOUND_API_KEY_SECRET, 'Freesound Key', key);
+      },
+      setPixabayApiKey: (key) => {
+        set({ pixabayApiKey: key });
+        persistSecret(PIXABAY_API_KEY_SECRET, 'Pixabay Key', key);
+      },
       setOnlineDownloadFolder: (folder) => set({ onlineDownloadFolder: folder }),
       setHasCompletedOnboarding: (completed) => set({ hasCompletedOnboarding: completed }),
       setLayoutPrefs: (partial) => set((s) => {
@@ -270,8 +289,13 @@ export const useSettingsStore = create<SettingsState>()(
     {
       name: 'samplerhub-settings',
       version: 1,
-      // 快照绝不包含明文 API Key（导出配置同样走这份 localStorage 快照）
-      partialize: (state) => ({ ...state, aiConfig: { ...state.aiConfig, apiKey: '' } }),
+      // 快照绝不包含任何明文 API Key（导出配置同样走这份 localStorage 快照）
+      partialize: (state) => ({
+        ...state,
+        aiConfig: { ...state.aiConfig, apiKey: '' },
+        freesoundApiKey: '',
+        pixabayApiKey: '',
+      }),
       merge: (persistedState: unknown, currentState: SettingsState) => {
         const p = (persistedState || {}) as Partial<SettingsState>;
         const validBuiltin: BuiltinThemeName[] = ['glass-light', 'glass-dark'];
@@ -282,11 +306,17 @@ export const useSettingsStore = create<SettingsState>()(
         const persistedAi = p.aiConfig as Partial<AiConfig> | undefined;
         const legacyKey = typeof persistedAi?.apiKey === 'string' ? persistedAi.apiKey.trim() : '';
         if (legacyKey) legacyAiApiKey = legacyKey.slice(0, 512);
+        const legacyFreesound = typeof p.freesoundApiKey === 'string' ? p.freesoundApiKey.trim() : '';
+        if (legacyFreesound) legacyFreesoundApiKey = legacyFreesound.slice(0, 512);
+        const legacyPixabay = typeof p.pixabayApiKey === 'string' ? p.pixabayApiKey.trim() : '';
+        if (legacyPixabay) legacyPixabayApiKey = legacyPixabay.slice(0, 512);
         return {
           ...currentState,
           ...p,
           theme,
           aiConfig: { ...DEFAULT_AI_CONFIG, ...(p.aiConfig || {}), apiKey: '' },
+          freesoundApiKey: '',
+          pixabayApiKey: '',
         } as SettingsState;
       },
     }

@@ -8,7 +8,7 @@ import { SecretStore } from './secretStore';
  * 主进程用 safeStorage（Windows DPAPI / macOS Keychain / Linux libsecret）加密后落盘到
  * userData/secrets.json；系统加密不可用时仅保留内存态（本次会话有效），不写明文。
  */
-const ALLOWED_SECRET_KEYS = new Set(['ai.apiKey']);
+const ALLOWED_SECRET_KEYS = new Set(['ai.apiKey', 'online.freesoundApiKey', 'online.pixabayApiKey']);
 const MAX_SECRET_LENGTH = 512;
 
 let store: SecretStore | null = null;

@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to **Jima's SamplerHub** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+<!-- markdownlint-disable MD024 -->
+
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- **Stacks Loop Layering & Online AI Sample Finder**:
+  - Compact 8-layer editor aligned with modern beatmaking workflows: role tags, synced waveforms, unified `VolumeControl`, exclusive Solo (`S`), seed lock, swap/delete, single-step BPM drag undo, and non-seed `0.5x` linear mix balance.
+  - Beat-grid phase-locked time-stretching and pitch-shifting (off-main-thread Web Worker) with fold-back loop crossfades for gapless seams.
+  - Floating global Stacks control bar (dismissible) when browsing other views, synchronized preview auditioning on top of the active Stack, and bar-quantized microphone recording as a new layer.
+  - Local free export with no credits required: beat/key-aligned Stems ZIP, Original Samples ZIP, 48 kHz 16-bit Stereo Mix WAV, plus multi-Stack local saves and `.json` recipe import/export.
+  - Online channels in AI Sample Finder (`Local / Online / Local + Online`) supporting Splice (behind the mandatory agreement gate), LotsOfSounds, Freesound, and Pixabay.
+- **Native Rust Accelerator (`rust-core`)**:
+  - Parallel directory scanning (`rayon`), MD5 fingerprinting, multi-format decoding (`symphonia` — WAV, MP3, FLAC, OGG, M4A, AIFF), ID3/Vorbis metadata parsing (`lofty`), waveform/peak generation, spectral features, BPM/key extraction, and delay-trimmed 16-bit WAV export (`mp3-wav`).
+  - Per-file `catch_unwind` isolation for corrupted/truncated audio files and transparent TypeScript fallback when the native binary is absent.
+  - Added Rust unit tests (`cargo test`) covering key detection (major/minor triads, silence) and BPM click-track estimation with zero compiler warnings.
+- **Global PlayerBar & Drag-Everything-to-DAW**:
+  - Unified Howler/Web Audio playback state machine shared by local and online tracks with real decoded waveforms, click-to-seek, rate, loop toggle, and mutual exclusion (no overlapping audio).
+  - Native OS drag-and-drop (`webContents.startDrag`) across every local view, multi-select batch drag, online sample cards, and the PlayerBar drag handle, using opaque main-process tokens and pre-staged local files.
+- **Precision Audio Design System & Studio Tools**:
+  - Frosted-glass Light & Dark themes driven by CSS tokens with zero emoji icons (inline SVG everywhere), interactive drag-preview Layout Customizer (80%–125% scale, sidebar/detail/row/player dimensions, 4 presets), GarageBand-style drag-paint Step Sequencer, and 1-screen 9-pad tactile Drum Pad.
+  - Full 11-language localization including complete Uyghur (`ug`) support across all 675 translation keys, guarded by automated locale integrity tests.
+
+### Security
+
+- **OS-Encrypted Credential Storage**: All user API keys (AI provider key, Freesound key, and Pixabay key) are persisted exclusively via Electron `safeStorage` (Windows DPAPI / macOS Keychain / Linux libsecret), stripped from `localStorage` snapshots, and automatically scrubbed during config export/import with seamless legacy migration.
+- **AI Endpoint SSRF / DNS-Rebinding Hardening**: Blocks private, link-local, and CGNAT IP ranges (allowing public hosts and `localhost` loopback for local models) and pins outgoing requests to validated DNS-resolved IPs.
+- **Native ESM Mod Sandbox & Strict Production CSP**: Renderer mods run as native ES modules (`blob:` import, no `eval`/`new Function`) inside a shadowed lexical scope with read-only DOM snapshots, sanitized events, tracked timers/listeners, per-activation main-process capability tokens, and main-process KV storage; production CSP removes `'unsafe-eval'` and `'unsafe-inline'`.
+- **Main-Process Agreement Gate**: Splice channel search, preview, waveform, drag, and download are enforced in the main process (`AGREEMENT_REQUIRED`) until versioned user consent is granted, and can be revoked at any time.
+
+### Changed
+
+- **Main-Process Bundle Slimming**: Externalized `@huggingface/transformers` in Vite's Electron main build so `textEmbeddingSearch` drops from a ~61 MB bundled chunk to ~6 KB (resolved directly from `node_modules` at runtime), and enabled `emptyOutDir` for `dist-electron/` to eliminate stale chunks across builds.
+- **Single-Source Version Display**: Injected `__APP_VERSION__` from `package.json` at build time so Sidebar and Settings About always stay in sync with the release version.
+- **Accessibility & UI Polish**: Completed modal focus traps, menu/tree keyboard semantics, unified overlay positioning, feedback tiers, and motion boundaries.
+- **Repository Hygiene**: Archived historical planning documents under `docs/archive/`, split and streamlined bilingual `README.md` / `README.zh-CN.md`, and expanded automated coverage to 352 Vitest unit tests + 4 Rust unit tests + Playwright Electron E2E.
+
+## [1.0.0] - 2026-06-17
+
+### Added
+
+- Initial public release of Jima's SamplerHub.
+- Local sample library scanning, SQLite + Drizzle ORM indexing, FTS5 search, 40+ category taxonomy, waveform preview, BPM/key detection, Drum Pad, Step Sequencer, online sample browsing, and 11-language UI.

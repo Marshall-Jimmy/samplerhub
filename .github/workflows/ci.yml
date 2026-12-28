@@ -61,6 +61,9 @@ jobs:
       - name: Build Rust accelerator
         run: cargo build --release --manifest-path rust-core/Cargo.toml
 
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path rust-core/Cargo.toml
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -165,7 +168,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mapfile -d '' markdown_files < <(
-            git diff --name-only --diff-filter=ACMR -z "$BASE_SHA" "$HEAD_SHA" -- '*.md'
+            git diff --name-only --diff-filter=ACMR -z "$BASE_SHA" "$HEAD_SHA" -- '*.md' ':!docs/archive/**'
           )
 
           if (( ${#markdown_files[@]} == 0 )); then

@@ -1,10 +1,16 @@
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import electron from 'vite-plugin-electron/simple'
 import react from '@vitejs/plugin-react'
 
+const pkg = JSON.parse(readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   worker: {
     format: 'iife',
   },
@@ -25,6 +31,7 @@ export default defineConfig({
         entry: 'electron/main/index.ts',
         vite: {
           build: {
+            emptyOutDir: true,
             rollupOptions: {
               // Keep Node/Electron-only packages out of the main bundle:
               // bundling electron-log resolves its `browser` (renderer) entry
@@ -33,13 +40,27 @@ export default defineConfig({
               // keep it external so Rollup never follows its optional `fsevents`
               // dependency (native .node present only on macOS, which broke the
               // macOS release build).
-              external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater', 'chokidar'],
+              // @huggingface/transformers is loaded from node_modules at runtime
+              // (externalizing it avoids emitting a 61 MB bundled chunk into dist-electron/).
+              external: [
+                'better-sqlite3',
+                'essentia.js',
+                'electron-log',
+                'electron-updater',
+                'chokidar',
+                '@huggingface/transformers',
+              ],
             },
           },
         },
       },
       preload: {
         input: path.join(__dirname, 'electron/preload/index.ts'),
+        vite: {
+          build: {
+            emptyOutDir: false,
+          },
+        },
       },
       // Polyfill Electron and Node.js API for Renderer process
       renderer: process.env.NODE_ENV === 'test'

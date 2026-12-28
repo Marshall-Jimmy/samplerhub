@@ -110,4 +110,30 @@ describe('configPort', () => {
       'samplerhub-stacks-v1',
     ]);
   });
+
+  it('strips plaintext API keys from samplerhub-settings during both export and import', () => {
+    const leakySettings = JSON.stringify({
+      state: {
+        theme: 'glass-dark',
+        aiConfig: { provider: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-leak', model: 'gpt-4o-mini' },
+        freesoundApiKey: 'fs-leak',
+        pixabayApiKey: 'px-leak',
+      },
+      version: 1,
+    });
+    const { storage: source } = createFakeStorage({ 'samplerhub-settings': leakySettings });
+    const exported = buildConfigExport(source);
+    expect(exported.configs['samplerhub-settings']).not.toContain('sk-leak');
+    expect(exported.configs['samplerhub-settings']).not.toContain('fs-leak');
+    expect(exported.configs['samplerhub-settings']).not.toContain('px-leak');
+    expect(JSON.parse(exported.configs['samplerhub-settings']).state.theme).toBe('glass-dark');
+
+    const { storage: target, data } = createFakeStorage();
+    const stats = applyConfigImport(target, { version: 2, configs: { 'samplerhub-settings': leakySettings } });
+    expect(stats).toEqual({ imported: 1, skipped: 0 });
+    const written = data.get('samplerhub-settings') ?? '';
+    expect(written).not.toContain('sk-leak');
+    expect(written).not.toContain('fs-leak');
+    expect(written).not.toContain('px-leak');
+  });
 });

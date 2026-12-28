@@ -460,7 +460,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
       {!isCompact && (
         <div className={s.footer} data-ui={uiClassTokens([s, sInline], (s.footer))}>
           <span className={s.footerBrand} data-ui={uiClassTokens([s, sInline], (s.footerBrand))}>SamplerHub</span>
-          <span className={s.footerVersion} data-ui={uiClassTokens([s, sInline], (s.footerVersion))}>v1.0</span>
+          <span className={s.footerVersion} data-ui={uiClassTokens([s, sInline], (s.footerVersion))}>v{__APP_VERSION__}</span>
         </div>
       )}
 

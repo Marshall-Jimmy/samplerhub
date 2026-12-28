@@ -669,7 +669,7 @@ const GeneralTab: React.FC = () => {
         </div>
         <div className={s.c43} data-ui={uiClassTokens([s], (s.c43))}>
           <p className={s.c44} data-ui={uiClassTokens([s], (s.c44))}>
-            Jima's SamplerHub v1.0.0
+            Jima&apos;s SamplerHub v{__APP_VERSION__}
           </p>
           <p className={s.c45} data-ui={uiClassTokens([s], (s.c45))}>
             {t('settings.aboutDesc')}
