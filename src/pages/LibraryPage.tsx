@@ -1,16 +1,12 @@
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Input, Button, Dropdown, Menu, Modal } from 'antd';
+import { Input, Button, Dropdown, Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../utils/ipcError';
 import { toast } from 'sonner';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import {
-  SearchOutlined,
-  FolderAddOutlined,
-  FilterOutlined,
-  AppstoreOutlined,
   UnorderedListOutlined,
   SoundOutlined,
   DeleteOutlined,
@@ -26,7 +22,6 @@ import {
   DesktopOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
-  CompassOutlined,
   FileZipOutlined,
   CheckOutlined,
   DownOutlined,
@@ -131,7 +126,6 @@ const LibraryPage: React.FC = () => {
     setActiveSection: st.setActiveSection,
   })));
 
-  const currentSampleId = usePlayerStore(s => s.currentSampleId);
   const queryClient = useQueryClient();
 
   const [showSearchPanel, setShowSearchPanel] = useState(false);
@@ -145,7 +139,7 @@ const LibraryPage: React.FC = () => {
   const searchInputRef = useRef<any>(null);
   const { showMenu, MenuComponent } = useContextMenu();
   const { history: searchHistory, addQuery: addSearchQuery, removeQuery: removeSearchQuery, clearHistory } = useSearchHistoryStore();
-  const { activePlaylistId, playlistItems, playlists, fetchPlaylistItems } = usePlaylistStore();
+  const { activePlaylistId, playlistItems, playlists } = usePlaylistStore();
 
   const debouncedQuery = useDebounce(searchQuery, 300);
 
@@ -165,8 +159,6 @@ const LibraryPage: React.FC = () => {
   const cleanFilters = Object.fromEntries(
     Object.entries(mergedFilters).filter(([_, v]) => v !== undefined && v !== '')
   ) as SearchFilters;
-
-  const hasFilters = Object.keys(cleanFilters).length > 0;
 
   const hasActiveFilters = !!(advancedFilters.categoryId || advancedFilters.bpmMin !== undefined
     || advancedFilters.durationMin !== undefined || advancedFilters.key || advancedFilters.isFavorite

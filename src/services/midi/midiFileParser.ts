@@ -89,7 +89,6 @@ export function parseMidiFileData(input: ArrayBuffer | Uint8Array): ParsedMidiSo
     throw new Error('Invalid MIDI file: missing MThd header');
   }
   const headerLen = readU32(b, 4);
-  const format = readU16(b, 8);
   const numTracks = readU16(b, 10);
   const division = readU16(b, 12);
   const isSmpte = (division & 0x8000) !== 0;

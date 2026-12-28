@@ -9,8 +9,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import AppLoader from './components/common/AppLoader';
 import Onboarding from './components/onboarding/Onboarding';
 import { usePlayerStore } from './stores/playerStore';
-import { useLibraryStore } from './stores/libraryStore';
-import { useSettingsStore, ThemeName, THEME_COLORS, BuiltinThemeName } from './stores/settingsStore';
+import { useSettingsStore, THEME_COLORS, BuiltinThemeName } from './stores/settingsStore';
 import { useShortcutStore, parseShortcut } from './stores/shortcutStore';
 import { initModLoader, modLoader } from './mods/modLoaderInstance';
 import { isInternalDragActive } from './utils/internalDragState';
@@ -48,7 +47,6 @@ const App: React.FC = () => {
   const [isReady, setIsReady] = useState(false);
   const [loaderDone, setLoaderDone] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
 
   // Backend handlers are registered before the renderer is loaded, so the UI
   // can become interactive immediately without fixed startup sleeps.
@@ -66,7 +64,6 @@ const App: React.FC = () => {
     const checkOnboarding = async () => {
       // 已完成过 onboarding，直接跳过
       if (hasCompletedOnboarding) {
-        setOnboardingChecked(true);
         return;
       }
 
@@ -77,7 +74,6 @@ const App: React.FC = () => {
         if (result.total > 0) {
           // 有数据的老用户，标记完成并跳过
           useSettingsStore.getState().setHasCompletedOnboarding(true);
-          setOnboardingChecked(true);
           return;
         }
       } catch {
@@ -86,7 +82,6 @@ const App: React.FC = () => {
 
       // 新用户，显示 onboarding
       setShowOnboarding(true);
-      setOnboardingChecked(true);
     };
 
     checkOnboarding();

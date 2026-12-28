@@ -673,11 +673,6 @@ async function resolveMp3AndAssetByUuid(uuid: string, nameHint?: string): Promis
   return { mp3, asset: assetStore.get(uuid) || asset };
 }
 
-async function getDescrambledMp3(asset: SpliceDirectAsset): Promise<Buffer> {
-  const r = await resolveMp3AndAssetByUuid(asset.uuid, asset.fileName);
-  return r.mp3;
-}
-
 export async function prepareSpliceDirectPreview(assetUrl: string, assetNameHint?: string): Promise<string> {
   assertAgreement();
   const uuid = extractUuidFromDirectUrl(assetUrl);

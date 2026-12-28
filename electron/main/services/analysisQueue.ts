@@ -217,7 +217,7 @@ export class AnalysisQueueManager {
    * 暂停当前分析会话
    * 设置 isPaused = true，当前正在处理的文件完成后停止
    */
-  async pauseSession(sessionId?: number): Promise<void> {
+  async pauseSession(_sessionId?: number): Promise<void> {
     if (!this.isRunning || !this.currentSessionId) {
       return;
     }

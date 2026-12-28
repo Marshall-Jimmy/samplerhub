@@ -4,11 +4,8 @@ CLAP 语义嵌入引擎
 """
 
 import base64
-import json
-import os
 import sys
 import time
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -83,7 +80,7 @@ class ClapEngine:
         from .audio_utils import load_audio
 
         # 加载音频（CLAP 使用 48000Hz，最多 10 秒）
-        audio, sr = load_audio(file_path, target_sr=48000, max_duration=10.0)
+        audio, _ = load_audio(file_path, target_sr=48000, max_duration=10.0)
 
         # 生成 embedding
         embedding = self._model.get_audio_embedding_from_data(

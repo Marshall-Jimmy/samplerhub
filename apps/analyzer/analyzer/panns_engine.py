@@ -5,17 +5,12 @@ PANNs SED (Sound Event Detection) Engine
 """
 
 import os
-import sys
-import json
 import math
 import tempfile
-import warnings
-from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 
 # 尝试多种方式加载 PANNs 模型
 try:
@@ -210,7 +205,7 @@ class PannsEngine:
         """加载音频并返回 (waveform, duration)"""
         try:
             import librosa
-            waveform, sr = librosa.load(file_path, sr=self.sample_rate, mono=True)
+            waveform, _ = librosa.load(file_path, sr=self.sample_rate, mono=True)
         except Exception:
             # ffmpeg fallback
             import soundfile as sf
@@ -228,7 +223,7 @@ class PannsEngine:
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
-                waveform, sr = sf.read(tmp_path, dtype="float32")
+                waveform, _ = sf.read(tmp_path, dtype="float32")
                 if waveform.ndim > 1:
                     waveform = waveform.mean(axis=1)
             finally:
@@ -430,7 +425,7 @@ class PannsEngine:
         整段音频的标签分类（非时间轴，用于快速标签建议）
         Returns: List[{label, display_label, prob}]
         """
-        waveform, duration = self._load_audio(file_path)
+        waveform, _ = self._load_audio(file_path)
 
         # 取前 10s
         max_samples = int(self.clip_duration * self.sample_rate)

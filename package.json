@@ -12,7 +12,7 @@
     "build": "vite build && electron-builder",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint --ext .ts,.tsx src electron shared",
+    "lint": "eslint --max-warnings 0 --ext .ts,.tsx src electron shared",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
@@ -22,6 +22,7 @@
     "test:e2e": "playwright test",
     "publish": "electron-builder --publish always",
     "rust:build": "cargo build --release --manifest-path rust-core/Cargo.toml",
+    "rust:lint": "cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings",
     "rust:test": "cargo test --manifest-path rust-core/Cargo.toml",
     "bench:fixtures": "node scripts/bench/gen-fixtures.mjs",
     "bench:import": "node scripts/bench/electron-bench.mjs"

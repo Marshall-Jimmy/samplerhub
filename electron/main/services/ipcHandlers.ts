@@ -1,6 +1,5 @@
 import { ipcMain } from 'electron';
 import log from 'electron-log';
-import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { getDatabase, getSqlite, initDatabase } from './database';
 
 import { sql } from 'drizzle-orm';

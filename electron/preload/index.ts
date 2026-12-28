@@ -275,7 +275,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }
     ipcRenderer.send(channel, ...args)
   },
-  sendSync: (channel: string, ...args: unknown[]) => {
+  sendSync: (channel: string, ..._args: unknown[]) => {
     console.warn(`[Preload] sendSync is blocked for security: ${channel}`)
     return undefined
   },

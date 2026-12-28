@@ -10,7 +10,6 @@ import log from 'electron-log';
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { getFileIOService } from './fileIOService';
 
 // 获取 essentia.js WASM 文件所在目录
 const __filename_node = fileURLToPath(import.meta.url);
@@ -267,7 +266,7 @@ export async function analyzeAudioFile(
 async function analyzeBPM(
   essentia: Essentia,
   signal: Float32Array,
-  sampleRate: number
+  _sampleRate: number
 ): Promise<number | null> {
   try {
     const inputVec = toEssentiaVector(essentia, signal);

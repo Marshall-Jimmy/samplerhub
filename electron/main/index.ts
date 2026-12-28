@@ -54,7 +54,6 @@ import { startAutoBackup, stopAutoBackup, getSqlite, closeDatabase } from './ser
 import { seedUcsTaxonomy } from './services/ucsTaxonomy'
 import { initAutoUpdater, stopAutoUpdater } from './services/updater'
 import { perfMonitor } from './services/performanceMonitor'
-import { initSentry } from './services/sentry'
 import { shutdownEssentia } from './services/audioAnalyzer'
 import { abortScan, abortMetadataJob, enqueuePendingMetadata } from './services/fileScanner'
 import { analysisQueueManager } from './services/analysisQueue'

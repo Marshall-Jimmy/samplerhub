@@ -124,7 +124,6 @@ class StacksEngine {
   private onProjectChange(proj: StackProject, prev: StackProject, forceRevision: boolean): void {
     const bpmChanged = proj.bpm !== prev.bpm;
     const keyChanged = proj.targetKey !== prev.targetKey || forceRevision;
-    const barsChanged = proj.bars !== prev.bars;
     const prevBpm = this.bpm;
 
     this.currentProject = proj;

@@ -18,9 +18,7 @@ import { execFileSync } from 'child_process';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { extname } from 'path';
 import { createRequire } from 'node:module';
-import { getFileIOService } from './fileIOService';
 
 // meyda 是 CommonJS 模块
 const require = createRequire(import.meta.url);

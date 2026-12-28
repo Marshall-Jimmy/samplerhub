@@ -1,6 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
-import { Switch, Button, Divider, Tag, Select, Input, Popconfirm, Modal } from 'antd';
+import { Switch, Button, Divider, Select, Input, Popconfirm, Modal } from 'antd';
 import VolumeControl from '../player/VolumeControl';
 import { useTranslation } from 'react-i18next';
 import { useProfileStore } from '../../stores/profileStore';
@@ -15,7 +15,6 @@ import {
   DeleteOutlined,
   InfoCircleOutlined,
   BgColorsOutlined,
-  UnorderedListOutlined,
   PlusOutlined,
   ReloadOutlined,
   GlobalOutlined,
@@ -29,7 +28,7 @@ import {
   CustomerServiceOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons';
-import { useSettingsStore, BuiltinThemeName, THEME_LABELS, THEME_COLORS, CustomTheme } from '../../stores/settingsStore';
+import { useSettingsStore, BuiltinThemeName, THEME_LABELS, THEME_COLORS } from '../../stores/settingsStore';
 import { ipcClient } from '../../services/ipcClient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import BackupList from './BackupList';
@@ -262,7 +261,7 @@ const GeneralTab: React.FC = () => {
         </div>
 
         <div className={s.c21} data-ui={uiClassTokens([s], (s.c21))}>
-          {(Object.entries(THEME_LABELS) as [BuiltinThemeName, string][]).map(([key, label]) => {
+          {(Object.entries(THEME_LABELS) as [BuiltinThemeName, string][]).map(([key]) => {
             const colors = THEME_COLORS[key];
             return (
               <ThemeSwatchCard
@@ -493,7 +492,6 @@ const GeneralTab: React.FC = () => {
               onClick={async () => {
                 try {
                   const dupes = await ipcClient.getDuplicates();
-                  const total = dupes.reduce((acc, d) => acc + d.count - 1, 0);
                   toast.success(t('settings.detectComplete', { count: dupes.length }));
                 } catch (err) { handleIpcError(err, t('settings.detectFailed')); }
               }}

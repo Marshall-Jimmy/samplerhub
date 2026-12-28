@@ -7,7 +7,6 @@ import os
 import tempfile
 import subprocess
 import numpy as np
-from pathlib import Path
 
 
 def load_audio(file_path: str, target_sr: int = 48000, max_duration: float = 10.0) -> tuple[np.ndarray, int]:

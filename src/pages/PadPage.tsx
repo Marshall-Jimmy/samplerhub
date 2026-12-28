@@ -2,7 +2,7 @@ import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
+import { RedoOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
 import DrumPad from '../components/pad/DrumPad';
 import { StepSequencer } from '../components/sequencer/StepSequencer';
 import { PadSequencerEngine } from '../components/sequencer/PadSequencerEngine';

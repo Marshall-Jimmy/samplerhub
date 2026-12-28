@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { createBackup, restoreBackup, listBackups } from './backupService';
 import { scheduleDatabaseRestart } from './database';
 
-export function registerBackupConfigHandlers(ctx: IpcContext): void {
+export function registerBackupConfigHandlers(_ctx: IpcContext): void {
   // ===== 备份/恢复 =====
 
   ipcMain.handle(IPC_CHANNELS.BACKUP_CREATE, async () => {

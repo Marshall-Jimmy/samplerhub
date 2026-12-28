@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { usePlayerStore, PlaybackRate, PLAYBACK_RATES } from '../stores/playerStore';
+import { usePlayerStore, PLAYBACK_RATES } from '../stores/playerStore';
 import { formatDuration } from '../utils/format';
 
 export function useAudioPlayer() {

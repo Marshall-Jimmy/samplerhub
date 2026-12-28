@@ -117,7 +117,7 @@ const createEmptyPattern = (index: number): SequencerPattern => ({
 
 const DEFAULT_PATTERNS: SequencerPattern[] = Array.from({ length: 8 }, (_, i) => createEmptyPattern(i));
 
-export const usePadStore = create<PadState>((set, get) => ({
+export const usePadStore = create<PadState>((set) => ({
   pads: [...DEFAULT_PADS],
   activeKeys: new Set(),
   masterVolume: 1,

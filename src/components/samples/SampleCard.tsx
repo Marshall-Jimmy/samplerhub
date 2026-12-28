@@ -57,7 +57,6 @@ const SampleCard: React.FC<SampleCardProps> = ({
   category,
   bpm,
   musicalKey,
-  bitDepth,
   duration,
   fileType = 'audio',
   isFavorite = false,

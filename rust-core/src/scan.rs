@@ -38,7 +38,7 @@ fn ext_matches(name: &str, exts: &[String]) -> bool {
     match name.rfind('.') {
         Some(idx) => {
             let ext = name[idx + 1..].to_ascii_lowercase();
-            exts.iter().any(|e| *e == ext)
+            exts.contains(&ext)
         }
         None => false,
     }
@@ -200,14 +200,14 @@ where
                     let ready = std::mem::replace(&mut out_batch, Vec::with_capacity(bs));
                     total_found.fetch_add(ready.len() as u64, Ordering::Relaxed);
                     let mut g = emit_mutex.lock().unwrap();
-                    (&mut *g)(ready);
+                    (*g)(ready);
                 }
             }
         }
         if !out_batch.is_empty() {
             total_found.fetch_add(out_batch.len() as u64, Ordering::Relaxed);
             let mut g = emit_mutex.lock().unwrap();
-            (&mut *g)(out_batch);
+            (*g)(out_batch);
         }
         level = next_level;
     }

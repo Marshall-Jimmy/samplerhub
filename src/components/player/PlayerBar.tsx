@@ -92,7 +92,6 @@ const PlayerBar: React.FC = () => {
     currentSampleName,
     currentSamplePath,
     currentOnlineKey,
-    currentOnlineSource,
     isPlaying,
     duration,
     currentTime,

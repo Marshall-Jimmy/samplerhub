@@ -42,7 +42,7 @@ const bpmPresets = [
 
 const musicalKeys = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-const SearchPanel: React.FC<SearchPanelProps> = ({ isOpen, onClose, filters, onFiltersChange, resultCount }) => {
+const SearchPanel: React.FC<SearchPanelProps> = ({ onClose, filters, onFiltersChange, resultCount }) => {
   const { t } = useTranslation();
   const { data: categories } = useQuery({
     queryKey: ['categories', 'v2'],

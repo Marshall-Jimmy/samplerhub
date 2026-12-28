@@ -4,7 +4,6 @@
  * 使用 @tonejs/midi 提取 BPM、调性、音轨、音符、乐器等元数据
  */
 import { logger } from './logger';
-import { readFile } from 'fs/promises';
 import { extname } from 'path';
 import { MIDI_EXTENSIONS } from '../../../shared/constants/audioFormats';
 import { getFileIOService } from './fileIOService';

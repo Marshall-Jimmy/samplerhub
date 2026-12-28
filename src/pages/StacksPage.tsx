@@ -30,7 +30,6 @@ import {
   parseSampleKey,
   parseStackInstruction,
   stackTargetLabel,
-  inferRoleFromSample,
   type StackTargetKind,
 } from '../services/stacks/stackTheory';
 import {

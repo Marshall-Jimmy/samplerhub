@@ -43,6 +43,11 @@ jobs:
       - name: ESLint check
         run: pnpm lint
 
+      - name: Python syntax and lint check
+        run: |
+          python3 -m py_compile apps/analyzer/main.py apps/analyzer/build.py apps/analyzer/analyzer/*.py
+          pipx run ruff check apps/analyzer
+
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
@@ -63,6 +68,9 @@ jobs:
 
       - name: Build Rust accelerator
         run: cargo build --release --manifest-path rust-core/Cargo.toml
+
+      - name: Run Rust clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
 
       - name: Run Rust unit tests
         run: cargo test --manifest-path rust-core/Cargo.toml

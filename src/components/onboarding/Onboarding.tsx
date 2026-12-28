@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useProfileStore } from '../../stores/profileStore';
 import { ipcClient } from '../../services/ipcClient';
-import i18n from '../../i18n';
 import {
   SoundOutlined, AppstoreOutlined, VideoCameraOutlined,
   FolderOpenOutlined, FolderOutlined, CheckOutlined, LeftOutlined,
@@ -85,7 +84,7 @@ const slideVariants = {
 };
 
 const Onboarding: React.FC<{ onComplete: () => void }> = ({ onComplete }) => {
-  const { t, i18n: i18nInstance } = useTranslation();
+  const { i18n: i18nInstance } = useTranslation();
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
   const [selectedLang, setSelectedLang] = useState(
@@ -457,7 +456,7 @@ const StepButtons: React.FC<{
   onBack: () => void;
   nextLabel: string;
   showSkip?: boolean;
-}> = ({ onNext, onBack, nextLabel, showSkip = true }) => {
+}> = ({ onNext, onBack, nextLabel, showSkip: _showSkip = true }) => {
   const { t } = useTranslation();
   return (
   <div className={sInline.c30} data-ui={uiClassTokens([sInline], (sInline.c30))}>

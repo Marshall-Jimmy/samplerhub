@@ -213,7 +213,6 @@ export async function handleFileChange(filePath: string): Promise<void> {
     const hash = computeFileHash(filePath, stats.size, stats.mtimeMs);
     sqlite.prepare('UPDATE samples SET file_size = ?, file_hash = ?, modified_at = ? WHERE file_path = ?')
       .run(stats.size, hash, Math.trunc(stats.mtimeMs / 1000), filePath);
-    const row = sqlite.prepare('SELECT id FROM samples WHERE file_path = ?').get(filePath) as { id: number } | undefined;
     const fileInfo: FileInfo = {
       path: filePath,
       name: path.basename(filePath),

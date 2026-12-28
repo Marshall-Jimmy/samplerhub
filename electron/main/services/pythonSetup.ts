@@ -209,12 +209,10 @@ export async function installPythonDependencies(
       },
     });
 
-    let stdout = '';
     let stderr = '';
 
     child.stdout.on('data', (data) => {
       const line = data.toString();
-      stdout += line;
       logSetup(`[pip stdout] ${line.trim()}`);
       onProgress?.(line.trim());
     });

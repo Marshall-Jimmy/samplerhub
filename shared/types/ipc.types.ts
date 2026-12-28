@@ -1,5 +1,3 @@
-import type { Sample, Category, Tag, ClassificationRule, WatchedFolder, SearchFilters, ScanProgress, SearchResult } from './sample.types';
-
 // IPC 通道定义
 export const IPC_CHANNELS = {
   // 采样相关

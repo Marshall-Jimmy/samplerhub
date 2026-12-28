@@ -15,16 +15,13 @@ FastAPI 服务，提供 CLAP 音频/文本语义嵌入 + PANNs 声音事件检�
 
 import argparse
 import asyncio
-import base64
 import hmac
-import json
 import os
 import sys
 import time
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 import uvicorn
@@ -32,9 +29,8 @@ import uvicorn
 # 将当前目录加入路径，确保能 import analyzer
 sys.path.insert(0, str(Path(__file__).parent))
 
-from analyzer.clap_engine import ClapEngine, embedding_to_base64
-from analyzer.audio_utils import get_audio_duration
-from analyzer.panns_engine import get_panns_engine, detect_sound_events, detect_clip_tags
+from analyzer.clap_engine import ClapEngine, embedding_to_base64  # noqa: E402
+from analyzer.panns_engine import get_panns_engine, detect_sound_events  # noqa: E402
 
 app = FastAPI(title='SamplerHub Analyzer', version='1.1.0')
 clap_engine = ClapEngine()

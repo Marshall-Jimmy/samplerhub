@@ -4,7 +4,7 @@ import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { KeyOutlined, ExportOutlined, ImportOutlined } from '@ant-design/icons';
-import { useShortcutStore, SHORTCUT_LABELS, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
+import { SHORTCUT_LABELS, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
 import s from './ShortcutsTab.module.css';
 
 const ShortcutsPanel: React.FC<{

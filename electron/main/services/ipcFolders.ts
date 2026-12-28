@@ -2,14 +2,14 @@ import { logger } from './logger';
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
-import { watchedFolders, samples } from '../../../drizzle/schema';
-import { eq, sql, desc } from 'drizzle-orm';
+import { watchedFolders } from '../../../drizzle/schema';
+import { eq } from 'drizzle-orm';
 import { scanFolder, abortScan } from './fileScanner';
 import { startWatching, stopWatching } from './fileWatcher';
 import { reclassifySamplesSync, classifySampleByIdSync } from './classifier';
 import { getSqlite } from './database';
 import { detectSilence } from './waveformGenerator';
-import { validatePath, validatePositiveInt } from './ipcValidation';
+import { validatePath } from './ipcValidation';
 import { invalidateAllowedAudioRoots } from './audioRootWhitelist';
 import { buildFolderTree } from './folderTreeBuilder';
 

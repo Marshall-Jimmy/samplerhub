@@ -1,12 +1,10 @@
 import { logger } from './logger';
-import { ipcMain, dialog, BrowserWindow } from 'electron';
+import { ipcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { samples } from '../../../drizzle/schema';
 import { eq } from 'drizzle-orm';
 import fs from 'node:fs';
-import path from 'node:path';
-import { extractWavWaveform, generatePseudoWaveform, createZipBuffer } from './ipcUtils';
 import { decodeWaveform, readWaveformFile, readPeakEnvelopeFile, writeWaveformFile } from './waveformGenerator';
 import { analyzeAudioFile } from './audioAnalyzer';
 import { isMidiFile, parseMidiFile } from './midiParser';

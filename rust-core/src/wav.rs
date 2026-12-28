@@ -133,8 +133,8 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
         (1, 8) => {
             for frame in raw.chunks_exact(block_align as usize) {
                 let mut sum = 0.0f32;
-                for c in 0..channels_usize {
-                    sum += (frame[c] as f32 - 128.0) / 128.0;
+                for &sample in frame.iter().take(channels_usize) {
+                    sum += (sample as f32 - 128.0) / 128.0;
                 }
                 samples.push(sum / channels_usize as f32);
             }

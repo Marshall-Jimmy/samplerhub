@@ -2,8 +2,7 @@ import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { playlists, playlistItems, samples } from '../../../drizzle/schema';
-import { eq, sql, desc, inArray, and } from 'drizzle-orm';
-import path from 'node:path';
+import { eq, sql, desc, and } from 'drizzle-orm';
 import fs from 'node:fs';
 
 export function registerPlaylistHandlers(ctx: IpcContext): void {

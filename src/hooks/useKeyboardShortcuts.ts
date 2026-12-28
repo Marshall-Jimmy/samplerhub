@@ -23,7 +23,6 @@ export function useKeyboardShortcuts(options?: {
   onUndo?: () => void;
   onRedo?: () => void;
 }) {
-  const togglePlayPause = usePlayerStore(s => s.isPlaying ? s.pause : s.resume);
   const isPlaying = usePlayerStore(s => s.isPlaying);
   const resume = usePlayerStore(s => s.resume);
   const pause = usePlayerStore(s => s.pause);

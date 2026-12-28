@@ -24,7 +24,7 @@ export function buildLocalPitchDescriptor(sample: Pick<Sample, 'id' | 'filePath'
   };
 }
 
-export function buildOnlinePitchDescriptor(sample: { id: string; name: string; previewUrl: string; source?: string; extras?: Record<string, string> }, urlOverride?: string): PitchDragDescriptor {
+export function buildOnlinePitchDescriptor(sample: { id: string; name: string; previewUrl: string; source?: string; extras?: Record<string, string> }, _urlOverride?: string): PitchDragDescriptor {
   const pk = 'online:' + sample.id;
   const custom = usePitchStore.getState().customSourceKeys[pk];
   return {

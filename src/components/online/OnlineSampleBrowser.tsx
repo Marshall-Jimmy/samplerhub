@@ -1,5 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { Input, Tag, Empty, Tooltip, Popover } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { NiceSelect } from '../common/NiceSelect';
@@ -12,7 +12,6 @@ import {
   DownloadOutlined,
   SoundOutlined,
   LoadingOutlined,
-  HeartOutlined,
   EyeOutlined,
   DownloadOutlined as DownloadCountIcon,
   FolderOpenOutlined,
@@ -28,7 +27,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import ChannelAgreementModal from './ChannelAgreementModal';
 import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
-import { prepareOnlineDrag, getOnlineDragToken, getOnlineDragMeta } from '../../utils/onlineDrag';
+import { prepareOnlineDrag, getOnlineDragToken } from '../../utils/onlineDrag';
 import s from '../../styles/components/online-sample-browser.module.css';
 import { LineIcon } from '../common/LineIcon';
 import { drawWaveformToCanvas } from '../../utils/waveformCache';
@@ -782,7 +781,6 @@ const OnlineSampleBrowser: React.FC = () => {
     return dur > 0 ? Math.min(100, (globalCurrentTime / dur) * 100) : 0;
   };
 
-  const activeLabel = SOURCE_CONFIG.find(cfg => cfg.key === activeSource)?.label || '';
 
   return (
     <div className={`${s.container} ui-online`} ref={rootRef} data-ui={uiClassTokens([s, sInline], (`${s.container} ui-online`))}>

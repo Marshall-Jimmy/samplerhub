@@ -82,7 +82,6 @@ export function pitchShiftMultiChannel(
     return padded;
   };
   const monoPad = padChannel(mono);
-  const readMono = (idx: number) => monoPad[idx + padLeft];
 
   const scoreCandidate = (cand: number, outStart: number): number => {
     let sumXY = 0, sumXX = 0, sumYY = 0;
@@ -252,7 +251,6 @@ export function timeStretchToLengthMultiChannel(
     return padded;
   };
   const monoPad = padChannel(mono);
-  const readMono = (idx: number) => monoPad[idx + padLeft];
 
   // Phase-align candidate input frames against the ALREADY SYNTHESIZED output overlap
   // (identical principle to pitchShiftMultiChannel so pitch is preserved exactly).

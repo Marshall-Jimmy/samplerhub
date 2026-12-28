@@ -98,7 +98,7 @@ const StepCell = React.memo(function StepCell(props: {
   onPaintEnter: (trackId: string, stepIndex: number) => void;
   onKeyboardToggle: (trackId: string, stepIndex: number) => void;
 }) {
-  const { trackId, stepIndex, trackName, span, isActive, isCurrent, isBeatStart, beatParity, onPaintDown, onPaintEnter, onKeyboardToggle } = props;
+  const { trackId, stepIndex, trackName, span, isActive, isCurrent, isBeatStart, onPaintDown, onPaintEnter, onKeyboardToggle } = props;
   return (
     <button
       type="button"

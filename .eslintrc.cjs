@@ -23,11 +23,12 @@ module.exports = {
     'no-unreachable': 'error',
     'no-constant-binary-expression': 'error',
     '@typescript-eslint/no-unused-vars': [
-      'warn',
+      'error',
       {
         argsIgnorePattern: '^_',
         varsIgnorePattern: '^_',
         caughtErrorsIgnorePattern: '^_',
+        ignoreRestSiblings: true,
       },
     ],
   },

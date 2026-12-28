@@ -76,7 +76,7 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
       .filter(tr => tr.notes.length > 0);
   }, [shape]);
 
-  const instruments = useMemo(() => {
+  const _instruments = useMemo(() => {
     if (shape?.instruments?.length) return shape.instruments;
     if (!sample.midiInstruments) return [];
     if (typeof sample.midiInstruments === 'string') {

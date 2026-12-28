@@ -9,6 +9,7 @@ PyInstaller 打包脚本
     dist/analyzer.exe (Windows) 或 dist/analyzer (macOS/Linux)
 """
 
+import importlib.util
 import subprocess
 import sys
 import shutil
@@ -20,9 +21,7 @@ def build():
     print('开始打包 Analyzer Sidecar...')
 
     # 检查 PyInstaller
-    try:
-        import PyInstaller
-    except ImportError:
+    if importlib.util.find_spec('PyInstaller') is None:
         print('正在安装 PyInstaller...')
         subprocess.check_call([sys.executable, '-m', 'pip', 'install', 'pyinstaller'])
 

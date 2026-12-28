@@ -1,5 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import s from './NiceSelect.module.css';
 import { useOverlayPosition } from '../../hooks/useOverlayPosition';

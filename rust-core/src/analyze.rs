@@ -39,8 +39,10 @@ impl Default for AnalyzeConfig {
 // spectral bin of every frame was the hottest loop in key estimation (~1.2M
 // log2 calls per file). Doing it once per (sample_rate, fft_size) yields the
 // exact same chroma sums with zero trig/log work per frame.
+type ChromaBinCache = HashMap<(u32, usize), Rc<Vec<i16>>>;
+
 thread_local! {
-    static CHROMA_BIN_MAP: RefCell<HashMap<(u32, usize), Rc<Vec<i16>>>> = RefCell::new(HashMap::new());
+    static CHROMA_BIN_MAP: RefCell<ChromaBinCache> = RefCell::new(HashMap::new());
 }
 
 fn chroma_bin_map(sample_rate: u32, fft_size: usize) -> Rc<Vec<i16>> {
@@ -51,14 +53,14 @@ fn chroma_bin_map(sample_rate: u32, fft_size: usize) -> Rc<Vec<i16>> {
         }
         let bin_freq = sample_rate as f32 / fft_size as f32;
         let mut map = vec![-1i16; fft_size / 2 + 1];
-        for i in 0..map.len() {
+        for (i, slot) in map.iter_mut().enumerate() {
             let freq = i as f32 * bin_freq;
-            if freq < 65.0 || freq > 2093.0 {
+            if !(65.0..=2093.0).contains(&freq) {
                 continue;
             }
             let midi = 69.0f32 + 12.0f32 * (freq / 440.0f32).log2();
             let pc = ((midi.round() as i32 % 12) + 12) % 12;
-            map[i] = pc as i16;
+            *slot = pc as i16;
         }
         let rc = Rc::new(map);
         c.insert((sample_rate, fft_size), Rc::clone(&rc));
@@ -159,13 +161,11 @@ fn probe_with_lofty(path: &str) -> Option<LoftyMeta> {
                         }
                     }
                 }
-                ItemKey::InitialKey => {
-                    if tag_key.is_none() {
-                        if let Some(text) = value {
-                            let t = text.trim();
-                            if !t.is_empty() {
-                                tag_key = Some(t.to_string());
-                            }
+                ItemKey::InitialKey if tag_key.is_none() => {
+                    if let Some(text) = value {
+                        let t = text.trim();
+                        if !t.is_empty() {
+                            tag_key = Some(t.to_string());
                         }
                     }
                 }
@@ -809,13 +809,11 @@ pub fn run_analyze_stream(cfg: &AnalyzeConfig) -> Result<(), String> {
                 ok_count += 1;
             }
             let raw = format!("{{\"type\":\"result\",\"result\":{}}}\n", line);
-            if !downstream_closed {
-                if w.write_all(raw.as_bytes()).is_err() {
-                    downstream_closed = true;
-                }
+            if !downstream_closed && w.write_all(raw.as_bytes()).is_err() {
+                downstream_closed = true;
             }
             count += 1;
-            if !downstream_closed && (count % 64 == 0 || last_flush.elapsed().as_millis() >= 100) {
+            if !downstream_closed && (count.is_multiple_of(64) || last_flush.elapsed().as_millis() >= 100) {
                 if w.flush().is_err() {
                     downstream_closed = true;
                 }

@@ -173,187 +173,6 @@ export function extractWavWaveform(buffer: Buffer): { waveform: number[]; peaks:
 }
 
 /**
- * WAV 流式波形提取 — 只读取文件头 + PCM data chunk，避免加载整个文件
- * 对于 50MB 的 WAV 文件，只读取几百 KB 的数据
- */
-function extractWavWaveformStreaming(filePath: string): { waveform: number[]; peaks: { min: number; max: number }[] } | null {
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    try {
-      // 读取 RIFF 头（12 字节）
-      const header = Buffer.alloc(12);
-      fs.readSync(fd, header, 0, 12, 0);
-      const riff = header.toString('ascii', 0, 4);
-      if (riff !== 'RIFF') {
-        fs.closeSync(fd);
-        return null;
-      }
-
-      // 遍历 chunks 找到 data
-      let offset = 12;
-      const chunkHeader = Buffer.alloc(8);
-      while (true) {
-        fs.readSync(fd, chunkHeader, 0, 8, offset);
-        const chunkId = chunkHeader.toString('ascii', 0, 4);
-        const chunkSize = chunkHeader.readUInt32LE(4);
-
-        if (chunkId === 'data') {
-          const dataStart = offset + 8;
-          // 只读取前 10MB 的 PCM 数据用于波形生成（足够精确）
-          const maxRead = Math.min(chunkSize, 10 * 1024 * 1024);
-          const pcmBuffer = Buffer.alloc(maxRead);
-          const bytesRead = fs.readSync(fd, pcmBuffer, 0, maxRead, dataStart);
-
-          const sampleCount = Math.floor(bytesRead / 2);
-          const blockSize = Math.floor(sampleCount / WAVEFORM_SAMPLES);
-          if (blockSize === 0) return null;
-
-          const waveform: number[] = [];
-          for (let i = 0; i < WAVEFORM_SAMPLES; i++) {
-            let sum = 0;
-            const start = i * blockSize * 2;
-            for (let j = 0; j < blockSize && (start + j * 2 + 1) < bytesRead; j++) {
-              const sample = pcmBuffer.readInt16LE(start + j * 2);
-              sum += Math.abs(sample);
-            }
-            waveform.push(sum / blockSize / 32768);
-          }
-
-          const max = Math.max(...waveform);
-          if (max > 0) {
-            for (let i = 0; i < waveform.length; i++) {
-              waveform[i] = waveform[i] / max;
-            }
-          }
-
-          const peakBlockSize = Math.floor(sampleCount / PEAK_ENVELOPE_SAMPLES);
-          if (peakBlockSize === 0) return { waveform, peaks: [] };
-
-          const peaks: { min: number; max: number }[] = [];
-          for (let i = 0; i < PEAK_ENVELOPE_SAMPLES; i++) {
-            let min = Infinity;
-            let maxVal = -Infinity;
-            const start = i * peakBlockSize * 2;
-            for (let j = 0; j < peakBlockSize && (start + j * 2 + 1) < bytesRead; j++) {
-              const sample = pcmBuffer.readInt16LE(start + j * 2) / 32768;
-              if (sample < min) min = sample;
-              if (sample > maxVal) maxVal = sample;
-            }
-            peaks.push({ min, max: maxVal });
-          }
-
-          return { waveform, peaks };
-        }
-
-        offset += 8 + chunkSize;
-        if (chunkSize > 4 * 1024 * 1024 * 1024 || offset < 0) break; // 防止溢出
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-/**
- * AIFF 流式波形提取
- */
-function extractAiffWaveformStreaming(filePath: string): { waveform: number[]; peaks: { min: number; max: number }[] } | null {
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    try {
-      const header = Buffer.alloc(12);
-      fs.readSync(fd, header, 0, 12, 0);
-      const form = header.toString('ascii', 0, 4);
-      if (form !== 'FORM') return null;
-      const formType = header.toString('ascii', 8, 12);
-      if (formType !== 'AIFF' && formType !== 'AIFC') return null;
-
-      let offset = 12;
-      let numChannels = 1;
-      let sampleSize = 16;
-      let ssndOffset = -1;
-      let ssndSize = 0;
-
-      const chunkHeader = Buffer.alloc(8);
-      while (offset < 100 * 1024 * 1024) { // 只扫描前 100MB 的 chunk headers
-        fs.readSync(fd, chunkHeader, 0, 8, offset);
-        const chunkId = chunkHeader.toString('ascii', 0, 4);
-        const chunkSize = chunkHeader.readUInt32BE(4);
-
-        if (chunkId === 'COMM') {
-          const commData = Buffer.alloc(Math.min(chunkSize, 16));
-          fs.readSync(fd, commData, 0, commData.length, offset + 8);
-          numChannels = commData.readUInt16BE(0);
-          sampleSize = commData.readUInt16BE(6);
-        } else if (chunkId === 'SSND') {
-          ssndOffset = offset + 8;
-          ssndSize = chunkSize;
-          break;
-        }
-
-        offset += 8 + chunkSize;
-        if (chunkSize > 4 * 1024 * 1024 * 1024 || offset < 0) break;
-      }
-
-      if (ssndOffset < 0) return null;
-
-      // 读取 PCM 数据（最多 10MB）
-      const maxRead = Math.min(ssndSize, 10 * 1024 * 1024);
-      const pcmBuffer = Buffer.alloc(maxRead);
-      const bytesRead = fs.readSync(fd, pcmBuffer, 0, maxRead, ssndOffset);
-
-      const bytesPerSample = (sampleSize || 16) / 8;
-      const sampleCount = Math.floor(bytesRead / bytesPerSample);
-      const blockSize = Math.floor(sampleCount / WAVEFORM_SAMPLES);
-      if (blockSize === 0) return null;
-
-      const waveform: number[] = [];
-      for (let i = 0; i < WAVEFORM_SAMPLES; i++) {
-        let sum = 0;
-        const start = i * blockSize * bytesPerSample;
-        for (let j = 0; j < blockSize && (start + j * bytesPerSample + 1) < bytesRead; j++) {
-          const sample = pcmBuffer.readInt16BE(start + j * bytesPerSample);
-          sum += Math.abs(sample);
-        }
-        waveform.push(sum / blockSize / 32768);
-      }
-
-      const max = Math.max(...waveform);
-      if (max > 0) {
-        for (let i = 0; i < waveform.length; i++) {
-          waveform[i] = waveform[i] / max;
-        }
-      }
-
-      const peakBlockSize = Math.floor(sampleCount / PEAK_ENVELOPE_SAMPLES);
-      if (peakBlockSize === 0) return { waveform, peaks: [] };
-
-      const peaks: { min: number; max: number }[] = [];
-      for (let i = 0; i < PEAK_ENVELOPE_SAMPLES; i++) {
-        let min = Infinity;
-        let maxVal = -Infinity;
-        const start = i * peakBlockSize * bytesPerSample;
-        for (let j = 0; j < peakBlockSize && (start + j * bytesPerSample + 1) < bytesRead; j++) {
-          const sample = pcmBuffer.readInt16BE(start + j * bytesPerSample) / 32768;
-          if (sample < min) min = sample;
-          if (sample > maxVal) maxVal = sample;
-        }
-        peaks.push({ min, max: maxVal });
-      }
-
-      return { waveform, peaks };
-    } finally {
-      fs.closeSync(fd);
-    }
-  } catch {
-    return null;
-  }
-}
-
-/**
  * 从 AIFF 文件提取波形数据
  * AIFF 格式：FORM + AIFF + chunks (COMM, SSND 等)
  */
@@ -367,7 +186,6 @@ export function extractAiffWaveform(buffer: Buffer): { waveform: number[]; peaks
     // 查找 COMM chunk 获取采样信息
     let offset = 12;
     let numChannels = 0;
-    let numSampleFrames = 0;
     let sampleSize = 0;
     let ssndOffset = -1;
     let ssndSize = 0;
@@ -378,7 +196,6 @@ export function extractAiffWaveform(buffer: Buffer): { waveform: number[]; peaks
 
       if (chunkId === 'COMM') {
         numChannels = buffer.readUInt16BE(offset + 8);
-        numSampleFrames = buffer.readUInt32BE(offset + 10);
         sampleSize = buffer.readUInt16BE(offset + 14);
       } else if (chunkId === 'SSND') {
         ssndOffset = offset + 8;

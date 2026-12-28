@@ -1,11 +1,10 @@
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Input, Button, Tag, Popconfirm, Select, Tooltip } from 'antd';
+import { Modal, Input, Popconfirm, Select, Tooltip } from 'antd';
 import {
   PlusOutlined,
   DeleteOutlined,
-  EditOutlined,
   VideoCameraOutlined,
   SoundOutlined,
   CustomerServiceOutlined,

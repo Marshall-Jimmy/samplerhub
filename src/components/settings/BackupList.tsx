@@ -5,13 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { CloudDownloadOutlined } from '@ant-design/icons';
 import { handleIpcError } from '../../utils/ipcError';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ipcClient } from '../../services/ipcClient';
 import s from './BackupList.module.css';
 
 const BackupList: React.FC = () => {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const { data: backups = [], isLoading } = useQuery({
     queryKey: ['backups'],
     queryFn: () => ipcClient.listBackups(),

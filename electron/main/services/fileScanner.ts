@@ -8,9 +8,9 @@ import { parseMidiFile, isMidiFile } from './midiParser';
 import { reclassifySamplesSync } from './classifier';
 import { extractBPMAndKey, normalizeKeyName } from './bpmKeyParser';
 import { writeWaveformFile, deleteWaveformFiles } from './waveformGenerator';
-import { extractAudioFeatures, hasFfmpeg } from './audioFeatureExtractor';
-import { samples, watchedFolders, classificationRules } from '../../../drizzle/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { extractAudioFeatures } from './audioFeatureExtractor';
+import { watchedFolders, classificationRules } from '../../../drizzle/schema';
+import { inArray } from 'drizzle-orm';
 import type { ClassificationRule, ScanProgress } from '../../../shared/types/sample.types';
 import { analyzeAudioFile } from './audioAnalyzer';
 import { getFileIOService } from './fileIOService';
@@ -27,7 +27,7 @@ import {
   type ScannedFileInfo,
 } from './scanFileSystem';
 import { runChunkedTransaction } from './scanTransactions';
-import { rustAnalyzeStream, rustAnalyze, rustScanStream, type RustAnalyzeResult } from './rustCore';
+import { rustAnalyzeStream, rustScanStream, type RustAnalyzeResult } from './rustCore';
 import { deleteSampleRowsInTransaction } from './sampleDeletion';
 import { ftsInsertNew } from './ftsSync';
 
@@ -461,7 +461,6 @@ async function processAudioLegacyFallback(files: FileInfo[], signal: AbortSignal
     'UPDATE samples SET duration = ?, sample_rate = ?, bit_rate = ?, channels = ?, bpm = COALESCE(?, bpm), key = COALESCE(?, key), is_corrupted = ?, feature_vector = COALESCE(?, feature_vector) WHERE file_path = ?',
   );
   const rules = await getDatabase().select().from(classificationRules) as ClassificationRule[];
-  const CONCURRENCY = 8;
 
   for (let i = 0; i < files.length && !signal.aborted; i += 50) {
     const chunk = files.slice(i, i + 50);

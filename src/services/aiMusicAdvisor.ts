@@ -11,7 +11,7 @@
 import type { Sample } from '@shared/types/sample.types';
 import { ipcClient } from './ipcClient';
 import type { AiConfig } from '../stores/settingsStore';
-import { parseMusicalKey, type ParsedKey } from '@shared/audio/keyTheory';
+import { parseMusicalKey } from '@shared/audio/keyTheory';
 
 export type GroupRole = 'kick' | 'snare' | 'perc' | 'hat' | 'bass' | 'melody' | 'vocal' | 'fx' | 'pad';
 

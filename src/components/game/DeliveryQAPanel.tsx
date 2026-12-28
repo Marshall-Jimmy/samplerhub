@@ -1,7 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import { CloseCircleFilled, WarningFilled, InfoCircleFilled } from '@ant-design/icons';
 import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { ipcClient } from '../../services/ipcClient';
 import s from './DeliveryQAPanel.module.css';
@@ -15,7 +14,6 @@ interface QAIssue {
 }
 
 const DeliveryQAPanel: React.FC = () => {
-  const { t } = useTranslation();
   const [issues, setIssues] = useState<QAIssue[]>([]);
   const [running, setRunning] = useState(false);
 

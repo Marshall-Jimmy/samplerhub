@@ -560,7 +560,7 @@ export const useStacksStore = create<StacksStoreState>()(
           updatedAt: nowMs(),
         };
         const existing = st.savedProjects.filter(p => p.id !== proj.id);
-        set(s => ({
+        set(() => ({
           activeProject: { ...proj, name: proj.name },
           savedProjects: [proj, ...existing].slice(0, 60),
           dirty: false,

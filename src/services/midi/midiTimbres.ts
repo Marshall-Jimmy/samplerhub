@@ -11,7 +11,7 @@
  *   5. 分类提示（MIDI Bass / MIDI Chord / MIDI Melodic ...）+ 音高分布推断
  */
 
-import type { ParsedMidiSong, ParsedMidiTrackInfo, RawNoteEvent } from './midiFileParser';
+import type { ParsedMidiSong, ParsedMidiTrackInfo } from './midiFileParser';
 
 export type TimbreId =
   | 'piano' | 'epiano' | 'bass' | 'strings' | 'lead' | 'pad'

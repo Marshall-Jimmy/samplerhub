@@ -1,7 +1,6 @@
 import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { Sample } from '@shared/types/sample.types';
 import { LineIcon } from '../common/LineIcon';
@@ -164,7 +163,6 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
 };
 
 export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary, onOpenAiSettings, onOpenGeneralSettings }) => {
-  const { t } = useTranslation();
   const aiConfig = useSettingsStore(st => st.aiConfig);
   const aiReady = isAiConfigured(aiConfig);
 

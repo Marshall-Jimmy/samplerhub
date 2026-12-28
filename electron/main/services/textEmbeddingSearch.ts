@@ -18,11 +18,9 @@
 import { logger } from './logger';
 
 import fs from 'node:fs';
-import { env, pipeline, type PipelineType } from '@huggingface/transformers';
+import { env, pipeline } from '@huggingface/transformers';
 import { getEmbeddingCacheDir, markEmbeddingModelReady } from './embeddingModel';
-import { getDatabase, getSqlite } from './database';
-import { samples, categories } from '../../../drizzle/schema';
-import { eq, sql } from 'drizzle-orm';
+import { getSqlite } from './database';
 import { buildEmbeddingText } from './semanticSearch';
 
 // ── 单例实例 ──────────────────────────────────────────────────────────
@@ -176,7 +174,6 @@ class TextEmbeddingSearcherImpl {
       await this.initialize();
     }
 
-    const db = getDatabase();
     const sqlite = getSqlite();
 
     // 1. 生成查询 embedding
@@ -235,7 +232,6 @@ class TextEmbeddingSearcherImpl {
       await this.initialize();
     }
 
-    const db = getDatabase();
     const sqlite = getSqlite();
 
     // 查找所有没有 embedding 的采样

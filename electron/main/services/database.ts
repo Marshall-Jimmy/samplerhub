@@ -863,7 +863,7 @@ async function initializeDatabase(): Promise<void> {
     { col: 'clap_embedding', sql: `ALTER TABLE samples ADD COLUMN clap_embedding TEXT` },
     { col: 'text_embedding', sql: `ALTER TABLE samples ADD COLUMN text_embedding BLOB` },
   ];
-  for (const { col, sql } of columnMigrations) {
+  for (const { sql } of columnMigrations) {
     try {
       s.exec(sql);
     } catch {

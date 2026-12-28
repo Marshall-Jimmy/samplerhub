@@ -20,7 +20,7 @@ import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { getWaveformOrFallback, onWaveformUpgraded, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { getCategoryColor } from '../../utils/categoryColors';
-import { formatDuration, formatFileSize } from '../../utils/format';
+import { formatFileSize } from '../../utils/format';
 import { normalizeSampleTags, getInferredTags, getSampleCategoryName } from '../../utils/sampleFields';
 import SimilarityRadar, { computeSimilarityRadar } from './SimilarityRadar';
 import { MidiPreview } from '../midi/MidiPreview';
@@ -278,7 +278,7 @@ interface DetailContentProps {
 }
 
 const DetailContent: React.FC<DetailContentProps> = ({
-  sample, canvasRef, hoverX, setHoverX, isCurrentPlaying,
+  sample, canvasRef, setHoverX, isCurrentPlaying,
   onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, metaItems,
 }) => {
   const { t } = useTranslation();

@@ -7,7 +7,7 @@ import type { IpcContext } from './ipcTypes';
 import { samples, categories, sampleTags, audioSegments } from '../../../drizzle/schema';
 import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray, notInArray, isNull } from 'drizzle-orm';
 import type { SearchFilters } from '../../../shared/types/sample.types';
-import { validatePath, validateString, validatePositiveInt, validateArray, validateNumber, sanitizeFtsQuery } from './ipcValidation';
+import { validatePath, validateString, validatePositiveInt, validateArray, sanitizeFtsQuery } from './ipcValidation';
 import { cosineSimilarity } from './audioFeatureExtractor';
 import { getFileIOService } from './fileIOService';
 import { deleteSamplesAndArtifacts } from './sampleDeletion';

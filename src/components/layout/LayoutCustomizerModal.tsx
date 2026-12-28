@@ -3,7 +3,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined, ColumnWidthOutlined } from '@ant-design/icons';
+import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined } from '@ant-design/icons';
 import { useSettingsStore, DEFAULT_LAYOUT_PREFS, type LayoutPrefs } from '../../stores/settingsStore';
 import { useModalPresence } from '../../hooks/useModalPresence';
 import { useFocusTrap } from '../../hooks/useFocusTrap';

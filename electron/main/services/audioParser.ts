@@ -2,7 +2,6 @@ import { logger } from './logger';
 import { getDatabase } from './database';
 import { samples } from '../../../drizzle/schema';
 import { eq, isNull, and } from 'drizzle-orm';
-import { getFileIOService } from './fileIOService';
 
 export interface AudioMetadata {
   duration: number;

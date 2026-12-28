@@ -1,8 +1,8 @@
 import { ipcMain } from 'electron';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
-import { tags, samples, sampleTags, recentSamples } from '../../../drizzle/schema';
-import { eq, and, sql, desc, inArray } from 'drizzle-orm';
+import { tags, samples, sampleTags } from '../../../drizzle/schema';
+import { eq, and, inArray } from 'drizzle-orm';
 import { validatePositiveInt } from './ipcValidation';
 
 export function registerTagsHandlers(ctx: IpcContext): void {

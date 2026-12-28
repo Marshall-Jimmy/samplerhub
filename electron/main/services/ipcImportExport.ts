@@ -12,10 +12,10 @@ import { searchLotsofsounds, searchFreesound, searchSnddev, searchPixabay, isSpl
 import { searchSpliceDirect, fetchSpliceDirectWaveform, prepareSpliceDirectPreview, exportSpliceDirectSample, fetchSpliceAutocomplete, isSpliceDirectUrl } from './splicerrChannel';
 import { prepareOnlineDragFile, resolveDragToken } from './onlineDragExport';
 import { acceptChannelAgreement, getChannelAgreementStatus, hasAcceptedChannelAgreement, revokeChannelAgreement } from './onlineChannelAgreements';
-import { validateArray, validateString, validatePositiveInt, validatePath } from './ipcValidation';
+import { validateArray, validateString, validatePositiveInt } from './ipcValidation';
 import { scanFolder as doScan } from './fileScanner';
 import { generateBatchRename } from './namingEngine';
-import { exportToEngine, generateGodotRegistry } from './engineExporter';
+import { exportToEngine } from './engineExporter';
 import type { ExportEngine } from './engineExporter';
 import { runQACheck, getQASummary, QA_RULES } from './deliveryChecker';
 import {

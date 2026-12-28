@@ -8,7 +8,7 @@ import LayoutCustomizerModal from './LayoutCustomizerModal';
 import ModPanelsRenderer from '../mods/ModPanelsRenderer';
 const PlayerBar = lazy(() => import('../player/PlayerBar'));
 
-class ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Error | null }> {
+class _ErrorBoundary extends Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
   render() {
@@ -138,7 +138,6 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   // In overlay mode, sidebar is hidden by default; toggle opens overlay
   // In collapsed mode, sidebar shows icons only
   // In expanded mode, full sidebar
-  const showSidebar = sidebarMode === 'overlay' ? overlayOpen : sidebarVisible;
   const effectiveWidth = sidebarMode === 'overlay' ? 256 : (sidebarMode === 'expanded' ? prefSidebarWidth : sidebarWidth);
 
   const toggleSidebar = useCallback(() => {

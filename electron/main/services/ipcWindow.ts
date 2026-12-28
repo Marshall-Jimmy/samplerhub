@@ -14,7 +14,7 @@ export function setWindowCreators(padFn: () => BrowserWindow, seqFn: () => Brows
   createSequencerWindowFn = seqFn;
 }
 
-export function registerWindowHandlers(mainWindow: BrowserWindow): void {
+export function registerWindowHandlers(_mainWindow: BrowserWindow): void {
   // 窗口控制
   ipcMain.handle('window:minimize', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);

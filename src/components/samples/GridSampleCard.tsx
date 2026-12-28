@@ -1,7 +1,7 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
-import { HeartOutlined, HeartFilled, PlayCircleFilled, PauseCircleFilled } from '@ant-design/icons';
+import { HeartOutlined, HeartFilled } from '@ant-design/icons';
 import CategoryIcon from '../common/CategoryIcon';
 import { MidiShapeCanvas } from '../midi/MidiShapeCanvas';
 import type { Sample } from '@shared/types/sample.types';

@@ -1,7 +1,7 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Input, Button, Switch, Select, Tag, Empty, Modal } from 'antd';
+import { Input, Button, Switch, Select, Empty, Modal } from 'antd';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../../utils/ipcError';

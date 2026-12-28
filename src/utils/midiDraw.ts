@@ -118,7 +118,6 @@ export function drawMidiShape(
   const rollW = Math.max(1, w - rollX - (compact ? 1 : 4));
   const rollH = Math.max(1, h - padY * 2);
 
-  const accent = opts.accentColor || (light ? '#0A84FF' : '#0A84FF');
   const progress = opts.progress != null && opts.progress >= 0 ? Math.min(1, Math.max(0, opts.progress)) : null;
   const progressX = progress !== null ? rollX + progress * rollW : -1;
   const posSec = progress !== null && model ? progress * model.duration : -1;
