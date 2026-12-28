@@ -1,0 +1,374 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Jima's SamplerHub — AI-Powered Sample Workstation and Beat-Locked Loop Engine">
+  <defs>
+    <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071319"/>
+      <stop offset="50%" stop-color="#0A1D26"/>
+      <stop offset="100%" stop-color="#050D14"/>
+    </linearGradient>
+    <radialGradient id="glowAqua" cx="20%" cy="28%" r="48%">
+      <stop offset="0%" stop-color="#38E8E4" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#1CC3F2" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="84%" cy="72%" r="46%">
+      <stop offset="0%" stop-color="#0A84FF" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#38E8E4" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rimDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8FFBF2" stop-opacity="0.34"/>
+      <stop offset="40%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="aquaGrad" gradientUnits="userSpaceOnUse" x1="110" y1="36" x2="402" y2="482">
+      <stop offset="0%" stop-color="#8FFBF2"/>
+      <stop offset="52%" stop-color="#38E8E4"/>
+      <stop offset="100%" stop-color="#1CC3F2"/>
+    </linearGradient>
+    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#143C46"/>
+      <stop offset="48%" stop-color="#0B252E"/>
+      <stop offset="100%" stop-color="#06141A"/>
+    </linearGradient>
+    <linearGradient id="titleGradDark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="72%" stop-color="#E6FBFA"/>
+      <stop offset="100%" stop-color="#7DF6EE"/>
+    </linearGradient>
+    <linearGradient id="cardGlassDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="playheadGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8FFBF2" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0.25"/>
+    </linearGradient>
+    <pattern id="gridDark" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1200" height="340" rx="24"/>
+    </clipPath>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="iconDrop" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#00090E" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Base & ambient glass atmosphere -->
+    <rect x="0" y="0" width="1200" height="340" fill="url(#bgDark)"/>
+    <rect x="0" y="0" width="1200" height="340" fill="url(#gridDark)"/>
+    <rect x="0" y="0" width="1200" height="340" fill="url(#glowAqua)"/>
+    <rect x="0" y="0" width="1200" height="340" fill="url(#glowBlue)"/>
+
+    <!-- Subtle top specular sweep -->
+    <ellipse cx="420" cy="-40" rx="520" ry="120" fill="#8FFBF2" fill-opacity="0.06"/>
+
+    <!-- LEFT: Authentic App Icon + Title + Tagline + Pills -->
+    <g transform="translate(56, 72)" filter="url(#iconDrop)">
+      <rect x="0" y="0" width="84" height="84" rx="20" fill="url(#tileBg)"/>
+      <rect x="1" y="1" width="82" height="82" rx="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.2"/>
+      <g transform="translate(6.6, 6.7) scale(0.138)">
+        <path d="M 104 292 C 96 352, 114 424, 154 478 C 161 487, 175 484, 176 472 C 178 446, 192 420, 214 402 C 168 398, 126 366, 112 318 Z" fill="url(#aquaGrad)"/>
+        <circle cx="256" cy="222" r="176" fill="none" stroke="url(#aquaGrad)" stroke-width="34"/>
+        <line x1="148" y1="188" x2="148" y2="256" stroke="#6FF7EE" stroke-width="23" stroke-linecap="round"/>
+        <line x1="202" y1="160" x2="202" y2="284" stroke="#6FF7EE" stroke-width="23" stroke-linecap="round"/>
+        <line x1="256" y1="134" x2="256" y2="310" stroke="#6FF7EE" stroke-width="23" stroke-linecap="round"/>
+        <line x1="310" y1="160" x2="310" y2="284" stroke="#6FF7EE" stroke-width="23" stroke-linecap="round"/>
+        <line x1="364" y1="188" x2="364" y2="256" stroke="#6FF7EE" stroke-width="23" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Status eyebrow pill -->
+    <g transform="translate(158, 76)">
+      <rect x="0" y="0" width="168" height="24" rx="12" fill="#38E8E4" fill-opacity="0.12" stroke="#38E8E4" stroke-opacity="0.32" stroke-width="1"/>
+      <circle cx="14" cy="12" r="3.5" fill="#38E8E4"/>
+      <text x="26" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.8" fill="#8FFBF2">DESKTOP · v1.1.0</text>
+    </g>
+
+    <!-- Title -->
+    <text x="158" y="144" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="46" font-weight="800" letter-spacing="-1.2" fill="url(#titleGradDark)">Jima&#39;s SamplerHub</text>
+
+    <!-- Tagline -->
+    <text x="58" y="198" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500" fill="#CBD5E1">AI-Powered Sample Workstation &amp; Beat-Locked Loop Engine</text>
+    <text x="58" y="224" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="13.5" fill="#8FA3B5">Rust parallel audio analysis · Splice-first discovery · Native drag-to-DAW</text>
+
+    <!-- Frosted capability pills -->
+    <g transform="translate(58, 256)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" letter-spacing="0.7">
+      <rect x="0" y="0" width="108" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+      <circle cx="16" cy="15" r="3" fill="#38E8E4"/>
+      <text x="26" y="19" fill="#E2E8F0">RUST CORE</text>
+
+      <rect x="120" y="0" width="136" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+      <circle cx="136" cy="15" r="3" fill="#0A84FF"/>
+      <text x="146" y="19" fill="#E2E8F0">STACKS 8-LAYER</text>
+
+      <rect x="268" y="0" width="130" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+      <circle cx="284" cy="15" r="3" fill="#34D399"/>
+      <text x="294" y="19" fill="#E2E8F0">SPLICE DIRECT</text>
+
+      <rect x="410" y="0" width="124" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.07" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+      <circle cx="426" cy="15" r="3" fill="#FBBF24"/>
+      <text x="436" y="19" fill="#E2E8F0">DRAG TO DAW</text>
+    </g>
+
+    <!-- RIGHT: Stylized Miniature Frosted Glass Stacks Studio Card -->
+    <g transform="translate(692, 38)">
+      <!-- Card shadow backing -->
+      <rect x="4" y="10" width="452" height="262" rx="18" fill="#000000" fill-opacity="0.34"/>
+      <!-- Glass surface -->
+      <rect x="0" y="0" width="452" height="264" rx="18" fill="url(#cardGlassDark)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+
+      <!-- Transport Header -->
+      <circle cx="22" cy="24" r="4.5" fill="#FF5F57"/>
+      <circle cx="38" cy="24" r="4.5" fill="#FEBC2E"/>
+      <circle cx="54" cy="24" r="4.5" fill="#28C840"/>
+      <text x="74" y="28" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="700" fill="#E2E8F0">Stacks Studio</text>
+
+      <!-- BPM / Key Transport Pill -->
+      <rect x="278" y="12" width="156" height="24" rx="12" fill="#0A1A22" fill-opacity="0.8" stroke="#38E8E4" stroke-opacity="0.32" stroke-width="1"/>
+      <circle cx="294" cy="24" r="3" fill="#34D399"/>
+      <text x="305" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" fill="#8FFBF2">128 BPM · A MIN</text>
+
+      <!-- Header divider -->
+      <line x1="16" y1="48" x2="436" y2="48" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1"/>
+
+      <!-- Beat ruler -->
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.5" fill="#64748B">
+        <text x="116" y="65">1.1</text>
+        <text x="196" y="65">2.1</text>
+        <text x="276" y="65">3.1</text>
+        <text x="356" y="65">4.1</text>
+      </g>
+
+      <!-- Vertical bar grid lines -->
+      <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+        <line x1="114" y1="70" x2="114" y2="236"/>
+        <line x1="194" y1="70" x2="194" y2="236"/>
+        <line x1="274" y1="70" x2="274" y2="236"/>
+        <line x1="354" y1="70" x2="354" y2="236"/>
+        <line x1="434" y1="70" x2="434" y2="236"/>
+      </g>
+
+      <!-- Layer 1: DRUMS (Aqua) -->
+      <g transform="translate(16, 76)">
+        <rect x="0" y="0" width="420" height="36" rx="9" fill="#38E8E4" fill-opacity="0.07" stroke="#38E8E4" stroke-opacity="0.24" stroke-width="1"/>
+        <rect x="8" y="8" width="54" height="20" rx="6" fill="#38E8E4" fill-opacity="0.18"/>
+        <text x="16" y="21.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#8FFBF2">DRUMS</text>
+        <!-- Lock dot -->
+        <rect x="69" y="13" width="10" height="9" rx="2" fill="#38E8E4" fill-opacity="0.85"/>
+        <path d="M 71.5 13 v -2 a 2.5 2.5 0 0 1 5 0 v 2" fill="none" stroke="#8FFBF2" stroke-width="1.3"/>
+        <!-- S badge -->
+        <rect x="84" y="11" width="13" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+        <text x="87.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#94A3B8">S</text>
+        <!-- Waveform bars -->
+        <g fill="#38E8E4">
+          <rect x="108" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="115" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="122" y="12" width="3" height="12" rx="1.5" opacity="0.7"/>
+          <rect x="129" y="16" width="3" height="4" rx="1.5" opacity="0.45"/>
+          <rect x="136" y="8" width="3" height="20" rx="1.5" opacity="0.95"/>
+          <rect x="143" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="150" y="11" width="3" height="14" rx="1.5" opacity="0.75"/>
+          <rect x="157" y="16" width="3" height="4" rx="1.5" opacity="0.4"/>
+          <rect x="164" y="10" width="3" height="16" rx="1.5" opacity="0.9"/>
+          <rect x="171" y="15" width="3" height="6" rx="1.5" opacity="0.55"/>
+          <rect x="178" y="7" width="3" height="22" rx="1.5" opacity="0.95"/>
+          <rect x="185" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="192" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="199" y="16" width="3" height="4" rx="1.5" opacity="0.4"/>
+          <rect x="206" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="213" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="220" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="227" y="16" width="3" height="4" rx="1.5" opacity="0.45"/>
+          <rect x="234" y="8" width="3" height="20" rx="1.5" opacity="0.95"/>
+          <rect x="241" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="248" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="255" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="262" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="269" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="276" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="283" y="16" width="3" height="4" rx="1.5" opacity="0.45"/>
+          <rect x="290" y="7" width="3" height="22" rx="1.5" opacity="0.95"/>
+          <rect x="297" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="304" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="311" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="318" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="325" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="332" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="339" y="16" width="3" height="4" rx="1.5" opacity="0.4"/>
+          <rect x="346" y="8" width="3" height="20" rx="1.5" opacity="0.95"/>
+          <rect x="353" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="360" y="12" width="3" height="12" rx="1.5" opacity="0.7"/>
+          <rect x="367" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="374" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="381" y="14" width="3" height="8" rx="1.5" opacity="0.6"/>
+          <rect x="388" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="395" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="402" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+        </g>
+      </g>
+
+      <!-- Layer 2: BASS (Blue) -->
+      <g transform="translate(16, 120)">
+        <rect x="0" y="0" width="420" height="36" rx="9" fill="#0A84FF" fill-opacity="0.08" stroke="#0A84FF" stroke-opacity="0.26" stroke-width="1"/>
+        <rect x="8" y="8" width="54" height="20" rx="6" fill="#0A84FF" fill-opacity="0.22"/>
+        <text x="19" y="21.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#93C5FD">BASS</text>
+        <rect x="69" y="11" width="13" height="14" rx="3" fill="#0A84FF" fill-opacity="0.28"/>
+        <text x="72.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#BFDBFE">M</text>
+        <rect x="84" y="11" width="13" height="14" rx="3" fill="#FBBF24" fill-opacity="0.26"/>
+        <text x="87.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#FDE68A">S</text>
+        <g fill="#3B82F6">
+          <rect x="108" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="115" y="11" width="3" height="14" rx="1.5" opacity="0.85"/>
+          <rect x="122" y="10" width="3" height="16" rx="1.5" opacity="0.9"/>
+          <rect x="129" y="10" width="3" height="16" rx="1.5" opacity="0.9"/>
+          <rect x="136" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="143" y="15" width="3" height="6" rx="1.5" opacity="0.45"/>
+          <rect x="150" y="11" width="3" height="14" rx="1.5" opacity="0.85"/>
+          <rect x="157" y="9" width="3" height="18" rx="1.5" opacity="0.95"/>
+          <rect x="164" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="171" y="12" width="3" height="12" rx="1.5" opacity="0.7"/>
+          <rect x="178" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+          <rect x="185" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="192" y="9" width="3" height="18" rx="1.5" opacity="0.95"/>
+          <rect x="199" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="206" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="213" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="220" y="10" width="3" height="16" rx="1.5" opacity="0.9"/>
+          <rect x="227" y="8" width="3" height="20" rx="1.5" opacity="0.95"/>
+          <rect x="234" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="241" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="248" y="15" width="3" height="6" rx="1.5" opacity="0.45"/>
+          <rect x="255" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="262" y="9" width="3" height="18" rx="1.5" opacity="0.95"/>
+          <rect x="269" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="276" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="283" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+          <rect x="290" y="11" width="3" height="14" rx="1.5" opacity="0.85"/>
+          <rect x="297" y="9" width="3" height="18" rx="1.5" opacity="0.95"/>
+          <rect x="304" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="311" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="318" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="325" y="10" width="3" height="16" rx="1.5" opacity="0.9"/>
+          <rect x="332" y="9" width="3" height="18" rx="1.5" opacity="0.95"/>
+          <rect x="339" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="346" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="353" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="360" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="367" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="374" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="381" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="388" y="13" width="3" height="10" rx="1.5" opacity="0.68"/>
+          <rect x="395" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="402" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+        </g>
+      </g>
+
+      <!-- Layer 3: SYNTH (Emerald) -->
+      <g transform="translate(16, 164)">
+        <rect x="0" y="0" width="420" height="36" rx="9" fill="#34D399" fill-opacity="0.07" stroke="#34D399" stroke-opacity="0.22" stroke-width="1"/>
+        <rect x="8" y="8" width="54" height="20" rx="6" fill="#34D399" fill-opacity="0.18"/>
+        <text x="16" y="21.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#6EE7B7">SYNTH</text>
+        <rect x="69" y="11" width="13" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+        <text x="72.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#94A3B8">M</text>
+        <rect x="84" y="11" width="13" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+        <text x="87.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#94A3B8">S</text>
+        <g fill="#34D399">
+          <rect x="108" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+          <rect x="115" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="122" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="129" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="136" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="143" y="15" width="3" height="6" rx="1.5" opacity="0.5"/>
+          <rect x="150" y="12" width="3" height="12" rx="1.5" opacity="0.75"/>
+          <rect x="157" y="11" width="3" height="14" rx="1.5" opacity="0.82"/>
+          <rect x="164" y="12" width="3" height="12" rx="1.5" opacity="0.74"/>
+          <rect x="171" y="13" width="3" height="10" rx="1.5" opacity="0.62"/>
+          <rect x="178" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="185" y="9" width="3" height="18" rx="1.5" opacity="0.92"/>
+          <rect x="192" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="199" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="206" y="14" width="3" height="8" rx="1.5" opacity="0.56"/>
+          <rect x="213" y="13" width="3" height="10" rx="1.5" opacity="0.64"/>
+          <rect x="220" y="11" width="3" height="14" rx="1.5" opacity="0.82"/>
+          <rect x="227" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="234" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="241" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="248" y="14" width="3" height="8" rx="1.5" opacity="0.58"/>
+          <rect x="255" y="12" width="3" height="12" rx="1.5" opacity="0.74"/>
+          <rect x="262" y="10" width="3" height="16" rx="1.5" opacity="0.86"/>
+          <rect x="269" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="276" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="283" y="12" width="3" height="12" rx="1.5" opacity="0.7"/>
+          <rect x="290" y="14" width="3" height="8" rx="1.5" opacity="0.56"/>
+          <rect x="297" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="304" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="311" y="11" width="3" height="14" rx="1.5" opacity="0.82"/>
+          <rect x="318" y="12" width="3" height="12" rx="1.5" opacity="0.74"/>
+          <rect x="325" y="13" width="3" height="10" rx="1.5" opacity="0.65"/>
+          <rect x="332" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="339" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="346" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="353" y="13" width="3" height="10" rx="1.5" opacity="0.62"/>
+          <rect x="360" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+          <rect x="367" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="374" y="11" width="3" height="14" rx="1.5" opacity="0.82"/>
+          <rect x="381" y="12" width="3" height="12" rx="1.5" opacity="0.74"/>
+          <rect x="388" y="14" width="3" height="8" rx="1.5" opacity="0.56"/>
+          <rect x="395" y="15" width="3" height="6" rx="1.5" opacity="0.48"/>
+          <rect x="402" y="16" width="3" height="4" rx="1.5" opacity="0.38"/>
+        </g>
+      </g>
+
+      <!-- Layer 4: VOCAL (Amber) -->
+      <g transform="translate(16, 208)">
+        <rect x="0" y="0" width="420" height="36" rx="9" fill="#FBBF24" fill-opacity="0.06" stroke="#FBBF24" stroke-opacity="0.22" stroke-width="1"/>
+        <rect x="8" y="8" width="54" height="20" rx="6" fill="#FBBF24" fill-opacity="0.18"/>
+        <text x="16" y="21.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#FDE68A">VOCAL</text>
+        <rect x="69" y="11" width="13" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+        <text x="72.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#94A3B8">M</text>
+        <rect x="84" y="11" width="13" height="14" rx="3" fill="#FFFFFF" fill-opacity="0.08"/>
+        <text x="87.5" y="21" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#94A3B8">S</text>
+        <g fill="#FBBF24">
+          <rect x="122" y="15" width="3" height="6" rx="1.5" opacity="0.45"/>
+          <rect x="129" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="136" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="143" y="10" width="3" height="16" rx="1.5" opacity="0.85"/>
+          <rect x="150" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="157" y="14" width="3" height="8" rx="1.5" opacity="0.58"/>
+          <rect x="192" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+          <rect x="199" y="10" width="3" height="16" rx="1.5" opacity="0.88"/>
+          <rect x="206" y="8" width="3" height="20" rx="1.5" opacity="0.95"/>
+          <rect x="213" y="11" width="3" height="14" rx="1.5" opacity="0.78"/>
+          <rect x="220" y="13" width="3" height="10" rx="1.5" opacity="0.64"/>
+          <rect x="227" y="15" width="3" height="6" rx="1.5" opacity="0.45"/>
+          <rect x="283" y="14" width="3" height="8" rx="1.5" opacity="0.52"/>
+          <rect x="290" y="11" width="3" height="14" rx="1.5" opacity="0.78"/>
+          <rect x="297" y="9" width="3" height="18" rx="1.5" opacity="0.92"/>
+          <rect x="304" y="10" width="3" height="16" rx="1.5" opacity="0.86"/>
+          <rect x="311" y="13" width="3" height="10" rx="1.5" opacity="0.68"/>
+          <rect x="318" y="15" width="3" height="6" rx="1.5" opacity="0.45"/>
+          <rect x="353" y="12" width="3" height="12" rx="1.5" opacity="0.72"/>
+          <rect x="360" y="9" width="3" height="18" rx="1.5" opacity="0.9"/>
+          <rect x="367" y="11" width="3" height="14" rx="1.5" opacity="0.8"/>
+          <rect x="374" y="14" width="3" height="8" rx="1.5" opacity="0.55"/>
+        </g>
+      </g>
+
+      <!-- Live Playhead Cursor -->
+      <line x1="252" y1="68" x2="252" y2="246" stroke="url(#playheadGrad)" stroke-width="2" filter="url(#softGlow)"/>
+      <polygon points="247,68 257,68 252,75" fill="#8FFBF2"/>
+    </g>
+
+    <!-- Outer specular glass border -->
+    <rect x="0.75" y="0.75" width="1198.5" height="338.5" rx="23.25" fill="none" stroke="url(#rimDark)" stroke-width="1.5"/>
+  </g>
+</svg>

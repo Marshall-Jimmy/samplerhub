@@ -1,149 +1,315 @@
 <!-- markdownlint-disable MD033 MD041 -->
+<a id="top"></a>
+
 <div align="center">
 
-<img src="public/appIcon_256.png" width="112" alt="SamplerHub Logo" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/hero-light.svg" />
+  <img src="docs/assets/readme/hero-dark.svg" width="100%" alt="Jima's SamplerHub — AI-Powered Sample Workstation and Beat-Locked Loop Engine" />
+</picture>
 
-# Jima's SamplerHub
+<br /><br />
 
-> AI-powered sample management & loop-layering workstation for music producers
+<p>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.1.0-0A84FF?style=flat-square&logo=github&logoColor=white" alt="Release v1.1.0" /></a>
+  <a href="https://github.com/Marshall-Jimmy/samplerhub/stargazers"><img src="https://img.shields.io/github/stars/Marshall-Jimmy/samplerhub?style=flat-square&color=0D9488&label=Stars" alt="GitHub Stars" /></a>
+  <a href="https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml"><img src="https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-34D399?style=flat-square" alt="License MIT" /></a>
+  <a href="https://github.com/Marshall-Jimmy/samplerhub/releases"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-1E293B?style=flat-square" alt="Platforms" /></a>
+</p>
 
-[![Release](https://img.shields.io/badge/Release-v1.1.0-007AFF?style=flat-square)](CHANGELOG.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
-[![CI](https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml/badge.svg)](https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml)
-[![Electron](https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white)](https://electronjs.org)
-[![Rust](https://img.shields.io/badge/Rust-Core_Engine-000000?style=flat-square&logo=rust&logoColor=white)](rust-core/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://typescriptlang.org)
+<p>
+  <a href="https://electronjs.org"><img src="https://img.shields.io/badge/Electron-44-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 44" /></a>
+  <a href="rust-core/"><img src="https://img.shields.io/badge/Rust-Core%20Engine-0F172A?style=flat-square&logo=rust&logoColor=white" alt="Rust Core" /></a>
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
+  <a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.4" /></a>
+  <a href="#testing--quality-gates"><img src="https://img.shields.io/badge/Tests-388%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="388 Tests Passed" /></a>
+  <a href="src/i18n/locales/"><img src="https://img.shields.io/badge/i18n-11%20Locales-0284C7?style=flat-square" alt="11 Languages" /></a>
+</p>
 
-**English** · [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Modding Guide](docs/modding-guide.md)
+<p>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#highlights">Features</a> · <a href="#visual-gallery">Gallery</a> · <a href="#architecture">Architecture</a> · <a href="#quick-start">Quick Start</a> · <a href="#shortcuts">Shortcuts</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="docs/modding-guide.md">Modding Guide</a>
+</p>
 
 <br />
 
-<img src="screenshots/main-library.png" width="880" alt="Jima's SamplerHub Main Library" />
+<img src="screenshots/main-library.png" width="920" alt="Jima's SamplerHub Main Library Workspace" />
+
+<sub><em>Unified local library, real precomputed waveforms, instant filtering, and native drag-to-DAW in an Apple HIG frosted-glass desktop workstation.</em></sub>
 
 </div>
 
----
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/divider-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/divider-light.svg" />
+  <img src="docs/assets/readme/divider-dark.svg" width="100%" alt="" />
+</picture>
+
+<a id="highlights"></a>
 
 ## Why SamplerHub?
 
-Most sample managers stop at folder trees. **Jima's SamplerHub** connects your local sample libraries, online sample discovery, beat-locked loop layering (**Stacks**), and direct **drag-to-DAW** workflow inside one native desktop workstation powered by a **Rust** audio analysis core.
+Most sample managers stop at folder trees. **Jima's SamplerHub** unifies fast local indexing, Splice-first online discovery, beat-locked **8-layer Stacks**, and native **drag-to-DAW** inside one precision audio desktop workstation powered by a **Rust** analysis core.
 
-- **Find fast**: Native Rust parallel scanner + SQLite FTS5 + 40+ category taxonomy + optional local semantic search (CLAP/PANNs or ONNX embeddings).
-- **Layer ideas on the spot**: Build beat-grid phase-locked **Stacks** up to 8 layers, audition synced loops while browsing, record mic layers by bars, and export Stems ZIP or 48 kHz WAV for free.
-- **Drop straight into your DAW**: Native OS drag-and-drop works from every view (List, Grid, Waveform, Detail, multi-select batch, Online cards, and Global PlayerBar) into Ableton Live, FL Studio, Logic Pro, Cubase, Studio One, Reaper, or Bitwig.
-- **Built like a real audio tool**: Precision frosted-glass Light & Dark themes, real precomputed waveforms everywhere, GarageBand-style drag-paint Step Sequencer, 9-pad tactile Drum Pad, sandboxed ES-module Mod API, and OS-encrypted credential storage.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Stacks 8-Layer Loop Engine</h3>
+      <p>Turn a prompt, genre seed, or dropped local loop into a beat-locked arrangement on one clean screen.</p>
+      <ul>
+        <li><strong>Per-layer Lock &amp; Spin Unlocked</strong> — keep what works, reroll the rest</li>
+        <li><strong>Dockable Browse Drawer</strong> — pull Splice &amp; local loops without leaving Stacks</li>
+        <li><strong>Micro-mixer &amp; level meters</strong> — Mute, exclusive Solo, faders, live meters</li>
+        <li><strong>Clickable bar timeline</strong> — BPM <code>±1</code>, 12-root Maj/Min key picker, master gain</li>
+        <li><strong>Mic bar-recording &amp; free export</strong> — Stems ZIP or 16-bit 48 kHz WAV</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Online Discovery &amp; Auto-Dedup</h3>
+      <p>Browse online samples like a native crate, save favorites across sources, and import straight into your local library.</p>
+      <ul>
+        <li><strong>Splice-first direct channel</strong> behind a mandatory main-process agreement gate</li>
+        <li><strong>Free sources</strong>: Freesound, Pixabay, SND.dev &amp; LotsOfSounds</li>
+        <li><strong>Cross-source favorites</strong> + one-click <strong>auto-dedup</strong> local import</li>
+        <li><strong>Search history &amp; filter presets</strong> — recall BPM/Key/Genre combos instantly</li>
+        <li><strong>Live Stacks sync banner</strong> — audition online loops directly inside the active Stack</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Native Rust Audio Core</h3>
+      <p>Built in <code>rust-core/</code> for fast parallel library ingestion and resilient audio decoding with zero UI freezes.</p>
+      <ul>
+        <li><strong>Parallel scanning</strong> (<code>rayon</code>) &amp; MD5 deduplication fingerprints</li>
+        <li><strong>Multi-format decoding</strong> (<code>symphonia</code>): WAV, MP3, FLAC, OGG, M4A, AIFF</li>
+        <li><strong>Tag &amp; feature extraction</strong>: <code>lofty</code> metadata, waveforms, peaks, BPM &amp; Key</li>
+        <li><strong>Delay-trimmed 16-bit WAV</strong> encoding (<code>mp3-wav</code>) for aligned loops</li>
+        <li><strong><code>catch_unwind</code> isolation</strong> + seamless TypeScript fallback</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Studio Suite &amp; Drag-to-DAW</h3>
+      <p>Every view behaves like a real instrument crafted with Apple HIG Light &amp; Dark frosted-glass materials.</p>
+      <ul>
+        <li><strong>Universal native OS drag</strong> into Ableton, FL Studio, Logic, Cubase, Reaper &amp; Bitwig</li>
+        <li><strong>AI Sample Finder</strong> spanning Local, Online, or combined search</li>
+        <li><strong>Drag-paint Step Sequencer</strong> &amp; one-screen <strong>9-Pad Drum Pad</strong></li>
+        <li><strong>Pitch Transposer</strong> &amp; live drag-handle <strong>Layout Customizer</strong></li>
+        <li><strong>Sandboxed ESM Mod API</strong> with strict CSP &amp; capability tokens</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Key Features
+## Core Capabilities Deep Dive
 
-### Stacks Loop Layering & Online AI Sample Finder
+### Stacks Pro Workflow (Refactored)
+- **Gapless beat-grid warping**: Off-main-thread Web Worker WSOLA time-stretching and pitch-shifting with fold-back loop crossfades, single-step BPM undo, and `0.5x` linear mix balancing for non-seed layers.
+- **Stay in flow across pages**: A dismissible floating mini bar keeps transport controls accessible everywhere; synced online previews audition in-key and on-grid over the playing Stack, while regular playback pauses the Stack cleanly.
+- **Self-healing online links**: Persistent asset index + filename re-lookup automatically refreshes expired signed URLs and retries `403`/`401` errors across restarts.
+- **Complete local portability**: Export aligned Stems ZIP (with manifest & license notes), Original Samples ZIP, or 16-bit 48 kHz Stereo Mix WAV (guarded below 60 BPM), plus multi-Stack local saves and `.json` recipe sharing.
 
-- **Minimal, 1-screen 8-layer editor**: Start from genre tabs, a one-line prompt, or a dropped local loop; manage each layer with role tags, real waveforms, unified `VolumeControl`, exclusive Solo (`S`), swap, delete, and default seed-lock.
-- **Gapless beat-locked warping**: Off-main-thread Web Worker WSOLA time-stretching and pitch-shifting with fold-back loop crossfades, single-step BPM drag undo, and non-seed `0.5x` linear mix balance.
-- **Browse while playing & record**: A dismissible floating mini bar follows you across views; synced preview auditions compatible online loops in the active BPM/key on top of the Stack while regular playback pauses the Stack cleanly; record microphone layers quantized by bars.
-- **Self-healing online sources**: Persistent asset index + filename re-lookup automatically refreshes expired signed URLs and retries 403/401 across app restarts.
-- **Free local export**: Stems ZIP (BPM/key-aligned with manifest and license notes), Original Samples ZIP, or 16-bit 48 kHz Stereo Mix WAV (guarded below 60 BPM), plus multi-Stack local saves and `.json` recipe import/export.
-- **Multi-source AI Sample Finder**: Switch between **Local Library / Online / Local + Online** across Splice (behind the mandatory agreement gate), LotsOfSounds, Freesound, and Pixabay.
+### Smart Library, Global PlayerBar & Online Browser
+- **Smart Library**: Real-time folder watching, duplicate detection, 40+ category taxonomy, smart folders, playlists, tags, sortable columns, clickable real waveforms on every row/card, and a detail inspector with BPM/Key/Duration tiles and similar-sample radar.
+- **Splice-first Online Browser**: 8 sort modes, 37 key + major/minor options, BPM range, tag chips, search autocomplete, 8-way parallel SVG envelope waveforms, and delay-trimmed (1105-sample) BPM-aligned 16-bit WAV export — backed by persistent cross-source favorites, saved filter presets, and automatic content-hash deduplication (`onlineImportDedup`).
+- **One unified audio engine**: Local and online playback share a single Howler/Web Audio state machine with real waveforms, click-to-seek, pitch/rate, loop toggle, and strict mutual exclusion.
 
-### Native Rust Accelerator (`rust-core/`)
-
-- Parallel directory scanning (`rayon`), MD5 hashing, multi-format decoding (`symphonia`: WAV 8/16/24/32-bit, MP3 CBR/VBR, FLAC 16/24-bit, OGG, M4A, AIFF), ID3/Vorbis tag parsing (`lofty`), waveform/peak generation, spectral features, BPM & key estimation (`Am` -> `Amin`), and delay-trimmed 16-bit WAV encoding (`mp3-wav`).
-- Per-file `catch_unwind` isolation flags corrupted/truncated files (`is_corrupted`) instead of aborting library scans.
-- Transparent TypeScript fallback when the native binary is absent or `SAMPLERHUB_DISABLE_RUST=1` is set.
-
-### Smart Library, Global PlayerBar & Drag-to-DAW
-
-- **Smart Library**: Real-time folder watching, duplicate detection, 40+ categories, smart folders, playlists, tags, pixel-aligned sortable columns, clickable real waveforms on every row/card, and an inspector with BPM/Key/Duration tiles and a similar-sample radar.
-- **Unified Global PlayerBar**: Local and online samples share one Howler/Web Audio state machine with real decoded waveforms, click-to-seek, volume, rate, loop toggle, and strict mutual exclusion (no overlapping audio).
-- **Drag Everything to Your DAW**: Native `webContents.startDrag` from every local view (preserving original lossless format with zero re-encoding), multi-select batch drag, online cards, and the PlayerBar drag handle (pre-staged via opaque main-process tokens).
-
-### Online Sample Discovery (With Mandatory Agreement Gate)
-
-- **Splice direct channel**: Connects to Splice's public search GraphQL endpoint with 8 sort modes, key + major/minor (37 options), BPM range, tag chips, search autocomplete, 8-way parallel SVG envelope waveforms, and delay-trimmed (1105-sample) BPM-aligned 16-bit WAV preview export.
-- **Free sources**: Freesound, Pixabay, SND.dev, and LotsOfSounds (Freesound/Pixabay accept user-supplied API keys stored via OS encryption).
-- **Main-process agreement gate**: All Splice search, preview, waveform, drag, and download IPC routes return `AGREEMENT_REQUIRED` until versioned user consent is explicitly accepted; revocable at any time.
-
-### Studio Tools, Layout Customizer & Localization
-
-- **GarageBand-style Step Sequencer**: 30px stacked cells with 2px gaps, beat ticks, continuous click-and-drag painting/erasing, loop tracks, and docked mixer drawer.
-- **9-Pad Tactile Drum Pad** (`QWE / ASD / ZXC`): Velocity-colored pads fitting on one screen with compact VOL/PAN faders and an expandable Pitch/Delay/Reverb drawer.
-- **Live Layout Customizer**: Drag colored handles directly on a live preview canvas to tune UI scale (80%–125%), sidebar width, detail panel width, row height, player bar height, and corner radius with 4 presets and rollback.
-- **11 Complete Languages**: English, Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese, Russian, and Uyghur — all 11 locales carry the full 675-key set, enforced by automated tests.
+### Precision Audio UI, Tools & Localization
+- **Apple HIG Glass Light & Dark**: Cohesive semantic tokens (`--status-*`, `--ui-*`), crisp unified `<LineIcon>` iconography, and a centralized `feedback` UX layer (enforced by static regression tests).
+- **Creative studio tools**: GarageBand-style drag-paint **Step Sequencer** (30px cells, 2px gaps, docked mixer), tactile **9-Pad Drum Pad** (`QWE / ASD / ZXC` with Pitch/Delay/Reverb drawer), and live **Layout Customizer** (80%–125% scale, sidebar/detail width, row height, corner radius, 4 presets + rollback).
+- **11 Complete Languages (675 keys each)**: English, Simplified Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese (BR), Russian, and Uyghur — verified by automated test suites.
 
 ---
 
-## Screenshots
+<a id="visual-gallery"></a>
+
+## Visual Gallery
 
 <div align="center">
 
-| Stacks Loop Layering | Online Samples (Splice Direct) |
-| :---: | :---: |
-| <img src="screenshots/stacks-editor.png" width="440" alt="Stacks Loop Layering Editor" /> | <img src="screenshots/online-samples.png" width="440" alt="Online Sample Discovery" /> |
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="screenshots/stacks-editor.png" width="440" alt="Stacks Loop Layering Editor" />
+      <br /><strong>Stacks Loop Layering</strong><br />
+      <sub>8-layer beat-locked editor with lock, mixer, and timeline</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="screenshots/online-samples.png" width="440" alt="Online Sample Browser" />
+      <br /><strong>Online Samples (Splice Direct)</strong><br />
+      <sub>Filters, saved presets, cross-source favorites &amp; live Stacks sync</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="screenshots/ai-online-finder.png" width="440" alt="AI Sample Finder" />
+      <br /><strong>AI Sample Finder</strong><br />
+      <sub>Search Local, Online, or combined sources by vibe</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="screenshots/settings-themes.png" width="440" alt="Settings and Theme Gallery" />
+      <br /><strong>Settings &amp; Theme Gallery</strong><br />
+      <sub>Glass Light &amp; Dark themes, live Layout Customizer &amp; shortcuts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="screenshots/drum-pad.png" width="440" alt="Tactile Drum Pad" />
+      <br /><strong>9-Pad Tactile Drum Pad</strong><br />
+      <sub>One-screen velocity pads with VOL/PAN &amp; FX drawer</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="screenshots/step-sequencer.png" width="440" alt="Compact Drag-Paint Step Sequencer" />
+      <br /><strong>Drag-Paint Step Sequencer</strong><br />
+      <sub>30px stacked steps, continuous paint/erase &amp; loop tracks</sub>
+    </td>
+  </tr>
+</table>
 
-| AI Sample Finder | Settings & Theme Gallery |
-| :---: | :---: |
-| <img src="screenshots/ai-online-finder.png" width="440" alt="AI Sample Finder" /> | <img src="screenshots/settings-themes.png" width="440" alt="Settings and Theme Gallery" /> |
-
-| Tactile Drum Pad | Compact Drag-Paint Step Sequencer |
-| :---: | :---: |
-| <img src="screenshots/drum-pad.png" width="440" alt="Drum Pad" /> | <img src="screenshots/step-sequencer.png" width="440" alt="Step Sequencer" /> |
+<details>
+<summary><strong>View More Screenshots (Category Tree &amp; Sample Analytics)</strong></summary>
+<br />
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="screenshots/category-tree.png" width="440" alt="Category Tree" />
+      <br /><strong>40+ Category Taxonomy</strong><br />
+      <sub>Auto-classification tree, smart folders &amp; tags</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="screenshots/sample-stats.png" width="440" alt="Sample Statistics" />
+      <br /><strong>Library Insights &amp; Stats</strong><br />
+      <sub>Distribution breakdown across formats, BPM &amp; keys</sub>
+    </td>
+  </tr>
+</table>
+</details>
 
 </div>
 
 ---
 
-## Installation
+<a id="architecture"></a>
 
-### Download Pre-built Binaries
+## Architecture & Signal Pipeline
+
+```mermaid
+flowchart LR
+  subgraph Sources["Sources"]
+    L["Local Folders (Watched)"]
+    O["Online Channels (Splice / Free)"]
+  end
+
+  subgraph Core["Main Process & Native Core"]
+    R["Rust Core (rayon / symphonia / lofty)"]
+    DB["SQLite + FTS5 + Dedup"]
+    G["Agreement Gate & safeStorage"]
+  end
+
+  subgraph Studio["Renderer Workstation"]
+    LIB["Smart Library & AI Finder"]
+    STK["Stacks Engine (WSOLA Worker)"]
+    PL["Global PlayerBar (Howler / Web Audio)"]
+  end
+
+  subgraph Out["Output"]
+    DAW["Native OS Drag to DAW"]
+    EXP["Stems ZIP / 48 kHz WAV"]
+  end
+
+  L --> R --> DB --> LIB
+  O --> G --> DB
+  G --> LIB
+  LIB --> STK
+  LIB --> PL
+  STK --> PL
+  LIB --> DAW
+  STK --> DAW
+  STK --> EXP
+```
+
+### Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Desktop Shell** | Electron 44 (`contextIsolation`, `sandbox`, allowlisted IPC) |
+| **UI & Styling** | React 18 · TypeScript 5.4 · TailwindCSS v4 · Ant Design 5 · Apple HIG Glass CSS Modules |
+| **State & Data** | Zustand · TanStack React Query · SQLite (`better-sqlite3` + Drizzle ORM + FTS5) |
+| **Audio Engine** | Howler · Web Audio API · Tone.js · Meyda · Essentia.js · Web Worker WSOLA |
+| **Native Core** | Rust (`rust-core/`): `rayon` · `symphonia` · `lofty` |
+| **Testing & CI** | Vitest (388 tests) · Playwright E2E · ESLint (`--max-warnings 0`) · `cargo clippy` · Ruff |
+
+<details>
+<summary><strong>Security, Privacy & Sandbox Engineering</strong></summary>
+
+- **OS-Encrypted Credentials**: AI, Freesound, and Pixabay API keys are stored exclusively via Electron `safeStorage` (Windows DPAPI / macOS Keychain / Linux libsecret), never in `localStorage`, and automatically scrubbed on config export/import.
+- **Anti-SSRF & DNS Pinning**: AI endpoints reject private, link-local, and CGNAT IP ranges (public hosts and `localhost` loopback for local models remain allowed) and pin outbound sockets to validated resolved IPs.
+- **Sandboxed ESM Mod System**: Mods load as native ES modules (`blob:` import, zero `eval`/`new Function`) inside a shadowed scope with read-only DOM snapshots, sanitized events, tracked timers/listeners, per-activation main-process capability tokens, and main-process KV storage. Production CSP removes `'unsafe-eval'` and `'unsafe-inline'`. See [docs/modding-guide.md](docs/modding-guide.md).
+- **Scoped Audio Protocols**: `local-audio://` enforces `realpath` checks against watched folders; `online-preview://` streams cached previews with HTTP `Range`/`206` support.
+- **Static Quality Guards**: Automated tests in `test/utils/feedback.test.ts` enforce unified `feedback` UX routing (no unauthorized raw `sonner` or `Modal.confirm`), and `test/styles/styleArchitecture.test.ts` guards CSS layering integrity.
+
+</details>
+
+---
+
+<a id="quick-start"></a>
+
+## Quick Start
+
+### Option 1 — Pre-built Installers
 
 1. Open [GitHub Releases](https://github.com/Marshall-Jimmy/samplerhub/releases).
-2. Download the installer for your platform:
+2. Download the build for your platform:
    - **Windows (x64)**: `Jima's SamplerHub_<version>_Setup.exe` or `Jima's SamplerHub_<version>_Portable.exe`
    - **macOS (Apple Silicon / Intel, macOS 12+)**: `Jima's SamplerHub_<version>.dmg`
-3. Launch and add your sample folders.
+3. Launch and point SamplerHub to your sample folders.
 
+> [!NOTE]
 > **System Requirements**: Windows 10/11 (x64) or macOS 12+, 4 GB RAM minimum (8 GB recommended), ~500 MB disk space. Optional Python 3.9–3.12 is only needed if you opt into the local CLAP/PANNs semantic sidecar.
 
-### Build from Source
+### Option 2 — Build from Source
 
 ```bash
 git clone https://github.com/Marshall-Jimmy/samplerhub.git
 cd samplerhub
 pnpm install
-pnpm rust:build   # optional but recommended: compile native Rust accelerator
-pnpm dev          # start in development mode
-pnpm build        # production bundle + electron-builder installer
+pnpm rust:build   # Optional but recommended: compile native Rust accelerator
+pnpm dev          # Launch in development mode
+pnpm build        # Production bundle + electron-builder installer
 ```
 
 ---
 
-## Testing & Quality
+<a id="testing--quality-gates"></a>
 
-```bash
-pnpm typecheck      # TypeScript strict check
-pnpm test           # Vitest unit test suite (352 tests across 61 files)
-pnpm test:coverage  # Vitest with v8 coverage report (./coverage)
-pnpm rust:test      # Rust unit tests (BPM / key / silence analysis)
-pnpm test:e2e       # Playwright Electron E2E tests (run after `pnpm exec vite build`)
-```
+## Testing & Quality Gates
 
-Real Electron CDP benchmarks and end-to-end verification scripts live in `scripts/bench/`. Historical benchmark snapshots are archived in `docs/PERFORMANCE_EVALUATION_2026-12-23.md`.
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm typecheck` | Strict TypeScript check (`tsc --noEmit`) |
+| `pnpm lint` | ESLint across `src`, `electron`, `shared` (**`--max-warnings 0`**) |
+| `pnpm test` | Vitest suite (**67 files / 388 tests passed**) |
+| `pnpm test:coverage` | Vitest with v8 coverage report (`./coverage`) |
+| `pnpm rust:test` | Rust unit tests (BPM / key / silence analysis) |
+| `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
+| `pnpm test:e2e` | Playwright Electron E2E tests (run after `pnpm exec vite build`) |
 
----
-
-## Architecture & Security
-
-- **Stack**: Electron 44 (`contextIsolation`, `sandbox`, allowlisted preload IPC) · React 18 · TypeScript 5.4 · TailwindCSS v4 · Ant Design · SQLite (`better-sqlite3` + Drizzle ORM + standalone FTS5) · Howler + Web Audio API · Rust CLI (`rust-core/`).
-- **Encrypted Credentials**: AI, Freesound, and Pixabay API keys are stored exclusively with OS-level encryption (`safeStorage` -> Windows DPAPI / macOS Keychain / Linux libsecret), never persisted in `localStorage`, and automatically scrubbed during config export/import.
-- **Anti-SSRF AI Endpoints**: Private, link-local, and CGNAT addresses are blocked (public hosts and `localhost` loopback for local models remain allowed); outgoing connections are pinned to validated DNS-resolved IPs.
-- **Sandboxed Mod System**: Renderer mods load as native ES modules (`blob:` import, no `eval`/`new Function`) inside a shadowed lexical scope with read-only DOM snapshots, sanitized events, tracked timers/listeners, per-activation main-process capability tokens, and main-process KV storage. Production CSP strips `'unsafe-eval'` and `'unsafe-inline'`. See [docs/modding-guide.md](docs/modding-guide.md).
-- **Scoped Audio Protocols**: `local-audio://` enforces `realpath` checks against watched folders; `online-preview://` serves cached audio with HTTP `Range`/`206` streaming.
+Real Electron CDP benchmarks live in `scripts/bench/`. Historical snapshots are archived in [docs/PERFORMANCE_EVALUATION_2026-12-23.md](docs/PERFORMANCE_EVALUATION_2026-12-23.md).
 
 ---
 
-## Keyboard Shortcuts
+<a id="shortcuts"></a>
+
+<details>
+<summary><strong>Keyboard Shortcuts (Customizable in Settings → Shortcuts)</strong></summary>
 
 | Shortcut | Action |
 | :--- | :--- |
@@ -159,19 +325,56 @@ Real Electron CDP benchmarks and end-to-end verification scripts live in `script
 | `Ctrl + Z` / `Ctrl + Shift + Z` | Undo / Redo |
 | `Escape` | Close overlay / Clear selection |
 
-Custom bindings can be remapped in **Settings -> Shortcuts**.
+</details>
+
+<details>
+<summary><strong>Repository Structure</strong></summary>
+
+```text
+samplerhub/
+├── src/                  # React renderer: pages, components, stores, services, Glass CSS, 11 i18n locales
+├── electron/             # Main process, preload bridge, IPC handlers, auto-dedup importer, protocols
+├── rust-core/            # Native Rust parallel audio scanner, decoder, BPM/Key & waveform analyzer
+├── shared/               # Shared TypeScript contracts & IPC schemas
+├── mods/                 # Example & built-in sandboxed ES-module mods
+├── test/                 # Vitest unit/static-guard suites (67 files / 388 tests)
+├── docs/                 # Modding guide, README SVG assets & architecture notes
+└── scripts/bench/        # Electron CDP performance benchmarks
+```
+
+</details>
 
 ---
 
-## Online Audio Quality & Licensing Notice
-
-- The Splice direct channel accesses Splice's public **128 kbps preview streams** (`preview_mp3`). Exported files are delay-trimmed, BPM-aligned **16-bit PCM WAV containers** of those previews — **not master lossless WAV files**, and no subscription credits or pack downloads are provided.
-- All samples remain the copyright of their original creators and rights holders. Use online preview channels strictly for personal auditioning, learning, and purchase evaluation, and obtain proper licenses before commercial use or public release.
+> [!IMPORTANT]
+> **Online Audio Quality & Licensing Notice**
+>
+> - The Splice direct channel accesses Splice's public **128 kbps preview streams** (`preview_mp3`). Exported files are delay-trimmed, BPM-aligned **16-bit PCM WAV containers** of those previews — **not master lossless WAV files**, and no subscription credits or pack downloads are provided.
+> - All samples remain the copyright of their original creators and rights holders. Use online preview channels strictly for personal auditioning, learning, and purchase evaluation, and obtain proper licenses before commercial use or public release.
 
 ---
 
-## License
+<div align="center">
 
-Distributed under the [MIT License](LICENSE).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/divider-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/divider-light.svg" />
+  <img src="docs/assets/readme/divider-dark.svg" width="100%" alt="" />
+</picture>
 
-Made with passion by [Marshall-Jimmy](https://github.com/Marshall-Jimmy).
+<br />
+
+<p>
+  <a href="LICENSE">MIT License</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="docs/modding-guide.md">Modding Guide</a> ·
+  <a href=".github/CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p><sub>Made with precision and passion by <a href="https://github.com/Marshall-Jimmy">Marshall-Jimmy</a></sub></p>
+
+<p><a href="#top">↑ Back to Top</a></p>
+
+</div>
