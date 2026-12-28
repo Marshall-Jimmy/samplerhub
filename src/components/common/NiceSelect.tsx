@@ -48,6 +48,14 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<MenuPos | null>(null);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const activeIndexRef = useRef(-1);
+  activeIndexRef.current = activeIndex;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -80,16 +88,15 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
     },
   });
 
-  // 打开时初始化键盘高亮项
+  // 打开时初始化键盘高亮项（仅在 open 从 false 变为 true 时初始化，避免父组件每次渲染传入新 options 数组导致键盘高亮被重置）
   useEffect(() => {
     if (!open) return;
-    const idx = options.findIndex(o => o.value === value && !o.disabled);
-    if (idx >= 0) setActiveIndex(idx);
-    else {
-      const first = options.findIndex(o => !o.disabled);
-      setActiveIndex(first);
-    }
-  }, [open, options, value]);
+    const opts = optionsRef.current;
+    const idx = opts.findIndex(o => o.value === valueRef.current && !o.disabled);
+    const initial = idx >= 0 ? idx : opts.findIndex(o => !o.disabled);
+    activeIndexRef.current = initial;
+    setActiveIndex(initial);
+  }, [open]);
 
   // 外部点击 / 滚动 / 缩放时关闭或跟随
   useEffect(() => {
@@ -104,6 +111,7 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
       updatePosition();
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      const opts = optionsRef.current;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -116,21 +124,23 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
         e.stopPropagation();
         const dir = e.key === 'ArrowDown' ? 1 : -1;
         setActiveIndex(prev => {
-          if (options.length === 0) return -1;
+          if (opts.length === 0) return -1;
           let next = prev;
-          for (let i = 0; i < options.length; i++) {
-            next = (next + dir + options.length) % options.length;
-            if (!options[next]?.disabled) break;
+          for (let i = 0; i < opts.length; i++) {
+            next = (next + dir + opts.length) % opts.length;
+            if (!opts[next]?.disabled) break;
           }
+          activeIndexRef.current = next;
           return next;
         });
         return;
       }
       if (e.key === 'Enter') {
-        if (activeIndex >= 0 && options[activeIndex] && !options[activeIndex].disabled) {
+        const cur = activeIndexRef.current;
+        if (cur >= 0 && opts[cur] && !opts[cur].disabled) {
           e.preventDefault();
           e.stopPropagation();
-          onChange(options[activeIndex].value);
+          onChangeRef.current(opts[cur].value);
           setOpen(false);
           triggerRef.current?.focus();
         }
@@ -147,7 +157,7 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
       window.removeEventListener('scroll', onScrollOrResize, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [open, activeIndex, options, onChange, updatePosition]);
+  }, [open, updatePosition]);
 
   // 键盘移动时滚动到可见
   useEffect(() => {
@@ -159,6 +169,11 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
   const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
+      const opts = optionsRef.current;
+      const idx = opts.findIndex(o => o.value === valueRef.current && !o.disabled);
+      const initial = idx >= 0 ? idx : opts.findIndex(o => !o.disabled);
+      activeIndexRef.current = initial;
+      setActiveIndex(initial);
       setOpen(true);
     }
   };

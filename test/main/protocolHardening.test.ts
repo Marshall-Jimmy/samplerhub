@@ -25,11 +25,12 @@ describe('protocol hardening', () => {
   it('local-audio whitelist cache is invalidated immediately when folders change', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-audio-root-'));
     try {
+      const expected = await fs.promises.realpath(dir);
       mockedFolders = [{ path: dir }];
-      expect(await getAllowedAudioRoots()).toEqual([fs.realpathSync(dir)]);
+      expect(await getAllowedAudioRoots()).toEqual([expected]);
       mockedFolders = [];
       // 未失效时仍返回缓存；失效后立刻反映目录移除
-      expect(await getAllowedAudioRoots()).toEqual([fs.realpathSync(dir)]);
+      expect(await getAllowedAudioRoots()).toEqual([expected]);
       invalidateAllowedAudioRoots();
       expect(await getAllowedAudioRoots()).toEqual([]);
     } finally {
