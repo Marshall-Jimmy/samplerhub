@@ -7,6 +7,7 @@
 import { logger } from './logger';
 
 import { spawn, ChildProcess } from 'child_process';
+import crypto from 'node:crypto';
 import { app } from 'electron';
 import path from 'path';
 import fs from 'fs';
@@ -29,6 +30,16 @@ class AnalyzerSidecarManager {
   private isStarting = false;
   private healthCheckTimer: ReturnType<typeof setInterval> | null = null;
   private isAvailable = false;
+  private authToken: string | null = null;
+  private activeHost = SIDECAR_HOST;
+  private activePort = SIDECAR_PORT;
+
+  private authHeaders(extra?: Record<string, string>): Record<string, string> {
+    return {
+      ...extra,
+      ...(this.authToken ? { Authorization: `Bearer ${this.authToken}` } : {}),
+    };
+  }
 
   /** sidecar 可执行文件路径 */
   private getSidecarPath(): string {
@@ -83,6 +94,8 @@ class AnalyzerSidecarManager {
       const sidecarPath = this.getSidecarPath();
       const port = config.port ?? SIDECAR_PORT;
       const host = config.host ?? SIDECAR_HOST;
+      this.activeHost = host;
+      this.activePort = port;
 
       // 检查是否已存在运行的 sidecar
       const isAlreadyRunning = await this._checkHealth(host, port);
@@ -93,6 +106,9 @@ class AnalyzerSidecarManager {
         return true;
       }
 
+      // 为新启动的 sidecar 生成随机 Bearer Token，防止本地未授权进程调用
+      this.authToken = crypto.randomBytes(32).toString('hex');
+
       // 判断是 Python 脚本还是打包后的 exe
       const isPythonScript = sidecarPath.endsWith('.py');
 
@@ -102,10 +118,12 @@ class AnalyzerSidecarManager {
         if (!pythonCmd) {
           logger.warn('[Sidecar] 未找到 Python 解释器，sidecar 不可用');
           this.isAvailable = false;
+          this.authToken = null;
           return false;
         }
 
         const env = getCleanPythonEnv();
+        env.SAMPLERHUB_SIDECAR_TOKEN = this.authToken;
         if (config.enableFusion) env.CLAP_FUSION = 'true';
         if (config.useCuda) env.CLAP_CUDA = 'true';
 
@@ -117,6 +135,10 @@ class AnalyzerSidecarManager {
       } else {
         // 生产模式：直接运行打包后的 exe
         this.process = spawn(sidecarPath, ['--port', String(port), '--host', host], {
+          env: {
+            ...process.env,
+            SAMPLERHUB_SIDECAR_TOKEN: this.authToken,
+          },
           detached: false,
           windowsHide: true,
         });
@@ -170,8 +192,9 @@ class AnalyzerSidecarManager {
     if (this.process) {
       try {
         // 先尝试优雅关闭
-        await fetch(`http://${SIDECAR_HOST}:${SIDECAR_PORT}/shutdown`, {
+        await fetch(`http://${this.activeHost}:${this.activePort}/shutdown`, {
           method: 'POST',
+          headers: this.authHeaders(),
           signal: AbortSignal.timeout(2000),
         });
       } catch { /* 忽略 */ }
@@ -215,9 +238,9 @@ class AnalyzerSidecarManager {
       return { success: false, error: 'Sidecar 未启动' };
     }
 
-    const res = await fetch(`http://${SIDECAR_HOST}:${SIDECAR_PORT}/analyze/clap`, {
+    const res = await fetch(`http://${this.activeHost}:${this.activePort}/analyze/clap`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ file_path: filePath }),
       signal: AbortSignal.timeout(30000),
     });
@@ -231,9 +254,9 @@ class AnalyzerSidecarManager {
       return { success: false, error: 'Sidecar 未启动' };
     }
 
-    const res = await fetch(`http://${SIDECAR_HOST}:${SIDECAR_PORT}/analyze/text`, {
+    const res = await fetch(`http://${this.activeHost}:${this.activePort}/analyze/text`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ text }),
       signal: AbortSignal.timeout(10000),
     });
@@ -260,9 +283,9 @@ class AnalyzerSidecarManager {
       return { success: false, error: 'Sidecar 未启动' };
     }
 
-    const res = await fetch(`http://${SIDECAR_HOST}:${SIDECAR_PORT}/analyze/panns`, {
+    const res = await fetch(`http://${this.activeHost}:${this.activePort}/analyze/panns`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         file_path: filePath,
         threshold: options?.threshold ?? 0.3,
@@ -277,7 +300,8 @@ class AnalyzerSidecarManager {
 
   /** HTTP 调用：健康检查 */
   async checkHealth(): Promise<{ status: string; clap_loaded: boolean; panns_loaded: boolean }> {
-    const res = await fetch(`http://${SIDECAR_HOST}:${SIDECAR_PORT}/health`, {
+    const res = await fetch(`http://${this.activeHost}:${this.activePort}/health`, {
+      headers: this.authHeaders(),
       signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT),
     });
     return await res.json();

@@ -89,7 +89,7 @@ export function buildMidiShape(raw: any, fallbackBpm?: number | null): MidiShape
         midi: Math.max(0, Math.min(127, Math.round(n.midi))),
         time,
         dur,
-        vel: Math.max(0.05, Math.min(1, Number(n.velocity) ?? 0.8)),
+        vel: Math.max(0.05, Math.min(1, Number.isFinite(Number(n.velocity)) ? Number(n.velocity) : 0.8)),
         drum: isDrum,
         tr: trIdx,
         name: n.name || '',

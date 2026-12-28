@@ -268,6 +268,24 @@ const PlayerBar: React.FC = () => {
     seek(newProgress * duration);
   }, [duration, seek]);
 
+  const handleWaveformKeyDown = useCallback((e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (!duration || duration <= 0) return;
+    const step = Math.max(1, duration * 0.05);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      seek(Math.max(0, currentTime - step));
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      seek(Math.min(duration, currentTime + step));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      seek(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      seek(duration);
+    }
+  }, [currentTime, duration, seek]);
+
   // Volume is handled by the dedicated silky VolumeControl component
 
   const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLElement>) => {
@@ -432,6 +450,7 @@ const PlayerBar: React.FC = () => {
             <canvas
               ref={canvasRef}
               onClick={handleCanvasClick}
+              onKeyDown={handleWaveformKeyDown}
               onMouseMove={handleCanvasMouseMove}
               onMouseLeave={handleCanvasMouseLeave}
               className={s.waveformCanvas}

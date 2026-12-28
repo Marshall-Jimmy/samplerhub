@@ -44,6 +44,7 @@ export function useKeyboardShortcuts(options?: {
   }), [shortcuts]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     // 忽略在输入框中的快捷键（Ctrl 组合键除外）
     const target = e.target as HTMLElement;
     const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
@@ -71,6 +72,9 @@ export function useKeyboardShortcuts(options?: {
     if (isInput) return;
 
     if (matchers.playPause(e)) {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const activeTag = activeEl?.tagName;
+      if (e.key === ' ' && (activeTag === 'BUTTON' || activeTag === 'SELECT' || activeTag === 'A' || activeEl?.getAttribute('role') === 'button')) return;
       e.preventDefault();
       if (isPlaying) { pause(); } else { resume(); }
       return;

@@ -17,7 +17,7 @@ interface Window {
     createSequencerWindow: () => Promise<{ success: boolean; data?: boolean; error?: string }>
     setAlwaysOnTop: (flag: boolean) => Promise<{ success: boolean; data?: boolean; error?: string }>
     setZoomFactor: (factor: number) => Promise<number>
-    onMaximizeChange: (callback: (isMaximized: boolean) => void) => void
+    onMaximizeChange: (callback: (isMaximized: boolean) => void) => () => void
     removeMaximizeListener: () => void
   }
 }

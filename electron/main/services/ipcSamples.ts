@@ -5,13 +5,14 @@ import { createHash } from 'node:crypto';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import type { IpcContext } from './ipcTypes';
 import { samples, categories, sampleTags, audioSegments } from '../../../drizzle/schema';
-import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray, isNull } from 'drizzle-orm';
+import { eq, and, sql, desc, asc, like, gte, lte, lt, inArray, notInArray, isNull } from 'drizzle-orm';
 import type { SearchFilters } from '../../../shared/types/sample.types';
 import { validatePath, validateString, validatePositiveInt, validateArray, validateNumber, sanitizeFtsQuery } from './ipcValidation';
 import { cosineSimilarity } from './audioFeatureExtractor';
 import { getFileIOService } from './fileIOService';
 import { deleteSamplesAndArtifacts } from './sampleDeletion';
 import { upsertFtsRow } from './ftsSync';
+import { resolveAllowedMediaPath, ALLOWED_MEDIA_EXTENSIONS } from './audioRootWhitelist';
 
 // ── CLAP Embedding 辅助函数（方案 C）─────────────────────────────────
 
@@ -198,7 +199,7 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         // 并把整张 ID 列表交给 ORM，导致搜索直接失败。
         const { buildSynonymFtsQuery } = await import('./semanticSearch');
         const synonymFtsQuery = buildSynonymFtsQuery(rawQuery);
-        const originalFtsQuery = terms.map(t => `"${t}" *`).join(' AND ');
+        const originalFtsQuery = terms.map(t => `"${t}"*`).join(' AND ');
         // A syntactically invalid MATCH expression (e.g. odd tokenizer edge cases)
         // must be treated as "no hit" so the LIKE fallback still serves results
         // instead of failing the entire search request.
@@ -427,14 +428,14 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         }
 
         if (result.length < limit && sample.categoryId && sample.bpm) {
-          const existingIds = result.length > 0 ? result.map((r: any) => r.id).join(',') : '0';
+          const existingIds = result.map((r: any) => r.id).filter((id: unknown): id is number => typeof id === 'number');
           const more = await db.select(sampleListFields).from(samples)
             .where(and(
               eq(samples.categoryId, sample.categoryId),
               gte(samples.bpm, sample.bpm - 5),
               lte(samples.bpm, sample.bpm + 5),
               sql`${samples.id} != ${sampleId}`,
-              sql`${samples.id} NOT IN (${existingIds})`
+              ...(existingIds.length > 0 ? [notInArray(samples.id, existingIds)] : [])
             ))
             .limit(limit - result.length)
             .execute();
@@ -442,12 +443,12 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         }
 
         if (result.length < limit && sample.categoryId) {
-          const existingIds = result.length > 0 ? result.map((r: any) => r.id).join(',') : '0';
+          const existingIds = result.map((r: any) => r.id).filter((id: unknown): id is number => typeof id === 'number');
           const more = await db.select(sampleListFields).from(samples)
             .where(and(
               eq(samples.categoryId, sample.categoryId),
               sql`${samples.id} != ${sampleId}`,
-              sql`${samples.id} NOT IN (${existingIds})`
+              ...(existingIds.length > 0 ? [notInArray(samples.id, existingIds)] : [])
             ))
             .limit(limit - result.length)
             .execute();
@@ -989,7 +990,11 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
         return { success: true, data: cached.buffer };
       }
       const filePath = validateString(data?.filePath, 'filePath');
-      const buffer = await getFileIOService().readFile(filePath);
+      const safePath = await resolveAllowedMediaPath(filePath, {
+        allowedExts: ALLOWED_MEDIA_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
+      const buffer = await getFileIOService().readFile(safePath);
       return { success: true, data: buffer };
     } catch (error) {
       return { success: false, error: (error as Error).message };

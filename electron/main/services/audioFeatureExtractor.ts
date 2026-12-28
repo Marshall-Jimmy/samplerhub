@@ -14,7 +14,8 @@ import { logger } from './logger';
 
 import { statSync, unlinkSync } from 'fs';
 import { readWavAsMono } from './audioAnalyzer';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { extname } from 'path';
@@ -33,7 +34,7 @@ var ffmpegAvailable: boolean | null = null;
 export function hasFfmpeg(): boolean {
   if (ffmpegAvailable !== null) return ffmpegAvailable;
   try {
-    execSync('ffmpeg -version', { stdio: 'ignore' });
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore', timeout: 5000 });
     ffmpegAvailable = true;
   } catch {
     ffmpegAvailable = false;
@@ -47,10 +48,11 @@ export function hasFfmpeg(): boolean {
  */
 function convertToWav(filePath: string): string | null {
   if (!hasFfmpeg()) return null;
-  const tmpPath = join(tmpdir(), `samplerhub_analyze_${Date.now()}.wav`);
+  const tmpPath = join(tmpdir(), `samplerhub_analyze_${randomUUID()}.wav`);
   try {
-    execSync(
-      `ffmpeg -y -i "${filePath}" -ar 44100 -ac 1 -acodec pcm_s16le -t 30 "${tmpPath}"`,
+    execFileSync(
+      'ffmpeg',
+      ['-y', '-i', filePath, '-ar', '44100', '-ac', '1', '-acodec', 'pcm_s16le', '-t', '30', tmpPath],
       { stdio: 'ignore', timeout: 30000 }
     );
     return tmpPath;
@@ -134,7 +136,9 @@ export function extractAudioFeatures(input: string | Buffer): AudioFeatures | nu
     if (tmpFile) {
       try {
         unlinkSync(tmpFile);
-      } catch {}
+      } catch (cleanupErr) {
+        logger.warn('[AudioFeatureExtractor] Failed to remove temp wav:', tmpFile, cleanupErr);
+      }
     }
 
     if (!audioData || audioData.samples.length === 0) {

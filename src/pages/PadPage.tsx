@@ -109,6 +109,11 @@ const PadPage: React.FC = () => {
           (window as any).__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
           triggerPad(pad.key);
           engineRef.current.play(padId, finalOpts);
+          if (pad.mode === 'oneshot') {
+            setTimeout(() => {
+              releasePad(pad.key);
+            }, 150);
+          }
           return;
         }
         triggerPad(pad.key);
@@ -228,8 +233,15 @@ const PadPage: React.FC = () => {
 
   // 键盘监听
   useEffect(() => {
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat) return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
       const key = event.key.toUpperCase();
       const pad = pads.find((p) => p.key === key);
       if (pad) {

@@ -14,7 +14,9 @@ FastAPI 服务，提供 CLAP 音频/文本语义嵌入 + PANNs 声音事件检�
 """
 
 import argparse
+import asyncio
 import base64
+import hmac
 import json
 import os
 import sys
@@ -23,7 +25,7 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel
 import uvicorn
 
@@ -37,6 +39,16 @@ from analyzer.panns_engine import get_panns_engine, detect_sound_events, detect_
 app = FastAPI(title='SamplerHub Analyzer', version='1.1.0')
 clap_engine = ClapEngine()
 panns_engine = get_panns_engine()
+
+AUTH_TOKEN = os.environ.get('SAMPLERHUB_SIDECAR_TOKEN', '').strip()
+
+
+def verify_token(authorization: Optional[str] = Header(default=None)) -> None:
+    if not AUTH_TOKEN:
+        return
+    expected = f'Bearer {AUTH_TOKEN}'
+    if not authorization or not hmac.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail='Unauthorized')
 
 
 # ── 请求/响应模型 ─────────────────────────────────────────────────────
@@ -88,7 +100,7 @@ class PannsResponse(BaseModel):
 
 # ── 接口 ──────────────────────────────────────────────────────────────
 
-@app.post('/analyze/clap', response_model=EmbeddingResponse)
+@app.post('/analyze/clap', response_model=EmbeddingResponse, dependencies=[Depends(verify_token)])
 async def analyze_clap(req: ClapAudioRequest):
     """从音频文件生成 CLAP embedding"""
     start = time.time()
@@ -106,7 +118,7 @@ async def analyze_clap(req: ClapAudioRequest):
         raise HTTPException(status_code=404, detail=f'文件不存在: {req.file_path}')
 
     try:
-        embedding = clap_engine.get_audio_embedding(req.file_path)
+        embedding = await asyncio.to_thread(clap_engine.get_audio_embedding, req.file_path)
         b64 = embedding_to_base64(embedding)
         duration_ms = (time.time() - start) * 1000
 
@@ -127,7 +139,7 @@ async def analyze_clap(req: ClapAudioRequest):
         )
 
 
-@app.post('/analyze/text', response_model=EmbeddingResponse)
+@app.post('/analyze/text', response_model=EmbeddingResponse, dependencies=[Depends(verify_token)])
 async def analyze_text(req: ClapTextRequest):
     """从文本生成 CLAP embedding（用于语义搜索）"""
     start = time.time()
@@ -142,7 +154,7 @@ async def analyze_text(req: ClapTextRequest):
         )
 
     try:
-        embedding = clap_engine.get_text_embedding(req.text)
+        embedding = await asyncio.to_thread(clap_engine.get_text_embedding, req.text)
         b64 = embedding_to_base64(embedding)
         duration_ms = (time.time() - start) * 1000
 
@@ -163,7 +175,7 @@ async def analyze_text(req: ClapTextRequest):
         )
 
 
-@app.post('/analyze/panns', response_model=PannsResponse)
+@app.post('/analyze/panns', response_model=PannsResponse, dependencies=[Depends(verify_token)])
 async def analyze_panns(req: PannsRequest):
     """从音频文件检测声音事件时间段（PANNs SED）"""
     start = time.time()
@@ -172,7 +184,8 @@ async def analyze_panns(req: PannsRequest):
         raise HTTPException(status_code=404, detail=f'文件不存在: {req.file_path}')
 
     try:
-        segments = detect_sound_events(
+        segments = await asyncio.to_thread(
+            detect_sound_events,
             file_path=req.file_path,
             threshold=req.threshold,
             min_duration=req.min_duration,
@@ -206,10 +219,9 @@ async def health():
     )
 
 
-@app.post('/shutdown')
+@app.post('/shutdown', dependencies=[Depends(verify_token)])
 async def shutdown():
     """优雅关闭"""
-    import asyncio
     asyncio.get_event_loop().call_later(0.5, lambda: sys.exit(0))
     return {'status': 'shutting_down'}
 

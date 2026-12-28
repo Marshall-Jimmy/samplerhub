@@ -13,6 +13,12 @@ import { isMidiFile, parseMidiFile } from './midiParser';
 import { validatePath, validateNumber, validatePositiveInt, validateArray } from './ipcValidation';
 import { getFileIOService } from './fileIOService';
 import { getCachedPreview } from './onlineSampleApi';
+import {
+  resolveAllowedMediaPath,
+  ALLOWED_AUDIO_EXTENSIONS,
+  ALLOWED_MIDI_EXTENSIONS,
+  ALLOWED_MEDIA_EXTENSIONS,
+} from './audioRootWhitelist';
 
 export function registerAudioHandlers(ctx: IpcContext): void {
   const { db, sqlite } = ctx;
@@ -20,7 +26,11 @@ export function registerAudioHandlers(ctx: IpcContext): void {
   // 导出选区（使用 ffmpeg 裁剪）
   ipcMain.handle(IPC_CHANNELS.EXPORT_SELECTION, async (_event, data: { filePath: string; startTime: number; endTime: number }) => {
     try {
-      const filePath = validatePath(data?.filePath, 'filePath');
+      const rawFilePath = validatePath(data?.filePath, 'filePath');
+      const filePath = await resolveAllowedMediaPath(rawFilePath, {
+        allowedExts: ALLOWED_AUDIO_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
       const startTime = validateNumber(data?.startTime, 'startTime');
       const endTime = validateNumber(data?.endTime, 'endTime');
       if (startTime < 0 || endTime <= startTime) {
@@ -68,10 +78,12 @@ export function registerAudioHandlers(ctx: IpcContext): void {
           outputPath,
         ], { timeout: 30000 });
         return { success: true, data: outputPath };
-      } catch {
-        // ffmpeg 不可用，使用简单复制方式
-        fs.copyFileSync(filePath, outputPath);
-        return { success: true, data: outputPath };
+      } catch (ffmpegErr) {
+        logger.warn('[ipc] EXPORT_SELECTION ffmpeg failed:', (ffmpegErr as Error)?.message);
+        return {
+          success: false,
+          error: '无法裁剪音频选区：FFmpeg 不可用或执行失败，请安装 FFmpeg 后重试',
+        };
       }
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -145,10 +157,11 @@ export function registerAudioHandlers(ctx: IpcContext): void {
         if (!cached) return { success: false, error: 'Preview cache expired' };
         return { success: true, data: cached.buffer.toString('base64') };
       }
-      const filePath = validatePath(data?.filePath, 'filePath');
-      if (!fs.existsSync(filePath)) {
-        return { success: false, error: 'File not found' };
-      }
+      const rawFilePath = validatePath(data?.filePath, 'filePath');
+      const filePath = await resolveAllowedMediaPath(rawFilePath, {
+        allowedExts: ALLOWED_MEDIA_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
       const fileBuffer = await getFileIOService().readFile(filePath);
       // 转为 base64 传输
       const base64 = fileBuffer.toString('base64');
@@ -162,10 +175,15 @@ export function registerAudioHandlers(ctx: IpcContext): void {
   // 解析 MIDI 文件元数据
   ipcMain.handle(IPC_CHANNELS.PARSE_MIDI, async (_event, data: { filePath: string }) => {
     try {
-      if (!isMidiFile(data.filePath)) {
+      const rawFilePath = validatePath(data?.filePath, 'filePath');
+      if (!isMidiFile(rawFilePath)) {
         return { success: false, error: 'Not a MIDI file' };
       }
-      const metadata = await parseMidiFile(data.filePath);
+      const filePath = await resolveAllowedMediaPath(rawFilePath, {
+        allowedExts: ALLOWED_MIDI_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
+      const metadata = await parseMidiFile(filePath);
       return { success: true, data: metadata };
     } catch (error) {
       return { success: false, error: (error as Error).message };
@@ -175,11 +193,16 @@ export function registerAudioHandlers(ctx: IpcContext): void {
   // 获取 MIDI 文件预览数据（音符列表，用于钢琴卷帘渲染）
   ipcMain.handle(IPC_CHANNELS.GET_MIDI_PREVIEW, async (_event, data: { filePath: string }) => {
     try {
-      if (!isMidiFile(data.filePath)) {
+      const rawFilePath = validatePath(data?.filePath, 'filePath');
+      if (!isMidiFile(rawFilePath)) {
         return { success: false, error: 'Not a MIDI file' };
       }
+      const filePath = await resolveAllowedMediaPath(rawFilePath, {
+        allowedExts: ALLOWED_MIDI_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
       const { Midi } = await import('@tonejs/midi');
-      const buffer = await import('fs/promises').then(fs => fs.readFile(data.filePath));
+      const buffer = await fs.promises.readFile(filePath);
       const midi = new Midi(buffer);
 
       const tracks = midi.tracks.map(track => ({

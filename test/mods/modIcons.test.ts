@@ -64,4 +64,16 @@ describe('模组图标解析器（禁止 emoji / 裸文本）', () => {
     // 非 SVG 标签直接拒绝
     expect(sanitizeSvgMarkup('<img src=x onerror=alert(1)>')).toBe('');
   });
+
+  it('严格白名单剥离 <svg/onload>、foreignObject、animate 与嵌套注释，并补全 xmlns', () => {
+    const sneaky = `<!-- outer <!-- inner --> --><svg/onload=alert(1) viewBox="0 0 24 24"><foreignObject><div>evil</div></foreignObject><animate attributeName="x" from="0" to="1"/><path d="M2 2h20"/></svg>`;
+    const clean = sanitizeSvgMarkup(sneaky);
+    expect(clean).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(clean).toContain('<path');
+    expect(clean.toLowerCase()).not.toContain('onload');
+    expect(clean.toLowerCase()).not.toContain('foreignobject');
+    expect(clean.toLowerCase()).not.toContain('animate');
+    expect(clean.toLowerCase()).not.toContain('alert');
+    expect(clean).not.toContain('<!--');
+  });
 });

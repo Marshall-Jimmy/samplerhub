@@ -685,34 +685,31 @@ const LibraryPage: React.FC = () => {
       cancelText: t('library.batchDeleteConfirmCancel'),
       onOk: async () => {
         try {
-          const result = await ipcClient.deleteSamples(ids);
-          if (result.success && result.data) {
-            // 注册撤销命令
-            const { useHistoryStore } = await import('../stores/historyStore');
-            useHistoryStore.getState().execute({
-              id: `delete-${Date.now()}`,
-              type: 'deleteSamples',
-              label: t('library.history.deleteSamples', { count: ids.length }),
-              timestamp: Date.now(),
-              do: async () => { /* 已执行 */ },
-              undo: async () => {
-                await ipcClient.restoreSamples({
-                  samples: result.data!.deletedSamples,
-                  tags: result.data!.deletedTags,
-                });
-                queryClient.invalidateQueries({ queryKey: ['samples'] });
-                queryClient.invalidateQueries({ queryKey: ['folderTree'] });
-              },
-            });
-            toast.success(t('library.batchDeleteSuccess', { count: ids.length }));
-            clearSelection();
-            queryClient.invalidateQueries({ queryKey: ['samples'] });
-            queryClient.invalidateQueries({ queryKey: ['folderTree'] });
-            queryClient.invalidateQueries({ queryKey: ['categories'] });
-            queryClient.invalidateQueries({ queryKey: ['tags'] });
-          } else {
-            handleIpcError(new Error(result.error || 'Delete failed'));
-          }
+          const deleted = await ipcClient.deleteSamples(ids);
+          // invoke() 已解包 { success, data }，成功返回即表示已删除
+          const { useHistoryStore } = await import('../stores/historyStore');
+          useHistoryStore.getState().execute({
+            id: `delete-${Date.now()}`,
+            type: 'deleteSamples',
+            label: t('library.history.deleteSamples', { count: ids.length }),
+            timestamp: Date.now(),
+            do: async () => { /* 已执行 */ },
+            undo: async () => {
+              await ipcClient.restoreSamples({
+                samples: deleted.deletedSamples,
+                tags: deleted.deletedTags,
+                categories: deleted.deletedCategories,
+              });
+              queryClient.invalidateQueries({ queryKey: ['samples'] });
+              queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+            },
+          });
+          toast.success(t('library.batchDeleteSuccess', { count: ids.length }));
+          clearSelection();
+          queryClient.invalidateQueries({ queryKey: ['samples'] });
+          queryClient.invalidateQueries({ queryKey: ['folderTree'] });
+          queryClient.invalidateQueries({ queryKey: ['categories'] });
+          queryClient.invalidateQueries({ queryKey: ['tags'] });
         } catch (err) {
           handleIpcError(err);
         }

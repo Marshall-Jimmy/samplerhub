@@ -7,7 +7,7 @@ import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
 import { registerCustomDragWav } from './onlineDragExport';
 import { getSqlite } from './database';
 import { resolveChatCompletionsUrl } from '../../../shared/constants/aiEndpointPolicy';
-import { resolveSafeAiEndpoint, type SafeAiEndpoint } from './aiEndpointGuard';
+import { createPinnedLookup, resolveSafeAiEndpoint, type SafeAiEndpoint } from './aiEndpointGuard';
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -40,7 +40,7 @@ function fetchPinned(
     const req = transport.request(
       {
         protocol: url.protocol,
-        hostname: url.hostname,
+        hostname: url.hostname.replace(/^\[|\]$/g, ''),
         port: url.port ? Number(url.port) : undefined,
         path: `${url.pathname}${url.search}`,
         method: 'POST',
@@ -49,7 +49,7 @@ function fetchPinned(
           'Content-Length': String(Buffer.byteLength(body, 'utf8')),
           Connection: 'close',
         },
-        lookup: (_hostname, _options, cb) => cb(null, safe.pinnedIp, safe.family),
+        lookup: createPinnedLookup(safe.pinnedIp, safe.family),
         timeout: timeoutMs,
       },
       (res) => {

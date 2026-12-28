@@ -6,6 +6,10 @@ import path from 'node:path';
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-dragtest-'));
 
+vi.mock('node:dns', () => ({
+  default: { promises: { lookup: vi.fn().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]) } },
+}));
+
 vi.mock('electron', () => ({
   app: { getPath: () => tmpRoot },
   net: { fetch: vi.fn() },
@@ -54,6 +58,7 @@ describe('online drag export token whitelist & agreement gate', () => {
     (net.fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
       status: 200,
+      headers: new Headers(),
       arrayBuffer: async () => fakeAudio.buffer.slice(fakeAudio.byteOffset, fakeAudio.byteOffset + fakeAudio.byteLength),
     } as unknown as Response);
 

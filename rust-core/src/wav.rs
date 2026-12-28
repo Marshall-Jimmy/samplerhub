@@ -1,6 +1,11 @@
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 
+const MAX_CHANNELS: u16 = 64;
+const MAX_SAMPLE_RATE: u32 = 768_000;
+const MAX_DECODE_BYTES: usize = 128 * 1024 * 1024;
+const MAX_DECODE_FRAMES: usize = 30_000_000;
+
 pub struct WavData {
     pub sample_rate: u32,
     pub channels: u16,
@@ -64,8 +69,22 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
         // WAVE_FORMAT_EXTENSIBLE: the real format is the first two bytes of the subformat GUID.
         audio_format = u16::from_le_bytes([fmt[24], fmt[25]]);
     }
-    if channels == 0 || sample_rate == 0 || block_align == 0 {
+    let bytes_per_sample = (bits / 8) as usize;
+    let supported = matches!(
+        (audio_format, bits),
+        (1, 8) | (1, 16) | (1, 24) | (1, 32) | (3, 32) | (3, 64)
+    );
+    if !supported {
+        return Err(format!("unsupported WAV encoding: format={audio_format}, bits={bits}, bytesPerSample={bytes_per_sample}"));
+    }
+    if channels == 0 || channels > MAX_CHANNELS || sample_rate == 0 || sample_rate > MAX_SAMPLE_RATE || block_align == 0 {
         return Err("invalid fmt chunk".into());
+    }
+    let min_block_align = (channels as usize)
+        .checked_mul(bytes_per_sample)
+        .ok_or_else(|| "fmt chunk block_align overflow".to_string())?;
+    if (block_align as usize) < min_block_align {
+        return Err("invalid fmt chunk: block_align smaller than channels * bytes_per_sample".into());
     }
 
     let (data_pos, data_size) = find_chunk(&mut r, file_len, b"data")?
@@ -73,24 +92,42 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
     let avail = file_len.saturating_sub(data_pos);
     let data_len = (data_size as u64).min(avail);
     let total_frames = data_len / block_align as u64;
-    let effective_byte_rate = if byte_rate > 0 { byte_rate } else { sample_rate * block_align as u32 };
-    let duration = if effective_byte_rate > 0 {
-        data_len as f64 / effective_byte_rate as f64
+    let effective_byte_rate = if byte_rate > 0 {
+        Some(byte_rate)
     } else {
-        total_frames as f64 / sample_rate as f64
+        sample_rate.checked_mul(block_align as u32)
+    };
+    let duration = match effective_byte_rate {
+        Some(rate) if rate > 0 => data_len as f64 / rate as f64,
+        _ => total_frames as f64 / sample_rate as f64,
     };
     let bit_rate = sample_rate.saturating_mul(channels as u32).saturating_mul(bits as u32);
 
-    let max_frames = if max_seconds > 0.0 { (sample_rate as f64 * max_seconds) as u64 } else { u64::MAX };
-    let frames_to_read = total_frames.min(max_frames);
-    let bytes_to_read = (frames_to_read * block_align as u64).min(data_len) as usize;
+    let max_frames = if max_seconds.is_finite() && max_seconds > 0.0 {
+        let computed = (sample_rate as f64) * max_seconds;
+        if computed.is_finite() && computed >= 0.0 {
+            computed.min(MAX_DECODE_FRAMES as f64) as u64
+        } else {
+            MAX_DECODE_FRAMES as u64
+        }
+    } else {
+        MAX_DECODE_FRAMES as u64
+    };
+    let max_frames_by_bytes = (MAX_DECODE_BYTES / block_align as usize) as u64;
+    let frames_to_read = total_frames
+        .min(max_frames)
+        .min(MAX_DECODE_FRAMES as u64)
+        .min(max_frames_by_bytes);
+    let bytes_to_read = frames_to_read
+        .checked_mul(block_align as u64)
+        .map(|b| b.min(data_len).min(MAX_DECODE_BYTES as u64))
+        .ok_or_else(|| "wav decode size overflow".to_string())? as usize;
 
     r.seek(SeekFrom::Start(data_pos)).map_err(|e| e.to_string())?;
     let mut raw = vec![0u8; bytes_to_read];
     r.read_exact(&mut raw).map_err(|e| e.to_string())?;
 
     let channels_usize = channels as usize;
-    let bytes_per_sample = (bits / 8) as usize;
     let mut samples = Vec::with_capacity(frames_to_read as usize);
     match (audio_format, bits) {
         (1, 8) => {
@@ -175,4 +212,60 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
         total_frames,
         samples,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_wav;
+    use std::io::Write;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn write_temp_wav(audio_format: u16, channels: u16, sample_rate: u32, block_align: u16, bits: u16, data: &[u8]) -> PathBuf {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("samplerhub_wav_test_{}_{}.wav", std::process::id(), id));
+        let mut f = std::fs::File::create(&path).expect("create temp wav");
+        let total_size = 36u32.saturating_add(data.len() as u32);
+        let byte_rate = sample_rate.saturating_mul(block_align as u32);
+        f.write_all(b"RIFF").unwrap();
+        f.write_all(&total_size.to_le_bytes()).unwrap();
+        f.write_all(b"WAVE").unwrap();
+        f.write_all(b"fmt ").unwrap();
+        f.write_all(&16u32.to_le_bytes()).unwrap();
+        f.write_all(&audio_format.to_le_bytes()).unwrap();
+        f.write_all(&channels.to_le_bytes()).unwrap();
+        f.write_all(&sample_rate.to_le_bytes()).unwrap();
+        f.write_all(&byte_rate.to_le_bytes()).unwrap();
+        f.write_all(&block_align.to_le_bytes()).unwrap();
+        f.write_all(&bits.to_le_bytes()).unwrap();
+        f.write_all(b"data").unwrap();
+        f.write_all(&(data.len() as u32).to_le_bytes()).unwrap();
+        f.write_all(data).unwrap();
+        path
+    }
+
+    #[test]
+    fn rejects_block_align_smaller_than_frame_size() {
+        let path = write_temp_wav(1, 2, 44100, 1, 16, &[0u8; 16]);
+        let res = decode_wav(path.to_str().unwrap(), 5.0);
+        let _ = std::fs::remove_file(&path);
+        assert!(res.is_err(), "expected Err for block_align=1 with 2ch 16-bit");
+    }
+
+    #[test]
+    fn rejects_zero_or_excessive_header_fields() {
+        let p_zero_ch = write_temp_wav(1, 0, 44100, 2, 16, &[0u8; 16]);
+        assert!(decode_wav(p_zero_ch.to_str().unwrap(), 5.0).is_err());
+        let _ = std::fs::remove_file(&p_zero_ch);
+
+        let p_huge_ch = write_temp_wav(1, 1000, 44100, 2000, 16, &[0u8; 16]);
+        assert!(decode_wav(p_huge_ch.to_str().unwrap(), 5.0).is_err());
+        let _ = std::fs::remove_file(&p_huge_ch);
+
+        let p_huge_sr = write_temp_wav(1, 1, 1_000_000, 2, 16, &[0u8; 16]);
+        assert!(decode_wav(p_huge_sr.to_str().unwrap(), 5.0).is_err());
+        let _ = std::fs::remove_file(&p_huge_sr);
+    }
 }

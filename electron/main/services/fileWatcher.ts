@@ -118,15 +118,24 @@ async function flushPendingFiles(): Promise<void> {
   }
 }
 
+function isMissingFileError(err: unknown): boolean {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
 async function reconcilePath(filePath: string): Promise<void> {
   if (shouldIgnorePath(filePath) || !isSupportedFile(filePath)) return;
   try {
     const st = await fs.promises.stat(filePath);
     if (!st.isFile()) return;
     await handleFileAdd(filePath);
-  } catch {
-    // File is gone (or unreadable): remove if present in DB.
-    await handleFileRemove(filePath);
+  } catch (err) {
+    // Only remove DB metadata when the file is actually missing; preserve on transient errors (EBUSY/EPERM/EIO).
+    if (isMissingFileError(err)) {
+      await handleFileRemove(filePath);
+    } else {
+      logger.warn('[Watcher] Transient stat error, skipping removal:', filePath, (err as Error)?.message);
+    }
   }
 }
 
@@ -171,9 +180,13 @@ export async function handleFileAdd(filePath: string): Promise<void> {
       };
       enqueueMetadataJob([fileInfo]);
     }
-  } catch {
-    // File vanished between event and stat — remove stale DB row if any.
-    if (existing) await handleFileRemove(filePath);
+  } catch (err) {
+    // Only remove DB row when file genuinely vanished (ENOENT/ENOTDIR); preserve on transient lock/permission errors.
+    if (existing && isMissingFileError(err)) {
+      await handleFileRemove(filePath);
+    } else if (existing) {
+      logger.warn('[Watcher] Transient stat error during add, keeping record:', filePath, (err as Error)?.message);
+    }
   }
 }
 

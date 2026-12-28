@@ -12,6 +12,7 @@
     "build": "vite build && electron-builder",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint --ext .ts,.tsx src electron shared",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",

@@ -11,6 +11,7 @@ import Onboarding from './components/onboarding/Onboarding';
 import { usePlayerStore } from './stores/playerStore';
 import { useLibraryStore } from './stores/libraryStore';
 import { useSettingsStore, ThemeName, THEME_COLORS, BuiltinThemeName } from './stores/settingsStore';
+import { useShortcutStore, parseShortcut } from './stores/shortcutStore';
 import { initModLoader, modLoader } from './mods/modLoaderInstance';
 import { isInternalDragActive } from './utils/internalDragState';
 import { ipcClient } from './services/ipcClient';
@@ -301,6 +302,7 @@ const App: React.FC = () => {
     || '#007AFF';
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement;
       const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
 
@@ -312,10 +314,11 @@ const App: React.FC = () => {
         return;
       }
 
-      // Space: 播放/暂停（不在输入框时）
-      if (e.key === ' ' && !isInput) {
-        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
-        if (activeTag === 'BUTTON' || activeTag === 'SELECT' || (document.activeElement as HTMLElement | null)?.getAttribute('role') === 'button') return;
+      // Play/Pause（使用用户配置的快捷键，不在输入框/按钮/下拉菜单时）
+      if (!isInput && parseShortcut(useShortcutStore.getState().shortcuts.playPause)(e)) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        const activeTag = activeEl?.tagName;
+        if (e.key === ' ' && (activeTag === 'BUTTON' || activeTag === 'SELECT' || activeTag === 'A' || activeEl?.getAttribute('role') === 'button')) return;
         e.preventDefault();
         const { isPlaying, pause, resume, currentSampleId, currentOnlineKey } = usePlayerStore.getState();
         if (currentSampleId || currentOnlineKey) {

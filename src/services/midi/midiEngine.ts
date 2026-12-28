@@ -131,6 +131,7 @@ export class MidiPlaybackEngine {
 
   private songCache = new Map<string, ParsedMidiSong>();
   private categoryCache = new Map<string, string>();
+  private static readonly MAX_CATEGORY_CACHE = 512;
   private endListeners = new Set<() => void>();
   private stateListeners = new Set<() => void>();
 
@@ -1012,9 +1013,19 @@ export class MidiPlaybackEngine {
   }
 
   // ── 文件装载 ──
+  private cacheCategory(filePath: string, name: string): void {
+    if (this.categoryCache.has(filePath)) {
+      this.categoryCache.delete(filePath);
+    } else if (this.categoryCache.size >= MidiPlaybackEngine.MAX_CATEGORY_CACHE) {
+      const oldest = this.categoryCache.keys().next().value;
+      if (oldest !== undefined) this.categoryCache.delete(oldest);
+    }
+    this.categoryCache.set(filePath, name);
+  }
+
   private async resolveCategory(filePath: string, explicit?: string, sampleId?: number): Promise<string> {
     if (explicit) {
-      this.categoryCache.set(filePath, explicit);
+      this.cacheCategory(filePath, explicit);
       return explicit;
     }
     if (this.categoryCache.has(filePath)) return this.categoryCache.get(filePath)!;
@@ -1022,7 +1033,7 @@ export class MidiPlaybackEngine {
       if (sampleId) {
         const s: any = await ipcClient.getSampleById(sampleId);
         const name: string = s?.category?.name || '';
-        this.categoryCache.set(filePath, name);
+        this.cacheCategory(filePath, name);
         return name;
       }
     } catch { /* ignore */ }

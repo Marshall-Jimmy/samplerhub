@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import dns from 'node:dns';
-import { resolveSafeAiEndpoint } from '../../electron/main/services/aiEndpointGuard';
+import {
+  createPinnedLookup,
+  resolveSafeAiEndpoint,
+  resolveSafeExternalUrl,
+  stripIpv6Brackets,
+} from '../../electron/main/services/aiEndpointGuard';
 
 vi.mock('node:dns', () => ({
   default: { promises: { lookup: vi.fn() } },
@@ -58,5 +63,42 @@ describe('AI endpoint DNS guard (SSRF / DNS rebinding)', () => {
 
     lookup.mockResolvedValue([] as any);
     await expect(resolveSafeAiEndpoint('https://api.openai.com/v1')).rejects.toThrow(/没有可用的 DNS/);
+  });
+
+  it('createPinnedLookup handles both single-entry and all:true modes', async () => {
+    const pinnedLookup = createPinnedLookup('93.184.216.34', 4);
+    const single = await new Promise<{ address: string; family: number }>((resolve, reject) => {
+      pinnedLookup('example.com', {}, (err, address, family) => {
+        if (err) reject(err);
+        else resolve({ address: address as string, family: family as number });
+      });
+    });
+    expect(single).toEqual({ address: '93.184.216.34', family: 4 });
+
+    const all = await new Promise<Array<{ address: string; family: number }>>((resolve, reject) => {
+      pinnedLookup('example.com', { all: true }, (err, addresses) => {
+        if (err) reject(err);
+        else resolve(addresses as Array<{ address: string; family: number }>);
+      });
+    });
+    expect(all).toEqual([{ address: '93.184.216.34', family: 4 }]);
+  });
+
+  it('stripIpv6Brackets strips surrounding brackets only', () => {
+    expect(stripIpv6Brackets('[2001:db8::1]')).toBe('2001:db8::1');
+    expect(stripIpv6Brackets('2001:db8::1')).toBe('2001:db8::1');
+    expect(stripIpv6Brackets('api.openai.com')).toBe('api.openai.com');
+  });
+
+  it('resolveSafeExternalUrl blocks loopback/private targets and allows public targets', async () => {
+    await expect(resolveSafeExternalUrl('http://127.0.0.1:8080/x', { allowLoopback: false })).rejects.toThrow();
+    await expect(resolveSafeExternalUrl('http://[::ffff:a9fe:a9fe]/latest', { allowLoopback: false })).rejects.toThrow();
+    await expect(resolveSafeExternalUrl('http://10.0.0.1/secret', { allowLoopback: false })).rejects.toThrow();
+    expect(lookup).not.toHaveBeenCalled();
+
+    lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }] as any);
+    const safe = await resolveSafeExternalUrl('https://example.com/audio.mp3', { allowLoopback: false });
+    expect(safe.pinnedIp).toBe('93.184.216.34');
+    expect(safe.family).toBe(4);
   });
 });

@@ -69,13 +69,6 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
     });
   }, []);
 
-  if (sample.fileType && sample.fileType !== 'midi') return null;
-
-  const bpmText = shape?.bpm ? Math.round(shape.bpm) : (sample.bpm ? Math.round(sample.bpm) : null);
-  const tsText = shape?.timeSig
-    ? `${shape.timeSig[0]}/${shape.timeSig[1]}`
-    : (sample.midiTimeSignature || null);
-  const noteCount = shape?.noteCount ?? sample.midiNoteCount ?? null;
   const trackItems = useMemo(() => {
     if (!shape) return [];
     return shape.tracks
@@ -91,6 +84,14 @@ export const MidiPreview: React.FC<MidiPreviewProps> = ({ sample }) => {
     }
     return sample.midiInstruments;
   }, [shape, sample.midiInstruments]);
+
+  if (sample.fileType && sample.fileType !== 'midi') return null;
+
+  const bpmText = shape?.bpm ? Math.round(shape.bpm) : (sample.bpm ? Math.round(sample.bpm) : null);
+  const tsText = shape?.timeSig
+    ? `${shape.timeSig[0]}/${shape.timeSig[1]}`
+    : (sample.midiTimeSignature || null);
+  const noteCount = shape?.noteCount ?? sample.midiNoteCount ?? null;
 
   return (
     <div className={s.container} data-testid="midi-preview" data-ui={uiClassTokens([s], (s.container))}>

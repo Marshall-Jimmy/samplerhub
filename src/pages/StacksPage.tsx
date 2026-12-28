@@ -390,7 +390,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     if (addOpen && addTab === 'search' && searchResults.length === 0 && !searching) {
       void runOnlineSearch('drum loop');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Intentionally trigger only when opening the search tab
   }, [addOpen, addTab]);
 
   const handlePreviewSample = async (sample: OnlineSampleItem) => {

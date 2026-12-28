@@ -99,24 +99,8 @@ export function createModNetwork(modId?: string, invokeMain?: (channel: string, 
     }
   }
 
-  async function jsonp(url: string, callbackParam: string = 'callback', timeout: number = 30000): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const callbackName = `mod_jsonp_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-      const separator = url.includes('?') ? '&' : '?';
-      const fullUrl = `${url}${separator}${callbackParam}=${callbackName}`;
-      const script = document.createElement('script');
-      let timeoutId: ReturnType<typeof setTimeout>;
-      const cleanup = () => {
-        try { delete (window as any)[callbackName]; } catch { /* ignore */ }
-        clearTimeout(timeoutId);
-        script.parentNode?.removeChild(script);
-      };
-      (window as any)[callbackName] = (payload: any) => { cleanup(); resolve(payload); };
-      timeoutId = setTimeout(() => { cleanup(); reject(new Error(`JSONP request timeout: ${url}`)); }, timeout);
-      script.onerror = () => { cleanup(); reject(new Error(`JSONP request failed: ${url}`)); };
-      script.src = fullUrl;
-      document.head.appendChild(script);
-    });
+  async function jsonp(_url: string, _callbackParam: string = 'callback', _timeout: number = 30000): Promise<any> {
+    throw new Error('api.network.jsonp 已被安全策略禁用（防止向宿主页面注入脚本），请改用 api.network.get');
   }
 
   return {

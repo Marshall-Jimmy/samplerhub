@@ -4,9 +4,25 @@
  */
 
 import { ipcClient } from '../services/ipcClient';
+import { logger } from './logger';
 
-// 按 sampleId 缓存（用于 SampleDetailPanel 等）
+// 按 sampleId 缓存（LRU，用于 SampleDetailPanel 等）
 const sampleIdCache = new Map<number, number[]>();
+const MAX_SAMPLE_ID_CACHE = 4000;
+
+function setSampleIdCache(sampleId: number, data: number[]): void {
+  if (sampleIdCache.has(sampleId)) {
+    sampleIdCache.delete(sampleId);
+  } else if (sampleIdCache.size >= MAX_SAMPLE_ID_CACHE) {
+    const oldest = sampleIdCache.keys().next().value;
+    if (oldest !== undefined) {
+      sampleIdCache.delete(oldest);
+      waveDataVersion.delete(oldest);
+      offscreenCache.delete(oldest);
+    }
+  }
+  sampleIdCache.set(sampleId, data);
+}
 
 // 按 filePath 缓存（LRU，用于 PlayerBar）
 const filePathCache = new Map<string, number[]>();
@@ -64,11 +80,13 @@ export function getCachedWaveform(sampleId: number, rawData: unknown): number[] 
       const norm = arr.map(v => Math.abs(v));
       const mx = norm.reduce((m, v) => (v > m ? v : m), 0);
       const finalArr = mx > 1.5 ? norm.map(v => v / mx) : norm;
-      sampleIdCache.set(sampleId, finalArr);
+      setSampleIdCache(sampleId, finalArr);
       bumpVersion(sampleId);
       return finalArr;
     }
-  } catch { /* ignore */ }
+  } catch (err) {
+    logger.warn('[WaveformCache] failed to decode raw waveform:', err);
+  }
   return cached || null;
 }
 
@@ -159,7 +177,7 @@ function processWaveQueue(): void {
       .then((wf) => {
         lastCheckedAt.set(task.sampleId, Date.now());
         if (wf.length > 0) {
-          sampleIdCache.set(task.sampleId, wf);
+          setSampleIdCache(task.sampleId, wf);
           bumpVersion(task.sampleId);
           notifyWaveformUpgraded(task.sampleId);
         }
@@ -248,7 +266,7 @@ export function getWaveformOrFallback(sampleId: number, rawData: unknown, filePa
       for (const id of ids) {
         const c = sampleIdCache.get(id);
         if (c && waveDataVersion.get(id)) {
-          sampleIdCache.set(sampleId, c);
+          setSampleIdCache(sampleId, c);
           bumpVersion(sampleId);
           return c;
         }

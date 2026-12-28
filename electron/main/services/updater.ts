@@ -7,12 +7,24 @@ import type {
 import log from 'electron-log'
 
 var cancellationToken: any = null
+var CancellationTokenCtor: any = null
+var updaterInitialized = false
 var isDownloading = false
 var checkTimer: ReturnType<typeof setInterval> | null = null
 var updaterManualFlag: { get: () => boolean; set: (v: boolean) => void } | null = null
 
+function safeSend(win: Electron.BrowserWindow | null, channel: string, ...args: unknown[]): void {
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    win.webContents.send(channel, ...args)
+  }
+}
+
 /** 初始化自动更新服务 */
 export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void> {
+  if (updaterInitialized) {
+    return
+  }
+
   // 仅在打包环境中启用
   if (!app.isPackaged) {
     log.info('[Updater] Auto-update disabled in development mode')
@@ -28,11 +40,10 @@ export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void
   if (!autoUpdater) {
     log.warn('[Updater] electron-updater autoUpdater unavailable in this build; auto-update disabled.')
     registerUpdaterIpcHandlers(win, null)
+    updaterInitialized = true
     return
   }
-  if (CancellationToken) {
-    cancellationToken = new CancellationToken()
-  }
+  CancellationTokenCtor = CancellationToken || null
 
   // 只有存在有效更新源配置（app-update.yml）时才启用后台自动检查，避免安装包未内置更新配置时 30 秒后报错
   const fs = await import('node:fs')
@@ -42,8 +53,11 @@ export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void
   if (!hasUpdateConfig) {
     log.info('[Updater] app-update.yml not found in resources; online auto-update checks are disabled.')
     registerUpdaterIpcHandlers(win, null)
+    updaterInitialized = true
     return
   }
+
+  updaterInitialized = true
 
   // 配置 autoUpdater
   autoUpdater.autoDownload = false
@@ -51,14 +65,17 @@ export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void
   autoUpdater.allowDowngrade = false
   autoUpdater.autoInstallOnAppQuit = true
 
-  // 事件监听
+  let manualCheckInProgress = false
+
+  // 事件监听（全局单次注册，避免与 start-download 重复派发）
   autoUpdater.on('checking-for-update', () => {
     log.info('[Updater] Checking for updates...')
   })
 
   autoUpdater.on('update-available', (info: UpdateInfo) => {
+    manualCheckInProgress = false
     log.info(`[Updater] Update available: v${info.version}`)
-    win.webContents.send('update-can-available', {
+    safeSend(win, 'update-can-available', {
       update: true,
       version: app.getVersion(),
       newVersion: info?.version,
@@ -66,8 +83,9 @@ export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void
   })
 
   autoUpdater.on('update-not-available', (info: UpdateInfo) => {
+    manualCheckInProgress = false
     log.info('[Updater] No update available')
-    win.webContents.send('update-can-available', {
+    safeSend(win, 'update-can-available', {
       update: false,
       version: app.getVersion(),
       newVersion: info?.version,
@@ -75,25 +93,28 @@ export async function initAutoUpdater(win: Electron.BrowserWindow): Promise<void
   })
 
   autoUpdater.on('download-progress', (info: ProgressInfo) => {
-    win.webContents.send('download-progress', info)
+    safeSend(win, 'download-progress', info)
   })
 
-  autoUpdater.on('update-downloaded', (info: UpdateDownloadedEvent) => {
+  autoUpdater.on('update-downloaded', (_info: UpdateDownloadedEvent) => {
+    isDownloading = false
+    cancellationToken = null
     log.info('[Updater] Update downloaded, ready to install')
-    win.webContents.send('update-downloaded')
+    safeSend(win, 'update-downloaded')
   })
 
-  let manualCheckInProgress = false
   autoUpdater.on('error', (err: Error) => {
-    // 后台定时检查失败只记录日志，不打扰用户；仅用户手动检查时才推送错误到界面
+    const wasDownloading = isDownloading
+    isDownloading = false
+    cancellationToken = null
+    // 后台定时检查失败只记录日志，不打扰用户；仅用户手动检查或下载失败时才推送错误到界面
     log.warn('[Updater] Error:', err.message)
-    if (manualCheckInProgress) {
+    if (manualCheckInProgress || wasDownloading) {
       manualCheckInProgress = false
-      win.webContents.send('update-error', { message: err.message, error: err.message })
+      safeSend(win, 'update-error', { message: err.message, error: err.message })
     }
   })
-  autoUpdater.on('update-available', () => { manualCheckInProgress = false })
-  autoUpdater.on('update-not-available', () => { manualCheckInProgress = false })
+
   updaterManualFlag = {
     get: () => manualCheckInProgress,
     set: (v: boolean) => { manualCheckInProgress = v },
@@ -162,68 +183,36 @@ function registerUpdaterIpcHandlers(win: Electron.BrowserWindow, autoUpdater: an
   })
 
   // 开始下载
-  ipcMain.handle('start-download', (event: Electron.IpcMainInvokeEvent) => {
+  ipcMain.handle('start-download', () => {
     if (!autoUpdater) {
-      event.sender.send('update-error', friendlyUnavailable())
+      safeSend(win, 'update-error', friendlyUnavailable())
       return
     }
     if (isDownloading) return
 
     isDownloading = true
-    startDownload(
-      autoUpdater,
-      (error, progressInfo) => {
-        if (error) {
-          isDownloading = false
-          event.sender.send('update-error', { message: error.message, error: error.message })
-        } else {
-          event.sender.send('download-progress', progressInfo)
-        }
-      },
-      () => {
-        isDownloading = false
-        event.sender.send('update-downloaded')
-      }
-    )
+    cancellationToken = CancellationTokenCtor ? new CancellationTokenCtor() : undefined
+    Promise.resolve(autoUpdater.downloadUpdate(cancellationToken)).catch((err: unknown) => {
+      if (!isDownloading) return
+      isDownloading = false
+      cancellationToken = null
+      const message = err instanceof Error ? err.message : String(err)
+      log.warn('[Updater] Download failed:', message)
+      safeSend(win, 'update-error', { message, error: message })
+    })
   })
 
   // 取消下载
   ipcMain.handle('cancel-download', () => {
     if (cancellationToken) {
       cancellationToken.cancel()
+      cancellationToken = null
     }
+    isDownloading = false
   })
 
   // 立即安装并重启
   ipcMain.handle('quit-and-install', () => {
     if (autoUpdater) autoUpdater.quitAndInstall(false, true)
   })
-}
-
-/** 开始下载更新 */
-function startDownload(
-  autoUpdater: any,
-  callback: (error: Error | null, info: ProgressInfo | null) => void,
-  complete: (event: UpdateDownloadedEvent) => void,
-): void {
-  const onDownloadProgress = (info: ProgressInfo) => callback(null, info)
-  const onError = (error: Error) => {
-    cleanup()
-    callback(error, null)
-  }
-  const onDownloaded = (event: UpdateDownloadedEvent) => {
-    cleanup()
-    complete(event)
-  }
-
-  const cleanup = () => {
-    autoUpdater.off('download-progress', onDownloadProgress)
-    autoUpdater.off('error', onError)
-    autoUpdater.off('update-downloaded', onDownloaded)
-  }
-
-  autoUpdater.on('download-progress', onDownloadProgress)
-  autoUpdater.on('error', onError)
-  autoUpdater.once('update-downloaded', onDownloaded)
-  autoUpdater.downloadUpdate(cancellationToken)
 }

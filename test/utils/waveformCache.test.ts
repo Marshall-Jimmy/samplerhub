@@ -97,5 +97,13 @@ describe('waveformCache', () => {
       expect(result!.length).toBe(300000);
       expect(Math.max(...result!.slice(0, 10))).toBeLessThanOrEqual(1);
     });
+
+    it('evicts oldest sampleId entries beyond MAX_SAMPLE_ID_CACHE (4000)', () => {
+      for (let i = 0; i < 4005; i++) {
+        getCachedWaveform(i, [0.5]);
+      }
+      expect(getCachedWaveform(0, null)).toBeNull();
+      expect(getCachedWaveform(4004, null)).toEqual([0.5]);
+    });
   });
 });

@@ -178,6 +178,7 @@ export const ModIcon: React.FC<ModIconProps> = ({
   const resolved = resolveModIcon(icon, context);
 
   if (resolved.kind === 'svg' && resolved.svg) {
+    const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(resolved.svg)}`;
     return (
       <span
         className={`mod-custom-svg${className ? ` ${className}` : ''}`}
@@ -193,9 +194,16 @@ export const ModIcon: React.FC<ModIconProps> = ({
           ...style,
         }}
         aria-hidden="true"
-        // 已用 sanitizeSvgMarkup 剥离 script、事件属性与外部资源引用
-        dangerouslySetInnerHTML={{ __html: resolved.svg }}
-      />
+      >
+        <img
+          src={dataUri}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          style={{ width: size, height: size, display: 'block', pointerEvents: 'none' }}
+        />
+      </span>
     );
   }
 

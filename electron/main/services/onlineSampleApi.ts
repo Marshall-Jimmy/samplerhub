@@ -12,6 +12,42 @@ import { logger } from './logger';
 
 import { net, protocol } from 'electron';
 import { createHash } from 'node:crypto';
+import { resolveSafeExternalUrl } from './aiEndpointGuard';
+
+const MAX_PREVIEW_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024; // 50 MB
+
+async function readResponseWithCap(response: Response, maxBytes: number): Promise<Buffer> {
+  const contentLength = response.headers.get('content-length');
+  if (contentLength) {
+    const parsedLength = Number(contentLength);
+    if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+    }
+  }
+  if (!response.body) {
+    const ab = await response.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+    }
+    return Buffer.from(ab);
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
 
 // ===== 类型定义 =====
 
@@ -49,13 +85,18 @@ async function fetchJSON(url: string, headers?: Record<string, string>): Promise
   return response.json();
 }
 
-async function fetchBuffer(url: string, headers?: Record<string, string>, timeoutMs = 30000): Promise<Buffer> {
+async function fetchBuffer(
+  url: string,
+  headers?: Record<string, string>,
+  timeoutMs = 30000,
+  maxBytes = MAX_DOWNLOAD_BYTES,
+): Promise<Buffer> {
+  await resolveSafeExternalUrl(url, { allowLoopback: false });
   const response = await net.fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   }
-  const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
+  return readResponseWithCap(response, maxBytes);
 }
 
 async function fetchText(url: string, headers?: Record<string, string>): Promise<string> {
@@ -71,20 +112,25 @@ async function fetchText(url: string, headers?: Record<string, string>): Promise
 const previewCache = new Map<string, { buffer: Buffer; contentType: string; timestamp: number }>();
 const PREVIEW_CACHE_TTL = 20 * 60 * 1000; // 20 分钟内存预览缓存（减少长时间编排中途过期）
 const PREVIEW_CACHE_MAX = 80; // 最多缓存 80 个
+const PREVIEW_CACHE_MAX_BYTES = 120 * 1024 * 1024; // 总缓存上限 120 MB
 
 function cleanPreviewCache() {
   const now = Date.now();
+  let totalBytes = 0;
   for (const [key, val] of previewCache) {
     if (now - val.timestamp > PREVIEW_CACHE_TTL) {
       previewCache.delete(key);
+    } else {
+      totalBytes += val.buffer.byteLength;
     }
   }
-  // 如果仍然超过上限，删除最旧的
-  if (previewCache.size > PREVIEW_CACHE_MAX) {
+  // 如果数量或总字节超过上限，按时间顺序删除最旧的
+  if (previewCache.size > PREVIEW_CACHE_MAX || totalBytes > PREVIEW_CACHE_MAX_BYTES) {
     const entries = [...previewCache.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp);
-    while (entries.length > PREVIEW_CACHE_MAX) {
-      const [key] = entries.shift()!;
+    while (entries.length > 0 && (previewCache.size > PREVIEW_CACHE_MAX || totalBytes > PREVIEW_CACHE_MAX_BYTES)) {
+      const [key, val] = entries.shift()!;
       previewCache.delete(key);
+      totalBytes -= val.buffer.byteLength;
     }
   }
 }
@@ -112,6 +158,7 @@ export async function resolveOnlineMediaUrl(rawUrl: string, extraHeaders?: Recor
   if (host === 'api.lotsofsounds.com' && pathname.endsWith('/stream')) {
     const hit = losStreamUrlCache.get(fullUrl);
     if (hit && Date.now() - hit.ts < LOS_STREAM_CACHE_TTL) return hit.resolved;
+    await resolveSafeExternalUrl(fullUrl, { allowLoopback: false });
     const json = await fetchJSON(fullUrl, {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       'Accept': 'application/json',
@@ -119,11 +166,13 @@ export async function resolveOnlineMediaUrl(rawUrl: string, extraHeaders?: Recor
     });
     const candidate = json?.data?.stream_url || json?.stream_url;
     if (typeof candidate === 'string' && (candidate.startsWith('https:') || candidate.startsWith('http:'))) {
+      await resolveSafeExternalUrl(candidate, { allowLoopback: false });
       losStreamUrlCache.set(fullUrl, { resolved: candidate, ts: Date.now() });
       return candidate;
     }
     throw new Error('无法解析 LotsOfSounds 音频流地址');
   }
+  await resolveSafeExternalUrl(fullUrl, { allowLoopback: false });
   return fullUrl;
 }
 
@@ -171,11 +220,13 @@ export async function cachePreviewAudio(url: string): Promise<string> {
   };
 
   const fetchValidated = async (targetUrl: string): Promise<{ buffer: Buffer; finalUrl: string }> => {
-    let buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000);
+    await resolveSafeExternalUrl(targetUrl, { allowLoopback: false });
+    let buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000, MAX_PREVIEW_BYTES);
     const nested = extractNestedStreamUrl(buffer);
     if (nested && nested !== targetUrl) {
+      await resolveSafeExternalUrl(nested, { allowLoopback: false });
       targetUrl = nested;
-      buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000);
+      buffer = await fetchBuffer(targetUrl, buildHeaders(targetUrl), 35000, MAX_PREVIEW_BYTES);
     }
     return { buffer, finalUrl: targetUrl };
   };
@@ -211,14 +262,15 @@ export async function cachePreviewAudio(url: string): Promise<string> {
   } catch { /* keep mp3 */ }
 
   previewCache.set(cacheKey, { buffer, contentType, timestamp: Date.now() });
+  cleanPreviewCache();
   return `online-preview://cache/${cacheKey}`;
 }
 
 /** Store an already-downloaded/decoded audio buffer into the online-preview cache. */
 export function storePreviewInCache(cacheKey: string, buffer: Buffer, contentType: string): string {
-  cleanPreviewCache();
   const safeKey = cacheKey.replace(/[^a-zA-Z0-9_-]/g, '');
   previewCache.set(safeKey, { buffer, contentType, timestamp: Date.now() });
+  cleanPreviewCache();
   return `online-preview://cache/${safeKey}`;
 }
 
@@ -677,6 +729,7 @@ export async function downloadOnlineSample(
   }
 
   fullUrl = await resolveOnlineMediaUrl(fullUrl, headers);
+  await resolveSafeExternalUrl(fullUrl, { allowLoopback: false });
   let referer = `${PIXABAY_BASE}/`;
   try { referer = `${new URL(fullUrl).origin}/`; } catch { /* keep default */ }
   const downloadHeaders: Record<string, string> = {
@@ -685,7 +738,7 @@ export async function downloadOnlineSample(
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
   };
 
-  const buffer = await fetchBuffer(fullUrl, downloadHeaders, 90000);
+  const buffer = await fetchBuffer(fullUrl, downloadHeaders, 90000, MAX_DOWNLOAD_BYTES);
   const fs = await import('node:fs');
   fs.writeFileSync(targetPath, buffer);
   return targetPath;

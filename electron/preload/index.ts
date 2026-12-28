@@ -192,6 +192,33 @@ const ALLOWED_SEND_CHANNELS = new Set<string>([
   'error:report',
 ])
 
+// Track wrapped IPC listeners so off() and unsubscribe remove the actual wrapper registered on ipcRenderer
+const listenerMap = new Map<string, Map<(...args: unknown[]) => void, Set<(...args: unknown[]) => void>>>()
+
+function trackListener(channel: string, callback: (...args: unknown[]) => void, wrapper: (...args: unknown[]) => void): void {
+  let channelMap = listenerMap.get(channel)
+  if (!channelMap) {
+    channelMap = new Map()
+    listenerMap.set(channel, channelMap)
+  }
+  let wrappers = channelMap.get(callback)
+  if (!wrappers) {
+    wrappers = new Set()
+    channelMap.set(callback, wrappers)
+  }
+  wrappers.add(wrapper)
+}
+
+function untrackListener(channel: string, callback: (...args: unknown[]) => void, wrapper: (...args: unknown[]) => void): void {
+  const channelMap = listenerMap.get(channel)
+  if (!channelMap) return
+  const wrappers = channelMap.get(callback)
+  if (!wrappers) return
+  wrappers.delete(wrapper)
+  if (wrappers.size === 0) channelMap.delete(callback)
+  if (channelMap.size === 0) listenerMap.delete(channel)
+}
+
 // --------- Expose electronAPI to the Renderer process ---------
 contextBridge.exposeInMainWorld('electronAPI', {
   invoke: (channel: string, ...args: unknown[]) => {
@@ -207,15 +234,37 @@ contextBridge.exposeInMainWorld('electronAPI', {
       return () => {}
     }
     const subscription = (_event: Electron.IpcRendererEvent, ...args: unknown[]) => callback(...args)
+    trackListener(channel, callback, subscription as (...args: unknown[]) => void)
     ipcRenderer.on(channel, subscription)
     return () => {
+      untrackListener(channel, callback, subscription as (...args: unknown[]) => void)
       ipcRenderer.removeListener(channel, subscription)
     }
   },
   off: (channel: string, callback?: (...args: unknown[]) => void) => {
+    if (!ALLOWED_ON_CHANNELS.has(channel)) {
+      console.warn(`[Preload] Blocked off for disallowed channel: ${channel}`)
+      return
+    }
+    const channelMap = listenerMap.get(channel)
     if (callback) {
-      ipcRenderer.removeListener(channel, callback as (...args: unknown[]) => void)
+      const wrappers = channelMap?.get(callback)
+      if (wrappers) {
+        for (const wrapper of wrappers) {
+          ipcRenderer.removeListener(channel, wrapper as (...args: unknown[]) => void)
+        }
+        channelMap!.delete(callback)
+        if (channelMap!.size === 0) listenerMap.delete(channel)
+      }
     } else {
+      if (channelMap) {
+        for (const wrappers of channelMap.values()) {
+          for (const wrapper of wrappers) {
+            ipcRenderer.removeListener(channel, wrapper as (...args: unknown[]) => void)
+          }
+        }
+        listenerMap.delete(channel)
+      }
       ipcRenderer.removeAllListeners(channel)
     }
   },
@@ -239,6 +288,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   createSequencerWindow: () => ipcRenderer.invoke('window:createSequencer'),
   setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke('window:setAlwaysOnTop', { flag }),
   setZoomFactor: (factor: number) => ipcRenderer.invoke('window:setZoomFactor', factor),
-  onMaximizeChange: (callback: (isMaximized: boolean) => void) => ipcRenderer.on('window:maximizeChange', (_event, value) => callback(value)),
+  onMaximizeChange: (callback: (isMaximized: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, value: boolean) => callback(value)
+    ipcRenderer.on('window:maximizeChange', listener)
+    return () => { ipcRenderer.removeListener('window:maximizeChange', listener) }
+  },
   removeMaximizeListener: () => ipcRenderer.removeAllListeners('window:maximizeChange'),
 })

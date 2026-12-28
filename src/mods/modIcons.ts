@@ -183,27 +183,186 @@ export function inferModIconFromContext(ctx: ModIconContext): ModIconName {
   return 'puzzle';
 }
 
+const ALLOWED_SVG_TAGS = new Set([
+  'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line',
+  'polyline', 'polygon', 'defs', 'lineargradient', 'radialgradient',
+  'stop', 'clippath', 'title',
+]);
+
+const CANONICAL_SVG_TAG: Record<string, string> = {
+  svg: 'svg',
+  g: 'g',
+  path: 'path',
+  circle: 'circle',
+  ellipse: 'ellipse',
+  rect: 'rect',
+  line: 'line',
+  polyline: 'polyline',
+  polygon: 'polygon',
+  defs: 'defs',
+  lineargradient: 'linearGradient',
+  radialgradient: 'radialGradient',
+  stop: 'stop',
+  clippath: 'clipPath',
+  title: 'title',
+};
+
+const DROP_SVG_SUBTREE_TAGS = new Set([
+  'script', 'style', 'foreignobject', 'iframe', 'object', 'embed',
+  'link', 'meta', 'animate', 'set', 'animatetransform', 'animatemotion', 'handler',
+]);
+
+const ALLOWED_SVG_ATTRS = new Set([
+  'xmlns', 'viewbox', 'width', 'height', 'fill', 'stroke', 'stroke-width',
+  'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-opacity',
+  'fill-opacity', 'fill-rule', 'clip-rule', 'opacity', 'd', 'cx', 'cy',
+  'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points', 'transform',
+  'id', 'offset', 'stop-color', 'stop-opacity', 'gradientunits',
+  'gradienttransform', 'preserveaspectratio',
+]);
+
+const CANONICAL_SVG_ATTR: Record<string, string> = {
+  viewbox: 'viewBox',
+  gradientunits: 'gradientUnits',
+  gradienttransform: 'gradientTransform',
+  preserveaspectratio: 'preserveAspectRatio',
+};
+
+function escapeSvgAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isSafeSvgAttrValue(attrNameLower: string, value: string): boolean {
+  const v = value.trim();
+  const low = v.toLowerCase();
+  if (/javascript:|vbscript:|data:|expression\s*\(/i.test(low)) return false;
+  if (/[<>]/.test(v)) return false;
+  if (/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:)/i.test(low)) return false;
+  if (attrNameLower === 'xmlns') {
+    return v === 'http://www.w3.org/2000/svg';
+  }
+  return true;
+}
+
+function sanitizeSvgAttrs(rawAttrs: string, isRootSvg: boolean): string {
+  const attrs: string[] = [];
+  let hasXmlns = false;
+  // Match attributes separated by whitespace OR '/' (handles <svg/onload=...>)
+  const attrRe = /(?:[\s/]+)([a-zA-Z_:][\w:.-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`/]+)))?/g;
+  let m: RegExpExecArray | null;
+  while ((m = attrRe.exec(rawAttrs)) !== null) {
+    const lowerName = m[1].toLowerCase();
+    if (lowerName.startsWith('on')) continue;
+    if (!ALLOWED_SVG_ATTRS.has(lowerName)) continue;
+    const rawVal = m[2] ?? m[3] ?? m[4] ?? '';
+    if (!isSafeSvgAttrValue(lowerName, rawVal)) continue;
+    if (lowerName === 'xmlns') hasXmlns = true;
+    const outName = CANONICAL_SVG_ATTR[lowerName] || lowerName;
+    attrs.push(`${outName}="${escapeSvgAttr(rawVal)}"`);
+  }
+  if (isRootSvg && !hasXmlns) {
+    attrs.unshift('xmlns="http://www.w3.org/2000/svg"');
+  }
+  return attrs.length ? ` ${attrs.join(' ')}` : '';
+}
+
 /**
- * 消毒自定义 SVG 字符串：剥离脚本、外链、事件属性与危险协议。
+ * 严格白名单消毒自定义 SVG 字符串：
+ * - 丢弃 script/style/foreignObject/iframe/animate 等危险子树
+ * - 仅保留安全的 SVG 几何标签与属性，处理 <svg/onload=...> 与嵌套标签绕过
+ * - 对非危险未知容器标签（如 <a>）仅剥离标签外壳，保留已消毒的子图形
  */
 export function sanitizeSvgMarkup(input: string): string {
   if (!input || input.length > 8000) return '';
   let s = input.trim();
-  if (!/^<svg[\s>]/i.test(s)) return '';
+  // Repeatedly strip XML prologs, DOCTYPEs, and HTML comments to block nested obfuscation
+  let prev = '';
+  while (prev !== s) {
+    prev = s;
+    s = s
+      .replace(/<\?xml[\s\S]*?\?>/gi, '')
+      .replace(/<!--(?:(?!<!--|-->)[\s\S])*-->/g, '')
+      .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
+      .trim();
+  }
+  if (!/^<svg[\s/>]/i.test(s)) return '';
 
-  s = s
-    .replace(/<\?xml[\s\S]*?\?>/gi, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<!DOCTYPE[\s\S]*?>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|link|meta|style|animate|set)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|link|meta|style|animate|set)\b[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+(xlink:)?href\s*=\s*("\s*(javascript|data:text\/html)[^"]*"|'\s*(javascript|data:text\/html)[^']*')/gi, '')
-    .replace(/\s+(xlink:)?href\s*=\s*("https?:[^"]*"|'https?:[^']*')/gi, '');
+  const out: string[] = [];
+  const dropStack: string[] = [];
+  const openStack: string[] = [];
+  const tokenRe = /<(\/?)([a-zA-Z][\w:-]*)((?:\s|\/[^>]|\S(?<!>))*?)(\/?)>|([^<]+)/g;
+  let match: RegExpExecArray | null;
+  let rootOpened = false;
 
-  // 确保根节点闭合
-  if (!/<\/svg>\s*$/i.test(s)) return '';
-  return s;
+  while ((match = tokenRe.exec(s)) !== null) {
+    const [, closingSlash, rawTag, rawAttrs, selfClosing, text] = match;
+    if (text !== undefined) {
+      if (dropStack.length === 0 && openStack[openStack.length - 1] === 'title') {
+        out.push(text.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+      }
+      continue;
+    }
+
+    const lowerTag = rawTag.toLowerCase();
+    const isClose = closingSlash === '/';
+    const isSelfClose = selfClosing === '/';
+
+    if (dropStack.length > 0) {
+      if (isClose && dropStack[dropStack.length - 1] === lowerTag) {
+        dropStack.pop();
+      } else if (!isClose && !isSelfClose && DROP_SVG_SUBTREE_TAGS.has(lowerTag)) {
+        dropStack.push(lowerTag);
+      }
+      continue;
+    }
+
+    if (DROP_SVG_SUBTREE_TAGS.has(lowerTag)) {
+      if (!isClose && !isSelfClose) dropStack.push(lowerTag);
+      continue;
+    }
+
+    if (!ALLOWED_SVG_TAGS.has(lowerTag)) {
+      continue;
+    }
+
+    const canonTag = CANONICAL_SVG_TAG[lowerTag];
+    if (isClose) {
+      const idx = openStack.lastIndexOf(lowerTag);
+      if (idx !== -1) {
+        while (openStack.length > idx) {
+          const popped = openStack.pop()!;
+          out.push(`</${CANONICAL_SVG_TAG[popped]}>`);
+        }
+      }
+      continue;
+    }
+
+    if (lowerTag === 'svg' && rootOpened) continue;
+    const isRootSvg = lowerTag === 'svg' && !rootOpened;
+    if (isRootSvg) rootOpened = true;
+    const sanitizedAttrs = sanitizeSvgAttrs(rawAttrs, isRootSvg);
+    if (isSelfClose) {
+      if (isRootSvg) return '';
+      out.push(`<${canonTag}${sanitizedAttrs}/>`);
+    } else {
+      openStack.push(lowerTag);
+      out.push(`<${canonTag}${sanitizedAttrs}>`);
+    }
+  }
+
+  if (!rootOpened) return '';
+  while (openStack.length > 0) {
+    const popped = openStack.pop()!;
+    out.push(`</${CANONICAL_SVG_TAG[popped]}>`);
+  }
+
+  const result = out.join('').trim();
+  if (!/^<svg[\s>]/i.test(result) || !/<\/svg>$/i.test(result)) return '';
+  return result;
 }
 
 export interface ResolvedModIcon {

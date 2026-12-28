@@ -519,10 +519,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           set({ duration: newHowl.duration() });
         },
         onloaderror: (_id, err) => {
-          if (playGeneration !== gen) return;
-          logger.error('[Player] online preview load error:', err);
           cleanupHowl(newHowl, blobUrl);
           if (currentHowl === newHowl) { currentHowl = null; currentBlobUrl = null; }
+          if (playGeneration !== gen) return;
+          logger.error('[Player] online preview load error:', err);
           set({ isPlaying: false, currentTime: 0, progress: 0 });
         },
         onplay: () => {
@@ -551,6 +551,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
               currentHowl = null;
               currentBlobUrl = null;
               lastTickStateUpdate = 0;
+            } else {
+              URL.revokeObjectURL(blobUrl);
             }
           }, 0);
           set({ isPlaying: false, currentTime: 0, progress: 0 });
@@ -617,6 +619,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           } else {
             set({ isPlaying: false, currentTime: target, progress: dur > 0 ? (target / dur) * 100 : 0 });
           }
+        },
+        onloaderror: (_id, err) => {
+          cleanupHowl(newHowl, blobUrl);
+          if (currentHowl === newHowl) { currentHowl = null; currentBlobUrl = null; }
+          if (playGeneration !== gen) return;
+          logger.error('[Player] pitch reload audio error:', err);
+          set({ isPlaying: false });
         },
         onplay: () => { if (playGeneration === gen) set({ isPlaying: true }); },
         onpause: () => { if (playGeneration === gen) set({ isPlaying: false }); },

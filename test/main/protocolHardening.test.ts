@@ -11,7 +11,12 @@ vi.mock('../../electron/main/services/database', () => ({
 }));
 vi.mock('../../drizzle/schema', () => ({ watchedFolders: {} }));
 
-import { getAllowedAudioRoots, invalidateAllowedAudioRoots } from '../../electron/main/services/audioRootWhitelist';
+import {
+  ALLOWED_AUDIO_EXTENSIONS,
+  getAllowedAudioRoots,
+  invalidateAllowedAudioRoots,
+  resolveAllowedMediaPath,
+} from '../../electron/main/services/audioRootWhitelist';
 
 const root = path.resolve(__dirname, '..', '..');
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -53,5 +58,37 @@ describe('protocol hardening', () => {
     expect(src).not.toContain("'Access-Control-Allow-Origin': '*'");
     expect(src).toContain('Forbidden: disallowed origin');
     expect(src).toContain("origin === 'null'");
+  });
+
+  it('resolveAllowedMediaPath enforces whitelist, extension, and rejects UNC paths', async () => {
+    const allowedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-media-ok-'));
+    const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'samplerhub-media-no-'));
+    const okAudio = path.join(allowedDir, 'kick.wav');
+    const badExt = path.join(allowedDir, 'notes.txt');
+    const badDb = path.join(allowedDir, 'library.db');
+    const outsideAudio = path.join(otherDir, 'snare.wav');
+    fs.writeFileSync(okAudio, 'RIFF');
+    fs.writeFileSync(badExt, 'hello');
+    fs.writeFileSync(badDb, 'sqlite');
+    fs.writeFileSync(outsideAudio, 'RIFF');
+    try {
+      mockedFolders = [{ path: allowedDir }];
+      const expected = await fs.promises.realpath(okAudio);
+      expect(await resolveAllowedMediaPath(okAudio, { allowedExts: ALLOWED_AUDIO_EXTENSIONS })).toBe(expected);
+      await expect(resolveAllowedMediaPath(badExt, { allowedExts: ALLOWED_AUDIO_EXTENSIONS })).rejects.toThrow(/Forbidden|extension|Invalid/i);
+      await expect(resolveAllowedMediaPath(badDb, { allowedExts: ALLOWED_AUDIO_EXTENSIONS })).rejects.toThrow(/Forbidden|extension|Invalid/i);
+      await expect(resolveAllowedMediaPath(outsideAudio, { allowedExts: ALLOWED_AUDIO_EXTENSIONS })).rejects.toThrow(/Forbidden|whitelist/i);
+      await expect(resolveAllowedMediaPath('\\\\evil-host\\share\\a.wav', { allowedExts: ALLOWED_AUDIO_EXTENSIONS })).rejects.toThrow(/Forbidden|UNC|Invalid/i);
+    } finally {
+      fs.rmSync(allowedDir, { recursive: true, force: true });
+      fs.rmSync(otherDir, { recursive: true, force: true });
+    }
+  });
+
+  it('local-audio protocol enables streaming and rejects non-empty hostname/UNC', () => {
+    const src = read('electron/main/index.ts');
+    expect(src).toMatch(/scheme:\s*'local-audio'[\s\S]*?stream:\s*true/);
+    expect(src).toContain('if (parsedUrl.hostname)');
+    expect(src).toContain('Forbidden: remote or UNC hosts are not allowed');
   });
 });

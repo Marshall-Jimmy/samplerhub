@@ -52,10 +52,11 @@ export type ModModuleFactory = (args: unknown[]) => ModFactoryResult | undefined
 /** 模组源码体里被参数遮蔽的全局名（顺序与 args 一一对应） */
 const SHADOWED_PARAMS = [
   'module', 'exports',
-  'window', 'self', 'globalThis', 'document', 'navigator', 'console',
+  'window', 'self', 'globalThis', 'top', 'parent', 'frames', 'document', 'navigator', 'console',
   'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource',
   'localStorage', 'sessionStorage', 'indexedDB',
-  'Function', 'require', 'process', 'Buffer', 'global',
+  'Function', 'Worker', 'SharedWorker', 'importScripts', 'Blob', 'URL',
+  'require', 'process', 'Buffer', 'global',
   'AudioContext', 'webkitAudioContext', 'OfflineAudioContext',
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
   'requestAnimationFrame', 'cancelAnimationFrame',
@@ -91,9 +92,96 @@ export function transformModCode(code: string): string {
     .replace(/\bimport\s*\(/g, '__modImport(');
 }
 
+/** 预检模组代码括号配平（跳过字符串、模板字面量与注释），阻止闭合 IIFE 语法逃逸 */
+function assertBalancedSyntax(body: string): void {
+  const stack: string[] = [];
+  const pairs: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+  const closers = new Set([')', ']', '}']);
+  let i = 0;
+  const len = body.length;
+
+  while (i < len) {
+    const ch = body[i];
+    const next = body[i + 1];
+
+    // Single-line comment
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < len && body[i] !== '\n') i++;
+      continue;
+    }
+    // Block comment
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < len && !(body[i] === '*' && body[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    // String literal
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < len) {
+        if (body[i] === '\\') { i += 2; continue; }
+        if (body[i] === quote) { i++; break; }
+        i++;
+      }
+      continue;
+    }
+    // Template literal (simple scan respecting escapes and ${ ... } nesting)
+    if (ch === '`') {
+      i++;
+      while (i < len) {
+        if (body[i] === '\\') { i += 2; continue; }
+        if (body[i] === '`') { i++; break; }
+        if (body[i] === '$' && body[i + 1] === '{') {
+          stack.push('`${');
+          i += 2;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch in pairs) {
+      stack.push(ch);
+      i++;
+      continue;
+    }
+    if (closers.has(ch)) {
+      const top = stack.pop();
+      if (ch === '}' && top === '`${') {
+        // Resume scanning template literal body
+        i++;
+        while (i < len) {
+          if (body[i] === '\\') { i += 2; continue; }
+          if (body[i] === '`') { i++; break; }
+          if (body[i] === '$' && body[i + 1] === '{') {
+            stack.push('`${');
+            i += 2;
+            break;
+          }
+          i++;
+        }
+        continue;
+      }
+      if (!top || pairs[top] !== ch) {
+        throw new SyntaxError(`模组代码语法不平衡（疑似越界闭合 "${ch}"），已拒绝加载`);
+      }
+      i++;
+      continue;
+    }
+    i++;
+  }
+  if (stack.length > 0) {
+    throw new SyntaxError('模组代码括号未闭合，已拒绝加载');
+  }
+}
+
 /** 生成原生 ES 模块源码：导出以受控参数调用模组函数体的工厂 */
 export function buildModModuleSource(code: string): string {
   const body = transformModCode(code);
+  assertBalancedSyntax(body);
   return [
     '// SamplerHub mod module (native ESM; wrapped in a lexical scope with shadowed globals)',
     'export default function (__samplerhubArgs) {',
@@ -453,15 +541,33 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
   const exportsObj: Record<string, any> = {};
   const moduleObj = { exports: exportsObj };
 
+  const safeUrlFacade = (() => {
+    if (typeof URL === 'undefined') return undefined;
+    const SafeURL = function (this: any, input: string | URL, base?: string | URL) {
+      return new URL(String(input), base);
+    } as unknown as typeof URL;
+    Object.defineProperties(SafeURL, {
+      canParse: { value: typeof (URL as any).canParse === 'function' ? (URL as any).canParse.bind(URL) : undefined },
+      createObjectURL: { value: blockedCall('URL.createObjectURL', '模组沙箱禁止创建 Blob URL') },
+      revokeObjectURL: { value: blockedCall('URL.revokeObjectURL', '模组沙箱禁止操作 Blob URL') },
+    });
+    return Object.freeze(SafeURL);
+  })();
+
   const args: unknown[] = [
     moduleObj, exportsObj,
-    windowFacade, windowFacade, windowFacade, documentFacade, navigatorFacade, consoleFacade,
+    windowFacade, windowFacade, windowFacade, windowFacade, windowFacade, windowFacade, documentFacade, navigatorFacade, consoleFacade,
     blockedCall('fetch', '请使用 api.network（需要 network 权限）'),
     blockedCall('XMLHttpRequest', '请使用 api.network（需要 network 权限）'),
     blockedCall('WebSocket', '请使用 api.network（需要 network 权限）'),
     blockedCall('EventSource', '请使用 api.network（需要 network 权限）'),
     blockedStorage('localStorage'), blockedStorage('sessionStorage'), blockedStorage('indexedDB'),
     blockedCall('Function', '模组沙箱禁止动态代码生成（Function / eval）'),
+    blockedCall('Worker', '模组沙箱禁止创建 Worker'),
+    blockedCall('SharedWorker', '模组沙箱禁止创建 SharedWorker'),
+    blockedCall('importScripts', '模组沙箱禁止 importScripts'),
+    blockedCall('Blob', '模组沙箱禁止直接构造 Blob'),
+    safeUrlFacade,
     blockedCall('require', '模组不支持 CommonJS require()，请使用受控 import() 或 api.*'),
     undefined, undefined, undefined,
     blockedAudioContext, blockedAudioContext, blockedAudioContext,

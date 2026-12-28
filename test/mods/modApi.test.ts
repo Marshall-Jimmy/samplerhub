@@ -836,4 +836,45 @@ describe('渲染端模组沙箱（原生 ESM + 受控全局门面）', () => {
       (document as any).querySelector = origQuerySelector;
     }
   });
+
+  it('api.network.jsonp 被禁用并抛出安全错误', async () => {
+    const loader = new ModLoaderCtor();
+    let caught = '';
+    const code = `
+      export default {
+        id: 'com.test.sbx-jsonp', name: 'Jsonp', permissions: ['network', 'ui:inject'],
+        async activate(api) {
+          try {
+            await api.network.jsonp('https://example.com/data');
+          } catch (e) {
+            api.ui.toolbar.addButton('jsonp-res', { icon: String(e && e.message || e) });
+          }
+        }
+      };`;
+    await loader.loadModFromCode(code, true);
+    caught = modUIRegistryObj.getButtons().find((b: any) => b.id === 'jsonp-res')?.icon || '';
+    expect(caught.toLowerCase()).toMatch(/jsonp|disabled|禁用|security/);
+    await loader.disableMod('com.test.sbx-jsonp');
+  });
+
+  it('modSandbox 阻止语法逃逸、Blob 与 URL.createObjectURL', async () => {
+    const { buildModModuleSource } = await import('../../src/mods/modSandbox');
+    expect(() => buildModModuleSource('}); globalThis.__pwn=1; ({')).toThrow();
+
+    const loader = new ModLoaderCtor();
+    const code = `
+      export default {
+        id: 'com.test.sbx-blob-url', name: 'BlobUrl', permissions: ['ui:inject'],
+        activate(api) {
+          let blobBlocked = false;
+          let urlBlocked = false;
+          try { new Blob(['x']); } catch { blobBlocked = true; }
+          try { URL.createObjectURL({}); } catch { urlBlocked = true; }
+          api.ui.toolbar.addButton('bu-res', { icon: (blobBlocked && urlBlocked) ? 'SAFE' : 'LEAK' });
+        }
+      };`;
+    await loader.loadModFromCode(code, true);
+    expect(modUIRegistryObj.getButtons().find((b: any) => b.id === 'bu-res')?.icon).toBe('SAFE');
+    await loader.disableMod('com.test.sbx-blob-url');
+  });
 });

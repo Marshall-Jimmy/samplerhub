@@ -44,11 +44,11 @@ export default defineConfig({
               // (externalizing it avoids emitting a 61 MB bundled chunk into dist-electron/).
               external: [
                 'better-sqlite3',
-                'essentia.js',
+                /^essentia\.js($|\/)/,
                 'electron-log',
                 'electron-updater',
                 'chokidar',
-                '@huggingface/transformers',
+                /^@huggingface\/transformers($|\/)/,
               ],
             },
           },
@@ -99,7 +99,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // Keep Node/Electron-only packages out of the bundle.
-      external: ['better-sqlite3', 'essentia.js', 'electron-log', 'electron-updater'],
+      external: ['better-sqlite3', /^essentia\.js($|\/)/, 'electron-log', 'electron-updater'],
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined

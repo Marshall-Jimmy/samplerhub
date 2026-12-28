@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, nativeImage, Tray, Menu, ipcMain, protocol,
 
 // 必须在 app ready 之前注册自定义协议，否则渲染进程无法识别
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'local-audio', privileges: { secure: true, standard: true, supportFetchAPI: true } },
+  { scheme: 'local-audio', privileges: { secure: true, standard: true, supportFetchAPI: true, stream: true } },
   { scheme: 'online-preview', privileges: { secure: true, standard: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ])
 import path from 'node:path'
@@ -58,7 +58,7 @@ import { initSentry } from './services/sentry'
 import { shutdownEssentia } from './services/audioAnalyzer'
 import { abortScan, abortMetadataJob, enqueuePendingMetadata } from './services/fileScanner'
 import { analysisQueueManager } from './services/analysisQueue'
-import { getAllowedAudioRoots } from './services/audioRootWhitelist'
+import { resolveAllowedMediaPath, ALLOWED_AUDIO_EXTENSIONS } from './services/audioRootWhitelist'
 import { analyzerSidecar } from './services/analyzerSidecar'
 
 // 配置日志
@@ -86,6 +86,29 @@ const windows: BrowserWindow[] = []
 // 工具窗口管理
 const toolWindows = new Map<string, BrowserWindow>()
 
+function hardenWindowNavigation(targetWin: BrowserWindow): void {
+  const allowedOrigin = (() => {
+    if (!VITE_DEV_SERVER_URL) return null
+    try {
+      return new URL(VITE_DEV_SERVER_URL).origin
+    } catch {
+      return null
+    }
+  })()
+
+  targetWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  targetWin.webContents.on('will-navigate', (e, url) => {
+    if (allowedOrigin) {
+      try {
+        if (new URL(url).origin === allowedOrigin) return
+      } catch {
+        // invalid URL falls through to preventDefault
+      }
+    }
+    e.preventDefault()
+  })
+}
+
 function createToolWindow(type: 'pad' | 'sequencer') {
   const windowIcon = loadWindowIcon()
   const title = type === 'pad' ? "Drum Pad - SamplerHub" : "Step Sequencer - SamplerHub"
@@ -110,6 +133,8 @@ function createToolWindow(type: 'pad' | 'sequencer') {
       sandbox: true,
     },
   })
+
+  hardenWindowNavigation(toolWin)
 
   const url = VITE_DEV_SERVER_URL
     ? `${VITE_DEV_SERVER_URL}?tool=${type}`
@@ -360,14 +385,9 @@ function createWindow() {
     },
   })
 
-  // 禁用默认的文件拖放行为（防止拖文件时导航到文件路径）
-  win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith('file://')) {
-      e.preventDefault()
-    }
-  })
+  hardenWindowNavigation(win)
 
-  win.webContents.on('did-finish-load', () => {
+  win.webContents.once('did-finish-load', () => {
 
     // 记录页面加载时间
     perfMonitor.recordMetric('pageLoad', perfMonitor.getStartupTime())
@@ -427,6 +447,8 @@ export function createNewWindow() {
       sandbox: true,
     },
   })
+
+  hardenWindowNavigation(newWin)
 
   if (process.env.VITE_DEV_SERVER_URL) {
     newWin.loadURL(process.env.VITE_DEV_SERVER_URL)
@@ -531,6 +553,11 @@ app.on('window-all-closed', () => {
   // macOS 上默认行为是保持应用活跃
 })
 
+// 允许系统关机 / Cmd+Q / app.quit() 正常关闭主窗口，不被 close 拦截
+app.on('before-quit', () => {
+  isQuitting = true
+})
+
 // 退出时完整清理资源（无论通过何种方式退出）
 app.on('will-quit', () => {
   try { abortScan() } catch {}
@@ -554,18 +581,18 @@ app.whenReady().then(async () => {
   const startTime = Date.now()
   try {
     // 注册自定义协议处理本地音频文件（避免 file:// URL 中 # 等特殊字符的问题）
-    // 安全策略：只允许访问用户配置的监控文件夹内的音频文件
+    // 安全策略：只允许访问用户配置的监控文件夹及应用暂存目录内的音频文件
     protocol.handle('local-audio', async (request) => {
-      // Parse the encoded pathname so Windows drive paths, UNC paths and
-      // POSIX absolute paths all retain their platform-specific root.
       let requestedPath: string
       try {
         const parsedUrl = new URL(request.url)
+        if (parsedUrl.hostname) {
+          logger.warn('[local-audio] Rejected non-empty hostname (remote/UNC):', request.url)
+          return new Response('Forbidden: remote or UNC hosts are not allowed', { status: 403 })
+        }
         const decodedPath = decodeURIComponent(parsedUrl.pathname)
         if (process.platform === 'win32') {
-          requestedPath = parsedUrl.hostname
-            ? `\\\\${parsedUrl.hostname}${decodedPath.replace(/\//g, '\\')}`
-            : decodedPath.replace(/^\/([a-zA-Z]:)/, '$1').replace(/\//g, '\\')
+          requestedPath = decodedPath.replace(/^\/([a-zA-Z]:)/, '$1').replace(/\//g, '\\')
         } else {
           requestedPath = decodedPath
         }
@@ -579,32 +606,26 @@ app.whenReady().then(async () => {
 
       let realRequestedPath: string
       try {
-        realRequestedPath = await fs.promises.realpath(requestedPath)
-        if (!(await fs.promises.stat(realRequestedPath)).isFile()) {
+        realRequestedPath = await resolveAllowedMediaPath(requestedPath, {
+          allowedExts: ALLOWED_AUDIO_EXTENSIONS,
+          includeAppAudioDirs: true,
+        })
+      } catch (err: any) {
+        const code = err?.code
+        const msg = err instanceof Error ? err.message : String(err)
+        if (code === 'ENOENT' || code === 'ENOTDIR') {
           return new Response('Not found', { status: 404 })
         }
-      } catch {
-        return new Response('Not found', { status: 404 })
+        if (msg.startsWith('Forbidden') || msg.includes('not in library whitelist') || msg.includes('Invalid')) {
+          logger.warn('[local-audio] Access denied:', requestedPath, msg)
+          return new Response(msg, { status: 403 })
+        }
+        return new Response(`Bad request: ${msg}`, { status: 400 })
       }
 
-      // 白名单目录：每个音频请求都查一次 DB + 对所有监控目录做 realpath 太贵
-      // （播放器拖动进度条时会产生大量 Range 请求），缓存 5 秒。
-      const realRoots = await getAllowedAudioRoots()
-      const isAllowed = realRoots.some((realRoot) => {
-        const relative = path.relative(realRoot, realRequestedPath)
-        return relative === '' || (
-          relative !== '..' &&
-          !relative.startsWith(`..${path.sep}`) &&
-          !path.isAbsolute(relative)
-        )
-      })
-
-      if (!isAllowed) {
-        logger.warn('[local-audio] Access denied, not in whitelist:', requestedPath)
-        return new Response('Forbidden: path not in library whitelist', { status: 403 })
-      }
-
-      return net.fetch(pathToFileURL(realRequestedPath).toString())
+      const range = request.headers.get('range')
+      const fetchHeaders = range ? { range } : undefined
+      return net.fetch(pathToFileURL(realRequestedPath).toString(), fetchHeaders ? { headers: fetchHeaders } : undefined)
     })
 
     // 注册 online-preview 协议（代理在线采样预览音频，绕过 CORS）

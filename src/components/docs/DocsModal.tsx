@@ -245,7 +245,7 @@ await api.network.post('https://api.example.com/save', { name: 'test' })
 await api.network.put('https://api.example.com/update/1', { name: 'updated' })
 await api.network.delete('https://api.example.com/delete/1')
 const res3 = await api.network.fetch('https://example.com/api', { method: 'GET', timeout: 8000 })
-const data = await api.network.jsonp('https://api.example.com/callback') // 渲染端 script JSONP`}</div>
+// api.network.jsonp 已因安全策略禁用，请统一使用 api.network.get`}</div>
 
       <h3 style={headingStyle}>{t('docs.apiUI')}</h3>
       <div style={codeStyle}>{`// 工具栏按钮（对象或 (id, config) 双签名；统一 28×28 SVG 图标胶囊，严禁 emoji！

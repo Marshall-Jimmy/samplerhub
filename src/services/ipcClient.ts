@@ -115,8 +115,8 @@ export const ipcClient = {
   // 文件管理
   getDuplicates: () => invoke<{ hash: string; count: number; ids: string; names: string }[]>(IPC_CHANNELS.GET_DUPLICATES),
   cleanCorrupted: () => invoke<number>(IPC_CHANNELS.CLEAN_CORRUPTED),
-  deleteSamples: (ids: number[]) => invoke<{ success: boolean; data?: { deletedSamples: any[]; deletedTags: any[] }; error?: string }>(IPC_CHANNELS.DELETE_SAMPLES, { ids }),
-  restoreSamples: (data: { samples: any[]; tags: any[] }) => invoke<{ success: boolean; error?: string }>('samples:restoreSamples', data),
+  deleteSamples: (ids: number[]) => invoke<{ deletedSamples: any[]; deletedTags: any[]; deletedCategories?: any[] }>(IPC_CHANNELS.DELETE_SAMPLES, { ids }),
+  restoreSamples: (data: { samples: any[]; tags: any[]; categories?: any[] }) => invoke<void>('samples:restoreSamples', data),
   updateSamplesCategory: (ids: number[], categoryId: number) => invoke<void>(IPC_CHANNELS.UPDATE_SAMPLES_CATEGORY, { ids, categoryId }),
   batchAddTag: (sampleIds: number[], tagId: number) => invoke<void>(IPC_CHANNELS.BATCH_ADD_TAG, { sampleIds, tagId }),
   exportSelection: (filePath: string, startTime: number, endTime: number) => invoke<string>(IPC_CHANNELS.EXPORT_SELECTION, { filePath, startTime, endTime }),

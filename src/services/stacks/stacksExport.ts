@@ -36,6 +36,45 @@ function audioKeyFor(layer: StackLayer): string {
     : `${s.source}:${s.id}:${s.previewUrl}`;
 }
 
+/** 将任意源采样率的通道数据线性重采样到目标采样率，保证导出 WAV 音高与速度严格对齐 */
+export function resampleAudioChannels(
+  channels: Float32Array[],
+  srcSampleRate: number,
+  dstSampleRate: number,
+): Float32Array[] {
+  if (
+    channels.length === 0 ||
+    !Number.isFinite(srcSampleRate) ||
+    !Number.isFinite(dstSampleRate) ||
+    srcSampleRate <= 0 ||
+    dstSampleRate <= 0 ||
+    srcSampleRate === dstSampleRate
+  ) {
+    return channels;
+  }
+  const srcLen = channels[0].length;
+  if (srcLen === 0) return channels;
+  const ratio = srcSampleRate / dstSampleRate;
+  const outLen = Math.max(1, Math.round(srcLen / ratio));
+  return channels.map((src) => {
+    const out = new Float32Array(outLen);
+    const maxIdx = src.length - 1;
+    for (let i = 0; i < outLen; i++) {
+      const readPos = i * ratio;
+      const idx = Math.floor(readPos);
+      if (idx >= maxIdx) {
+        out[i] = src[maxIdx] || 0;
+        continue;
+      }
+      const frac = readPos - idx;
+      const s0 = src[idx] || 0;
+      const s1 = src[idx + 1] || 0;
+      out[i] = s0 + (s1 - s0) * frac;
+    }
+    return out;
+  });
+}
+
 /** 把单个小节网格周期内的 Layer 渲染为立体声（或双声道）通道数据，未乘 layer.volume */
 async function renderLayerCycleChannels(
   layer: StackLayer,
@@ -50,6 +89,8 @@ async function renderLayerCycleChannels(
   if (isOneShotLayer(layer)) {
     const original = await fetchOnlineAudioBuffer(layer.sample);
     const rate = Math.pow(2, semis / 12);
+    // 同时补偿 AudioContext 采样率与目标导出采样率差异（如 44100 Hz -> 48000 Hz）
+    const pitchAndRateRatio = rate * (original.sampleRate / sampleRate);
     const srcCh = Array.from({ length: original.numberOfChannels }, (_, c) => original.getChannelData(c));
     const n = original.length;
     const pattern = oneShotStepPattern(layer.role);
@@ -59,9 +100,9 @@ async function renderLayerCycleChannels(
         const beatPos = b + pat;
         const startSample = Math.round((beatPos * 60 / project.bpm) * sampleRate);
         // 按变调倍速线性重采样叠加（打击乐音高偏移的经典采样器方式）
-        const maxOut = Math.min(Math.ceil(n / rate), cycleSamples - startSample);
+        const maxOut = Math.min(Math.ceil(n / pitchAndRateRatio), cycleSamples - startSample);
         for (let i = 0; i < maxOut; i++) {
-          const readPos = i * rate;
+          const readPos = i * pitchAndRateRatio;
           const idx = Math.floor(readPos);
           if (idx >= n) break;
           const frac = readPos - idx;
@@ -86,9 +127,12 @@ async function renderLayerCycleChannels(
     targetBpm: project.bpm,
     sourceBpm: parseSampleBpm(layer.sample),
   });
-  const wl = warped.getChannelData(0);
-  const wr = warped.getChannelData(warped.numberOfChannels > 1 ? 1 : 0);
-  const wn = warped.length;
+  const [wl, wr] = resampleAudioChannels(
+    [warped.getChannelData(0), warped.getChannelData(warped.numberOfChannels > 1 ? 1 : 0)],
+    warped.sampleRate,
+    sampleRate,
+  );
+  const wn = wl.length;
   for (let i = 0; i < cycleSamples; i++) {
     stereoL[i] = wl[i % wn];
     stereoR[i] = wr[i % wn];

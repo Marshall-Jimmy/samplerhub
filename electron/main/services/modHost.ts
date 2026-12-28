@@ -10,18 +10,45 @@
  */
 import { logger } from './logger';
 
-import { app, ipcMain, net, Notification } from 'electron';
+import { app, dialog, ipcMain, net, Notification } from 'electron';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
 import { IPC_CHANNELS } from '../../../shared/types/ipc.types';
+import type {
+  ModCapabilityPayload,
+  ModDbInsertPayload,
+  ModDbQueryPayload,
+  ModFsListPayload,
+  ModFsReadPayload,
+  ModFsWritePayload,
+  ModHttpPayload,
+  ModIdPayload,
+  ModInstallPayload,
+  ModInvokeAppPayload,
+  ModKvPayload,
+  ModManifestLike,
+  ModPackageInfo,
+  ModRpcInvokePayload,
+  ModSetEnabledPayload,
+} from '../../../shared/types/mod.types';
 import type { IpcContext } from './ipcTypes';
 import { parseMidiFile, isMidiFile } from './midiParser';
 import { listBackups, createBackup } from './backupService';
 import { perfMonitor } from './performanceMonitor';
 import { ModKvStore } from './modKvStore';
+import { resolveSafeExternalUrl } from './aiEndpointGuard';
+import {
+  resolveAllowedMediaPath,
+  ALLOWED_AUDIO_EXTENSIONS,
+  ALLOWED_MIDI_EXTENSIONS,
+} from './audioRootWhitelist';
+
+const MAX_MOD_HTTP_BYTES = 10 * 1024 * 1024;
+const MAX_MOD_HTTP_REDIRECTS = 3;
+const MAX_MOD_SOURCE_BYTES = 2 * 1024 * 1024;
 
 interface ModHostStateFile {
   enabled: Record<string, boolean>;
@@ -43,7 +70,7 @@ function mintCapabilityToken(modId: string): string {
   modCapabilityTokens.set(modId, token);
   return token;
 }
-function requireCapability(payload: any, modId: string): void {
+function requireCapability(payload: Partial<ModCapabilityPayload> | null | undefined, modId: string): void {
   const expected = modCapabilityTokens.get(modId);
   if (!expected || typeof payload?.capabilityToken !== 'string' || payload.capabilityToken !== expected) {
     throw new Error('Invalid mod capability token: 模组未激活或调用来源不受信任');
@@ -94,7 +121,7 @@ function getModDir(modId: string): string {
   return path.join(getModsRoot(), safeModId(modId));
 }
 
-function readManifest(modId: string): any | null {
+function readManifest(modId: string): ModManifestLike | null {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(getModDir(modId), 'manifest.json'), 'utf8'));
     if (!raw || typeof raw !== 'object') return null;
@@ -281,13 +308,22 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
         sampleCount: (sqlite.prepare('SELECT COUNT(*) FROM samples').pluck().get() as number),
         metrics: perfMonitor.getMetrics(),
       };
-    case 'midi:parse':
+    case 'midi:parse': {
       requirePerm(modId, 'audio:engine');
-      return await parseMidiFile(String(a0?.filePath || a0 || ''));
+      const fp = await resolveAllowedMediaPath(String(a0?.filePath || a0 || ''), {
+        allowedExts: ALLOWED_MIDI_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
+      return await parseMidiFile(fp);
+    }
     case 'midi:getPreview': {
       requirePerm(modId, 'audio:engine');
-      const fp = String(a0?.filePath || a0 || '');
-      if (!isMidiFile(fp)) throw new Error('Not a MIDI file');
+      const rawFp = String(a0?.filePath || a0 || '');
+      if (!isMidiFile(rawFp)) throw new Error('Not a MIDI file');
+      const fp = await resolveAllowedMediaPath(rawFp, {
+        allowedExts: ALLOWED_MIDI_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
       const { Midi } = await import('@tonejs/midi');
       const buf = await fsp.readFile(fp);
       const midi = new Midi(buf);
@@ -326,8 +362,11 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
     }
     case 'audio:analyzeFile': {
       requirePerm(modId, 'audio:engine');
-      const fp = String(a0?.filePath || a0 || '');
-      if (!fp || !fs.existsSync(fp)) throw new Error('音频文件不存在');
+      const rawFp = String(a0?.filePath || a0 || '');
+      const fp = await resolveAllowedMediaPath(rawFp, {
+        allowedExts: ALLOWED_AUDIO_EXTENSIONS,
+        includeAppAudioDirs: true,
+      });
       const { analyzeAudioFile } = await import('./audioAnalyzer');
       const res: any = await analyzeAudioFile(fp);
       return { ...res, features: res.features || res };
@@ -393,36 +432,81 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
   }
 }
 
-// ── 网络请求（走主进程 net.fetch，无浏览器 CORS 限制，校验 network 权限） ──
-async function httpProxy(modId: string, payload: any): Promise<any> {
+async function readResponseWithLimit(res: Response, maxBytes: number): Promise<Buffer> {
+  const cl = res.headers.get('content-length');
+  if (cl && Number.isFinite(Number(cl)) && Number(cl) > maxBytes) {
+    throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+  }
+  if (!res.body) {
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > maxBytes) throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+    return Buffer.from(ab);
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)));
+}
+
+// ── 网络请求（走主进程 net.fetch，校验 network 权限 + SSRF + 体积上限） ──
+async function httpProxy(modId: string, payload: Partial<ModHttpPayload> | null | undefined): Promise<unknown> {
   requirePerm(modId, 'network');
   const { url, method = 'GET', headers = {}, body, params, timeout = 20000, responseType = 'json' } = payload || {};
-  const u = new URL(String(url || ''));
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('仅允许 http/https 网络请求');
+  let currentUrl = new URL(String(url || ''));
+  if (currentUrl.protocol !== 'http:' && currentUrl.protocol !== 'https:') throw new Error('仅允许 http/https 网络请求');
   if (params && typeof params === 'object') {
-    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
+    for (const [k, v] of Object.entries(params)) currentUrl.searchParams.set(k, String(v));
   }
   const ms = Math.max(1000, Math.min(60000, Number(timeout) || 20000));
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), ms);
+  const upperMethod = String(method).toUpperCase();
   try {
-    const res = await net.fetch(u.toString(), {
-      method: String(method).toUpperCase(),
-      headers: headers as Record<string, string>,
-      body: body !== undefined && String(method).toUpperCase() !== 'GET' && String(method).toUpperCase() !== 'HEAD' ? body : undefined,
-      signal: ctrl.signal,
-    });
+    let res: Response | null = null;
+    for (let hop = 0; hop <= MAX_MOD_HTTP_REDIRECTS; hop++) {
+      // 每一跳均强制 SSRF / DNS Rebinding 校验（禁止访问内网与本机回环）
+      await resolveSafeExternalUrl(currentUrl.toString(), { allowLoopback: false });
+      res = await net.fetch(currentUrl.toString(), {
+        method: hop === 0 ? upperMethod : 'GET',
+        headers: headers as Record<string, string>,
+        body: hop === 0 && body !== undefined && upperMethod !== 'GET' && upperMethod !== 'HEAD' ? body : undefined,
+        redirect: 'manual',
+        signal: ctrl.signal,
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) break;
+        if (hop === MAX_MOD_HTTP_REDIRECTS) throw new Error('重定向次数过多');
+        currentUrl = new URL(location, currentUrl);
+        continue;
+      }
+      break;
+    }
+    if (!res) throw new Error('网络请求未返回响应');
     const respHeaders: Record<string, string> = {};
     res.headers.forEach((v, k) => { respHeaders[k] = v; });
+    const buf = await readResponseWithLimit(res, MAX_MOD_HTTP_BYTES);
     let data: any;
     if (responseType === 'arraybuffer') {
-      data = new Uint8Array(await res.arrayBuffer());
+      data = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     } else {
-      const text = await res.text();
+      const text = buf.toString('utf8');
       if (responseType === 'text') data = text;
       else { try { data = JSON.parse(text); } catch { data = text; } }
     }
-    return { ok: res.ok, status: res.status, statusText: res.statusText, headers: respHeaders, data, url: res.url };
+    return { ok: res.ok, status: res.status, statusText: res.statusText, headers: respHeaders, data, url: res.url || currentUrl.toString() };
   } finally {
     clearTimeout(tid);
   }
@@ -543,6 +627,53 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
   };
 }
 
+function cloneIntoRealm(value: any, vmContext: vm.Context): any {
+  if (value === null || value === undefined || typeof value !== 'object') return value;
+  try {
+    const json = JSON.stringify(value);
+    if (json === undefined) return undefined;
+    return vm.runInContext(`(${json})`, vmContext);
+  } catch {
+    return undefined;
+  }
+}
+
+/** 剥离宿主函数的原型链与 constructor，防止沙箱通过 fn.constructor.constructor 逃逸到宿主 Function */
+function hardenBridgeValue(value: any, vmContext: vm.Context): any {
+  if (typeof value === 'function') {
+    const wrapped = function (...args: any[]) {
+      const res = value(...args);
+      if (res && typeof res.then === 'function') {
+        const vmPromiseCtor = vm.runInContext('Promise', vmContext);
+        return new vmPromiseCtor((resolve: (v: any) => void, reject: (e: any) => void) => {
+          res.then(
+            (v: any) => resolve(cloneIntoRealm(v, vmContext)),
+            (e: any) => {
+              const msg = e instanceof Error ? e.message : String(e);
+              const VmError = vm.runInContext('Error', vmContext);
+              reject(new VmError(msg));
+            },
+          );
+        });
+      }
+      if (typeof res === 'function') return hardenBridgeValue(res, vmContext);
+      return cloneIntoRealm(res, vmContext);
+    };
+    try { Object.defineProperty(wrapped, 'constructor', { value: undefined, writable: false, configurable: false }); } catch { /* noop */ }
+    try { Object.setPrototypeOf(wrapped, null); } catch { /* noop */ }
+    return wrapped;
+  }
+  if (value && typeof value === 'object') {
+    const safeObj = Object.create(null);
+    for (const key of Object.keys(value)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      safeObj[key] = hardenBridgeValue(value[key], vmContext);
+    }
+    return Object.freeze(safeObj);
+  }
+  return value;
+}
+
 async function activateMainModule(modId: string): Promise<void> {
   if (mainRuntimes.has(modId)) return;
   const dir = getModDir(modId);
@@ -552,28 +683,31 @@ async function activateMainModule(modId: string): Promise<void> {
   const code = fs.readFileSync(mainPath, 'utf8');
   const state: MainModuleRuntime = { modObj: null, api: null, disposables: new Set(), timers: new Set() };
 
-  const moduleObj: { exports: any } = { exports: {} };
   const timersApi = createMainSandboxTimers(modId, state);
-  const sandbox: Record<string, any> = {
-    module: moduleObj,
-    exports: moduleObj.exports,
-    console: { log: (...a: any[]) => logger.info(`[Mod:${modId}]`, ...a), warn: (...a: any[]) => logger.warn(`[Mod:${modId}]`, ...a), error: (...a: any[]) => logger.error(`[Mod:${modId}]`, ...a) },
-    setTimeout: timersApi.setTimeout,
-    clearTimeout: timersApi.clearTimeout,
-    setInterval: timersApi.setInterval,
-    clearInterval: timersApi.clearInterval,
-    TextEncoder,
-    TextDecoder,
-    URL,
-    URLSearchParams,
-    setImmediate: undefined,
-  };
-  // codeGeneration.strings=false 阻止沙箱内部通过 eval / new Function / constructor.constructor
-  // 动态编译字符串逃逸出 vm 上下文获取 Node process/require
+  const sandbox: Record<string, any> = Object.create(null);
+  // codeGeneration.strings=false 阻止沙箱内部通过 eval / new Function 动态编译字符串
   const vmContext = vm.createContext(sandbox, {
     name: `mod-sandbox-${modId}`,
     codeGeneration: { strings: false, wasm: false },
   });
+  // 在 VM realm 内部创建 module/exports，避免直接注入宿主 realm 对象
+  const moduleObj = vm.runInContext('const __m = { exports: {} }; __m;', vmContext);
+  sandbox.module = moduleObj;
+  sandbox.exports = moduleObj.exports;
+  sandbox.console = hardenBridgeValue({
+    log: (...a: any[]) => logger.info(`[Mod:${modId}]`, ...a),
+    warn: (...a: any[]) => logger.warn(`[Mod:${modId}]`, ...a),
+    error: (...a: any[]) => logger.error(`[Mod:${modId}]`, ...a),
+  }, vmContext);
+  sandbox.setTimeout = hardenBridgeValue(timersApi.setTimeout, vmContext);
+  sandbox.clearTimeout = hardenBridgeValue(timersApi.clearTimeout, vmContext);
+  sandbox.setInterval = hardenBridgeValue(timersApi.setInterval, vmContext);
+  sandbox.clearInterval = hardenBridgeValue(timersApi.clearInterval, vmContext);
+  sandbox.TextEncoder = TextEncoder;
+  sandbox.TextDecoder = TextDecoder;
+  sandbox.URL = URL;
+  sandbox.URLSearchParams = URLSearchParams;
+  sandbox.setImmediate = undefined;
 
   try {
     const script = new vm.Script(transformEsmForScript(code), { filename: `mod://${modId}/main.js` });
@@ -581,15 +715,16 @@ async function activateMainModule(modId: string): Promise<void> {
     const modObj = moduleObj.exports?.default && typeof moduleObj.exports.default === 'object' ? moduleObj.exports.default : (moduleObj.exports || {});
     const activateFn = (typeof modObj.activate === 'function' && modObj.activate) || (typeof evalRes?.__activate === 'function' && evalRes.__activate);
     const deactivateFn = (typeof modObj.deactivate === 'function' && modObj.deactivate) || (typeof evalRes?.__deactivate === 'function' && evalRes.__deactivate);
-    const api = buildMainApi(modId, state);
+    const rawApi = buildMainApi(modId, state);
+    const hardenedApi = hardenBridgeValue(rawApi, vmContext);
     state.modObj = modObj;
-    state.api = api;
+    state.api = hardenedApi;
     state.deactivate = deactivateFn ? deactivateFn.bind(modObj) : undefined;
     mainRuntimes.set(modId, state);
 
     if (activateFn) {
       await Promise.race([
-        Promise.resolve(activateFn.call(modObj, api)),
+        Promise.resolve(activateFn.call(modObj, hardenedApi)),
         new Promise((_, rej) => setTimeout(() => rej(new Error('主进程模组 activate 超时(8s)')), 8000)),
       ]);
     }
@@ -626,9 +761,43 @@ async function deactivateMainModule(modId: string): Promise<void> {
 }
 
 // ── 磁盘包操作 ──
-async function savePackage(payload: any): Promise<{ id: string }> {
-  const manifestIn = payload?.manifest || {};
+function assertModSourceSize(field: string, value: unknown): void {
+  if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_MOD_SOURCE_BYTES) {
+    throw new Error(`模组 ${field} 超过 ${Math.round(MAX_MOD_SOURCE_BYTES / (1024 * 1024))}MB 大小限制`);
+  }
+}
+
+async function savePackage(payload: ModInstallPayload | null | undefined): Promise<{ id: string }> {
+  const pkg: ModInstallPayload = payload ?? {};
+  const manifestIn = pkg.manifest || {};
   const id = safeModId(manifestIn.id);
+  assertModSourceSize('rendererCode', pkg.rendererCode);
+  assertModSourceSize('mainCode', pkg.mainCode);
+  assertModSourceSize('styles', pkg.styles);
+
+  const hasMainCode = typeof pkg.mainCode === 'string' && pkg.mainCode.trim().length > 0;
+  const skipConfirm = Boolean(
+    process.env.VITEST ||
+    process.env.NODE_ENV === 'test' ||
+    process.env.SAMPLERHUB_SKIP_MOD_CONFIRM === '1'
+  );
+  if (hasMainCode && !skipConfirm) {
+    const modName = String(manifestIn.name || id);
+    const choice = await dialog.showMessageBox({
+      type: 'warning',
+      title: '确认安装含主进程脚本的模组',
+      message: `模组「${modName}」包含主进程脚本（main.js）。`,
+      detail: '主进程模组可申请访问数据库、网络和沙箱目录。请仅安装您完全信任来源的模组。',
+      buttons: ['取消', '信任并安装'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (choice.response !== 1) {
+      throw new Error('用户取消安装含主进程脚本的模组');
+    }
+  }
+
   const dir = getModDir(id);
   fs.mkdirSync(dir, { recursive: true });
 
@@ -647,20 +816,20 @@ async function savePackage(payload: any): Promise<{ id: string }> {
   };
 
   const prevState = readState();
-  const enabled = payload.enabled !== undefined ? !!payload.enabled : prevState.enabled[id] !== false;
+  const enabled = pkg.enabled !== undefined ? !!pkg.enabled : prevState.enabled[id] !== false;
 
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-  if (typeof payload.rendererCode === 'string') {
-    fs.writeFileSync(path.join(dir, 'renderer.js'), payload.rendererCode, 'utf8');
+  if (typeof pkg.rendererCode === 'string') {
+    fs.writeFileSync(path.join(dir, 'renderer.js'), pkg.rendererCode, 'utf8');
   }
-  if (typeof payload.styles === 'string' && payload.styles.length > 0) {
-    fs.writeFileSync(path.join(dir, 'styles.css'), payload.styles, 'utf8');
-  } else if (payload.styles === null) {
+  if (typeof pkg.styles === 'string' && pkg.styles.length > 0) {
+    fs.writeFileSync(path.join(dir, 'styles.css'), pkg.styles, 'utf8');
+  } else if (pkg.styles === null) {
     try { fs.unlinkSync(path.join(dir, 'styles.css')); } catch { /* noop */ }
   }
-  if (typeof payload.mainCode === 'string' && payload.mainCode.length > 0) {
-    fs.writeFileSync(path.join(dir, 'main.js'), payload.mainCode, 'utf8');
-  } else if (payload.mainCode === null) {
+  if (typeof pkg.mainCode === 'string' && pkg.mainCode.length > 0) {
+    fs.writeFileSync(path.join(dir, 'main.js'), pkg.mainCode, 'utf8');
+  } else if (pkg.mainCode === null) {
     try { fs.unlinkSync(path.join(dir, 'main.js')); } catch { /* noop */ }
   }
 
@@ -669,11 +838,11 @@ async function savePackage(payload: any): Promise<{ id: string }> {
   return { id };
 }
 
-async function listPackages(): Promise<any[]> {
+async function listPackages(): Promise<ModPackageInfo[]> {
   const root = getModsRoot();
   const entries = fs.readdirSync(root, { withFileTypes: true });
   const st = readState();
-  const out: any[] = [];
+  const out: ModPackageInfo[] = [];
   for (const e of entries) {
     if (!e.isDirectory()) continue;
     let id: string;
@@ -700,12 +869,12 @@ export function registerModHostHandlers(ctx: IpcContext): void {
     catch (e: any) { return { success: false, error: e?.message || String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_INSTALL, async (_ev, payload: any) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_INSTALL, async (_ev, payload: ModInstallPayload) => {
     try { return { success: true, data: await savePackage(payload) }; }
-    catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_REMOVE, async (_ev, payload: { id: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_REMOVE, async (_ev, payload: ModIdPayload) => {
     try {
       const id = safeModId(payload?.id);
       modCapabilityTokens.delete(id);
@@ -719,10 +888,10 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       delete st.enabled[id];
       writeState(st);
       return { success: true, data: true };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_SET_ENABLED, async (_ev, payload: { id: string; enabled: boolean }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_SET_ENABLED, async (_ev, payload: ModSetEnabledPayload) => {
     try {
       const id = safeModId(payload?.id);
       const st = readState();
@@ -735,10 +904,10 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       modCapabilityTokens.delete(id);
       await deactivateMainModule(id);
       return { success: true, data: { token: null } };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_RPC_INVOKE, async (_ev, payload: { modId: string; channel: string; args?: any[] }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_RPC_INVOKE, async (_ev, payload: ModRpcInvokePayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
@@ -751,35 +920,35 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       // 兼容直接通过 RPC 调用允许的 App 只读/写入通道
       const res = await invokeAppInternal(modId, channel, args);
       return { success: true, data: res === undefined ? null : res };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_INVOKE_APP, async (_ev, payload: { modId: string; channel: string; args?: any[] }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_INVOKE_APP, async (_ev, payload: ModInvokeAppPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       const res = await invokeAppInternal(modId, String(payload?.channel || ''), Array.isArray(payload?.args) ? payload.args : []);
       return { success: true, data: res === undefined ? null : res };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_DB_QUERY, async (_ev, payload: { modId: string; sql: string; params?: any[] }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_DB_QUERY, async (_ev, payload: ModDbQueryPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       return { success: true, data: dbQuery(modId, payload?.sql, payload?.params) };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_DB_INSERT, async (_ev, payload: { modId: string; table: string; data: Record<string, any> }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_DB_INSERT, async (_ev, payload: ModDbInsertPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       return { success: true, data: dbInsert(modId, payload?.table, payload?.data) };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_FS_READ, async (_ev, payload: { modId: string; path: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_FS_READ, async (_ev, payload: ModFsReadPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
@@ -788,10 +957,10 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       const p = resolveSandboxPath(modId, payload?.path);
       const content = await fsp.readFile(p, 'utf8');
       return { success: true, data: content };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_FS_WRITE, async (_ev, payload: { modId: string; path: string; content: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_FS_WRITE, async (_ev, payload: ModFsWritePayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
@@ -802,10 +971,10 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       await fsp.mkdir(path.dirname(p), { recursive: true });
       await fsp.writeFile(p, content, 'utf8');
       return { success: true, data: true };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_FS_LIST, async (_ev, payload: { modId: string; path?: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_FS_LIST, async (_ev, payload: ModFsListPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
@@ -815,61 +984,61 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       await fsp.mkdir(p, { recursive: true });
       const list = await fsp.readdir(p, { withFileTypes: true });
       return { success: true, data: list.map(d => ({ name: d.name, isDirectory: d.isDirectory() })) };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_HTTP, async (_ev, payload: any) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_HTTP, async (_ev, payload: ModHttpPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       const res = await httpProxy(modId, payload);
       return { success: true, data: res };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
   // ── 模组 KV 存储（渲染层 api.storage 的权威落盘实现） ──
-  ipcMain.handle(IPC_CHANNELS.MOD_KV_GET, async (_ev, payload: { modId: string; key: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_GET, async (_ev, payload: ModKvPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       const value = getKvStore().get(modId, payload?.key);
       return { success: true, data: { found: value !== undefined, value: value === undefined ? null : value } };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_KV_SET, async (_ev, payload: { modId: string; key: string; value: unknown }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_SET, async (_ev, payload: ModKvPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       getKvStore().set(modId, payload?.key, payload?.value);
       return { success: true, data: { saved: true } };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_KV_DELETE, async (_ev, payload: { modId: string; key: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_DELETE, async (_ev, payload: ModKvPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       const removed = getKvStore().remove(modId, payload?.key);
       return { success: true, data: { removed } };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_KV_KEYS, async (_ev, payload: { modId: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_KEYS, async (_ev, payload: ModCapabilityPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       return { success: true, data: getKvStore().keys(modId) };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MOD_KV_CLEAR, async (_ev, payload: { modId: string }) => {
+  ipcMain.handle(IPC_CHANNELS.MOD_KV_CLEAR, async (_ev, payload: ModCapabilityPayload) => {
     try {
       const modId = safeModId(payload?.modId);
       requireCapability(payload, modId);
       getKvStore().clear(modId);
       return { success: true, data: { cleared: true } };
-    } catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    } catch (e: unknown) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
   });
 
   // 应用启动后延迟激活已启用的主进程模组入口（避免拖慢主进程启动）
