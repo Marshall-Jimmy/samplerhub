@@ -28,11 +28,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Pin explicit images instead of macos-latest: the moving `latest`
+          # label was starved of hosted capacity (jobs sat queued ~15 min and
+          # were platform-cancelled with zero steps). macos-15 = arm64,
+          # macos-15-intel = x86_64.
+          - os: macos-15
             name: macos-arm64
             rust_target: aarch64-apple-darwin
             builder_args: --mac --arm64
-          - os: macos-latest
+          - os: macos-15-intel
             name: macos-x64
             rust_target: x86_64-apple-darwin
             builder_args: --mac --x64
@@ -93,7 +97,9 @@ jobs:
 
   publish-release:
     needs: build
-    if: github.event_name == 'release'
+    # Publish whatever platforms finished even if one leg (e.g. a starved
+    # macOS runner) was cancelled, so Windows/Linux releases are never blocked.
+    if: ${{ always() && github.event_name == 'release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
