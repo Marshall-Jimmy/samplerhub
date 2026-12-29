@@ -17,6 +17,8 @@ import { scoreOnlineCandidate } from './stackTheory';
 
 export interface OnlineChannelAvailability {
   spliceAccepted: boolean;
+  /** 用户是否在设置中开启了实验性 Splice 直连（默认关闭） */
+  spliceDirectEnabled: boolean;
   spliceVersion: string;
   freesoundConfigured: boolean;
   pixabayConfigured: boolean;
@@ -26,11 +28,13 @@ export interface OnlineChannelAvailability {
 
 export async function getOnlineChannelAvailability(): Promise<OnlineChannelAvailability> {
   const st = useSettingsStore.getState();
+  const spliceDirectEnabled = Boolean(st.spliceDirectEnabled);
   let spliceAccepted = false;
   let spliceVersion = '1.0';
   try {
     const status = await ipcClient.onlineChannelAgreementStatus('splice');
-    spliceAccepted = Boolean(status?.accepted);
+    // 实验性渠道默认关闭：未在设置中开启时，即使历史上同意过协议也视为不可用
+    spliceAccepted = Boolean(status?.accepted) && spliceDirectEnabled;
     spliceVersion = status?.currentVersion || spliceVersion;
   } catch {
     spliceAccepted = false;
@@ -46,6 +50,7 @@ export async function getOnlineChannelAvailability(): Promise<OnlineChannelAvail
   ];
   return {
     spliceAccepted,
+    spliceDirectEnabled,
     spliceVersion,
     freesoundConfigured,
     pixabayConfigured,

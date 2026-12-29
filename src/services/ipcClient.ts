@@ -171,6 +171,12 @@ export const ipcClient = {
   }>>('samples:findSimilarByFeatures', { sampleId, limit }),
 
   // 语义搜索（基于标签关键词）
+  // 相似音检索：拖入音频 / 录音片段 / 以库内采样为种子，按声音特征检索全库
+  findSimilarByAudio: (payload: { sampleId?: number; audioBytes?: Uint8Array; fileName?: string; limit?: number }) =>
+    invoke<{
+      source: { sampleId: number | null; fileName: string };
+      items: Array<Sample & { similarity: number }>;
+    }>(IPC_CHANNELS.FIND_SIMILAR_BY_AUDIO, payload),
   semanticSearch: (keywords: string[], limit?: number) => invoke<Array<{
     id: number;
     fileName: string;

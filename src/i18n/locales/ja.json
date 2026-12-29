@@ -255,7 +255,9 @@
     "detailedMetrics": "詳細メトリクス",
     "aiAssistant": "AI アシスタント",
     "subtitle": "外観・オーディオ・再生の設定 · 変更は自動で保存されます",
-    "layoutTip": "サイドバーの幅や行の高さを調整しますか？"
+    "layoutTip": "サイドバーの幅や行の高さを調整しますか？",
+    "spliceDirectEnabled": "実験的機能：Splice 直接接続（個人の学習・試聴のみ）",
+    "spliceDirectDesc": "Splice 直接接続は既定で無効です。有効にした後も、オンラインサンプル / Stacks 内で利用規約を読んで同意する必要があります。このチャンネルは非公式・無許諾であり、Splice の利用規約に違反する可能性や、アカウント制限などのリスク、予告なく利用できなくなる可能性があります。個人の学習と試聴のみに使用し、商用リリースには使用しないでください。"
   },
   "detail": {
     "title": "サンプル詳細",
@@ -279,7 +281,9 @@
     "dragToDAW": "DAWにドラッグ",
     "mono": "モノラル",
     "stereo": "ステレオ",
-    "audioSegments": "音声イベント"
+    "audioSegments": "音声イベント",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "再生",
@@ -487,7 +491,10 @@
     "resultCountText": "{{count}} 件のサンプルが見つかりました",
     "noPreview": "試聴は利用できません",
     "spliceLockTitle": "Splice チャンネルはロックされています",
-    "readAgree": "規約を読んで同意"
+    "readAgree": "規約を読んで同意",
+    "spliceExperimentalTitle": "Splice 直接接続は実験的機能です（既定で無効）",
+    "spliceExperimentalDesc": "非公式チャンネル・既定で無効・個人の学習と試聴専用です。Splice の利用規約に違反しアカウントが制限されるリスクがあります。使用するには「設定 → 一般」で「実験的機能：Splice 直接接続」を有効にし、その後規約を読んで同意してください。",
+    "experimentalBadge": "実験的"
   },
   "pad": {
     "title": "ドラムパッド",
@@ -763,7 +770,28 @@
       "title": "サンプルライブラリを追加",
       "subtitle": "オーディオサンプルを含むフォルダを選択してください。後から追加もできます。",
       "adding": "追加中...",
-      "clickToAdd": "クリックしてサンプルフォルダを追加"
+      "clickToAdd": "クリックしてサンプルフォルダを追加",
+      "onlineNotice": "注意：オンラインサンプルの Splice 直接接続は実験的機能で、既定では無効です。個人の学習・試聴専用であり、第三者規約への違反やアカウント制限のリスクがあります。「設定 → 一般」からご自身で有効にできます。"
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

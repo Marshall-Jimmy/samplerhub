@@ -255,7 +255,9 @@
     "detailedMetrics": "Metriche dettagliate",
     "aiAssistant": "Assistente IA",
     "subtitle": "Aspetto, audio e riproduzione · Le modifiche vengono salvate automaticamente",
-    "layoutTip": "Vuoi regolare la larghezza della barra laterale o l’altezza delle righe?"
+    "layoutTip": "Vuoi regolare la larghezza della barra laterale o l’altezza delle righe?",
+    "spliceDirectEnabled": "Sperimentale: accesso diretto Splice (solo studio personale e ascolto)",
+    "spliceDirectDesc": "L’accesso diretto a Splice è disattivato per impostazione predefinita. Dopo l’attivazione devi comunque leggere e accettare i termini in Campioni online / Stacks. È un canale non ufficiale e non autorizzato: può violare i Termini di servizio di Splice, comportare rischi per l’account e smettere di funzionare in qualsiasi momento. Usalo solo per studio personale e ascolto, mai per pubblicazioni commerciali."
   },
   "detail": {
     "title": "Dettagli sample",
@@ -279,7 +281,9 @@
     "dragToDAW": "Trascina nel DAW",
     "mono": "Mono",
     "stereo": "Stereo",
-    "audioSegments": "Eventi Audio"
+    "audioSegments": "Eventi Audio",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "Riproduci",
@@ -487,7 +491,10 @@
     "resultCountText": "{{count}} sample trovati",
     "noPreview": "Nessuna anteprima disponibile",
     "spliceLockTitle": "Il canale Splice è bloccato",
-    "readAgree": "Leggi e accetta i termini"
+    "readAgree": "Leggi e accetta i termini",
+    "spliceExperimentalTitle": "L’accesso diretto a Splice è una funzione sperimentale (disattivata per impostazione predefinita)",
+    "spliceExperimentalDesc": "Canale non ufficiale, disattivato per impostazione predefinita, solo per studio personale e ascolto; può violare i Termini di servizio di Splice e mettere a rischio l’account. Per usarlo, vai su Impostazioni → Generale, attiva «Sperimentale: accesso diretto Splice», poi leggi e accetta i termini.",
+    "experimentalBadge": "Sperimentale"
   },
   "pad": {
     "title": "Pad Batteria",
@@ -763,7 +770,28 @@
       "title": "Aggiungi la tua libreria di campioni",
       "subtitle": "Seleziona le cartelle con i tuoi campioni audio. Potrai aggiungerne altre in seguito.",
       "adding": "Aggiunta...",
-      "clickToAdd": "Fai clic per aggiungere cartelle di campioni"
+      "clickToAdd": "Fai clic per aggiungere cartelle di campioni",
+      "onlineNotice": "Nota: il canale diretto Splice in Campioni online è sperimentale e disattivato per impostazione predefinita. È pensato solo per studio e ascolto personali e comporta rischi di violazione di termini di terzi o restrizioni dell’account. Puoi attivarlo tu stesso in Impostazioni → Generale."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

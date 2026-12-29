@@ -255,7 +255,9 @@
     "detailedMetrics": "상세 지표",
     "aiAssistant": "AI 도우미",
     "subtitle": "모양·오디오·재생 환경설정 · 모든 변경 사항은 자동 저장됩니다",
-    "layoutTip": "사이드바 너비나 행 높이를 조정하시겠습니까?"
+    "layoutTip": "사이드바 너비나 행 높이를 조정하시겠습니까?",
+    "spliceDirectEnabled": "실험적 기능: Splice 직접 연결 (개인 학습·시청용)",
+    "spliceDirectDesc": "Splice 직접 연결은 기본적으로 꺼져 있습니다. 켠 뒤에도 온라인 샘플 / Stacks에서 약관을 읽고 동의해야 사용할 수 있습니다. 이 채널은 비공식·비인가이며 Splice 서비스 약관을 위반할 수 있고 계정 제한 위험과 언제든 중단될 가능성이 있습니다. 개인 학습과 시청 용도로만 사용하고 상업적 배포에는 사용하지 마세요."
   },
   "detail": {
     "title": "샘플 상세",
@@ -279,7 +281,9 @@
     "dragToDAW": "DAW로 드래그",
     "mono": "모노",
     "stereo": "스테레오",
-    "audioSegments": "오디오 이벤트"
+    "audioSegments": "오디오 이벤트",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "재생",
@@ -487,7 +491,10 @@
     "resultCountText": "샘플 {{count}}개를 찾았습니다",
     "noPreview": "미리 듣기를 사용할 수 없습니다",
     "spliceLockTitle": "Splice 채널이 잠겨 있습니다",
-    "readAgree": "약관을 읽고 동의"
+    "readAgree": "약관을 읽고 동의",
+    "spliceExperimentalTitle": "Splice 직접 연결은 실험적 기능입니다(기본 꺼짐)",
+    "spliceExperimentalDesc": "비공식 채널이며 기본적으로 꺼져 있고 개인 학습·시청 전용입니다. Splice 서비스 약관 위반 및 계정 위험 가능성이 있습니다. 사용하려면 설정 → 일반에서 ‘실험적 기능: Splice 직접 연결’을 켠 뒤 약관을 읽고 동의하세요.",
+    "experimentalBadge": "실험적"
   },
   "pad": {
     "title": "드럼 패드",
@@ -763,7 +770,28 @@
       "title": "샘플 라이브러리 추가",
       "subtitle": "오디오 샘플이 있는 폴더를 선택하세요. 나중에 더 추가할 수 있습니다.",
       "adding": "추가 중...",
-      "clickToAdd": "클릭하여 샘플 폴더 추가"
+      "clickToAdd": "클릭하여 샘플 폴더 추가",
+      "onlineNotice": "참고: 온라인 샘플의 Splice 직접 연결은 실험적 기능이며 기본적으로 꺼져 있습니다. 개인 학습과 시청 전용이며 제3자 약관 위반이나 계정 제한 위험이 있습니다. 설정 → 일반에서 직접 켤 수 있습니다."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

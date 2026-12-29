@@ -299,7 +299,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
   const handleSwitchSourceMode = (next: 'local' | 'online' | 'mixed') => {
     setSourceMode(next);
-    if (next === 'online' && onlineChannelMode === 'splice' && avail && !avail.spliceAccepted) {
+    if (next === 'online' && onlineChannelMode === 'splice' && avail && !avail.spliceAccepted && avail.spliceDirectEnabled) {
       setAgreementOpen(true);
     }
     if (resolved && next !== sourceMode) {
@@ -309,7 +309,15 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
   const handleChangeOnlineChannel = (v: string) => {
     const next = v as 'auto' | OnlineChannelId;
-    if (next === 'splice' && avail && !avail.spliceAccepted) setAgreementOpen(true);
+    if (next === 'splice' && avail && !avail.spliceAccepted) {
+      if (!avail.spliceDirectEnabled) {
+        feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启', {
+          description: '仅限个人学习与试听评估，可能违反第三方服务条款',
+        });
+        return;
+      }
+      setAgreementOpen(true);
+    }
     setOnlineChannelMode(next);
     if (resolved && sourceMode !== 'local') {
       void runSearch(resolved, strictKeys, sourceMode, next);
@@ -496,8 +504,8 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 <NiceSelect
                   value={onlineChannelMode}
                   options={[
-                    { value: 'auto', label: '自动（优先 Splice + 免费渠道）' },
-                    { value: 'splice', label: `Splice 在线目录${avail?.spliceAccepted ? '' : '（需同意协议）'}` },
+                    { value: 'auto', label: '自动（优先可用渠道）' },
+                    { value: 'splice', label: `Splice 在线目录${avail?.spliceAccepted ? '' : (avail && !avail.spliceDirectEnabled ? '（实验性 · 需在设置开启）' : '（需同意协议）')}` },
                     { value: 'lotsofsounds', label: 'LotsOfSounds（免费）' },
                     { value: 'freesound', label: `Freesound${avail?.freesoundConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.freesoundConfigured },
                     { value: 'pixabay', label: `Pixabay${avail?.pixabayConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.pixabayConfigured },
@@ -508,8 +516,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 />
               </div>
               {onlineChannelMode === 'auto' && avail && !avail.spliceAccepted && (
-                <button type="button" className={s.secondaryBtn} onClick={() => setAgreementOpen(true)} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
-                  启用 Splice
+                <button type="button" className={s.secondaryBtn} onClick={() => {
+                  if (!avail.spliceDirectEnabled) {
+                    feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启');
+                    return;
+                  }
+                  setAgreementOpen(true);
+                }} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
+                  启用 Splice（实验性）
                 </button>
               )}
               {(!avail?.freesoundConfigured || !avail?.pixabayConfigured) && onOpenGeneralSettings && (

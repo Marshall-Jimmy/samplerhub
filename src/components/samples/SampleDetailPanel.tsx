@@ -26,6 +26,7 @@ import SimilarityRadar, { computeSimilarityRadar } from './SimilarityRadar';
 import { MidiPreview } from '../midi/MidiPreview';
 import PitchTransposer from '../pitch/PitchTransposer';
 import { startSmartLocalDrag } from '../../utils/pitchedDrag';
+import { LineIcon } from '../common/LineIcon';
 import s from '../../styles/components/sample-detail-panel.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import sInline from './SampleDetailPanel.module.css';
@@ -35,12 +36,14 @@ interface SampleDetailPanelProps {
   onClose: () => void;
   onFavorite: (id: number) => void;
   onPlaySample?: (sample: Sample) => void;
+  /** 打开「相似音检索」并以当前采样为种子 */
+  onFindSimilar?: (sample: Sample) => void;
 }
 
 const MIN_WIDTH = 240;
 const MAX_WIDTH = 560;
 
-const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample }) => {
+const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample, onFindSimilar }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -185,6 +188,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
               similarSamples={similarSamples}
               audioSegments={audioSegments}
               onPlaySample={onPlaySample}
+              onFindSimilar={onFindSimilar}
               metaItems={metaItems}
             />
           </div>
@@ -222,6 +226,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
           similarSamples={similarSamples}
           audioSegments={audioSegments}
           onPlaySample={onPlaySample}
+              onFindSimilar={onFindSimilar}
           metaItems={metaItems}
         />
       </div>
@@ -274,12 +279,13 @@ interface DetailContentProps {
     peakProb: number;
   }>;
   onPlaySample?: (sample: Sample) => void;
+  onFindSimilar?: (sample: Sample) => void;
   metaItems: { label: string; value: string }[];
 }
 
 const DetailContent: React.FC<DetailContentProps> = ({
   sample, canvasRef, setHoverX, isCurrentPlaying,
-  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, metaItems,
+  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, onFindSimilar, metaItems,
 }) => {
   const { t } = useTranslation();
   // tags 可能是 Tag[]（列表接口）或逗号分隔字符串（原始行接口），统一归一化，避免 string.map 崩溃。
@@ -483,35 +489,46 @@ const DetailContent: React.FC<DetailContentProps> = ({
       </div>
     )}
 
-    {similarSamples && similarSamples.length > 0 && (
+    {
       <div className={s.similarSection} data-ui={uiClassTokens([s, sInline], (s.similarSection))}>
         <div className={s.similarHeader} data-ui={uiClassTokens([s, sInline], (s.similarHeader))}>
           <ThunderboltOutlined className={sInline.c5} />
           <span className={s.similarTitle} data-ui={uiClassTokens([s, sInline], (s.similarTitle))}>{t('detail.similar')}</span>
+          <button
+            type="button"
+            className={s.similarMoreBtn}
+            onClick={() => onFindSimilar?.(sample)}
+            title={t('detail.findSimilarHint', '以当前采样为种子，按声音特征检索全库')}
+            data-testid="detail-find-similar"
+          >
+            <LineIcon name="waveform" size={13} /> {t('detail.findSimilar', '找相似')}
+          </button>
         </div>
-        {similarSamples.length > 0 && (
-          <SimilarityRadar
-            data={computeSimilarityRadar(sample, similarSamples[0])}
-            size={160}
-          />
+        {similarSamples && similarSamples.length > 0 && (
+          <>
+            <SimilarityRadar
+              data={computeSimilarityRadar(sample, similarSamples[0])}
+              size={160}
+            />
+            <div className={s.similarList} data-ui={uiClassTokens([s, sInline], (s.similarList))}>
+              {similarSamples.slice(0, 6).map((sim: Sample) => (
+                <button
+                  key={sim.id}
+                  onClick={() => onPlaySample?.(sim)}
+                  className={s.similarItem}
+                 data-ui={uiClassTokens([s, sInline], (s.similarItem))}>
+                  <PlayCircleOutlined className={sInline.c6} />
+                  <span className={s.similarName} data-ui={uiClassTokens([s, sInline], (s.similarName))}>{sim.fileName}</span>
+                  {sim.bpm != null && (
+                    <span className={s.similarBpm} data-ui={uiClassTokens([s, sInline], (s.similarBpm))}>{Math.round(sim.bpm)} BPM</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </>
         )}
-        <div className={s.similarList} data-ui={uiClassTokens([s, sInline], (s.similarList))}>
-          {similarSamples.slice(0, 6).map((sim: Sample) => (
-            <button
-              key={sim.id}
-              onClick={() => onPlaySample?.(sim)}
-              className={s.similarItem}
-             data-ui={uiClassTokens([s, sInline], (s.similarItem))}>
-              <PlayCircleOutlined className={sInline.c6} />
-              <span className={s.similarName} data-ui={uiClassTokens([s, sInline], (s.similarName))}>{sim.fileName}</span>
-              {sim.bpm != null && (
-                <span className={s.similarBpm} data-ui={uiClassTokens([s, sInline], (s.similarBpm))}>{Math.round(sim.bpm)} BPM</span>
-              )}
-            </button>
-          ))}
-        </div>
       </div>
-    )}
+    }
   </>
   );
 };

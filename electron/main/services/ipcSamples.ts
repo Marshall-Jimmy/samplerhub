@@ -805,6 +805,104 @@ export function registerSamplesHandlers(ctx: IpcContext): void {
     }
   });
 
+  // 相似音检索（一等公民）：以库内采样或任意音频片段（录音 / 拖入文件）为种子，
+  // 按 12 维频谱特征向量在本地曲库中做 cosine 相似度排序，完全离线、不依赖 Python/CLAP。
+  ipcMain.handle('samples:findSimilarByAudio', async (_event, data: { sampleId?: number; audioBytes?: Uint8Array | ArrayBuffer; fileName?: string; limit?: number }) => {
+    try {
+      const rawLimit = Math.trunc(Number(data?.limit));
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 15;
+
+      let sourceVector: number[] | null = null;
+      let sourceName = '';
+      let sourceSampleId: number | null = null;
+
+      const sampleId = Math.trunc(Number(data?.sampleId));
+      if (Number.isInteger(sampleId) && sampleId > 0) {
+        const row = await db.select({
+          id: samples.id,
+          fileName: samples.fileName,
+          featureVector: samples.featureVector,
+        }).from(samples).where(eq(samples.id, sampleId)).get();
+        if (!row) return { success: false, error: 'Sample not found' };
+        sourceSampleId = row.id;
+        sourceName = row.fileName;
+        if (row.featureVector) {
+          try {
+            const parsed = JSON.parse(row.featureVector);
+            if (Array.isArray(parsed) && parsed.length > 0) sourceVector = parsed as number[];
+          } catch { /* invalid feature vector falls through */ }
+        }
+        if (!sourceVector) {
+          return { success: false, error: '该采样尚未完成声音特征分析，请等待后台分析完成后再试' };
+        }
+      } else if (data?.audioBytes) {
+        const bytes = data.audioBytes instanceof Uint8Array
+          ? Buffer.from(data.audioBytes)
+          : Buffer.from(new Uint8Array(data.audioBytes as ArrayBuffer));
+        if (bytes.length === 0) return { success: false, error: '音频数据为空' };
+        if (bytes.length > 100 * 1024 * 1024) return { success: false, error: '音频文件过大（上限 100MB）' };
+        const rawName = typeof data.fileName === 'string' && data.fileName ? data.fileName : 'seed.wav';
+        const extMatch = /\.[a-z0-9]{1,6}$/i.exec(rawName);
+        const ext = (extMatch ? extMatch[0] : '.wav').toLowerCase();
+        const tmpDir = await import('node:os').then((m) => m.tmpdir());
+        const { randomUUID } = await import('node:crypto');
+        const tmpPath = await import('node:path').then((m) => m.join(tmpDir, `samplerhub-similar-${randomUUID()}${ext}`));
+        fs.writeFileSync(tmpPath, bytes);
+        try {
+          const { extractAudioFeatures } = await import('./audioFeatureExtractor');
+          const feats = extractAudioFeatures(tmpPath);
+          if (!feats) {
+            return { success: false, error: '无法分析该音频：请尝试 WAV 文件，或安装 ffmpeg 以解析其它格式' };
+          }
+          sourceVector = feats.featureVector;
+        } finally {
+          try { fs.unlinkSync(tmpPath); } catch { /* best-effort cleanup */ }
+        }
+        sourceName = rawName;
+      } else {
+        return { success: false, error: 'No audio or sampleId provided' };
+      }
+
+      const candidates = await db.select({
+        id: samples.id,
+        featureVector: samples.featureVector,
+      }).from(samples)
+        .where(sourceSampleId
+          ? and(sql`${samples.featureVector} IS NOT NULL`, sql`${samples.id} != ${sourceSampleId}`)
+          : sql`${samples.featureVector} IS NOT NULL`)
+        .limit(20000);
+
+      if (candidates.length === 0) {
+        return { success: true, data: { source: { sampleId: sourceSampleId, fileName: sourceName }, items: [] } };
+      }
+
+      const scored: Array<{ id: number; similarity: number }> = [];
+      for (const c of candidates) {
+        try {
+          const vec = JSON.parse(c.featureVector!) as number[];
+          scored.push({ id: c.id, similarity: cosineSimilarity(sourceVector!, vec) });
+        } catch {
+          // ignore malformed vectors
+        }
+      }
+      scored.sort((a, b) => b.similarity - a.similarity);
+      const top = scored.slice(0, limit);
+      const ids = top.map((t) => t.id);
+      if (ids.length === 0) {
+        return { success: true, data: { source: { sampleId: sourceSampleId, fileName: sourceName }, items: [] } };
+      }
+      const rows = await db.select(sampleListFields).from(samples).where(inArray(samples.id, ids));
+      const simMap = new Map(top.map((t) => [t.id, t.similarity]));
+      const items = rows
+        .map((r: any) => ({ ...r, similarity: simMap.get(r.id) ?? 0 }))
+        .sort((a: any, b: any) => b.similarity - a.similarity);
+
+      return { success: true, data: { source: { sampleId: sourceSampleId, fileName: sourceName }, items } };
+    } catch (error) {
+      return { success: false, error: (error as Error).message };
+    }
+  });
+
   // 语义搜索：基于 CLAP embedding 的向量相似度搜索
   ipcMain.handle('samples:semanticSearch', async (_event, data: { keywords: string[]; limit?: number }) => {
     try {

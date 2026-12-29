@@ -261,7 +261,9 @@
     "detailedMetrics": "详细指标",
     "aiAssistant": "AI 助手",
     "subtitle": "外观、音频与播放器偏好 · 所有更改自动保存",
-    "layoutTip": "想调整侧栏宽度、行高或缩放？"
+    "layoutTip": "想调整侧栏宽度、行高或缩放？",
+    "spliceDirectEnabled": "实验性功能：Splice 直连（仅限个人学习/试听评估）",
+    "spliceDirectDesc": "Splice 直连默认关闭。开启后仍需在在线采样/Stacks 中阅读并同意使用协议。该渠道非官方、未获 Splice 授权，可能违反其服务条款并带来账号受限或封禁风险，且随时可能失效；请仅用于个人学习与试听评估，不要用于商业发行或作为生产流程依赖。"
   },
   "detail": {
     "title": "采样详情",
@@ -285,7 +287,9 @@
     "dragToDAW": "拖到 DAW",
     "mono": "单声道",
     "stereo": "立体声",
-    "audioSegments": "声音事件"
+    "audioSegments": "声音事件",
+    "findSimilar": "找相似",
+    "findSimilarHint": "以当前采样为种子，按声音特征检索全库"
   },
   "contextMenu": {
     "play": "播放",
@@ -493,7 +497,10 @@
     "orderDesc": "降序（点击切换升序）",
     "orderAsc": "升序（点击切换降序）",
     "shuffleNow": "换一批随机采样",
-    "clearTags": "清除标签"
+    "clearTags": "清除标签",
+    "spliceExperimentalTitle": "Splice 直连为实验性功能（默认关闭）",
+    "spliceExperimentalDesc": "此渠道非 Splice 官方，默认关闭，仅限个人学习与试听评估；可能违反 Splice 服务条款并带来账号风险。如需使用，请前往 设置 → 通用 开启“实验性功能：Splice 直连”，再阅读并同意使用协议。",
+    "experimentalBadge": "实验性"
   },
   "pad": {
     "title": "打击垫",
@@ -763,7 +770,28 @@
       "title": "添加采样库",
       "subtitle": "选择包含音频采样的文件夹，之后还可以继续添加。",
       "adding": "添加中...",
-      "clickToAdd": "点击添加采样文件夹"
+      "clickToAdd": "点击添加采样文件夹",
+      "onlineNotice": "说明：在线采样中的 Splice 直连属实验性功能，默认关闭，仅限个人学习与试听评估，存在违反第三方服务条款或账号受限的风险；可在“设置 → 通用”中自行开启。"
     }
+  },
+  "similar": {
+    "title": "相似音检索",
+    "subtitle": "拖入一段音频或现场录几秒，按声音特征在你的曲库里找相似采样",
+    "close": "关闭",
+    "seedLabel": "种子音频",
+    "dropTitle": "拖入音频文件，或点击选择",
+    "dropHint": "WAV 识别效果最好；MP3 / M4A / FLAC 等需系统安装 ffmpeg",
+    "record": "录一段找相似（最多 5 秒）",
+    "recordStop": "停止并检索",
+    "searching": "正在分析声音特征并检索曲库…",
+    "empty": "还没有结果 —— 拖入音频、录一段，或对选中的采样点击“找相似”。",
+    "results": "相似采样（{{count}}）",
+    "play": "试听",
+    "locate": "定位",
+    "footerNote": "基于本地声音特征（亮度、频谱平坦度、频带能量等 12 维）离线比对，不会上传任何音频。",
+    "tooLarge": "音频文件过大（上限 100MB）",
+    "failed": "无法分析这段音频：请尝试 WAV 文件，或安装 ffmpeg 以解析其它格式。",
+    "emptyLibrary": "曲库中还没有带声音特征向量的采样。请先导入采样，等待后台自动分析完成后再试。",
+    "micError": "当前环境无法访问麦克风或开始录音"
   }
 }

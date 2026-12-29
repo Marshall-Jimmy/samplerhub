@@ -73,7 +73,7 @@ Most sample managers stop at folder trees. **Jima's SamplerHub** unifies fast lo
       <h3>Online Discovery &amp; Auto-Dedup</h3>
       <p>Browse online samples like a native crate, save favorites across sources, and import straight into your local library.</p>
       <ul>
-        <li><strong>Splice-first direct channel</strong> behind a mandatory main-process agreement gate</li>
+        <li><strong>Opt-in experimental Splice direct channel</strong> — off by default, enabled manually in Settings → General behind a versioned main-process consent gate</li>
         <li><strong>Free sources</strong>: Freesound, Pixabay, SND.dev &amp; LotsOfSounds</li>
         <li><strong>Cross-source favorites</strong> + one-click <strong>auto-dedup</strong> local import</li>
         <li><strong>Search history &amp; filter presets</strong> — recall BPM/Key/Genre combos instantly</li>
@@ -119,7 +119,7 @@ Most sample managers stop at folder trees. **Jima's SamplerHub** unifies fast lo
 
 ### Smart Library, Global PlayerBar & Online Browser
 - **Smart Library**: Real-time folder watching, duplicate detection, 40+ category taxonomy, smart folders, playlists, tags, sortable columns, clickable real waveforms on every row/card, and a detail inspector with BPM/Key/Duration tiles and similar-sample radar.
-- **Splice-first Online Browser**: 8 sort modes, 37 key + major/minor options, BPM range, tag chips, search autocomplete, 8-way parallel SVG envelope waveforms, and delay-trimmed (1105-sample) BPM-aligned 16-bit WAV export — backed by persistent cross-source favorites, saved filter presets, and automatic content-hash deduplication (`onlineImportDedup`).
+- **Online Browser with opt-in experimental Splice channel**: 8 sort modes, 37 key + major/minor options, BPM range, tag chips, search autocomplete, 8-way parallel SVG envelope waveforms, and delay-trimmed (1105-sample) BPM-aligned 16-bit WAV export; the Splice direct channel is off by default and must be enabled in Settings → General and consented to in-app — backed by persistent cross-source favorites, saved filter presets, and automatic content-hash deduplication (`onlineImportDedup`).
 - **One unified audio engine**: Local and online playback share a single Howler/Web Audio state machine with real waveforms, click-to-seek, pitch/rate, loop toggle, and strict mutual exclusion.
 
 ### Precision Audio UI, Tools & Localization
@@ -347,10 +347,11 @@ samplerhub/
 ---
 
 > [!IMPORTANT]
-> **Online Audio Quality & Licensing Notice**
+> **Experimental Splice channel, online audio quality & licensing notice**
 >
-> - The Splice direct channel accesses Splice's public **128 kbps preview streams** (`preview_mp3`). Exported files are delay-trimmed, BPM-aligned **16-bit PCM WAV containers** of those previews — **not master lossless WAV files**, and no subscription credits or pack downloads are provided.
-> - All samples remain the copyright of their original creators and rights holders. Use online preview channels strictly for personal auditioning, learning, and purchase evaluation, and obtain proper licenses before commercial use or public release.
+> - The **Splice direct channel is an experimental, off-by-default feature** for personal auditioning, learning and purchase evaluation only. Enable it manually in *Settings → General → Experimental: Splice direct*, then read and accept the versioned terms inside the app. It talks directly to Splice's public search endpoint without any partnership, authorization or endorsement from Splice; using it may violate Splice's Terms of Service and carries risks of account restriction or suspension, API changes or shutdown at any time, and copyright disputes — evaluate and use it at your own discretion, and do not rely on it in any production workflow.
+> - It accesses Splice's public **128 kbps preview streams** (`preview_mp3`). Exported files are delay-trimmed, BPM-aligned **16-bit PCM WAV containers** of those previews — **not master lossless WAV files**, and no subscription credits or pack downloads are provided.
+> - All samples remain the copyright of their original creators and rights holders. Use online preview channels for personal auditioning, learning and purchase evaluation only, and obtain proper licenses before commercial use or public release. Free channels (Freesound, Pixabay, SND.dev, LotsOfSounds) are always-available, lawful alternatives.
 
 ---
 

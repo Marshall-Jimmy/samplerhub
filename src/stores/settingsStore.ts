@@ -166,6 +166,8 @@ interface SettingsState extends LayoutPrefs {
   theme: ThemeName;
   customThemes: CustomTheme[];
   onlineSampleEnabled: boolean;
+  /** 实验性功能：Splice 直连渠道（默认关闭；开启后仍需同意版本化协议才能使用） */
+  spliceDirectEnabled: boolean;
   freesoundApiKey: string;
   pixabayApiKey: string;
   onlineDownloadFolder: string;
@@ -182,6 +184,7 @@ interface SettingsState extends LayoutPrefs {
   exportCustomThemes: () => string;
   importCustomThemes: (json: string) => { imported: number; skipped: number };
   setOnlineSampleEnabled: (enabled: boolean) => void;
+  setSpliceDirectEnabled: (enabled: boolean) => void;
   setFreesoundApiKey: (key: string) => void;
   setPixabayApiKey: (key: string) => void;
   setOnlineDownloadFolder: (folder: string) => void;
@@ -207,6 +210,7 @@ export const useSettingsStore = create<SettingsState>()(
       theme: 'glass-light' as ThemeName,
       customThemes: [],
       onlineSampleEnabled: false,
+      spliceDirectEnabled: false,
       freesoundApiKey: '',
       pixabayApiKey: '',
       onlineDownloadFolder: '',
@@ -263,6 +267,7 @@ export const useSettingsStore = create<SettingsState>()(
         }
       },
       setOnlineSampleEnabled: (enabled) => set({ onlineSampleEnabled: enabled }),
+      setSpliceDirectEnabled: (enabled) => set({ spliceDirectEnabled: enabled }),
       setFreesoundApiKey: (key) => {
         set({ freesoundApiKey: key });
         persistSecret(FREESOUND_API_KEY_SECRET, 'Freesound Key', key);

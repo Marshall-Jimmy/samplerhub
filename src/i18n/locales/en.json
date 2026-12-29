@@ -261,7 +261,9 @@
     "detailedMetrics": "Detailed Metrics",
     "aiAssistant": "AI Assistant",
     "subtitle": "Appearance, audio & playback · Changes save automatically",
-    "layoutTip": "Adjust sidebar width or row height?"
+    "layoutTip": "Adjust sidebar width or row height?",
+    "spliceDirectEnabled": "Experimental: Splice direct (personal study & audition only)",
+    "spliceDirectDesc": "Splice direct is off by default. After enabling it you must still read and accept the terms inside Online Samples / Stacks before use. It is unofficial and unauthorized; it may violate Splice’s Terms of Service, carry account risks, and stop working at any time. Use it only for personal study and auditioning — never for commercial release."
   },
   "detail": {
     "title": "Sample Detail",
@@ -285,7 +287,9 @@
     "dragToDAW": "Drag to DAW",
     "mono": "Mono",
     "stereo": "Stereo",
-    "audioSegments": "Sound Events"
+    "audioSegments": "Sound Events",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "Play",
@@ -493,7 +497,10 @@
     "orderDesc": "Descending (click for ascending)",
     "orderAsc": "Ascending (click for descending)",
     "shuffleNow": "Shuffle random results",
-    "clearTags": "Clear tags"
+    "clearTags": "Clear tags",
+    "spliceExperimentalTitle": "Splice direct is an experimental feature (off by default)",
+    "spliceExperimentalDesc": "Unofficial channel, off by default, for personal study and audition only; may violate Splice’s Terms of Service and put your account at risk. To use it, go to Settings → General and enable “Experimental: Splice direct”, then read and accept the terms.",
+    "experimentalBadge": "Experimental"
   },
   "pad": {
     "title": "Drum Pad",
@@ -763,7 +770,28 @@
       "title": "Add Your Sample Library",
       "subtitle": "Select folders containing your audio samples. You can add more later.",
       "adding": "Adding...",
-      "clickToAdd": "Click to add sample folders"
+      "clickToAdd": "Click to add sample folders",
+      "onlineNotice": "Note: the Splice direct channel in Online Samples is experimental and off by default. It is meant for personal study and auditioning only and carries risks of violating third-party terms or account restrictions. You can enable it yourself in Settings → General."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

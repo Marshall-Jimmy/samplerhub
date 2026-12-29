@@ -255,7 +255,9 @@
     "detailedMetrics": "Detaillierte Metriken",
     "aiAssistant": "KI-Assistent",
     "subtitle": "Darstellung, Audio und Wiedergabe · Alle Änderungen werden automatisch gespeichert",
-    "layoutTip": "Breite der Seitenleiste oder Zeilenhöhe anpassen?"
+    "layoutTip": "Breite der Seitenleiste oder Zeilenhöhe anpassen?",
+    "spliceDirectEnabled": "Experimentell: Splice-Direktzugriff (nur persönliches Lernen & Probehören)",
+    "spliceDirectDesc": "Splice-Direktzugriff ist standardmäßig deaktiviert. Nach dem Aktivieren musst du in Online-Samples / Stacks weiterhin die Bedingungen lesen und akzeptieren. Der Kanal ist inoffiziell und nicht autorisiert; er kann gegen Splices Nutzungsbedingungen verstoßen, Risiken für dein Konto bergen und jederzeit ausfallen. Nutze ihn nur zum persönlichen Lernen und Probehören – niemals für kommerzielle Veröffentlichungen."
   },
   "detail": {
     "title": "Sample-Details",
@@ -279,7 +281,9 @@
     "dragToDAW": "Ins DAW ziehen",
     "mono": "Mono",
     "stereo": "Stereo",
-    "audioSegments": "Audio-Ereignisse"
+    "audioSegments": "Audio-Ereignisse",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "Abspielen",
@@ -487,7 +491,10 @@
     "resultCountText": "{{count}} Samples gefunden",
     "noPreview": "Keine Vorschau verfügbar",
     "spliceLockTitle": "Splice-Kanal ist gesperrt",
-    "readAgree": "Lesen & Bedingungen akzeptieren"
+    "readAgree": "Lesen & Bedingungen akzeptieren",
+    "spliceExperimentalTitle": "Splice-Direktzugriff ist eine experimentelle Funktion (standardmäßig aus)",
+    "spliceExperimentalDesc": "Inoffizieller Kanal, standardmäßig deaktiviert, nur zum persönlichen Lernen und Probehören; kann gegen Splices Nutzungsbedingungen verstoßen und dein Konto gefährden. Aktiviere ihn unter Einstellungen → Allgemein → „Experimentell: Splice-Direktzugriff“ und akzeptiere danach die Bedingungen.",
+    "experimentalBadge": "Experimentell"
   },
   "pad": {
     "title": "Drum-Pad",
@@ -763,7 +770,28 @@
       "title": "Sample-Bibliothek hinzufügen",
       "subtitle": "Wählen Sie Ordner mit Ihren Audio-Samples. Sie können später weitere hinzufügen.",
       "adding": "Wird hinzugefügt...",
-      "clickToAdd": "Klicken, um Sample-Ordner hinzuzufügen"
+      "clickToAdd": "Klicken, um Sample-Ordner hinzuzufügen",
+      "onlineNotice": "Hinweis: Der Splice-Direktzugriff in den Online-Samples ist experimentell und standardmäßig deaktiviert. Er ist nur zum persönlichen Lernen und Probehören gedacht und birgt Risiken (Verstoß gegen Bedingungen Dritter, Kontosperren). Du kannst ihn in den Einstellungen → Allgemein selbst aktivieren."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

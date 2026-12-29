@@ -354,3 +354,14 @@
   margin-bottom: 16px;
   transition: all 0.2s;
 }
+
+.onlineNotice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}

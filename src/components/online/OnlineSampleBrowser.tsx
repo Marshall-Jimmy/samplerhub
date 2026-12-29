@@ -191,7 +191,8 @@ const OnlineSampleBrowser: React.FC = () => {
   const onlineDownloadFolder = useSettingsStore(st => st.onlineDownloadFolder);
   const setOnlineDownloadFolder = useSettingsStore(st => st.setOnlineDownloadFolder);
 
-  const [activeSource, setActiveSource] = useState<SampleSource>('splice');
+  const spliceDirectEnabled = useSettingsStore(st => st.spliceDirectEnabled);
+  const [activeSource, setActiveSource] = useState<SampleSource>(() => (useSettingsStore.getState().spliceDirectEnabled ? 'splice' : 'lotsofsounds'));
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<'browse' | 'favorites'>('browse');
   const [favSourceFilter, setFavSourceFilter] = useState<'all' | SampleSource>('all');
@@ -270,7 +271,7 @@ const OnlineSampleBrowser: React.FC = () => {
   const globalCurrentTime = usePlayerStore(st => st.currentTime);
   const globalDuration = usePlayerStore(st => st.duration);
   const isSplice = activeSource === 'splice';
-  const isSpliceReady = Boolean(spliceStatus?.accepted);
+  const isSpliceReady = spliceDirectEnabled && Boolean(spliceStatus?.accepted);
 
   const debouncedQuery = useDebounce(query, 420);
   const debouncedBpmMin = useDebounce(bpmMinInput, 480);
@@ -351,7 +352,7 @@ const OnlineSampleBrowser: React.FC = () => {
     overrideFilters?: Partial<OnlineFilterSnapshot>,
   ) => {
     const source = overrideFilters?.source ?? sourceArg ?? activeSource;
-    if (source === 'splice' && !spliceStatus?.accepted) return;
+    if (source === 'splice' && !isSpliceReady) return;
 
     const effType = overrideFilters?.spliceType ?? spliceType;
     const effSort = (overrideFilters?.spliceSort as SpliceSort | undefined) ?? spliceSort;
@@ -449,7 +450,7 @@ const OnlineSampleBrowser: React.FC = () => {
         setLoadingMore(false);
       }
     }
-  }, [activeSource, spliceStatus?.accepted, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, debouncedBpmMin, debouncedBpmMax, freesoundApiKey, pixabayApiKey, samples.length, t]);
+  }, [activeSource, isSpliceReady, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, debouncedBpmMin, debouncedBpmMax, freesoundApiKey, pixabayApiKey, samples.length, t]);
 
   doSearchRef.current = runSearch;
 
@@ -472,8 +473,14 @@ const OnlineSampleBrowser: React.FC = () => {
   }, [runSearch]);
 
   const handleSelectSource = useCallback((src: SampleSource) => {
+    if (src === 'splice' && !spliceDirectEnabled) {
+      // 实验性渠道默认关闭：允许切到 Splice 标签展示说明面板，但不弹协议
+      if (viewMode === 'favorites') setViewMode('browse');
+      if (src !== activeSource) activateSource(src);
+      return;
+    }
     // Agreement gate first: clicking the Splice tab while locked opens the terms
-    if (src === 'splice' && !spliceStatus?.accepted) {
+    if (src === 'splice' && !isSpliceReady) {
       setAgreementOpen(true);
       return;
     }
@@ -483,10 +490,11 @@ const OnlineSampleBrowser: React.FC = () => {
     }
     if (src === activeSource) return;
     activateSource(src);
-  }, [activeSource, viewMode, spliceStatus?.accepted, activateSource]);
+  }, [activeSource, viewMode, spliceDirectEnabled, isSpliceReady, activateSource]);
 
   const applyFilterSnapshot = useCallback((snap: OnlineFilterSnapshot) => {
-    if (snap.source === 'splice' && !spliceStatus?.accepted) {
+    if (snap.source === 'splice' && !spliceDirectEnabled) return;
+    if (snap.source === 'splice' && !isSpliceReady) {
       setAgreementOpen(true);
       return;
     }
@@ -507,20 +515,20 @@ const OnlineSampleBrowser: React.FC = () => {
     if (snap.spliceSort === 'random') setRandomSeed(nextSeed);
     recordSearchHistory(snap);
     void runSearch(snap.query, 1, snap.source, true, nextSeed, snap);
-  }, [spliceStatus?.accepted, randomSeed, recordSearchHistory, runSearch]);
+  }, [spliceDirectEnabled, isSpliceReady, randomSeed, recordSearchHistory, runSearch]);
 
   // Splice auto-search (debounced query + filters + initial load once accepted)
   useEffect(() => {
-    if (activeSource !== 'splice' || !spliceStatus?.accepted) return;
+    if (activeSource !== 'splice' || !isSpliceReady) return;
     const timer = setTimeout(() => {
       void doSearchRef.current(debouncedQuery, 1, 'splice');
     }, 60);
     return () => clearTimeout(timer);
-  }, [activeSource, spliceStatus?.accepted, debouncedQuery, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, bpmMin, bpmMax]);
+  }, [activeSource, isSpliceReady, debouncedQuery, spliceType, spliceSort, spliceOrder, spliceKey, spliceChord, selectedTagIds, randomSeed, bpmMin, bpmMax]);
 
   // Splice autocomplete suggestions (SoundsSearchAutocomplete, 220ms debounce, request sequence guard)
   useEffect(() => {
-    if (!isSplice || !spliceStatus?.accepted || !suggestOpen) return;
+    if (!isSplice || !isSpliceReady || !suggestOpen) return;
     const term = query.trim();
     if (!term) { setSuggestions([]); return; }
     const seq = ++suggestSeqRef.current;
@@ -534,7 +542,7 @@ const OnlineSampleBrowser: React.FC = () => {
         .catch(() => { /* suggestions are optional, never block search */ });
     }, 220);
     return () => clearTimeout(timer);
-  }, [query, isSplice, spliceStatus?.accepted, suggestOpen]);
+  }, [query, isSplice, isSpliceReady, suggestOpen]);
 
   // Close suggestion/history popup on outside click
   useEffect(() => {
@@ -634,7 +642,7 @@ const OnlineSampleBrowser: React.FC = () => {
 
   // Concurrent Splice waveform loading (8 parallel workers, deduped via ref, never cancelled by sibling completions)
   useEffect(() => {
-    if (activeSource !== 'splice' || !spliceStatus?.accepted) return;
+    if (activeSource !== 'splice' || !isSpliceReady) return;
     const pending = samples
       .filter(item => item.source === 'splice' && item.extras?.waveformUrl && !waveformsRef.current[item.id] && !requestedWavesRef.current.has(item.id))
       .slice(0, 40);
@@ -662,7 +670,7 @@ const OnlineSampleBrowser: React.FC = () => {
     };
     const workers = Array.from({ length: Math.min(8, pending.length) }, () => worker());
     void Promise.all(workers);
-  }, [samples, activeSource, spliceStatus?.accepted]);
+  }, [samples, activeSource, isSpliceReady]);
   // ===== Preview playback via global PlayerBar =====
   const getHeadersForSample = useCallback((sample: OnlineSampleItem): Record<string, string> | undefined => {
     if (sample.source === 'freesound' && freesoundApiKey) return { Authorization: `Token ${freesoundApiKey}` };
@@ -775,7 +783,7 @@ const OnlineSampleBrowser: React.FC = () => {
   }, [getHeadersForSample]);
 
   const handleCardMouseEnter = useCallback((sample: OnlineSampleItem) => {
-    if (isSplice && !spliceStatus?.accepted) return;
+    if (isSplice && !isSpliceReady) return;
     const prev = hoverTimersRef.current.get(sample.id);
     if (prev) clearTimeout(prev);
     const timer = setTimeout(() => {
@@ -788,7 +796,7 @@ const OnlineSampleBrowser: React.FC = () => {
       }, getHeadersForSample(sample));
     }, 200);
     hoverTimersRef.current.set(sample.id, timer);
-  }, [getHeadersForSample, isSplice, spliceStatus?.accepted]);
+  }, [getHeadersForSample, isSplice, isSpliceReady]);
 
   const handleCardMouseLeave = useCallback((sampleId: string) => {
     const timer = hoverTimersRef.current.get(sampleId);
@@ -797,7 +805,7 @@ const OnlineSampleBrowser: React.FC = () => {
 
   // Background prefetch of drag-ready files for top visible cards so first drag works immediately
   useEffect(() => {
-    if (isSplice && !spliceStatus?.accepted) return;
+    if (isSplice && !isSpliceReady) return;
     const topItems = samples.slice(0, 8);
     if (topItems.length === 0) return;
     let cancelled = false;
@@ -816,7 +824,7 @@ const OnlineSampleBrowser: React.FC = () => {
     const chunk = 3;
     void Promise.all(Array.from({ length: chunk }, (_, k) => worker(topItems.filter((_, i) => i % chunk === k))));
     return () => { cancelled = true; };
-  }, [samples, activeSource, isSplice, spliceStatus?.accepted, getHeadersForSample]);
+  }, [samples, activeSource, isSplice, isSpliceReady, getHeadersForSample]);
 
   const handleDownload = useCallback(async (sample: OnlineSampleItem, silent = false) => {
     if (!sample.downloadUrl) {
@@ -1137,7 +1145,10 @@ const OnlineSampleBrowser: React.FC = () => {
                data-ui={uiClassTokens([s, sInline], (`${s.sourceTab} ui-tabs__item ${src.key === 'splice' ? s.sourceTabSplice : ''} ${isActive ? `${s.sourceTabActive} ui-tabs__item--active` : ''}`))}>
                 <span className={s.channelTabIcon} style={{ color: src.color }} data-ui={uiClassTokens([s, sInline], (s.channelTabIcon))}>{src.icon}</span>
                 <span>{src.label}</span>
-                {src.key === 'splice' && !isSpliceReady && spliceStatus !== null && (
+                {src.key === 'splice' && !spliceDirectEnabled && (
+                  <span className={s.lockBadge} data-ui={uiClassTokens([s, sInline], (s.lockBadge))}>{t('onlineSample.experimentalBadge', '实验性')}</span>
+                )}
+                {src.key === 'splice' && spliceDirectEnabled && !isSpliceReady && spliceStatus !== null && (
                   <span className={s.lockBadge} data-ui={uiClassTokens([s, sInline], (s.lockBadge))}>{t('onlineSample.agreementLocked', '需同意协议')}</span>
                 )}
                 {src.key === 'splice' && isSpliceReady && <span className={s.spliceBadge} data-ui={uiClassTokens([s, sInline], (s.spliceBadge))}>PRO</span>}
@@ -1516,7 +1527,15 @@ const OnlineSampleBrowser: React.FC = () => {
           </div>
         )}
 
-        {viewMode === 'browse' && isSplice && spliceStatus !== null && !isSpliceReady ? (
+        {viewMode === 'browse' && isSplice && !spliceDirectEnabled ? (
+          <div className={s.lockPanel} data-splice-experimental data-ui={uiClassTokens([s, sInline], (s.lockPanel))}>
+            <div className={s.lockGlow} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.lockGlow))}/>
+            <div className={s.lockIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.lockIcon))}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>
+            <div className={s.lockTitle} data-ui={uiClassTokens([s, sInline], (s.lockTitle))}>{t('onlineSample.spliceExperimentalTitle', 'Splice 直连为实验性功能（默认关闭）')}</div>
+            <p className={s.lockDesc} data-ui={uiClassTokens([s, sInline], (s.lockDesc))}>{t('onlineSample.spliceExperimentalDesc', '此渠道非 Splice 官方，默认关闭，仅限个人学习与试听评估；可能违反 Splice 服务条款并带来账号风险。如需使用，请前往 设置 → 通用 开启“实验性功能：Splice 直连”，再阅读并同意使用协议。')}</p>
+            <div className={s.lockFoot} data-ui={uiClassTokens([s, sInline], (s.lockFoot))}>{t('onlineSample.spliceHint', 'Splicerr 直连 Splice 检索 · 去扰即时试听 · 导出 16-bit WAV · 仅限个人试听评估')}</div>
+          </div>
+        ) : viewMode === 'browse' && isSplice && spliceStatus !== null && !isSpliceReady ? (
           <div className={s.lockPanel} data-splice-lock data-ui={uiClassTokens([s, sInline], (s.lockPanel))}>
             <div className={s.lockGlow} aria-hidden="true"  data-ui={uiClassTokens([s, sInline], (s.lockGlow))}/>
             <div className={s.lockIcon} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.lockIcon))}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></div>

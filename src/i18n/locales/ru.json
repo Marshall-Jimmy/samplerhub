@@ -255,7 +255,9 @@
     "detailedMetrics": "Подробные метрики",
     "aiAssistant": "ИИ-помощник",
     "subtitle": "Внешний вид, звук и воспроизведение · Изменения сохраняются автоматически",
-    "layoutTip": "Настроить ширину боковой панели или высоту строк?"
+    "layoutTip": "Настроить ширину боковой панели или высоту строк?",
+    "spliceDirectEnabled": "Экспериментально: прямое подключение Splice (только личное изучение и прослушивание)",
+    "spliceDirectDesc": "Прямое подключение к Splice по умолчанию отключено. После включения всё равно необходимо прочитать и принять условия в разделе «Онлайн-сэмплы» / Stacks. Канал неофициальный и неавторизованный: он может нарушать Условия использования Splice, нести риски для аккаунта и в любой момент перестать работать. Используйте его только для личного изучения и прослушивания, не для коммерческих релизов."
   },
   "detail": {
     "title": "Подробности сэмплов",
@@ -279,7 +281,9 @@
     "dragToDAW": "Перетащить в DAW",
     "mono": "Моно",
     "stereo": "Стерео",
-    "audioSegments": "Аудиособытия"
+    "audioSegments": "Аудиособытия",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "Воспроизвести",
@@ -487,7 +491,10 @@
     "resultCountText": "Найдено сэмплов: {{count}}",
     "noPreview": "Предпросмотр недоступен",
     "spliceLockTitle": "Канал Splice заблокирован",
-    "readAgree": "Прочитать и принять условия"
+    "readAgree": "Прочитать и принять условия",
+    "spliceExperimentalTitle": "Прямое подключение к Splice — экспериментальная функция (по умолчанию отключена)",
+    "spliceExperimentalDesc": "Неофициальный канал, по умолчанию отключён, только для личного изучения и прослушивания; может нарушать Условия использования Splice и создавать риски для аккаунта. Чтобы использовать, откройте «Настройки → Общие», включите «Экспериментально: прямое подключение Splice», затем прочитайте и примите условия.",
+    "experimentalBadge": "Эксперимент"
   },
   "pad": {
     "title": "Драм-Пад",
@@ -763,7 +770,28 @@
       "title": "Добавьте свою библиотеку сэмплов",
       "subtitle": "Выберите папки с аудиосэмплами. Позже можно добавить ещё.",
       "adding": "Добавление...",
-      "clickToAdd": "Нажмите, чтобы добавить папки сэмплов"
+      "clickToAdd": "Нажмите, чтобы добавить папки сэмплов",
+      "onlineNotice": "Примечание: прямое подключение Splice в онлайн-сэмплах является экспериментальной функцией и по умолчанию отключено. Оно предназначено только для личного изучения и прослушивания и связано с рисками нарушения условий третьих лиц или ограничения аккаунта. Включить его можно самостоятельно в «Настройки → Общие»."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

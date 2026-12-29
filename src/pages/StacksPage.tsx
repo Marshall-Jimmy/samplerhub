@@ -903,15 +903,23 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                       <NiceSelect size="md" className={s.select32} value={channelMode}
                         options={[
                           { value: 'auto', label: '自动（优先可用渠道）' },
-                          { value: 'splice', label: `Splice${avail?.spliceAccepted ? '' : '（需同意协议）'}` },
+                          { value: 'splice', label: `Splice${avail?.spliceAccepted ? '' : (avail && !avail.spliceDirectEnabled ? '（实验性 · 需在设置开启）' : '（需同意协议）')}` },
                           { value: 'lotsofsounds', label: 'LotsOfSounds（免费）' },
                           { value: 'freesound', label: 'Freesound', disabled: !avail?.freesoundConfigured },
                           { value: 'pixabay', label: 'Pixabay', disabled: !avail?.pixabayConfigured },
                         ]}
                         onChange={(v) => {
                           const next = v as 'auto' | OnlineChannelId;
+                          if (next === 'splice' && avail && !avail.spliceAccepted) {
+                            if (!avail.spliceDirectEnabled) {
+                              feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启', {
+                                description: '仅限个人学习与试听评估，可能违反第三方服务条款',
+                              });
+                              return;
+                            }
+                            setAgreementOpen(true);
+                          }
                           setChannelMode(next);
-                          if (next === 'splice' && avail && !avail.spliceAccepted) setAgreementOpen(true);
                         }}
                         aria-label="Stacks 在线渠道"
                       />

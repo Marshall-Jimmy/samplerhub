@@ -130,6 +130,7 @@ export const IPC_CHANNELS = {
 
   // 智能推荐
   GET_SIMILAR_SAMPLES: 'recommend:similar',
+  FIND_SIMILAR_BY_AUDIO: 'samples:findSimilarByAudio',
   TEXT_SIMILARITY_SEARCH: 'samples:textSimilaritySearch',
 
   // 文件管理

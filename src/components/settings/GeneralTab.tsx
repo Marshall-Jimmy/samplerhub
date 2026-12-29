@@ -102,6 +102,7 @@ const GeneralTab: React.FC = () => {
     theme: currentTheme,
     customThemes,
     onlineSampleEnabled,
+    spliceDirectEnabled,
     freesoundApiKey,
     pixabayApiKey,
     setAutoPlayNext,
@@ -112,6 +113,7 @@ const GeneralTab: React.FC = () => {
     exportCustomThemes,
     importCustomThemes,
     setOnlineSampleEnabled,
+    setSpliceDirectEnabled,
     setFreesoundApiKey,
     setPixabayApiKey,
   } = useSettingsStore();
@@ -181,8 +183,22 @@ const GeneralTab: React.FC = () => {
           </div>
 
           {onlineSampleEnabled && (
-            <div className={s.c13} data-ui={uiClassTokens([s], (s.c13))}>
-              <div className={s.c14} data-ui={uiClassTokens([s], (s.c14))}>
+            <>
+              <div className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>
+                <span className={s.c9} data-ui={uiClassTokens([s], (s.c9))}>{t('settings.spliceDirectEnabled')}</span>
+                <Switch
+                  checked={spliceDirectEnabled}
+                  onChange={setSpliceDirectEnabled}
+                  size="small"
+                />
+              </div>
+              {spliceDirectEnabled && (
+                <div className={s.c13} data-ui={uiClassTokens([s], (s.c13))}>
+                  <span className={s.c15} data-ui={uiClassTokens([s], (s.c15))}>{t('settings.spliceDirectDesc')}</span>
+                </div>
+              )}
+              <div className={s.c13} data-ui={uiClassTokens([s], (s.c13))}>
+                <div className={s.c14} data-ui={uiClassTokens([s], (s.c14))}>
                 <span className={s.c15} data-ui={uiClassTokens([s], (s.c15))}>
                   {t('settings.freesoundApiKeyLabel')}
                 </span>
@@ -208,7 +224,8 @@ const GeneralTab: React.FC = () => {
                   className={s.c16}
                 />
               </div>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </section>

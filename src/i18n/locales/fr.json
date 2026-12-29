@@ -255,7 +255,9 @@
     "detailedMetrics": "Métriques détaillées",
     "aiAssistant": "Assistant IA",
     "subtitle": "Apparence, audio et lecture · Les modifications sont enregistrées automatiquement",
-    "layoutTip": "Ajuster la largeur de la barre latérale ou la hauteur des lignes ?"
+    "layoutTip": "Ajuster la largeur de la barre latérale ou la hauteur des lignes ?",
+    "spliceDirectEnabled": "Expérimental : accès direct Splice (usage personnel, écoute et apprentissage uniquement)",
+    "spliceDirectDesc": "L’accès direct Splice est désactivé par défaut. Après l’avoir activé, vous devez toujours lire et accepter les conditions dans Échantillons en ligne / Stacks. Ce canal est non officiel et non autorisé ; il peut enfreindre les Conditions d’utilisation de Splice, présenter des risques pour votre compte et cesser de fonctionner à tout moment. Utilisez-le uniquement pour l’apprentissage personnel et l’écoute — jamais pour une publication commerciale."
   },
   "detail": {
     "title": "Détails du sample",
@@ -279,7 +281,9 @@
     "dragToDAW": "Glisser vers le DAW",
     "mono": "Mono",
     "stereo": "Stéréo",
-    "audioSegments": "Événements Sonores"
+    "audioSegments": "Événements Sonores",
+    "findSimilar": "Find similar",
+    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
   },
   "contextMenu": {
     "play": "Lecture",
@@ -487,7 +491,10 @@
     "resultCountText": "{{count}} samples trouvés",
     "noPreview": "Aucun aperçu disponible",
     "spliceLockTitle": "Le canal Splice est verrouillé",
-    "readAgree": "Lire et accepter les conditions"
+    "readAgree": "Lire et accepter les conditions",
+    "spliceExperimentalTitle": "L’accès direct Splice est une fonction expérimentale (désactivée par défaut)",
+    "spliceExperimentalDesc": "Canal non officiel, désactivé par défaut, réservé à l’apprentissage personnel et à l’écoute ; il peut enfreindre les Conditions d’utilisation de Splice et mettre votre compte en danger. Pour l’utiliser, allez dans Paramètres → Général, activez « Expérimental : accès direct Splice », puis lisez et acceptez les conditions.",
+    "experimentalBadge": "Expérimental"
   },
   "pad": {
     "title": "Pad de Batterie",
@@ -763,7 +770,28 @@
       "title": "Ajoutez votre bibliothèque d'échantillons",
       "subtitle": "Sélectionnez les dossiers contenant vos échantillons audio. Vous pourrez en ajouter d'autres plus tard.",
       "adding": "Ajout...",
-      "clickToAdd": "Cliquez pour ajouter des dossiers d'échantillons"
+      "clickToAdd": "Cliquez pour ajouter des dossiers d'échantillons",
+      "onlineNotice": "Remarque : le canal direct Splice dans Échantillons en ligne est expérimental et désactivé par défaut. Il est destiné uniquement à l’apprentissage et à l’écoute personnels et comporte des risques (infraction aux conditions de tiers, restriction de compte). Vous pouvez l’activer vous-même dans Paramètres → Général."
     }
+  },
+  "similar": {
+    "title": "Similar Sound Search",
+    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "close": "Close",
+    "seedLabel": "Seed audio",
+    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
+    "record": "Record a clip (up to 5s)",
+    "recordStop": "Stop & search",
+    "searching": "Analyzing sound features and searching your library…",
+    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "results": "Similar samples ({{count}})",
+    "play": "Play",
+    "locate": "Locate",
+    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
+    "tooLarge": "Audio file is too large (100MB max)",
+    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
+    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
+    "micError": "Microphone access or recording is unavailable in this environment"
   }
 }

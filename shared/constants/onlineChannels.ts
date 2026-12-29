@@ -26,22 +26,22 @@ export interface ChannelAgreement {
 
 export const SPLICE_AGREEMENT: ChannelAgreement = {
   channel: 'splice',
-  version: '2026-12-23-v2',
-  updatedAt: '2026-12-23',
+  version: '2026-12-30-v3',
+  updatedAt: '2026-12-30',
   title: {
-    zh: 'Splice 在线采样渠道使用协议',
-    en: 'Splice Online Channel Terms of Use',
+    zh: 'Splice 在线采样渠道使用协议（实验性）',
+    en: 'Splice Online Channel Terms of Use (Experimental)',
   },
   subtitle: {
-    zh: '使用该渠道前，请完整阅读并同意以下条款。不同意将无法搜索、试听或下载该渠道的任何内容。',
-    en: 'Please read and accept these terms before using this channel. Without consent, searching, previewing and downloading are disabled.',
+    zh: 'Splice 直连是默认关闭的实验性功能，仅限个人学习与试听评估。使用前请完整阅读并同意以下条款；不同意将无法搜索、试听或下载该渠道的任何内容。',
+    en: 'Splice direct is an experimental, off-by-default feature for personal learning and auditioning only. Read and accept these terms before use; without consent, searching, previewing and downloading are disabled.',
   },
   sections: [
     {
-      heading: { zh: '1. 渠道性质', en: '1. Nature of the channel' },
+      heading: { zh: '1. 实验性功能、渠道性质与风险', en: '1. Experimental status, nature of the channel and risks' },
       body: {
-        zh: 'Splice 渠道采用 Splicerr 协议链路直连 Splice 的公开检索接口（surfaces-graphql.splice.com），用于帮助你在应用内发现素材。它不是 Splice 官方产品，与 Splice 及其关联公司没有任何合作、授权或背书关系。',
-        en: 'The Splice channel uses the Splicerr protocol to connect directly to Splice’s public search endpoint (surfaces-graphql.splice.com) so you can discover material inside the app. It is not an official Splice product and has no partnership, authorization or endorsement from Splice or its affiliates.',
+        zh: '本渠道采用 Splicerr 协议链路直连 Splice 的公开检索接口（surfaces-graphql.splice.com），用于帮助你在应用内发现素材。它不是 Splice 官方产品，与 Splice 及其关联公司没有任何合作、授权或背书关系。该功能默认关闭，仅可在“设置 → 通用 → 实验性功能”中手动开启；它可能违反 Splice 的服务条款，存在账号被限制或封停、接口随时变更或失效、以及版权争议等风险，全部由你自行评估与承担。请仅在法律允许的范围内将其用于个人试听、学习与选购评估，不要将其作为省钱下载或任何生产流程的依赖。',
+        en: 'The Splice channel uses the Splicerr protocol to connect directly to Splice’s public search endpoint (surfaces-graphql.splice.com) so you can discover material inside the app. It is not an official Splice product and has no partnership, authorization or endorsement from Splice or its affiliates. The feature is off by default and can only be enabled manually in Settings → General → Experimental. It may violate Splice’s Terms of Service and carries risks of account restriction or suspension, API changes or shutdown at any time, and copyright disputes, all of which you evaluate and bear yourself. Use it only for personal auditioning, learning and purchase evaluation where lawful, and do not rely on it as a way to avoid paying or in any production workflow.',
       },
     },
     {
@@ -84,11 +84,11 @@ export const SPLICE_AGREEMENT: ChannelAgreement = {
     zh: '点击“同意并启用”即表示你已阅读、理解并同意以上全部条款；该同意仅对当前用户生效。',
     en: 'By choosing “Agree & Enable” you confirm that you have read, understood and accept all terms above. Consent applies to the current user only.',
   },
-  acceptLabel: { zh: '同意并启用', en: 'Agree & Enable' },
+  acceptLabel: { zh: '我已了解风险，同意并启用', en: 'I understand the risks — Agree & Enable' },
   declineLabel: { zh: '不同意', en: 'Decline' },
   checkboxLabel: {
-    zh: '我已阅读并同意《Splice 在线采样渠道使用协议》',
-    en: 'I have read and agree to the Splice Online Channel Terms of Use',
+    zh: '我已阅读并理解上述风险，同意《Splice 在线采样渠道使用协议（实验性）》',
+    en: 'I have read and understood the risks, and agree to the Splice Online Channel Terms of Use (Experimental)',
   },
 };
 

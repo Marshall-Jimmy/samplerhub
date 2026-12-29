@@ -44,6 +44,7 @@ import GridSampleCard from '../components/samples/GridSampleCard';
 import WaveformSampleRow from '../components/samples/WaveformSampleRow';
 const SampleDetailPanel = React.lazy(() => import('../components/samples/SampleDetailPanel'));
 const SearchPanel = React.lazy(() => import('../components/search/SearchPanel'));
+import SimilarSoundModal from '../components/samples/SimilarSoundModal';
 import { useContextMenu, type ContextMenuItem } from '../components/common/ContextMenu';
 import EmptyState from '../components/common/EmptyState';
 import SampleListSkeleton from '../components/common/SampleListSkeleton';
@@ -135,6 +136,8 @@ const LibraryPage: React.FC = () => {
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isSemanticSearch, setIsSemanticSearch] = useState(false);
+  const [similarModalOpen, setSimilarModalOpen] = useState(false);
+  const [similarSeedId, setSimilarSeedId] = useState<number | null>(null);
   const listRef = useRef<List>(null);
   const searchInputRef = useRef<any>(null);
   const { showMenu, MenuComponent } = useContextMenu();
@@ -1146,6 +1149,16 @@ const LibraryPage: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => { setSimilarSeedId(null); setSimilarModalOpen(true); }}
+            className={s.toolToggleBtn}
+            title={t('similar.title', '相似音检索')}
+            aria-label={t('similar.title', '相似音检索')}
+            data-testid="open-similar-search"
+           data-ui={uiClassTokens([s, sInline], (s.toolToggleBtn))}>
+            <LineIcon name="waveform" size={15} /> <span>{t('similar.title', '相似音检索')}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowSearchPanel(!showSearchPanel)}
             className={`${s.toolToggleBtn} ${showSearchPanel ? s.filterToggleActive : ''}`}
             aria-label={t('library.filter')}
@@ -1474,9 +1487,18 @@ const LibraryPage: React.FC = () => {
       {/* Detail panel */}
       {detailSample && (
         <React.Suspense fallback={null}>
-          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} />
+          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} onFindSimilar={(smp) => { setSimilarSeedId(smp.id); setSimilarModalOpen(true); }} />
         </React.Suspense>
       )}
+      <SimilarSoundModal
+        open={similarModalOpen}
+        onClose={() => { setSimilarModalOpen(false); setSimilarSeedId(null); }}
+        seedSampleId={similarSeedId}
+        onLocateSample={(id) => {
+          useLibraryStore.getState().setSelectedSample(id);
+          window.dispatchEvent(new CustomEvent('samplerhub:open-sample-detail', { detail: { sampleId: id } }));
+        }}
+      />
     </div>
   );
 };

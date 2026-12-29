@@ -125,6 +125,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set<string>([
   'samples:getAudioBuffer',
   'samples:restoreSamples',
   'samples:findSimilarByFeatures',
+  IPC_CHANNELS.FIND_SIMILAR_BY_AUDIO,
   'samples:semanticSearch',
   'samples:getAudioSegments',
   'samples:importFiles',

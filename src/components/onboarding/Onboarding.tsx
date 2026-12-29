@@ -403,6 +403,10 @@ const FolderStep: React.FC<{
         {t('onboarding.folder.subtitle', 'Select folders containing your audio samples. You can add more later.')}
       </p>
 
+      <p className={sInline.onlineNotice} data-ui={uiClassTokens([sInline], (sInline.onlineNotice))}>
+        {t('onboarding.folder.onlineNotice')}
+      </p>
+
       {/* Add folder button */}
       <motion.button
         whileHover={{ scale: 1.01 }}
