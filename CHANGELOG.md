@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 <!-- markdownlint-disable MD024 -->
 
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- **Similar-sound search (first-class)**: drag an audio file, record up to 5 seconds, or seed from any library sample to find acoustically similar samples via 12-d spectral feature cosine ranking; new `SimilarSoundModal` with similarity bars, playback and locate-in-library, entry in the library search bar and an always-visible “Find similar” action in the detail panel.
+- **Experimental Splice channel is now opt-in**: new persisted `spliceDirectEnabled` setting (default off) with a Settings → General toggle and risk copy; the online browser shows an experimental/disabled panel until enabled; Stacks and AI Sample Finder require the toggle plus an accepted agreement; versioned agreement bumped to `2026-12-30-v3` with explicit risk disclosure (re-consent required); onboarding notice and 11-language strings added.
+
+### Changed
+
+- Dependency maintenance: framer-motion 13, i18next 26.4+, react-i18next 17.0.12+, @typescript-eslint 8.x and `@types/node` aligned with the Node 22 runtime.
+- Removed the unused electron-vite updater UI template (`src/components/update/*`, `src/types/updater.d.ts`); historical analysis/plan docs moved to `docs/archive/`.
+
+### Fixed
+
+- **macOS builds now ship in releases**: CI pins `macos-15` (arm64) and `macos-15-intel` (x64) instead of the capacity-starved `macos-latest`, and `publish-release` no longer gets blocked when a single platform leg fails. Release assets now include macOS dmg/zip for both architectures.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

@@ -12,7 +12,7 @@
 <br /><br />
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.1.0-0A84FF?style=flat-square&logo=github&logoColor=white" alt="Release v1.1.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Release-v1.2.0-0A84FF?style=flat-square&logo=github&logoColor=white" alt="Release v1.2.0" /></a>
   <a href="https://github.com/Marshall-Jimmy/samplerhub/stargazers"><img src="https://img.shields.io/github/stars/Marshall-Jimmy/samplerhub?style=flat-square&color=0D9488&label=Stars" alt="GitHub Stars" /></a>
   <a href="https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml"><img src="https://github.com/Marshall-Jimmy/samplerhub/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-34D399?style=flat-square" alt="License MIT" /></a>
