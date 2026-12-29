@@ -62,3 +62,6 @@ rust-core/target/
 # Python caches
 __pycache__/
 .ruff_cache/
+
+# WorkBuddy local project memory
+.workbuddy/
