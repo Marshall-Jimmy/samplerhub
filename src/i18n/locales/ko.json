@@ -256,8 +256,8 @@
     "aiAssistant": "AI 도우미",
     "subtitle": "모양·오디오·재생 환경설정 · 모든 변경 사항은 자동 저장됩니다",
     "layoutTip": "사이드바 너비나 행 높이를 조정하시겠습니까?",
-    "spliceDirectEnabled": "실험적 기능: Splice 직접 연결 (개인 학습·시청용)",
-    "spliceDirectDesc": "Splice 직접 연결은 기본적으로 꺼져 있습니다. 켠 뒤에도 온라인 샘플 / Stacks에서 약관을 읽고 동의해야 사용할 수 있습니다. 이 채널은 비공식·비인가이며 Splice 서비스 약관을 위반할 수 있고 계정 제한 위험과 언제든 중단될 가능성이 있습니다. 개인 학습과 시청 용도로만 사용하고 상업적 배포에는 사용하지 마세요."
+    "spliceDirectEnabled": "실험적 기능: Splice 직접 연결 (개인 학습·청취용)",
+    "spliceDirectDesc": "Splice 직접 연결은 기본적으로 꺼져 있습니다. 켠 뒤에도 온라인 샘플 / Stacks에서 약관을 읽고 동의해야 사용할 수 있습니다. 이 채널은 비공식·비인가이며 Splice 서비스 약관을 위반할 수 있고 계정 제한 위험과 언제든 중단될 가능성이 있습니다. 개인 학습과 청취 용도로만 사용하고 상업적 배포에는 사용하지 마세요."
   },
   "detail": {
     "title": "샘플 상세",
@@ -493,7 +493,7 @@
     "spliceLockTitle": "Splice 채널이 잠겨 있습니다",
     "readAgree": "약관을 읽고 동의",
     "spliceExperimentalTitle": "Splice 직접 연결은 실험적 기능입니다(기본 꺼짐)",
-    "spliceExperimentalDesc": "비공식 채널이며 기본적으로 꺼져 있고 개인 학습·시청 전용입니다. Splice 서비스 약관 위반 및 계정 위험 가능성이 있습니다. 사용하려면 설정 → 일반에서 ‘실험적 기능: Splice 직접 연결’을 켠 뒤 약관을 읽고 동의하세요.",
+    "spliceExperimentalDesc": "비공식 채널이며 기본적으로 꺼져 있고 개인 학습·청취 전용입니다. Splice 서비스 약관 위반 및 계정 위험 가능성이 있습니다. 사용하려면 설정 → 일반에서 ‘실험적 기능: Splice 직접 연결’을 켠 뒤 약관을 읽고 동의하세요.",
     "experimentalBadge": "실험적"
   },
   "pad": {
@@ -624,9 +624,9 @@
     "permLibraryRead": "샘플 라이브러리 데이터 읽기",
     "permLibraryWrite": "샘플 라이브러리 데이터 수정",
     "permNetwork": "네트워크 요청 전송 (GET/POST/PUT/DELETE/JSONP)",
-    "permNetworkDetail": "The Network API requires the network permission. Supports GET, POST, PUT, DELETE and JSONP requests with timeout control and multiple response formats.",
+    "permNetworkDetail": "네트워크 API에는 network 권한이 필요합니다. GET, POST, PUT, DELETE, JSONP 요청을 지원하며 시간 초과 제어와 다양한 응답 형식을 제공합니다.",
     "permNetworkResponse": "Response Format",
-    "permNetworkDesc": "All network requests return a unified ModResponse object:",
+    "permNetworkDesc": "모든 네트워크 요청은 통일된 ModResponse 객체를 반환합니다:",
     "permNetworkOptions": "Request Options"
   },
   "analysis": {
@@ -696,9 +696,9 @@
     "soft": "부드러운"
   },
   "layoutCustomizer": {
-    "entry": "Page Scale & Layout Customizer",
-    "title": "Page Scale & Layout Customizer",
-    "subtitle": "Drag divider handles in the preview or sliders below — preview and live app update together",
+    "entry": "페이지 배율 및 레이아웃 사용자 지정",
+    "title": "페이지 배율 및 레이아웃 사용자 지정",
+    "subtitle": "미리보기의 구분선이나 아래 슬라이더를 드래그하면 미리보기와 실제 화면이 함께 조정됩니다",
     "presets": "Quick Presets",
     "presetDefault": "Standard",
     "presetCompact": "Compact",
@@ -711,7 +711,7 @@
     "listRowHeight": "List Row Height",
     "playerBarHeight": "Player Bar Height",
     "uiRadius": "Corner Radius",
-    "dragHint": "Drag the highlighted handles in the preview",
+    "dragHint": "미리보기의 강조된 핸들을 드래그하세요",
     "showDetailInPreview": "Show detail panel",
     "detailTitle": "Details",
     "summaryScale": "Scale",
@@ -724,9 +724,9 @@
     "cancel": "Cancel",
     "save": "Save & Apply",
     "dragSidebar": "Drag to resize sidebar",
-    "dragDetail": "Drag to resize detail panel",
-    "dragRow": "Drag to resize list row height",
-    "dragPlayer": "Drag to resize player bar height"
+    "dragDetail": "드래그하여 상세 패널 너비 조절",
+    "dragRow": "드래그하여 목록 행 높이 조절",
+    "dragPlayer": "드래그하여 플레이어 바 높이 조절"
   },
   "app": {
     "closeTitle": "창 닫기",
@@ -771,7 +771,7 @@
       "subtitle": "오디오 샘플이 있는 폴더를 선택하세요. 나중에 더 추가할 수 있습니다.",
       "adding": "추가 중...",
       "clickToAdd": "클릭하여 샘플 폴더 추가",
-      "onlineNotice": "참고: 온라인 샘플의 Splice 직접 연결은 실험적 기능이며 기본적으로 꺼져 있습니다. 개인 학습과 시청 전용이며 제3자 약관 위반이나 계정 제한 위험이 있습니다. 설정 → 일반에서 직접 켤 수 있습니다."
+      "onlineNotice": "참고: 온라인 샘플의 Splice 직접 연결은 실험적 기능이며 기본적으로 꺼져 있습니다. 개인 학습과 청취 전용이며 제3자 약관 위반이나 계정 제한 위험이 있습니다. 설정 → 일반에서 직접 켤 수 있습니다."
     }
   },
   "similar": {
@@ -790,7 +790,7 @@
     "locate": "위치 보기",
     "footerNote": "12차원 로컬 사운드 특징(밝기, 평탄도, 대역 에너지 등)으로 완전 오프라인 비교 — 오디오가 업로드되지 않습니다.",
     "tooLarge": "오디오 파일이 너무 큽니다 (최대 100MB)",
-    "failed": "이 오디오를 분석할 수 없습니다: WAV 파일을 시도하거나 다른 형식은 ffmpeg를 설치하세요.",
+    "failed": "이 오디오를 분석할 수 없습니다: WAV 파일을 시도하거나 다른 형식은 ffmpeg을 설치하세요.",
     "emptyLibrary": "아직 사운드 특징이 있는 샘플이 없습니다. 샘플을 가져오고 백그라운드 분석이 끝날 때까지 기다리세요.",
     "micError": "이 환경에서는 마이크 접근이나 녹음을 사용할 수 없습니다"
   }

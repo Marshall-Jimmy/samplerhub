@@ -624,9 +624,9 @@
     "permLibraryRead": "サンプルライブラリデータを読み取り",
     "permLibraryWrite": "サンプルライブラリデータを変更",
     "permNetwork": "ネットワークリクエストを送信 (GET/POST/PUT/DELETE/JSONP)",
-    "permNetworkDetail": "The Network API requires the network permission. Supports GET, POST, PUT, DELETE and JSONP requests with timeout control and multiple response formats.",
+    "permNetworkDetail": "ネットワーク API には network 権限が必要です。GET、POST、PUT、DELETE、JSONP リクエストに対応し、タイムアウト制御と複数のレスポンス形式を備えています。",
     "permNetworkResponse": "Response Format",
-    "permNetworkDesc": "All network requests return a unified ModResponse object:",
+    "permNetworkDesc": "すべてのネットワークリクエストは統一された ModResponse オブジェクトを返します：",
     "permNetworkOptions": "Request Options"
   },
   "analysis": {
@@ -696,9 +696,9 @@
     "soft": "ソフト"
   },
   "layoutCustomizer": {
-    "entry": "Page Scale & Layout Customizer",
-    "title": "Page Scale & Layout Customizer",
-    "subtitle": "Drag divider handles in the preview or sliders below — preview and live app update together",
+    "entry": "ページスケールとレイアウトのカスタマイズ",
+    "title": "ページスケールとレイアウトのカスタマイズ",
+    "subtitle": "プレビュー内の区切りハンドル、または下のスライダーをドラッグすると、プレビューと実際の画面が同時に調整されます",
     "presets": "Quick Presets",
     "presetDefault": "Standard",
     "presetCompact": "Compact",
@@ -711,7 +711,7 @@
     "listRowHeight": "List Row Height",
     "playerBarHeight": "Player Bar Height",
     "uiRadius": "Corner Radius",
-    "dragHint": "Drag the highlighted handles in the preview",
+    "dragHint": "プレビュー内の色付きハンドルをドラッグ",
     "showDetailInPreview": "Show detail panel",
     "detailTitle": "Details",
     "summaryScale": "Scale",
@@ -724,9 +724,9 @@
     "cancel": "Cancel",
     "save": "Save & Apply",
     "dragSidebar": "Drag to resize sidebar",
-    "dragDetail": "Drag to resize detail panel",
-    "dragRow": "Drag to resize list row height",
-    "dragPlayer": "Drag to resize player bar height"
+    "dragDetail": "ドラッグして詳細パネルの幅を調整",
+    "dragRow": "ドラッグしてリストの行の高さを調整",
+    "dragPlayer": "ドラッグしてプレーヤーバーの高さを調整"
   },
   "app": {
     "closeTitle": "ウィンドウを閉じる",

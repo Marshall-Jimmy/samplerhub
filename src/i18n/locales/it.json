@@ -256,7 +256,7 @@
     "aiAssistant": "Assistente IA",
     "subtitle": "Aspetto, audio e riproduzione · Le modifiche vengono salvate automaticamente",
     "layoutTip": "Vuoi regolare la larghezza della barra laterale o l’altezza delle righe?",
-    "spliceDirectEnabled": "Sperimentale: accesso diretto Splice (solo studio personale e ascolto)",
+    "spliceDirectEnabled": "Sperimentale: accesso diretto a Splice (solo studio personale e ascolto)",
     "spliceDirectDesc": "L’accesso diretto a Splice è disattivato per impostazione predefinita. Dopo l’attivazione devi comunque leggere e accettare i termini in Campioni online / Stacks. È un canale non ufficiale e non autorizzato: può violare i Termini di servizio di Splice, comportare rischi per l’account e smettere di funzionare in qualsiasi momento. Usalo solo per studio personale e ascolto, mai per pubblicazioni commerciali."
   },
   "detail": {
@@ -283,7 +283,7 @@
     "stereo": "Stereo",
     "audioSegments": "Eventi Audio",
     "findSimilar": "Trova simili",
-    "findSimilarHint": "Usa questo campione come riferimento per cercare nell’intera libreria per suono"
+    "findSimilarHint": "Usa questo campione come riferimento per cercare nell’intera libreria in base al suono"
   },
   "contextMenu": {
     "play": "Riproduci",
@@ -493,7 +493,7 @@
     "spliceLockTitle": "Il canale Splice è bloccato",
     "readAgree": "Leggi e accetta i termini",
     "spliceExperimentalTitle": "L’accesso diretto a Splice è una funzione sperimentale (disattivata per impostazione predefinita)",
-    "spliceExperimentalDesc": "Canale non ufficiale, disattivato per impostazione predefinita, solo per studio personale e ascolto; può violare i Termini di servizio di Splice e mettere a rischio l’account. Per usarlo, vai su Impostazioni → Generale, attiva «Sperimentale: accesso diretto Splice», poi leggi e accetta i termini.",
+    "spliceExperimentalDesc": "Canale non ufficiale, disattivato per impostazione predefinita, solo per studio personale e ascolto; può violare i Termini di servizio di Splice e mettere a rischio l’account. Per usarlo, vai su Impostazioni → Generale, attiva «Sperimentale: accesso diretto a Splice», poi leggi e accetta i termini.",
     "experimentalBadge": "Sperimentale"
   },
   "pad": {
@@ -580,21 +580,21 @@
     "modPermissions": "Permissions",
     "gettingStarted": "Getting Started",
     "tutAddFolder": "Add Sample Folder",
-    "tutAddFolderDesc": "Go to Settings → Folder Management to add your sample folders. The app will automatically scan and import audio files.",
+    "tutAddFolderDesc": "Vai su Impostazioni → Gestione cartelle per aggiungere le tue cartelle di campioni. L’app analizzerà e importerà automaticamente i file audio.",
     "tutPadWindow": "Pad Window",
-    "tutPadWindowDesc": "Click the Pad icon in the toolbar to open a standalone Pad window. Drag samples onto pads, trigger with keyboard shortcuts.",
+    "tutPadWindowDesc": "Fai clic sull’icona Pad nella barra degli strumenti per aprire una finestra Pad indipendente. Trascina i campioni sui pad o attivali con le scorciatoie da tastiera.",
     "tutSequencer": "Sequencer Window",
-    "tutSequencerDesc": "Click the Sequencer icon to open a step sequencer. Supports 8/16/32 steps, BPM and Swing control.",
+    "tutSequencerDesc": "Fai clic sull’icona del sequencer per aprire un sequencer a passi. Supporta 8/16/32 passi e controlli BPM e Swing.",
     "tutMixer": "Mixer",
-    "tutMixerDesc": "At the bottom of Pad or Sequencer pages, click to expand the mixer. Each channel has independent volume, pan, pitch and effects send controls.",
+    "tutMixerDesc": "In fondo alle pagine Pad o Sequencer, fai clic per espandere il mixer. Ogni canale dispone di controlli indipendenti per volume, pan, intonazione e invii agli effetti.",
     "tutEffects": "Effects",
-    "tutEffectsDesc": "Global effects controls on the right side of the mixer:",
+    "tutEffectsDesc": "Controlli degli effetti globali a destra del mixer:",
     "tutDelay": "Delay",
-    "tutDelayDesc": "Feedback-based delay effect with time, feedback and mix controls.",
+    "tutDelayDesc": "Effetto delay basato su feedback con controlli di tempo, feedback e mix.",
     "tutReverb": "Reverb",
-    "tutReverbDesc": "Convolution-based reverb effect simulating real space reverberation.",
+    "tutReverbDesc": "Effetto riverbero basato su convoluzione che simula il riverbero di uno spazio reale.",
     "tutMods": "Mod",
-    "tutModsDesc": "The mod system allows extending functionality via .mod.js or .zip files. Install and manage mods in Settings → Mods. Click \"View Docs\" to learn the Mod API.",
+    "tutModsDesc": "Il sistema di mod consente di estendere le funzionalità tramite file .mod.js o .zip. Installa e gestisci i mod in Impostazioni → Mod. Fai clic su «Vedi documentazione» per conoscere l’API dei mod.",
     "apiLifecycle": "Mod Lifecycle",
     "apiLogger": "Logger API",
     "apiNotifications": "Notifications API",
@@ -614,19 +614,19 @@
     "permissionsList": "Permissions List",
     "permName": "Permission",
     "permDesc": "Description",
-    "permAudioEngine": "Access audio engine, insert custom AudioNodes",
+    "permAudioEngine": "Accedere al motore audio e inserire AudioNode personalizzati",
     "permAudioMixer": "Access mixer channels",
-    "permUiInject": "Inject custom UI components",
+    "permUiInject": "Iniettare componenti UI personalizzati",
     "permUiTheme": "Register custom themes",
     "permStorageRead": "Read mod local storage",
     "permStorageWrite": "Write mod local storage",
-    "permIpc": "Invoke main process IPC channels",
+    "permIpc": "Richiamare i canali IPC del processo principale",
     "permLibraryRead": "Read sample library data",
-    "permLibraryWrite": "Modify sample library data",
-    "permNetwork": "Make network requests (GET/POST/PUT/DELETE/JSONP)",
-    "permNetworkDetail": "The Network API requires the network permission. Supports GET, POST, PUT, DELETE and JSONP requests with timeout control and multiple response formats.",
+    "permLibraryWrite": "Modificare i dati della libreria di campioni",
+    "permNetwork": "Effettuare richieste di rete (GET/POST/PUT/DELETE/JSONP)",
+    "permNetworkDetail": "L’API di rete richiede l’autorizzazione network. Supporta richieste GET, POST, PUT, DELETE e JSONP con controllo del timeout e diversi formati di risposta.",
     "permNetworkResponse": "Response Format",
-    "permNetworkDesc": "All network requests return a unified ModResponse object:",
+    "permNetworkDesc": "Tutte le richieste di rete restituiscono un oggetto ModResponse unificato:",
     "permNetworkOptions": "Request Options"
   },
   "analysis": {
@@ -696,9 +696,9 @@
     "soft": "Dolce"
   },
   "layoutCustomizer": {
-    "entry": "Page Scale & Layout Customizer",
-    "title": "Page Scale & Layout Customizer",
-    "subtitle": "Drag divider handles in the preview or sliders below — preview and live app update together",
+    "entry": "Scala pagina e personalizzazione del layout",
+    "title": "Scala pagina e personalizzazione del layout",
+    "subtitle": "Trascina i separatori nell’anteprima o i cursori in basso: anteprima e app reale si regolano insieme",
     "presets": "Quick Presets",
     "presetDefault": "Standard",
     "presetCompact": "Compact",
@@ -711,7 +711,7 @@
     "listRowHeight": "List Row Height",
     "playerBarHeight": "Player Bar Height",
     "uiRadius": "Corner Radius",
-    "dragHint": "Drag the highlighted handles in the preview",
+    "dragHint": "Trascina le maniglie evidenziate nell’anteprima",
     "showDetailInPreview": "Show detail panel",
     "detailTitle": "Details",
     "summaryScale": "Scale",
@@ -724,9 +724,9 @@
     "cancel": "Cancel",
     "save": "Save & Apply",
     "dragSidebar": "Drag to resize sidebar",
-    "dragDetail": "Drag to resize detail panel",
-    "dragRow": "Drag to resize list row height",
-    "dragPlayer": "Drag to resize player bar height"
+    "dragDetail": "Trascina per ridimensionare il pannello dettagli",
+    "dragRow": "Trascina per regolare l’altezza delle righe dell’elenco",
+    "dragPlayer": "Trascina per regolare l’altezza della barra di riproduzione"
   },
   "app": {
     "closeTitle": "Chiudi finestra",
@@ -771,7 +771,7 @@
       "subtitle": "Seleziona le cartelle con i tuoi campioni audio. Potrai aggiungerne altre in seguito.",
       "adding": "Aggiunta...",
       "clickToAdd": "Fai clic per aggiungere cartelle di campioni",
-      "onlineNotice": "Nota: il canale diretto Splice in Campioni online è sperimentale e disattivato per impostazione predefinita. È pensato solo per studio e ascolto personali e comporta rischi di violazione di termini di terzi o restrizioni dell’account. Puoi attivarlo tu stesso in Impostazioni → Generale."
+      "onlineNotice": "Nota: il canale diretto a Splice in Campioni online è sperimentale e disattivato per impostazione predefinita. È pensato solo per studio e ascolto personali e comporta rischi di violazione di termini di terzi o restrizioni dell’account. Puoi attivarlo tu stesso in Impostazioni → Generale."
     }
   },
   "similar": {
@@ -787,7 +787,7 @@
     "empty": "Ancora nessun risultato — trascina un audio, registra una clip o fai clic su «Trova simili» su un campione selezionato.",
     "results": "Campioni simili ({{count}})",
     "play": "Riproduci",
-    "locate": "Individua",
+    "locate": "Trova in libreria",
     "footerNote": "Funziona completamente offline su 12 caratteristiche sonore locali (brillantezza, piattezza, energia per bande, ecc.) — nessun audio viene caricato.",
     "tooLarge": "Il file audio è troppo grande (max 100MB)",
     "failed": "Impossibile analizzare questo audio: prova un file WAV o installa ffmpeg per gli altri formati.",
