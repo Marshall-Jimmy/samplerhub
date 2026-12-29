@@ -282,8 +282,8 @@
     "mono": "모노",
     "stereo": "스테레오",
     "audioSegments": "오디오 이벤트",
-    "findSimilar": "Find similar",
-    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
+    "findSimilar": "유사 찾기",
+    "findSimilarHint": "이 샘플을 시드로 사용해 소리 특징으로 전체 라이브러리 검색"
   },
   "contextMenu": {
     "play": "재생",
@@ -775,23 +775,23 @@
     }
   },
   "similar": {
-    "title": "Similar Sound Search",
-    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
-    "close": "Close",
-    "seedLabel": "Seed audio",
-    "dropTitle": "Drop an audio file here, or click to choose",
-    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
-    "record": "Record a clip (up to 5s)",
-    "recordStop": "Stop & search",
-    "searching": "Analyzing sound features and searching your library…",
-    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
-    "results": "Similar samples ({{count}})",
-    "play": "Play",
-    "locate": "Locate",
-    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
-    "tooLarge": "Audio file is too large (100MB max)",
-    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
-    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
-    "micError": "Microphone access or recording is unavailable in this environment"
+    "title": "유사 사운드 검색",
+    "subtitle": "오디오 파일을 놓거나 몇 초 녹음해 소리 특징으로 라이브러리의 유사한 샘플을 찾으세요",
+    "close": "닫기",
+    "seedLabel": "시드 오디오",
+    "dropTitle": "오디오 파일을 여기로 드래그하거나 클릭해 선택",
+    "dropHint": "WAV가 가장 정확하며 MP3 / M4A / FLAC 등은 ffmpeg 설치가 필요합니다",
+    "record": "녹음해서 찾기 (최대 5초)",
+    "recordStop": "중지 후 검색",
+    "searching": "소리 특징을 분석하고 라이브러리를 검색하는 중…",
+    "empty": "아직 결과가 없습니다 — 오디오를 놓거나 녹음하거나, 선택한 샘플의 “유사 찾기”를 클릭하세요.",
+    "results": "유사한 샘플 ({{count}})",
+    "play": "재생",
+    "locate": "위치 보기",
+    "footerNote": "12차원 로컬 사운드 특징(밝기, 평탄도, 대역 에너지 등)으로 완전 오프라인 비교 — 오디오가 업로드되지 않습니다.",
+    "tooLarge": "오디오 파일이 너무 큽니다 (최대 100MB)",
+    "failed": "이 오디오를 분석할 수 없습니다: WAV 파일을 시도하거나 다른 형식은 ffmpeg를 설치하세요.",
+    "emptyLibrary": "아직 사운드 특징이 있는 샘플이 없습니다. 샘플을 가져오고 백그라운드 분석이 끝날 때까지 기다리세요.",
+    "micError": "이 환경에서는 마이크 접근이나 녹음을 사용할 수 없습니다"
   }
 }

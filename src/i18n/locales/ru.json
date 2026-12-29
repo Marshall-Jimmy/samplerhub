@@ -282,8 +282,8 @@
     "mono": "Моно",
     "stereo": "Стерео",
     "audioSegments": "Аудиособытия",
-    "findSimilar": "Find similar",
-    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
+    "findSimilar": "Найти похожие",
+    "findSimilarHint": "Использовать этот сэмпл как исходный для поиска по всей библиотеке по звуку"
   },
   "contextMenu": {
     "play": "Воспроизвести",
@@ -775,23 +775,23 @@
     }
   },
   "similar": {
-    "title": "Similar Sound Search",
-    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
-    "close": "Close",
-    "seedLabel": "Seed audio",
-    "dropTitle": "Drop an audio file here, or click to choose",
-    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
-    "record": "Record a clip (up to 5s)",
-    "recordStop": "Stop & search",
-    "searching": "Analyzing sound features and searching your library…",
-    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
-    "results": "Similar samples ({{count}})",
-    "play": "Play",
-    "locate": "Locate",
-    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
-    "tooLarge": "Audio file is too large (100MB max)",
-    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
-    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
-    "micError": "Microphone access or recording is unavailable in this environment"
+    "title": "Поиск похожих звуков",
+    "subtitle": "Перетащите аудиофайл или запишите несколько секунд, чтобы найти похожие сэмплы в библиотеке по звуковым признакам",
+    "close": "Закрыть",
+    "seedLabel": "Исходное аудио",
+    "dropTitle": "Перетащите аудиофайл сюда или нажмите, чтобы выбрать",
+    "dropHint": "Лучше всего работает WAV; для MP3 / M4A / FLAC и т. п. нужен ffmpeg",
+    "record": "Записать фрагмент (до 5 с)",
+    "recordStop": "Остановить и искать",
+    "searching": "Анализируем звуковые признаки и ищем по библиотеке…",
+    "empty": "Пока нет результатов — перетащите аудио, запишите фрагмент или нажмите «Найти похожие» у выбранного сэмпла.",
+    "results": "Похожие сэмплы ({{count}})",
+    "play": "Воспроизвести",
+    "locate": "Найти в библиотеке",
+    "footerNote": "Работает полностью офлайн на 12 локальных звуковых признаках (яркость, плоскостность, энергия по полосам и др.) — аудио никуда не отправляется.",
+    "tooLarge": "Аудиофайл слишком большой (макс. 100 МБ)",
+    "failed": "Не удалось проанализировать аудио: попробуйте WAV-файл или установите ffmpeg для других форматов.",
+    "emptyLibrary": "Пока нет сэмплов со звуковыми признаками. Импортируйте сэмплы и дождитесь завершения фонового анализа.",
+    "micError": "Доступ к микрофону или запись недоступны в этой среде"
   }
 }

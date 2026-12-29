@@ -262,8 +262,8 @@
     "aiAssistant": "AI ياردەمچىسى",
     "subtitle": "كۆرۈنۈش، ئاۋاز ۋە قويۇش مايىللىقى · بارلىق ئۆزگەرتىشلەر ئاپتوماتىك ساقلىنىدۇ",
     "layoutTip": "يانبالداق كەڭلىكى ياكى قۇر ئېگىزلىكىنى تەڭشەمسىز؟",
-    "spliceDirectEnabled": "Experimental: Splice direct (personal study & audition only)",
-    "spliceDirectDesc": "Splice direct is off by default. After enabling it you must still read and accept the terms inside Online Samples / Stacks before use. It is unofficial and unauthorized; it may violate Splice’s Terms of Service, carry account risks, and stop working at any time. Use it only for personal study and auditioning — never for commercial release."
+    "spliceDirectEnabled": "سىناق خاراكتېرلىك ئىقتىدار: Splice بىۋاسىتە ئۇلىنىش (پەقەت شەخسىي ئۆگىنىش/ئاڭلاش باھالىشقا)",
+    "spliceDirectDesc": "Splice بىۋاسىتە ئۇلىنىش سۈكۈتتىن تاقاق. ئاچقاندىن كېيىنمۇ ئالدى بىلەن تور ئەۋرىشكىسى/Stacks ئىچىدە ئىشلىتىش كېلىشىمىنى ئوقۇپ قوشۇلۇش كېرەك. بۇ قانال رەسمىي ئەمەس ۋە Splice تەرىپىدىن ھوقۇق بېرىلمىگەن؛ Splice مۇلازىمەت شەرتىگە خىلاپ بولۇشى، ھېسابات چەكلىنىش ياكى تاقىلىش خەۋپى ۋە ھەر ۋاقىت ئىشلىمەسلىك ئېھتىمالى بار؛ پەقەت شەخسىي ئۆگىنىش ۋە ئاڭلاش باھالىشقىلا ئىشلىتىڭ، تىجارىي تارقىتىش ياكى ئىشلەپچىقىرىش ئېقىمىغا تايانماڭ."
   },
   "detail": {
     "title": "ئەۋزەل ئاھاڭ تەپسىلاتى",
@@ -288,8 +288,8 @@
     "mono": "مونو",
     "stereo": "ستېرېئو",
     "audioSegments": "ئاۋاز ۋەقەلىرى",
-    "findSimilar": "Find similar",
-    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
+    "findSimilar": "ئوخشاشنى ئىزدەش",
+    "findSimilarHint": "نۆۋەتتىكى ئەۋرىشكىنى ئۇرۇق قىلىپ، ئاۋاز ئالاھىدىلىكى بويىچە پۈتۈن ئامبارنى ئىزدەش"
   },
   "contextMenu": {
     "play": "قويۇش",
@@ -498,9 +498,9 @@
     "orderAsc": "كىچىكتىن زورىغا (چېكىپ زورىدىن كىچىككە)",
     "shuffleNow": "تاسادىپىي نەتىجىلەرنى يەنە ئارىلاشتۇرۇش",
     "clearTags": "بەلگىلەرنى تازىلاش",
-    "spliceExperimentalTitle": "Splice direct is an experimental feature (off by default)",
-    "spliceExperimentalDesc": "Unofficial channel, off by default, for personal study and audition only; may violate Splice’s Terms of Service and put your account at risk. To use it, go to Settings → General and enable “Experimental: Splice direct”, then read and accept the terms.",
-    "experimentalBadge": "Experimental"
+    "spliceExperimentalTitle": "Splice بىۋاسىتە ئۇلىنىش سىناق خاراكتېرلىك ئىقتىدار (سۈكۈتتىن تاقاق)",
+    "spliceExperimentalDesc": "بۇ قانال رەسمىي Splice ئەمەس، سۈكۈتتىن تاقاق، پەقەت شەخسىي ئۆگىنىش ۋە ئاڭلاش باھالىشقا؛ Splice مۇلازىمەت شەرتىگە خىلاپ بولۇشى ۋە ھېسابات خەۋپى كەلتۈرۈشى مۇمكىن. ئىشلەتمەكچى بولسىڭىز، تەڭشەك → ئادەتتىكى بۆلۈمىدە «سىناق خاراكتېرلىك ئىقتىدار: Splice بىۋاسىتە ئۇلىنىش» نى ئېچىپ، ئاندىن كېلىشىمنى ئوقۇپ قوشۇلۇڭ.",
+    "experimentalBadge": "سىناق"
   },
   "pad": {
     "title": "پاد",
@@ -771,27 +771,27 @@
       "subtitle": "ئاۋاز ئەۋزەل ئاھاڭلىرىنى ئۆز ئىچىگە ئالغان قىسقۇچلارنى تاللاڭ، كېيىن يەنىمۇ قوشالايسىز.",
       "adding": "قوشۇلۇۋاتىدۇ...",
       "clickToAdd": "ئەۋزەل ئاھاڭ قىسقۇچىنى قوشۇش ئۈچۈن چېكىڭ",
-      "onlineNotice": "Note: the Splice direct channel in Online Samples is experimental and off by default. It is meant for personal study and auditioning only and carries risks of violating third-party terms or account restrictions. You can enable it yourself in Settings → General."
+      "onlineNotice": "ئەسكەرتىش: تور ئەۋرىشكىسىدىكى Splice بىۋاسىتە ئۇلىنىش سىناق خاراكتېرلىك ئىقتىدار بولۇپ، سۈكۈتتىن تاقاق، پەقەت شەخسىي ئۆگىنىش ۋە ئاڭلاش باھالىشقىلا؛ ئۈچىنچى تەرەپ مۇلازىمەت شەرتىگە خىلاپ بولۇش ياكى ھېسابات چەكلىنىش خەۋپى بار. «تەڭشەك → ئادەتتىكى» دىن ئۆزىڭىز ئاچالايسىز."
     }
   },
   "similar": {
-    "title": "Similar Sound Search",
-    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
-    "close": "Close",
-    "seedLabel": "Seed audio",
-    "dropTitle": "Drop an audio file here, or click to choose",
-    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
-    "record": "Record a clip (up to 5s)",
-    "recordStop": "Stop & search",
-    "searching": "Analyzing sound features and searching your library…",
-    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
-    "results": "Similar samples ({{count}})",
-    "play": "Play",
-    "locate": "Locate",
-    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
-    "tooLarge": "Audio file is too large (100MB max)",
-    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
-    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
-    "micError": "Microphone access or recording is unavailable in this environment"
+    "title": "ئوخشاش ئاۋاز ئىزدەش",
+    "subtitle": "بىر پارچە ئاۋازنى تاشلاڭ ياكى بىرنەچچە سېكۇنت ئۈن ئېلىڭ، ئاۋاز ئالاھىدىلىكى بويىچە ئامبىرىڭىزدىن ئوخشاش ئەۋرىشكىلەرنى تېپىڭ",
+    "close": "تاقاش",
+    "seedLabel": "ئۇرۇق ئاۋاز",
+    "dropTitle": "ئاۋاز ھۆججىتىنى بۇ يەرگە تاشلاڭ ياكى تاللاش ئۈچۈن چېكىڭ",
+    "dropHint": "WAV ئەڭ ياخشى تونۇلىدۇ؛ MP3 / M4A / FLAC قاتارلىقلارغا سىستېمىدا ffmpeg كېرەك",
+    "record": "بىر پارچە ئۈن ئېلىپ ئوخشاش ئاۋاز ئىزدەش (ئەڭ كۆپ 5 سېكۇنت)",
+    "recordStop": "توختىتىپ ئىزدەش",
+    "searching": "ئاۋاز ئالاھىدىلىكى تەھلىل قىلىنىپ ئامبار ئىزدەۋاتىدۇ…",
+    "empty": "تېخى نەتىجە يوق — ئاۋاز تاشلاڭ، ئۈن ئېلىڭ ياكى تاللانغان ئەۋرىشكىدىكى «ئوخشاشنى ئىزدەش» نى چېكىڭ.",
+    "results": "ئوخشاش ئەۋرىشكىلەر ({{count}})",
+    "play": "ئاڭلاش",
+    "locate": "ئورنىنى تېپىش",
+    "footerNote": "يەرلىك ئاۋاز ئالاھىدىلىكى (يورۇقلۇق، سپېكتر تۈزلۈكى، بۆلەك ئېنېرگىيىسى قاتارلىق 12 ئۆلچەم) بويىچە تورسىز سېلىشتۇرۇش، ھېچقانداق ئاۋاز يوللانمايدۇ.",
+    "tooLarge": "ئاۋاز ھۆججىتى بەك چوڭ (ئەڭ چوڭ 100MB)",
+    "failed": "بۇ ئاۋازنى تەھلىل قىلغىلى بولمىدى: WAV ھۆججىتىنى سىناڭ ياكى باشقا فورماتلار ئۈچۈن ffmpeg قاچىلاڭ.",
+    "emptyLibrary": "ئامباردا ئاۋاز ئالاھىدىلىك ۋېكتورى بار ئەۋرىشكە يوق. ئاۋال ئەۋرىشكە ئىمپورت قىلىپ، ئارقا تەرەپ تەھلىلىنىڭ تۈگىشىنى كۈتۈڭ.",
+    "micError": "بۇ مۇھىتتا مىكروفونغا ئېرىشىش ياكى ئۈن ئېلىش مۇمكىن ئەمەس"
   }
 }

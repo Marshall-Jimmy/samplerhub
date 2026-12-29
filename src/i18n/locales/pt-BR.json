@@ -282,8 +282,8 @@
     "mono": "Mono",
     "stereo": "Estéreo",
     "audioSegments": "Eventos de Áudio",
-    "findSimilar": "Find similar",
-    "findSimilarHint": "Use this sample as a seed to search the whole library by sound"
+    "findSimilar": "Buscar semelhante",
+    "findSimilarHint": "Usar esta amostra como referência para buscar na biblioteca inteira pelo som"
   },
   "contextMenu": {
     "play": "Reproduzir",
@@ -775,23 +775,23 @@
     }
   },
   "similar": {
-    "title": "Similar Sound Search",
-    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
-    "close": "Close",
-    "seedLabel": "Seed audio",
-    "dropTitle": "Drop an audio file here, or click to choose",
-    "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
-    "record": "Record a clip (up to 5s)",
-    "recordStop": "Stop & search",
-    "searching": "Analyzing sound features and searching your library…",
-    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
-    "results": "Similar samples ({{count}})",
-    "play": "Play",
-    "locate": "Locate",
-    "footerNote": "Runs fully offline on 12 local sound features (brightness, flatness, band energy, etc.) — no audio is uploaded.",
-    "tooLarge": "Audio file is too large (100MB max)",
-    "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
-    "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
-    "micError": "Microphone access or recording is unavailable in this environment"
+    "title": "Busca por som semelhante",
+    "subtitle": "Arraste um arquivo de áudio ou grave alguns segundos para encontrar amostras semelhantes na biblioteca pelas características do som",
+    "close": "Fechar",
+    "seedLabel": "Áudio de referência",
+    "dropTitle": "Arraste um arquivo de áudio aqui ou clique para escolher",
+    "dropHint": "WAV funciona melhor; MP3 / M4A / FLAC etc. exigem ffmpeg instalado",
+    "record": "Gravar um trecho (até 5 s)",
+    "recordStop": "Parar e buscar",
+    "searching": "Analisando características do som e buscando na biblioteca…",
+    "empty": "Ainda sem resultados — arraste um áudio, grave um trecho ou clique em “Buscar semelhante” em uma amostra selecionada.",
+    "results": "Amostras semelhantes ({{count}})",
+    "play": "Ouvir",
+    "locate": "Localizar",
+    "footerNote": "Funciona totalmente offline com 12 características locais do som (brilho, planura, energia por bandas etc.) — nenhum áudio é enviado.",
+    "tooLarge": "O arquivo de áudio é grande demais (máx. 100MB)",
+    "failed": "Não foi possível analisar este áudio: tente um arquivo WAV ou instale ffmpeg para outros formatos.",
+    "emptyLibrary": "Ainda não há amostras com características de som. Importe amostras e aguarde a análise em segundo plano.",
+    "micError": "Acesso ao microfone ou gravação não está disponível neste ambiente"
   }
 }
