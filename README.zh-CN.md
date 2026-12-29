@@ -302,7 +302,7 @@ pnpm build        # 生产构建并打包安装程序
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
 | `pnpm test:e2e` | Playwright Electron 端到端测试（需先 `pnpm exec vite build`） |
 
-真实 Electron CDP 基准测试位于 `scripts/bench/`，历史实测快照归档于 [docs/PERFORMANCE_EVALUATION_2026-12-23.md](docs/PERFORMANCE_EVALUATION_2026-12-23.md)。
+真实 Electron CDP 基准测试位于 `scripts/bench/`，历史实测快照归档于 [docs/archive/PERFORMANCE_EVALUATION_2026-12-23.md](docs/archive/PERFORMANCE_EVALUATION_2026-12-23.md)。
 
 ---
 

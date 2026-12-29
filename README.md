@@ -302,7 +302,7 @@ pnpm build        # Production bundle + electron-builder installer
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
 | `pnpm test:e2e` | Playwright Electron E2E tests (run after `pnpm exec vite build`) |
 
-Real Electron CDP benchmarks live in `scripts/bench/`. Historical snapshots are archived in [docs/PERFORMANCE_EVALUATION_2026-12-23.md](docs/PERFORMANCE_EVALUATION_2026-12-23.md).
+Real Electron CDP benchmarks live in `scripts/bench/`. Historical snapshots are archived in [docs/archive/PERFORMANCE_EVALUATION_2026-12-23.md](docs/archive/PERFORMANCE_EVALUATION_2026-12-23.md).
 
 ---
 
