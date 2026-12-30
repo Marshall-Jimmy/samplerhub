@@ -90,9 +90,7 @@
             <span class="text-gradient" data-i18n="hero.title2">留在律动里。</span>
           </h1>
 
-          <p class="hero-sub" data-i18n="hero.sub">
-            面向音乐制作人的本地优先采样工作站。把 Rust 极速索引、AI 选样、Stacks 8 层整拍锁相 Loop 叠层与原生拖入 DAW 装进同一块 Apple HIG 玻璃工作台。
-          </p>
+          <p class="hero-sub" data-i18n="hero.sub">Rust 极速索引、AI 选样、8 层 Stacks 与原生拖入 DAW，融进一块本地工作台。</p>
 
           <div class="hero-ctas">
             <a class="btn btn-primary btn-lg" id="hero-download-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima.s.SamplerHub_1.2.0_Setup.exe">
@@ -103,18 +101,9 @@
               <span data-icon="play" data-icon-size="15"></span>
               <span data-i18n="hero.tryStacks">在线体验 Stacks</span>
             </button>
-            <a class="btn btn-quiet btn-lg" href="https://github.com/Marshall-Jimmy/samplerhub" target="_blank" rel="noopener">
-              <span data-icon="github" data-icon-size="17"></span>
-              <span>GitHub</span>
-            </a>
           </div>
 
-          <div class="hero-meta">
-            <span><i data-icon="checkmark" data-icon-size="13"></i><span data-i18n="hero.meta1">MIT 开源免费</span></span>
-            <span><i data-icon="checkmark" data-icon-size="13"></i><span data-i18n="hero.meta2">本地优先，音频不上云</span></span>
-            <span><i data-icon="checkmark" data-icon-size="13"></i><span data-i18n="hero.meta3">无需账号</span></span>
-            <span><i data-icon="checkmark" data-icon-size="13"></i><span>Windows · macOS · Linux</span></span>
-          </div>
+          <p class="hero-meta-line" data-i18n="hero.metaLine">MIT 免费开源 · 音频不上传 · 无需账号</p>
         </div>
 
         <!-- Interactive app window -->
@@ -133,10 +122,9 @@
                 <span id="hero-status-text">准备播放</span>
               </div>
               <div class="app-top-tools">
-                <span class="tool-chip" data-icon="grid" data-icon-size="14"><span data-i18n="tool.pad">打击垫</span></span>
-                <span class="tool-chip" data-icon="sliders" data-icon-size="14"><span data-i18n="tool.seq">步进音序器</span></span>
-                <span class="muted-icon" data-icon="search" data-icon-size="15"></span>
-                <span class="muted-icon" data-icon="gearshape" data-icon-size="15"></span>
+                <button type="button" class="app-top-search-btn" id="hero-top-search-btn" aria-label="Search" title="Search">
+                  <span data-icon="search" data-icon-size="15"></span>
+                </button>
               </div>
             </div>
 
@@ -173,12 +161,7 @@
                 </nav>
 
                 <div class="cat-tree" id="hero-cat-tree">
-                  <div class="tree-header"><span data-i18n="sidebar.categories">分类</span><span class="tree-hint" data-i18n="sidebar.expandAll">展开全部</span></div>
-                </div>
-
-                <div class="sidebar-bottom">
-                  <div class="smart-folder"><span class="sf-dot"></span><span data-i18n="sidebar.smartFolder">AI 选样 · 低保真嘻哈</span><span class="sf-badge">1</span></div>
-                  <div class="sidebar-version"><span>SamplerHub</span><span class="ver-badge">v1.2.0</span></div>
+                  <div class="tree-header"><span data-i18n="sidebar.categories">分类</span></div>
                 </div>
               </aside>
 
@@ -190,10 +173,6 @@
                     <p id="hero-page-sub">12,680 个采样 · 本地索引</p>
                   </div>
                   <div class="app-head-right">
-                    <div class="segment seg-icon seg-mini" role="group" aria-label="View mode">
-                      <button type="button" class="is-active" data-icon="list" aria-label="List view"></button>
-                      <button type="button" data-icon="waveform" id="hero-wave-view-btn" aria-label="Waveform view" title="Waveform focus"></button>
-                    </div>
                     <button type="button" class="app-btn-primary" id="hero-head-import">
                       <span data-icon="folderPlus" data-icon-size="13"></span>
                       <span data-i18n="app.addFolder">添加文件夹</span>
@@ -213,7 +192,7 @@
                   </button>
                 </div>
 
-                <div class="filter-chips" id="hero-filter-chips"></div>
+                <div class="filter-chips" id="hero-filter-chips" hidden></div>
 
                 <div class="sample-table-wrap" id="hero-sample-list" role="list"></div>
 
@@ -242,12 +221,7 @@
               </div>
             </div>
           </div>
-          <div class="showcase-caption">
-            <div class="caption-badges">
-              <span>RUST CORE</span><span>SQLITE FTS5</span><span>APPLE HIG</span><span>LINEICON</span>
-            </div>
-            <p data-i18n="hero.showcaseHint">这是可交互的工作台预览：点击任意采样试听波形与音色，或在搜索框输入 kick / 120 实时筛选。</p>
-          </div>
+          <p class="showcase-hint-line" data-i18n="hero.showcaseHint">可交互预览 · 点击任意采样试听，或输入关键词实时筛选</p>
         </div>
       </div>
     </section>
@@ -257,26 +231,31 @@
       <div class="container proof-grid glass-regular reveal">
         <div class="proof-item">
           <strong class="proof-num"><span class="text-aqua">12.6–15.6</span><small>×</small></strong>
-          <span class="proof-label" data-i18n="proof.p1">Rust 管线对比修复后 JS 管线的导入提速</span>
+          <span class="proof-label" data-i18n="proof.p1">Rust 导入提速</span>
+          <small class="proof-sub" data-i18n="proof.s1">相对纯 JS 分析管线*</small>
         </div>
         <div class="proof-item">
-          <strong class="proof-num">63 <small>/</small> 141</strong>
-          <span class="proof-label" data-i18n="proof.p2">内置分类 / 规则 · 支持负向短语与手动锁定</span>
+          <strong class="proof-num">63</strong>
+          <span class="proof-label" data-i18n="proof.p2">内置分类</span>
+          <small class="proof-sub" data-i18n="proof.s2">141 条分类规则</small>
         </div>
         <div class="proof-item">
           <strong class="proof-num">FTS5</strong>
-          <span class="proof-label" data-i18n="proof.p3">SQLite 全文索引 · 增量同步毫秒响应</span>
+          <span class="proof-label" data-i18n="proof.p3">全文毫秒检索</span>
+          <small class="proof-sub" data-i18n="proof.s3">SQLite 增量索引</small>
         </div>
         <div class="proof-item">
           <strong class="proof-num">388</strong>
-          <span class="proof-label" data-i18n="proof.p4">单元测试全绿 · CI 含 Electron E2E</span>
+          <span class="proof-label" data-i18n="proof.p4">自动化测试</span>
+          <small class="proof-sub" data-i18n="proof.s4">CI 含桌面端 E2E</small>
         </div>
         <div class="proof-item">
           <strong class="proof-num">11</strong>
-          <span class="proof-label" data-i18n="proof.p5">完整语言 · 各 701 键自动化强校验</span>
+          <span class="proof-label" data-i18n="proof.p5">界面语言</span>
+          <small class="proof-sub" data-i18n="proof.s5">各 701 键全覆盖</small>
         </div>
       </div>
-      <p class="proof-note container" data-i18n="proof.note">* 提速数据来自 2026-12-23 仓库内 10k 样本性能评估快照；实际速度取决于磁盘与文件格式。</p>
+      <p class="proof-note container" data-i18n="proof.note">* 2026-12 10k 样本性能基准快照</p>
     </section>
 
     <!-- ══════════════════ INTERACTIVE STACKS ══════════════════ -->
@@ -313,14 +292,10 @@
                 <select id="sc-key-select" aria-label="Key"></select>
               </div>
               <button type="button" class="app-icon-btn" id="sc-undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" data-icon="undo"></button>
-              <button type="button" class="app-btn-secondary" id="sc-spin-btn" title="R">
+              <button type="button" class="app-btn-secondary" id="sc-spin-btn" title="R" aria-label="Spin unlocked layers">
                 <span data-icon="refresh" data-icon-size="14"></span>
-                <span data-i18n="stacks.spin">换一批未锁定</span>
+                <span data-i18n="stacks.spin">换一批</span>
               </button>
-              <div class="sc-master">
-                <span class="muted-icon" data-icon="speaker" data-icon-size="15"></span>
-                <input type="range" min="20" max="100" value="82" class="app-range" id="sc-master-gain" aria-label="Master gain" />
-              </div>
               <button type="button" class="app-btn-export" id="sc-export-btn">
                 <span data-icon="download" data-icon-size="14"></span>
                 <span id="sc-export-label" data-i18n="stacks.export">导出 WAV</span>
@@ -354,9 +329,15 @@
                 <span data-i18n="stacks.lockAll">锁定全部</span>
               </button>
               <button type="button" class="app-btn-ghost btn-sm" id="sc-unlock-all" data-i18n="stacks.unlockAll">全部解锁</button>
-              <span class="sc-tips" data-i18n="stacks.tips">M 静音 · S 独奏 · Ctrl+Z 撤销 · R 重摇 · 点击演示台后空格播放</span>
+              <span class="sc-tips" data-i18n="stacks.tips">M 静音 · S 独奏</span>
             </div>
-            <span class="sc-synth-badge"><span class="synth-dot"></span><span data-i18n="stacks.synthBadge">内置合成引擎实时演示 · 非外部采样</span></span>
+            <div class="sc-footer-right">
+              <div class="sc-master" title="Master volume">
+                <span class="muted-icon" data-icon="speaker" data-icon-size="14"></span>
+                <input type="range" min="20" max="100" value="82" class="app-range" id="sc-master-gain" aria-label="Master gain" />
+              </div>
+              <span class="sc-synth-badge"><span class="synth-dot"></span><span data-i18n="stacks.synthBadge">合成演示音色</span></span>
+            </div>
           </div>
         </div>
       </div>
@@ -405,7 +386,7 @@
               </div>
               <div class="sim-results" id="sim-results"></div>
             </div>
-            <div class="chip-cloud feature-chip-cloud" id="feature-chip-cloud"></div>
+            <p class="sim-feature-note" data-i18n="features.simFeatureNote">12 维频谱特征：质心、滚降、平坦度、扩散度、过零率与五频带能量</p>
           </article>
 
           <!-- Drag to DAW -->
@@ -420,15 +401,17 @@
             <div class="daw-demo">
               <div class="daw-source">
                 <div class="drag-chip" draggable="true" id="daw-chip" tabindex="0" role="button" aria-label="Drag sample to DAW track">
-                  <span class="chip-play" data-icon="play" data-icon-size="12"></span>
+                  <span class="chip-play" data-icon="waveform" data-icon-size="13"></span>
                   <div>
                     <strong>Velvet_Loop_122_Am.wav</strong>
                     <div class="chip-wave" id="daw-chip-wave"></div>
                   </div>
                   <span class="chip-grip" data-icon="grip" data-icon-size="14"></span>
                 </div>
-                <div class="daw-meta mono">16-bit · 44.1 kHz · BPM 122 · Am</div>
-                <button type="button" class="link-btn" id="daw-reset-btn" data-i18n="features.dawReset">重置演示</button>
+                <div class="daw-meta-row">
+                  <span class="daw-meta mono">122 BPM · Am</span>
+                  <button type="button" class="link-btn" id="daw-reset-btn" data-i18n="features.dawReset">重置</button>
+                </div>
               </div>
               <div class="daw-lanes" id="daw-lanes">
                 <div class="daw-lane" data-lane="Ableton Live">
@@ -445,7 +428,6 @@
                 </div>
               </div>
             </div>
-            <div class="daw-hosts mono">Ableton · FL Studio · Logic · Cubase · Reaper · Bitwig</div>
           </article>
 
           <!-- Drum Pad -->
@@ -478,8 +460,7 @@
             <div class="splice-disclosure">
               <div class="splice-row">
                 <span class="muted-icon" data-icon="lock" data-icon-size="14"></span>
-                <strong data-i18n="features.spliceTitle">Splice 直连：实验性 · 默认关闭</strong>
-                <span class="tag tag-muted" data-i18n="features.spliceTag">可自选开启</span>
+                <strong data-i18n="features.spliceTitle">Splice 直连 · 默认关闭</strong>
               </div>
               <p data-i18n="features.spliceDesc">需在设置中手动开启，并阅读同意版本化协议。仅限个人学习试听，存在违反第三方条款风险，请勿用于商业发行。</p>
             </div>
@@ -499,12 +480,13 @@
               <p id="ai-prompt-text" data-i18n="features.aiPrompt">“日落公路感的 Melodic House，124 BPM，温暖的和弦与流动琶音”</p>
             </div>
             <div class="ai-result-mini">
-              <div class="ai-kpi"><span class="mono">124</span> BPM <span class="ai-pill">Amin</span> <span class="ai-pill">Cmin</span> <span class="ai-pill">Fmaj</span></div>
-              <div class="ai-btn-line" data-icon="stack" data-icon-size="13"><span data-i18n="features.aiCompose">一键组成 Stacks 叠层</span></div>
+              <div class="ai-kpi"><span class="mono">124</span> BPM <span class="ai-pill">Am</span></div>
+              <button type="button" class="ai-btn-line" id="ai-compose-btn">
+                <span data-icon="stack" data-icon-size="13"></span>
+                <span data-i18n="features.aiCompose">按此方案体验 Stacks</span>
+              </button>
             </div>
-            <div class="provider-cloud">
-              <span>Ollama</span><span>DeepSeek</span><span>Kimi</span><span>OpenAI</span><span>通义千问</span><span>智谱 GLM</span>
-            </div>
+            <p class="provider-note" data-i18n="features.providerNote">Ollama 本地免 Key · 支持 DeepSeek / OpenAI 等兼容接口</p>
           </article>
         </div>
       </div>
@@ -521,9 +503,9 @@
 
         <div class="mode-switch-bar reveal">
           <div class="segment segment-lg" role="tablist" aria-label="Workstation modes">
-            <button type="button" role="tab" aria-selected="true" class="is-active" data-mode-tab="music" data-i18n="modes.music">音乐制作 Music</button>
-            <button type="button" role="tab" aria-selected="false" data-mode-tab="game" data-i18n="modes.game">游戏音频 Game</button>
-            <button type="button" role="tab" aria-selected="false" data-mode-tab="post" data-i18n="modes.post">影视后期 Post</button>
+            <button type="button" role="tab" aria-selected="true" class="is-active" data-mode-tab="music" data-i18n="modes.music">音乐制作</button>
+            <button type="button" role="tab" aria-selected="false" data-mode-tab="game" data-i18n="modes.game">游戏音频</button>
+            <button type="button" role="tab" aria-selected="false" data-mode-tab="post" data-i18n="modes.post">影视后期</button>
           </div>
         </div>
 
@@ -574,10 +556,8 @@
         <div class="os-grid">
           <div class="os-left reveal">
             <span class="section-eyebrow" data-i18n="os.eyebrow">OPEN SOURCE · BUILT IN THE OPEN</span>
-            <h2 data-i18n="os.heading">敢把每一行代码，都放在阳光下。</h2>
-            <p class="os-lead" data-i18n="os.lead">
-              MIT 许可，没有闭源黑盒，没有云端账户墙。所有构建都由公开的 GitHub Actions 从源码编译，安全边界、数据落盘位置与协议门禁都有静态测试看守。
-            </p>
+            <h2 data-i18n="os.heading">把每一行代码，放在阳光下。</h2>
+            <p class="os-lead" data-i18n="os.lead">MIT 开源，所有安装包由公开 CI 从源码编译。没有账户墙，也没有黑盒。</p>
 
             <div class="arch-stack">
               <div class="arch-node">
@@ -659,13 +639,12 @@
               <div><h3>Windows</h3><span class="dl-os-sub">Windows 10 / 11 · x64</span></div>
               <span class="tag tag-blue is-os-badge" hidden data-i18n="dl.yourOs">你的系统</span>
             </div>
-            <a class="btn btn-primary btn-block" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima.s.SamplerHub_1.2.0_Setup.exe">
-              <span data-icon="download" data-icon-size="16"></span>
-              <span data-i18n="dl.winSetup">下载安装包 Setup</span>
+            <a class="btn btn-primary btn-block dl-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima.s.SamplerHub_1.2.0_Setup.exe">
+              <span class="dl-btn-label"><span data-icon="download" data-icon-size="16"></span><span data-i18n="dl.winSetup">下载 Setup 安装包</span></span>
+              <span class="dl-size mono">227.5 MB</span>
             </a>
-            <div class="dl-file-meta mono">Jima.s.SamplerHub_1.2.0_Setup.exe · 227.5 MB</div>
             <div class="dl-alt-links">
-              <a href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima.s.SamplerHub_1.2.0_Portable.exe" data-i18n="dl.winPortable">便携版 Portable (.exe · 226.9 MB)</a>
+              <a href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima.s.SamplerHub_1.2.0_Portable.exe"><span data-i18n="dl.winPortable">便携版 Portable</span> · 226.9 MB</a>
             </div>
           </article>
 
@@ -676,13 +655,13 @@
               <div><h3>macOS</h3><span class="dl-os-sub" data-i18n="dl.macSub">Apple Silicon 与 Intel 原生构建</span></div>
               <span class="tag tag-green" data-i18n="dl.newTag">v1.2.0 新增</span>
             </div>
-            <a class="btn btn-primary btn-block" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-arm64.dmg">
-              <span data-icon="download" data-icon-size="16"></span>
-              <span>Apple Silicon (.dmg · 246.9 MB)</span>
+            <a class="btn btn-primary btn-block dl-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-arm64.dmg">
+              <span class="dl-btn-label"><span data-icon="download" data-icon-size="16"></span><span data-i18n="dl.macArm">Apple Silicon (.dmg)</span></span>
+              <span class="dl-size mono">246.9 MB</span>
             </a>
-            <a class="btn btn-glass btn-block dl-second-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-x64.dmg">
-              <span data-icon="download" data-icon-size="15"></span>
-              <span>Intel x64 (.dmg · 250.6 MB)</span>
+            <a class="btn btn-glass btn-block dl-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-x64.dmg">
+              <span class="dl-btn-label"><span data-icon="download" data-icon-size="15"></span><span data-i18n="dl.macIntel">Intel x64 (.dmg)</span></span>
+              <span class="dl-size mono">250.6 MB</span>
             </a>
             <div class="dl-alt-links">
               <a href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-arm64.zip">arm64.zip</a>
@@ -698,12 +677,11 @@
               <div><h3>Linux</h3><span class="dl-os-sub">x86_64 · AppImage</span></div>
               <span class="tag tag-blue is-os-badge" hidden data-i18n="dl.yourOs">你的系统</span>
             </div>
-            <a class="btn btn-primary btn-block" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-x86_64.AppImage">
-              <span data-icon="download" data-icon-size="16"></span>
-              <span data-i18n="dl.linuxBtn">下载 AppImage</span>
+            <a class="btn btn-primary btn-block dl-btn" href="https://github.com/Marshall-Jimmy/samplerhub/releases/download/v1.2.0/Jima-SamplerHub-1.2.0-x86_64.AppImage">
+              <span class="dl-btn-label"><span data-icon="download" data-icon-size="16"></span><span data-i18n="dl.linuxBtn">下载 AppImage</span></span>
+              <span class="dl-size mono">429.6 MB</span>
             </a>
-            <div class="dl-file-meta mono">Jima-SamplerHub-1.2.0-x86_64.AppImage · 429.6 MB</div>
-            <div class="dl-alt-links mono code-hint">chmod +x Jima-SamplerHub-*.AppImage</div>
+            <div class="dl-alt-links"><code class="cmd-pill">chmod +x</code><span data-i18n="dl.linuxHint">赋予权限后直接运行</span></div>
           </article>
         </div>
 
@@ -787,7 +765,7 @@
     </div>
     <div class="container footer-bottom">
       <span>© 2024–2026 Jima · MIT License</span>
-      <span data-i18n="footer.bottomNote">视觉与交互遵循 Apple HIG，与桌面端共用玻璃材质令牌与 LineIcon 图标规范</span>
+      <span data-i18n="footer.bottomNote">用心打磨每一次试听与创作</span>
     </div>
   </footer>
 

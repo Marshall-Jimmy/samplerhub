@@ -1368,3 +1368,79 @@ section[id], [id="similar-card"] { scroll-margin-top: 92px; }
   .mini-pad { background-image: none; background-color: var(--pad-surface); }
   .sim-local-badge { background-color: rgba(30, 158, 68, 0.1); }
 }
+
+/* ==========================================================================
+   Visual declutter & typographic refinement pass
+   ========================================================================== */
+.section { padding: 88px 0; }
+.section-head { margin-bottom: 40px; }
+.section-head h2, .os-left h2 { text-wrap: balance; }
+.os-left h2 { font-size: clamp(26px, 3.3vw, 38px); }
+
+.hero-sub { margin-top: 20px; max-width: 620px; font-size: 17.5px; line-height: 1.65; }
+.hero-ctas { margin-top: 30px; }
+.hero-meta-line { margin: 18px 0 0; font-size: 12.5px; color: var(--text-tertiary); letter-spacing: 0.01em; }
+
+.app-body { height: 548px; }
+.app-top-search-btn {
+  width: 30px; height: 28px; border-radius: 7px; border: 0; background: transparent;
+  color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.app-top-search-btn:hover { background: var(--glass-hover-bg); color: var(--text-primary); }
+.sample-table-wrap { padding: 2px 18px 8px; }
+.sample-row { padding: 10px 10px; }
+.cat-tree { margin-top: 8px; }
+.showcase-hint-line { margin: 16px 0 0; text-align: center; font-size: 12px; color: var(--text-tertiary); }
+
+.proof-grid { padding: 28px 20px; }
+.proof-item { gap: 5px; }
+.proof-label { font-size: 13px; font-weight: 500; color: var(--text-primary); max-width: none; }
+.proof-sub { font-size: 11px; color: var(--text-tertiary); font-weight: 400; }
+
+.sc-name-input-wrap input { width: 176px; background: transparent; border-color: transparent; font-weight: 600; transition: background 0.18s, border-color 0.18s; }
+.sc-name-input-wrap input:hover { background: var(--bg-surface); border-color: var(--border-subtle); }
+.sc-footer-right { display: flex; align-items: center; gap: 14px; }
+.sc-tips { color: var(--text-tertiary); font-size: 11px; margin-left: 4px; }
+
+.bento-grid { gap: 22px; }
+.bento-card { gap: 18px; }
+.sim-demo { align-items: stretch; }
+.sim-results { justify-content: space-between; }
+.sim-result-row { padding: 10px 11px; justify-content: center; }
+.sim-feature-note { margin: 0; font-size: 11.5px; color: var(--text-tertiary); line-height: 1.5; }
+.daw-meta-row { display: flex; align-items: center; justify-content: space-between; }
+.daw-demo { margin-top: auto; margin-bottom: auto; }
+.provider-note { margin: 0; font-size: 11.5px; color: var(--text-tertiary); line-height: 1.55; }
+.ai-btn-line {
+  width: 100%; border: 1px solid var(--brand-border); cursor: pointer; font-family: inherit;
+  background: var(--brand-soft); color: var(--brand-primary);
+  transition: background 0.2s, transform 0.15s;
+}
+.ai-btn-line:hover { background: var(--brand-soft-hover); }
+.ai-btn-line:active { transform: scale(0.985); }
+
+.dl-btn { justify-content: space-between; padding: 10px 15px; }
+.dl-btn-label { display: inline-flex; align-items: center; gap: 8px; }
+.dl-size { font-size: 11.5px; font-weight: 500; opacity: 0.85; }
+.btn-glass .dl-size { color: var(--text-secondary); opacity: 1; }
+.dl-alt-links { border-top: 0; padding-top: 2px; font-size: 12px; }
+.cmd-pill { font-family: var(--font-mono); font-size: 11px; background: var(--glass-fill-2); color: var(--text-secondary); padding: 2px 8px; border-radius: 5px; }
+
+@media (max-width: 680px) {
+  .section { padding: 68px 0; }
+  .app-body { height: 516px; }
+  .sc-footer-right { width: 100%; justify-content: space-between; }
+  .os-left h2 { font-size: 25px; }
+  .hero-sub { font-size: 15px; }
+}
+
+/* Link contrast & balance typography polish */
+html[data-theme="glass-light"] { --link-accent: #0071EB; }
+html[data-theme="glass-dark"] { --link-accent: #5EB2FF; }
+.hero-sub, .os-lead { text-wrap: balance; }
+.dl-alt-links a, .link-btn, .doc-link:hover strong { color: var(--link-accent); }
+.daw-lane { height: 50px; }
+.daw-demo { gap: 16px; }
+
+.section-head p { text-wrap: balance; }

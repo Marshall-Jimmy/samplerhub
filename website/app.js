@@ -114,10 +114,10 @@
       'nav.gallery': '界面实拍', 'nav.opensource': '开源与安全', 'nav.download': '免费下载',
       'hero.badge': 'macOS 双架构安装包现已上线',
       'hero.title1': '找到声音，', 'hero.title2': '留在律动里。',
-      'hero.sub': '面向音乐制作人的本地优先采样工作站。把 Rust 极速索引、AI 选样、Stacks 8 层整拍锁相 Loop 叠层与原生拖入 DAW 装进同一块 Apple HIG 玻璃工作台。',
+      'hero.sub': 'Rust 极速索引、AI 选样、8 层 Stacks 与原生拖入 DAW，融进一块本地工作台。',
       'hero.tryStacks': '在线体验 Stacks',
       'hero.meta1': 'MIT 开源免费', 'hero.meta2': '本地优先，音频不上云', 'hero.meta3': '无需账号',
-      'hero.showcaseHint': '这是可交互的工作台预览：点击任意采样试听波形与音色，或在搜索框输入 kick / 120 实时筛选。',
+      'hero.showcaseHint': '可交互预览 · 点击任意采样试听，或输入关键词筛选', 'hero.metaLine': 'MIT 免费开源 · 音频不上传 · 无需账号',
       'app.addFolder': '添加文件夹', 'app.searchPlaceholder': '搜索采样名称、标签…',
       'app.similarSearch': '相似音检索', 'app.all': '全部',
       'sidebar.library': '采样库', 'sidebar.favorites': '收藏夹', 'sidebar.online': '在线采样',
@@ -133,22 +133,22 @@
       'app.toastSimilar': '下方可查看相似音检索的交互演示',
       'hero.downloadWin': '下载 Windows 版', 'hero.downloadMac': '下载 macOS 版（选芯片）',
       'hero.downloadLinux': '下载 Linux AppImage', 'hero.downloadOther': '选择你的平台下载',
-      'proof.p1': 'Rust 管线对比修复后 JS 管线的导入提速',
-      'proof.p2': '内置分类 / 规则 · 支持负向短语与手动锁定',
-      'proof.p3': 'SQLite 全文索引 · 增量同步毫秒响应',
-      'proof.p4': '单元测试全绿 · CI 含 Electron E2E',
-      'proof.p5': '完整语言 · 各 701 键自动化强校验',
-      'proof.note': '* 提速数据来自 2026-12-23 仓库内 10k 样本性能评估快照；实际速度取决于磁盘与文件格式。',
+      'proof.p1': 'Rust 导入提速', 'proof.s1': '相对纯 JS 分析管线*',
+      'proof.p2': '内置分类', 'proof.s2': '141 条分类规则',
+      'proof.p3': '全文毫秒检索', 'proof.s3': 'SQLite 增量索引',
+      'proof.p4': '自动化测试', 'proof.s4': 'CI 含桌面端 E2E',
+      'proof.p5': '界面语言', 'proof.s5': '各 701 键全覆盖',
+      'proof.note': '* 2026-12 10k 样本性能基准快照',
       'stacks.heading': '八层叠拍，每一层都在同一个拍点上。',
-      'stacks.sub': '本地复刻并超越 Stacks 灵感工作流：WSOLA Worker 整拍变速变调、单层锁定与重摇、M/S 微混音与电平表。这里可以直接在浏览器里合成试听，并真实导出 16-bit 48 kHz WAV。',
-      'stacks.play': '播放', 'stacks.pause': '暂停', 'stacks.spin': '换一批未锁定', 'stacks.export': '导出 WAV',
+      'stacks.sub': 'WSOLA 整拍变速变调、单层锁定重摇与 M/S 微混音。在浏览器里直接试听，或离线渲染导出 16-bit 48 kHz WAV。',
+      'stacks.play': '播放', 'stacks.pause': '暂停', 'stacks.spin': '换一批', 'stacks.export': '导出 WAV',
       'stacks.exporting': '离线渲染中…', 'stacks.loop': '循环',
       'stacks.colRole': '角色', 'stacks.colSample': '采样 / 音色', 'stacks.colWave': '波形 · 点击跳转',
       'stacks.colMix': '音量 · M / S', 'stacks.colLock': '锁定',
       'stacks.lockAll': '锁定全部', 'stacks.unlockAll': '全部解锁',
-      'stacks.tips': 'M 静音 · S 独奏 · Ctrl+Z 撤销 · R 重摇 · 点击演示台空白处后空格播放',
-      'stacks.synthBadge': '内置合成引擎实时演示 · 非外部采样',
-      'stacks.statusLine': '本地自动保存已开启 · 8/8 层 · 4 小节循环',
+      'stacks.tips': 'M 静音 · S 独奏',
+      'stacks.synthBadge': '合成演示音色',
+      'stacks.statusLine': '自动保存 · 4 小节循环',
       'stacks.statusSpin': '已换一批未锁定层 · Ctrl+Z 可撤销',
       'stacks.statusBpm': '速度已调整 · 所有层已重新对齐到拍网格',
       'stacks.statusKey': '调性已切换 · 贝斯/和弦/旋律已整体移调',
@@ -166,60 +166,60 @@
       'features.simSub': '拖入音频、现场录 5 秒，或选中曲库任意采样当种子，用 12 维频谱特征离线比对全库。',
       'features.simOffline': '100% 本地计算',
       'features.dawBadge': '原生 OS 拖拽', 'features.dawTitle': '从波形，直接落进工程轨道。',
-      'features.dawSub': '把下面的采样拖进右侧任意一条 DAW 轨道试试（手机上点一下也可发送）。',
-      'features.dawReset': '重置演示', 'features.dawDrop': '拖到此处', 'features.dawPlaced': '已放入轨道',
+      'features.dawSub': '拖进右侧任意轨道试试（触屏点一下即可发送）。',
+      'features.dawReset': '重置', 'features.dawDrop': '拖到此处', 'features.dawPlaced': '已放入轨道',
       'features.dawToast': '已发送 Velvet_Loop_122_Am.wav 到',
       'features.padBadge': 'QWE / ASD / ZXC', 'features.padTitle': '9-Pad 打击垫，随手就能敲',
-      'features.padHint': '点击色垫，或在鼠标悬停于此卡片时敲击键盘对应字母。',
-      'features.onlineBadge': '4 个免费源开箱可用', 'features.onlineTitle': '在线选样，默认干净透明',
+      'features.padHint': '点击色垫，或悬停时敲击键盘字母',
+      'features.onlineBadge': '4 个免费源', 'features.onlineTitle': '在线选样，默认干净透明',
       'features.onlineSub': '跨源收藏、筛选预设、内容哈希自动去重入库。',
-      'features.spliceTitle': 'Splice 直连：实验性 · 默认关闭', 'features.spliceTag': '可自选开启',
-      'features.spliceDesc': '需在设置中手动开启，并阅读同意版本化协议。仅限个人学习试听，存在违反第三方条款风险，请勿用于商业发行。',
-      'features.aiBadge': 'BYOK · 支持本地 Ollama', 'features.aiTitle': 'AI 选样，把需求变成叠层',
+      'features.spliceTitle': 'Splice 直连 · 默认关闭', 'features.spliceTag': '可自选开启',
+      'features.spliceDesc': '需在设置手动开启并同意协议。仅限个人试听，存在第三方条款风险。',
+      'features.aiBadge': '支持本地模型', 'features.aiTitle': 'AI 选样，把需求变成叠层',
       'features.aiSub': '一句话描述情绪与风格，生成调性速度方案并推荐可叠采样。',
       'features.aiPrompt': '“日落公路感的 Melodic House，124 BPM，温暖的和弦与流动琶音”',
-      'features.aiCompose': '一键组成 Stacks 叠层',
+      'features.aiCompose': '按此方案体验 Stacks',
       'modes.eyebrow': 'MUSIC · GAME · POST',
       'modes.heading': '一套曲库，三种专业工作流。',
       'modes.sub': '大多数采样管理器只为音乐制作而生。SamplerHub 把游戏音频与影视后期的分类、响度与交付规则直接做进了同一套索引。',
-      'modes.music': '音乐制作 Music', 'modes.game': '游戏音频 Game', 'modes.post': '影视后期 Post',
+      'modes.music': '音乐制作', 'modes.game': '游戏音频', 'modes.post': '影视后期',
       'modes.sampleCaption': '界面结构示意 · 数据为演示样例',
       'gallery.eyebrow': 'REAL INTERFACE', 'gallery.heading': '真实软件界面，不用渲染图冒充。',
       'gallery.sub': '每一张截图都来自正在运行的桌面应用本体。点击可放大查看细节。',
       'gallery.zoom': '点击放大',
       'os.eyebrow': 'OPEN SOURCE · BUILT IN THE OPEN',
-      'os.heading': '敢把每一行代码，都放在阳光下。',
-      'os.lead': 'MIT 许可，没有闭源黑盒，没有云端账户墙。所有构建都由公开的 GitHub Actions 从源码编译，安全边界、数据落盘位置与协议门禁都有静态测试看守。',
+      'os.heading': '把每一行代码，放在阳光下。',
+      'os.lead': 'MIT 开源，所有安装包由公开 CI 从源码编译。没有账户墙，也没有黑盒。',
       'os.n1': 'WSOLA 变速变调 Worker · SMF MIDI 解析与合成 · LineIcon',
       'os.n2': '131 个类型化通道 · 禁用 sendSync · 白名单与主进程双向校验',
       'os.n3': 'safeStorage 钥匙串 · realpath 路径白名单 · 协议同意门禁',
       'os.n4': '多格式并行解码 · BPM / 调性 / 频谱特征 · catch_unwind 坏文件隔离',
       'os.n5': '零 eval · 严格 CSP · 一次性能力令牌 · 独立 KV 存储',
       'os.trustTitle': '隐私与数据主权',
-      'os.t1': '索引与分析留在本机', 'os.t1d': '扫描、BPM/调性、12 维频谱特征均在本地计算；可选 CLAP/PANNs sidecar 也只绑定 127.0.0.1。',
-      'os.t2': 'API Key 进系统钥匙串', 'os.t2d': '密钥通过 Electron safeStorage 加密存储，AI 请求做 DNS 钉扎与地址校验以防 SSRF。',
-      'os.t3': 'Ollama 本地推理免 Key', 'os.t3d': '连接本机 Ollama 时无需 API Key，需求文本也不出你的电脑。',
-      'os.t4': '自动备份与秒级恢复', 'os.t4d': '每 24 小时自动备份数据库并保留最近 5 份，收藏、规则与播放列表不怕丢。',
+      'os.t1': '索引与分析留在本机', 'os.t1d': '扫描与特征分析在本机完成，sidecar 仅绑定 127.0.0.1。',
+      'os.t2': 'API Key 进系统钥匙串', 'os.t2d': 'safeStorage 钥匙串加密，请求做 DNS 钉扎防 SSRF。',
+      'os.t3': 'Ollama 本地推理免 Key', 'os.t3d': '无需 API Key，需求文本也不出你的电脑。',
+      'os.t4': '自动备份与秒级恢复', 'os.t4d': '每 24 小时自动备份并保留最近 5 份。',
       'os.l1': '漏洞报告与安全模型', 'os.l2': '数据收集与隐私说明', 'os.l3t': '模组开发指南', 'os.l3': 'Mod API · 权限模型 · .mod.js',
       'dl.heading': '今天就把曲库理顺。',
       'dl.sub': '没有订阅，没有积分，没有隐藏功能墙。选一个适合你的平台安装包，立刻开始整理你的声音。',
-      'dl.yourOs': '你的系统', 'dl.winSetup': '下载安装包 Setup',
-      'dl.winPortable': '便携版 Portable (.exe · 226.9 MB)',
+      'dl.yourOs': '你的系统', 'dl.winSetup': '下载 Setup 安装包',
+      'dl.winPortable': '便携版 Portable',
       'dl.newTag': 'v1.2.0 新增', 'dl.linuxBtn': '下载 AppImage',
-      'dl.noteTitle': '首次打开提示（未使用商业代码签名证书）',
-      'dl.noteDesc': '所有安装包均由公开的 GitHub Actions 从源码构建。macOS 首次打开请在「系统设置 → 隐私与安全性」中点击「仍要打开」；Windows 若弹出 SmartScreen，请选择「更多信息 → 仍要运行」。',
+      'dl.noteTitle': '首次打开说明',
+      'dl.noteDesc': '未使用商业签名证书。macOS 请在「隐私与安全性」点「仍要打开」；Windows 选择「更多信息 → 仍要运行」。',
       'dl.allReleases': '全部版本与 SHA512',
       'faq.heading': '常见问题',
       'final.title': '把找采样的时间，还给做音乐。',
       'final.sub': '下载安装包，或者去 GitHub 点亮一颗 Star、提交 Issue、一起把它做得更好。',
       'footer.tagline': '开源、本地优先的采样与 Loop 工作站',
       'footer.col1': '产品', 'footer.col2': '资源', 'footer.col3': '开源社区',
-      'footer.bottomNote': '视觉与交互遵循 Apple HIG，与桌面端共用玻璃材质令牌与 LineIcon 图标规范',
+      'footer.bottomNote': '用心打磨每一次试听与创作',
       'tool.pad': '打击垫', 'tool.seq': '步进音序器',
       'os.h2': 'contextIsolation + sandbox + IPC 白名单',
       'os.h3': '64 个服务 · SQLite + Drizzle + FTS5',
       'os.h5': '原生 ESM 模组沙箱',
-      'dl.macSub': 'Apple Silicon 与 Intel 原生构建',
+      'dl.macSub': 'Apple Silicon 与 Intel 原生构建', 'dl.macArm': 'Apple Silicon (.dmg)', 'dl.macIntel': 'Intel x64 (.dmg)', 'dl.linuxHint': '赋予权限后直接运行', 'features.simFeatureNote': '12 维频谱特征：质心、滚降、平坦度、扩散度、过零率与五频带能量', 'features.providerNote': 'Ollama 本地免 Key · 支持 DeepSeek / OpenAI 等兼容接口', 'features.aiComposed': '已按 124 BPM · Am 生成叠层',
       'mini.play': '继续播放', 'mini.pause': '暂停试听', 'mini.stop': '停止试听并收起悬浮条', 'mini.back': '返回工作台播放器',
       'audio.unavailable': '当前环境无法启动音频（请检查浏览器音频权限或输出设备）',
     },
@@ -232,10 +232,10 @@
       'nav.gallery': 'Screenshots', 'nav.opensource': 'Open Source', 'nav.download': 'Download',
       'hero.badge': 'macOS arm64 & x64 builds now shipping',
       'hero.title1': 'Find the sound.', 'hero.title2': 'Stay in the groove.',
-      'hero.sub': 'A local-first sample workstation for music producers. Rust-powered indexing, AI sample discovery, an 8-layer beat-locked Stacks engine and native drag-to-DAW — inside one Apple HIG glass desktop.',
+      'hero.sub': 'Rust-speed indexing, AI discovery, 8-layer beat-locked Stacks and native drag-to-DAW in one clean, local-first workspace.',
       'hero.tryStacks': 'Try Stacks live',
       'hero.meta1': 'Free & MIT open source', 'hero.meta2': 'Local-first, no audio upload', 'hero.meta3': 'No account required',
-      'hero.showcaseHint': 'Live interactive preview: click any sample row to audition it, or type kick / 120 in search to filter in real time.',
+      'hero.showcaseHint': 'Interactive preview · click a sample to listen, or type to filter', 'hero.metaLine': 'Free & MIT open source · No audio upload · No account',
       'app.addFolder': 'Add Folder', 'app.searchPlaceholder': 'Search samples, tags…',
       'app.similarSearch': 'Similar sound', 'app.all': 'All',
       'sidebar.library': 'Library', 'sidebar.favorites': 'Favorites', 'sidebar.online': 'Online Samples',
@@ -251,22 +251,22 @@
       'app.toastSimilar': 'Scroll down to try the interactive Similar Sound demo',
       'hero.downloadWin': 'Download for Windows', 'hero.downloadMac': 'Download macOS (choose chip)',
       'hero.downloadLinux': 'Download AppImage', 'hero.downloadOther': 'Choose your platform',
-      'proof.p1': 'Rust pipeline speedup over the fixed JS pipeline on import',
-      'proof.p2': 'Built-in categories / rules · negative phrases & manual locks',
-      'proof.p3': 'SQLite full-text index · incremental millisecond search',
-      'proof.p4': 'Passing unit tests · CI includes Electron E2E',
-      'proof.p5': 'Complete locales · 701 keys each, test-enforced',
-      'proof.note': '* Speedup from the in-repo 10k-sample benchmark snapshot (2026-12-23); real-world throughput depends on disk and format.',
+      'proof.p1': 'Faster Rust import', 'proof.s1': 'vs. JS analysis pipeline*',
+      'proof.p2': 'Categories', 'proof.s2': '141 built-in rules',
+      'proof.p3': 'Full-text search', 'proof.s3': 'SQLite incremental index',
+      'proof.p4': 'Automated tests', 'proof.s4': 'CI with desktop E2E',
+      'proof.p5': 'Languages', 'proof.s5': '701 keys each',
+      'proof.note': '* 10k-sample benchmark snapshot, Dec 2026',
       'stacks.heading': 'Eight layers. One unbreakable grid.',
-      'stacks.sub': 'Stacks-style inspiration, rebuilt natively: WSOLA Worker time-stretch & pitch, per-layer lock and spin, M/S micro-mixing and level meters. Audition it right here in your browser and export a real 16-bit 48 kHz WAV.',
+      'stacks.sub': 'WSOLA time-stretch, per-layer lock and spin, and M/S micro-mixing. Audition live in your browser and export a real 16-bit 48 kHz WAV.',
       'stacks.play': 'Play', 'stacks.pause': 'Pause', 'stacks.spin': 'Spin Unlocked', 'stacks.export': 'Export WAV',
       'stacks.exporting': 'Rendering…', 'stacks.loop': 'Loop',
       'stacks.colRole': 'Role', 'stacks.colSample': 'Sample / Voice', 'stacks.colWave': 'Waveform · click to seek',
       'stacks.colMix': 'Level · M / S', 'stacks.colLock': 'Lock',
       'stacks.lockAll': 'Lock all', 'stacks.unlockAll': 'Unlock all',
-      'stacks.tips': 'M mute · S solo · Ctrl+Z undo · R spin · Click empty space in console + Space to play/pause',
-      'stacks.synthBadge': 'Live built-in synth demo · not external samples',
-      'stacks.statusLine': 'Local autosave on · 8/8 layers · 4-bar cycle',
+      'stacks.tips': 'M mute · S solo',
+      'stacks.synthBadge': 'Synth demo voices',
+      'stacks.statusLine': 'Autosaved · 4-bar loop',
       'stacks.statusSpin': 'Rerolled unlocked layers · Ctrl+Z to undo',
       'stacks.statusBpm': 'Tempo changed · all layers re-aligned to the beat grid',
       'stacks.statusKey': 'Key changed · bass, chords & melody transposed',
@@ -288,26 +288,26 @@
       'features.dawReset': 'Reset demo', 'features.dawDrop': 'Drop here', 'features.dawPlaced': 'Placed in track',
       'features.dawToast': 'Sent Velvet_Loop_122_Am.wav to',
       'features.padBadge': 'QWE / ASD / ZXC', 'features.padTitle': '9-Pad Drum Pad, playable anywhere',
-      'features.padHint': 'Click a pad, or hover this card and type its key letter.',
-      'features.onlineBadge': '4 free sources out of the box', 'features.onlineTitle': 'Online discovery, transparent by default',
+      'features.padHint': 'Click a pad, or hover here and type its key',
+      'features.onlineBadge': '4 free sources', 'features.onlineTitle': 'Online discovery, transparent by default',
       'features.onlineSub': 'Cross-source favorites, saved filter presets, content-hash deduplication.',
-      'features.spliceTitle': 'Splice direct: experimental & off by default', 'features.spliceTag': 'Opt-in only',
-      'features.spliceDesc': 'Must be enabled manually in Settings after accepting the versioned agreement. Personal audition only — may conflict with third-party terms.',
-      'features.aiBadge': 'BYOK · Local Ollama supported', 'features.aiTitle': 'AI Sample Finder that builds Stacks',
+      'features.spliceTitle': 'Splice direct · Off by default', 'features.spliceTag': 'Opt-in only',
+      'features.spliceDesc': 'Manual opt-in in Settings with consent required. Personal audition only.',
+      'features.aiBadge': 'Local models ready', 'features.aiTitle': 'AI Sample Finder that builds Stacks',
       'features.aiSub': 'Describe a vibe in one sentence; get a key/BPM plan and matching samples.',
       'features.aiPrompt': '"Melodic House at sunset on an open highway, 124 BPM, warm chords and flowing arps"',
-      'features.aiCompose': 'Compose into Stacks in one click',
+      'features.aiCompose': 'Try this in Stacks',
       'modes.eyebrow': 'MUSIC · GAME · POST',
       'modes.heading': 'One library. Three professional workflows.',
       'modes.sub': 'Most sample managers are built only for music. SamplerHub brings game-audio and post-production taxonomy, loudness and delivery rules into the same index.',
-      'modes.music': 'Music', 'modes.game': 'Game Audio', 'modes.post': 'Post-Production',
+      'modes.music': 'Music', 'modes.game': 'Game Audio', 'modes.post': 'Post',
       'modes.sampleCaption': 'UI structure illustration · demo data shown',
       'gallery.eyebrow': 'REAL INTERFACE', 'gallery.heading': 'Real software screenshots, not mockups.',
       'gallery.sub': 'Every screenshot comes from the running desktop app itself. Click to inspect at full size.',
       'gallery.zoom': 'Click to enlarge',
       'os.eyebrow': 'OPEN SOURCE · BUILT IN THE OPEN',
-      'os.heading': 'Every line of code, out in the open.',
-      'os.lead': 'MIT licensed. No closed-source black box, no account wall. Every release binary is compiled from source by public GitHub Actions, with static tests guarding security boundaries and storage rules.',
+      'os.heading': 'Every line, in the open.',
+      'os.lead': 'MIT licensed. Every build is compiled from source by public GitHub Actions. No account wall, no closed-source black box.',
       'os.n1': 'WSOLA time-stretch Worker · SMF MIDI parser & synth · LineIcon',
       'os.n2': '131 typed channels · sendSync disabled · whitelist verified both ways',
       'os.n3': 'safeStorage keychain · realpath whitelist · agreement gates',
@@ -324,20 +324,20 @@
       'dl.yourOs': 'Your OS', 'dl.winSetup': 'Download Setup (.exe)',
       'dl.winPortable': 'Portable build (.exe · 226.9 MB)',
       'dl.newTag': 'New in v1.2.0', 'dl.linuxBtn': 'Download AppImage',
-      'dl.noteTitle': 'First launch notes (no commercial code-signing certificate)',
-      'dl.noteDesc': 'All packages are built from source by public GitHub Actions. On macOS, open System Settings → Privacy & Security and click "Open Anyway". On Windows SmartScreen, choose "More info → Run anyway".',
+      'dl.noteTitle': 'First launch note',
+      'dl.noteDesc': 'No commercial code signing yet. On macOS choose Open Anyway in Privacy & Security; on Windows choose More info → Run anyway.',
       'dl.allReleases': 'All releases & SHA512',
       'faq.heading': 'Frequently asked questions',
       'final.title': 'Spend less time hunting. Make more music.',
       'final.sub': 'Download a build, or head to GitHub to star the repo, file an issue and help shape what comes next.',
       'footer.tagline': 'Open-source, local-first sample & loop workstation',
       'footer.col1': 'Product', 'footer.col2': 'Resources', 'footer.col3': 'Community',
-      'footer.bottomNote': 'Designed to Apple HIG with the desktop app\'s glass tokens and LineIcon iconography',
+      'footer.bottomNote': 'Crafted for flow, built for sound',
       'tool.pad': 'Drum Pad', 'tool.seq': 'Sequencer',
       'os.h2': 'contextIsolation + sandbox + IPC whitelist',
       'os.h3': '64 services · SQLite + Drizzle + FTS5',
       'os.h5': 'Native ESM mod sandbox',
-      'dl.macSub': 'Native builds for Apple Silicon & Intel',
+      'dl.macSub': 'Native builds for Apple Silicon & Intel', 'dl.macArm': 'Apple Silicon (.dmg)', 'dl.macIntel': 'Intel x64 (.dmg)', 'dl.linuxHint': 'Run directly after chmod', 'features.simFeatureNote': '12 spectral features: centroid, rolloff, flatness, spread, ZCR & band energies', 'features.providerNote': 'Ollama local (key-free) · DeepSeek, OpenAI & compatible APIs', 'features.aiComposed': 'Composed at 124 BPM · Am',
       'mini.play': 'Resume', 'mini.pause': 'Pause audition', 'mini.stop': 'Stop audition and dismiss', 'mini.back': 'Back to workstation player',
       'audio.unavailable': 'Audio could not start in this environment (check browser audio permissions or output device)',
     },
@@ -1250,7 +1250,7 @@
 
   function renderHeroTree() {
     const tree = $('#hero-cat-tree');
-    tree.innerHTML = `<div class="tree-header"><span>${t('sidebar.categories')}</span><span class="tree-hint">${t('sidebar.expandAll')}</span></div>`;
+    tree.innerHTML = `<div class="tree-header"><span>${t('sidebar.categories')}</span></div>`;
     const allBtn = document.createElement('button');
     allBtn.type = 'button';
     allBtn.className = 'tree-node' + (heroState.category === 'all' ? ' is-active' : '');
@@ -1266,7 +1266,8 @@
       btn.type = 'button';
       btn.className = 'tree-node' + (heroState.category === key ? ' is-active' : '');
       btn.style.setProperty('--cat-color', m.color);
-      btn.innerHTML = `${iconMarkup(m.icon, 14)}<span>${m[(lang === 'zh-CN' ? 'zh' : 'en')]}</span><span class="count">${(key === 'kick' ? '3.8k' : count * 128)}</span>`;
+      const cleanCounts = { kick: 1840, snare: 960, bass: 1240, hihat: 1620, chord: 740, loop: 1920, fx: 420 };
+      btn.innerHTML = `${iconMarkup(m.icon, 14)}<span>${m[(lang === 'zh-CN' ? 'zh' : 'en')]}</span><span class="count">${cleanCounts[key] || 300}</span>`;
       btn.addEventListener('click', () => {
         heroState.category = key;
         if (heroState.view === 'online') heroState.view = 'library';
@@ -1316,15 +1317,15 @@
 
       const fav = heroState.favorites.has(s.id);
       const subMeta = s.src
-        ? `<span>${s.src}</span><span class="s-row-fmt">${s.key}</span>`
-        : `<span class="s-row-bpm">${s.bpm} BPM</span><span class="s-row-key">${s.key}</span><span class="s-row-fmt">WAV</span>`;
+        ? `<span>${s.src}</span>`
+        : `<span class="s-row-bpm">${s.bpm} BPM</span>${s.key && s.key !== '—' ? `<span class="s-row-key">${s.key}</span>` : ''}`;
       const bars = sampleWaveBars(s);
       const spans = bars.map((h) => `<span style="height:${Math.round(h * 100)}%"></span>`).join('');
 
       row.innerHTML = `
         <button type="button" class="s-row-play" aria-label="Play">${iconMarkup(heroState.playing && heroState.currentId === s.id ? 'pause' : 'play', 12)}</button>
         <div class="s-row-icon">${iconMarkup(cm.icon, 16)}</div>
-        <div class="s-row-name"><strong>${s.name}</strong><div class="s-row-meta">${subMeta}<span class="s-row-tag">${s.tag || s.src || 'Sample'}</span></div></div>
+        <div class="s-row-name"><strong>${s.name}</strong><div class="s-row-meta">${subMeta}</div></div>
         <div class="s-row-wave wave-wrap" style="--played:${heroState.currentId === s.id ? '0%' : '0%'}">
           <div class="wave-layer">${spans}</div>
           <div class="wave-layer wave-played">${spans}</div>
@@ -1424,6 +1425,10 @@
 
     const importBtns = ['#hero-add-folder', '#hero-head-import'];
     importBtns.forEach((id) => $(id).addEventListener('click', () => toast(t('app.toastImport'), 'info')));
+    $('#hero-top-search-btn').addEventListener('click', () => {
+      smoothScrollEl($('#hero-search-input'), 'center');
+      $('#hero-search-input').focus({ preventScroll: true });
+    });
     $('#hero-similar-shortcut').addEventListener('click', () => {
       toast(t('app.toastSimilar'), 'info');
       smoothScrollEl($('#similar-card'), 'center');
@@ -2235,11 +2240,10 @@
       row.className = 'sim-result-row';
       row.style.animationDelay = `${idx * 55}ms`;
       row.style.cursor = 'pointer';
-      row.title = lang === 'zh-CN' ? '点击试听音色画像' : 'Click to audition voice profile';
+      row.title = `${r.meta} · ${lang === 'zh-CN' ? '点击试听音色' : 'Click to audition'}`;
       row.innerHTML = `
         <div class="sim-res-top"><strong>${r.name}</strong><span>${pct}%</span></div>
         <div class="sim-bar-track"><div class="sim-bar-fill" style="width:0%"></div></div>
-        <div style="font-size:10px;color:var(--text-tertiary)">${r.meta}</div>
       `;
       row.addEventListener('click', () => {
         const match = LOCAL_SAMPLES.find((s) => s.kind === r.kind) || LOCAL_SAMPLES[0];
@@ -2256,10 +2260,8 @@
   }
 
   function renderFeatureChips() {
-    const featsZh = ['频谱质心', '频谱滚降', '频谱平坦度', '频谱扩散度', '过零率 ZCR', 'RMS 响度', '总能量', '低频带能量', '中低频带', '中频带', '中高频带', '高频带'];
-    const featsEn = ['Spectral centroid', 'Spectral rolloff', 'Flatness', 'Spread', 'Zero-crossing rate', 'RMS level', 'Energy', 'Low band ratio', 'Low-mid band', 'Mid band', 'High-mid band', 'High band'];
-    const arr = lang === 'zh-CN' ? featsZh : featsEn;
-    $('#feature-chip-cloud').innerHTML = arr.map((s) => `<span>${s}</span>`).join('');
+    const el = $('#feature-chip-cloud');
+    if (el) el.innerHTML = '';
   }
 
   function initSimCard() {
@@ -2794,6 +2796,26 @@
       activeMode = b.dataset.modeTab;
       renderMode();
     }));
+
+    // AI card -> applies 124 BPM / Am plan to Stacks, spins unlocked layers and plays
+    $('#ai-compose-btn').addEventListener('click', () => {
+      pushHistory();
+      stacks.bpm = 124; stacks.keyPc = 9; stacks.mode = 'min';
+      $('#sc-bpm-value').textContent = '124 BPM';
+      $('#sc-key-select').value = '9-min';
+      spinUnlockedLayers();
+      stacks.rowRefs.forEach((rf) => {
+        $('.sc-bpm-tag', rf.row).textContent = '124';
+        $('.key-tag', rf.row).textContent = 'Am';
+      });
+      if (audioCtx && stacks.playing) {
+        const sd = stacksCurStepDur();
+        stacks.anchorTime = audioCtx.currentTime + 0.02 - stacks.stepIndex * sd;
+        stacks.nextNoteTime = audioCtx.currentTime + 0.02;
+      }
+      toast(t('features.aiComposed'), 'success');
+      scrollToStacks(true);
+    });
 
     // Mobile nav menu (closes on link, outside click, Escape and desktop resize)
     const burger = $('#nav-burger');
