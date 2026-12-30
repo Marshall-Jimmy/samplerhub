@@ -141,8 +141,8 @@ const LibraryPage: React.FC = () => {
   const listRef = useRef<List>(null);
   const searchInputRef = useRef<any>(null);
   const { showMenu, MenuComponent } = useContextMenu();
-  const { history: searchHistory, addQuery: addSearchQuery, removeQuery: removeSearchQuery, clearHistory } = useSearchHistoryStore();
-  const { activePlaylistId, playlistItems, playlists } = usePlaylistStore();
+  const { history: searchHistory, addQuery: addSearchQuery, removeQuery: removeSearchQuery, clearHistory } = useSearchHistoryStore(useShallow(s => ({ history: s.history, addQuery: s.addQuery, removeQuery: s.removeQuery, clearHistory: s.clearHistory })));
+  const { activePlaylistId, playlistItems, playlists } = usePlaylistStore(useShallow(s => ({ activePlaylistId: s.activePlaylistId, playlistItems: s.playlistItems, playlists: s.playlists })));
 
   const debouncedQuery = useDebounce(searchQuery, 300);
 

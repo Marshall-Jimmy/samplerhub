@@ -32,7 +32,7 @@ export class SequencerEngine {
   private bufferPaths: Map<string, string> = new Map();
   // 允许多个音源同时存在，用数组存储同一轨道的所有活跃音源
   private activeSources: Map<string, ActiveSourceEntry[]> = new Map();
-  private loopSources: Map<string, { source: AudioBufferSourceNode; gainNode: GainNode }> = new Map();
+  private loopSources: Map<string, { source: AudioBufferSourceNode; gainNode: GainNode; buffer: AudioBuffer }> = new Map();
   private onStepCallback: ((step: number) => void) | null = null;
   private nextNoteTime = 0;
   private scheduleAheadTime = 0.25; // 增大预调度窗口，避免 32 步模式下调度不及时
@@ -128,6 +128,12 @@ export class SequencerEngine {
     this.bufferPaths.delete(trackId);
   }
 
+  pruneUnusedBuffers(keepIds: Set<string>): void {
+    for (const id of Array.from(this.buffers.keys())) {
+      if (!keepIds.has(id)) this.removeTrack(id);
+    }
+  }
+
   updateTracks(tracks: Track[]): void {
     this.tracks = tracks;
     this.rack?.sync(this.toRackChannels(tracks), this.lastMaster, this.lastEffects);
@@ -220,7 +226,7 @@ export class SequencerEngine {
     gainNode.connect(stripInput);
 
     source.start();
-    this.loopSources.set(track.id, { source, gainNode });
+    this.loopSources.set(track.id, { source, gainNode, buffer });
   }
 
   private stopLoopTrack(trackId: string): void {
@@ -247,12 +253,14 @@ export class SequencerEngine {
     }
     const desired = new Set<string>();
     for (const track of tracks) {
-      if (track.type !== 'loop' || !this.buffers.has(track.id)) continue;
+      const currentBuffer = this.buffers.get(track.id);
+      if (track.type !== 'loop' || !currentBuffer) continue;
       desired.add(track.id);
       const running = this.loopSources.get(track.id);
-      if (running) {
+      if (running && running.buffer === currentBuffer) {
         running.source.playbackRate.value = Math.pow(2, track.pitch / 12);
       } else {
+        // buffer 缺失或已换新音色：重启 loop 使新音色立即生效
         this.startLoopTrack(track);
       }
     }

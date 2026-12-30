@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { usePlayerStore, PLAYBACK_RATES } from '../stores/playerStore';
+import { useShallow } from 'zustand/react/shallow';
 import { formatDuration } from '../utils/format';
 
 export function useAudioPlayer() {
@@ -34,7 +35,38 @@ export function useAudioPlayer() {
     setLoopA,
     setLoopB,
     clearABLoop,
-  } = usePlayerStore();
+  } = usePlayerStore(useShallow(s => ({
+    currentSampleId: s.currentSampleId,
+    currentSampleName: s.currentSampleName,
+    currentSamplePath: s.currentSamplePath,
+    currentOnlineKey: s.currentOnlineKey,
+    currentOnlineSource: s.currentOnlineSource,
+    isPlaying: s.isPlaying,
+    duration: s.duration,
+    currentTime: s.currentTime,
+    progress: s.progress,
+    volume: s.volume,
+    isLooping: s.isLooping,
+    playbackRate: s.playbackRate,
+    loopStart: s.loopStart,
+    loopEnd: s.loopEnd,
+    isABLooping: s.isABLooping,
+    play: s.play,
+    playExternal: s.playExternal,
+    pause: s.pause,
+    resume: s.resume,
+    stop: s.stop,
+    seek: s.seek,
+    setVolume: s.setVolume,
+    toggleLoop: s.toggleLoop,
+    setPlaybackRate: s.setPlaybackRate,
+    tick: s.tick,
+    playNext: s.playNext,
+    playPrev: s.playPrev,
+    setLoopA: s.setLoopA,
+    setLoopB: s.setLoopB,
+    clearABLoop: s.clearABLoop,
+  })));
 
   const rafRef = useRef<number | null>(null);
   const isVisibleRef = useRef(typeof document !== 'undefined' ? document.visibilityState === 'visible' : true);

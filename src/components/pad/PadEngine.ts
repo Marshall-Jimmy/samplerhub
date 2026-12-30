@@ -35,6 +35,7 @@ export class PadEngine {
   private masterGain: GainNode | null = null; // global reference only, never mutated
   private rack: MixerBusRack | null = null;
   private buffers: Map<string, AudioBuffer> = new Map();
+  private bufferPaths: Map<string, string> = new Map();
   private activeSources: Map<string, ActiveSource> = new Map();
 
   private lastChannels: RackChannelState[] = [];
@@ -73,6 +74,7 @@ export class PadEngine {
       if (!this.context) return false;
       const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
       this.buffers.set(id, audioBuffer);
+      this.bufferPaths.delete(id);
       return true;
     } catch (error) {
       logger.error('[PadEngine] Error loading file:', error);
@@ -83,13 +85,11 @@ export class PadEngine {
   async loadSampleFromPath(filePath: string, id: string): Promise<boolean> {
     try {
       await this.initialize();
-      // 使用 IPC 读取音频文件，避免 file:// URL 特殊字符问题
-      const { ipcClient } = await import('../../services/ipcClient');
-      const arrayBuffer = await ipcClient.getAudioBuffer(filePath);
-      if (!arrayBuffer) return false;
-      if (!this.context) return false;
-      const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+      // 走共享解码缓存（in-flight 去重 + LRU），不再重复读盘解码
+      const { loadSampleAudioBuffer } = await import('../../services/audio/sampleAudioCache');
+      const audioBuffer = await loadSampleAudioBuffer(filePath);
       this.buffers.set(id, audioBuffer);
+      this.bufferPaths.set(id, filePath);
       return true;
     } catch (error) {
       logger.error('[PadEngine] Error loading sample:', error);
@@ -97,12 +97,14 @@ export class PadEngine {
     }
   }
 
-  async loadSampleFromArrayBuffer(arrayBuffer: ArrayBuffer, id: string): Promise<boolean> {
+  async loadSampleFromArrayBuffer(arrayBuffer: ArrayBuffer, id: string, filePath?: string): Promise<boolean> {
     try {
       await this.initialize();
       if (!this.context) return false;
-      const audioBuffer = await this.context.decodeAudioData(arrayBuffer);
+      const audioBuffer = await this.context.decodeAudioData(arrayBuffer.slice(0));
       this.buffers.set(id, audioBuffer);
+      if (filePath) this.bufferPaths.set(id, filePath);
+      else this.bufferPaths.delete(id);
       return true;
     } catch (error) {
       logger.error('[PadEngine] Error decoding sample:', error);
@@ -110,12 +112,18 @@ export class PadEngine {
     }
   }
 
-  setBuffer(id: string, buffer: AudioBuffer): void {
+  setBuffer(id: string, buffer: AudioBuffer, filePath?: string): void {
     this.buffers.set(id, buffer);
+    if (filePath) this.bufferPaths.set(id, filePath);
+    else this.bufferPaths.delete(id);
   }
 
   hasBuffer(id: string): boolean {
     return this.buffers.has(id);
+  }
+
+  hasBufferForPath(id: string, filePath: string): boolean {
+    return this.buffers.has(id) && this.bufferPaths.get(id) === filePath;
   }
 
   play(id: string, options: PlayOptions = {}): void {
@@ -180,6 +188,12 @@ export class PadEngine {
 
   }
 
+  clearBuffers(): void {
+    this.stopAll();
+    this.buffers.clear();
+    this.bufferPaths.clear();
+  }
+
   stopAll(): void {
     for (const [, entry] of this.activeSources) {
       try {
@@ -225,5 +239,6 @@ export class PadEngine {
     this.context = null;
     this.masterGain = null;
     this.buffers.clear();
+    this.bufferPaths.clear();
   }
 }

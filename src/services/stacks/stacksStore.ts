@@ -48,6 +48,8 @@ interface StacksStoreState {
 
   applyProject: (project: StackProject) => void;
   replaceGeneratedLayers: (opts: { name: string; prompt: string; bpm: number; targetKey: string; layers: StackLayer[]; seedId?: string }) => void;
+  /** 导入步进音序器/鼓垫自编节奏层（带 stepBeats 的 One-shot 层）。mode='new' 新建项目并同步 BPM，'merge' 追加进当前 Stack 剩余空位 */
+  importRhythmLayers: (opts: { name: string; bpm: number; layers: StackLayer[]; mode: 'new' | 'merge' }) => { added: number; dropped: number };
   addSampleLayer: (sample: OnlineSampleItem, role?: GroupRole, keepPausedLayers?: boolean) => AddLayerResult;
   removeLayer: (uid: string) => void;
   swapLayerSample: (uid: string, sample: OnlineSampleItem) => void;
@@ -80,7 +82,11 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 const nowMs = () => Date.now();
 
 function cloneLayers(layers: StackLayer[]): StackLayer[] {
-  return layers.map(l => ({ ...l, sample: { ...l.sample, extras: l.sample.extras ? { ...l.sample.extras } : undefined } }));
+  return layers.map(l => ({
+    ...l,
+    stepBeats: Array.isArray(l.stepBeats) ? [...l.stepBeats] : undefined,
+    sample: { ...l.sample, extras: l.sample.extras ? { ...l.sample.extras } : undefined },
+  }));
 }
 
 function snapshotOf(s: { bpm: number; targetKey: string; keyTranspose?: number; layers: StackLayer[] }, kind: 'user' | 'automated' = 'user'): StackSnapshot {
@@ -173,6 +179,9 @@ export function parseStackRecipeJson(text: string): { project: StackProject; ski
         solo: Boolean(rl.solo),
         autoPitch: typeof rl.autoPitch === 'boolean' ? rl.autoPitch : base.autoPitch,
         pitchOffset: clamp(Math.round(Number(rl.pitchOffset) || 0), -12, 12),
+        stepBeats: Array.isArray(rl.stepBeats)
+          ? rl.stepBeats.map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n) && n >= 0 && n < 4).slice(0, 64)
+          : undefined,
       });
     }
     const t = nowMs();
@@ -208,6 +217,7 @@ export function serializeStackRecipeJson(project: StackProject): string {
     solo: l.solo,
     autoPitch: l.autoPitch,
     pitchOffset: l.pitchOffset,
+    stepBeats: Array.isArray(l.stepBeats) ? l.stepBeats : undefined,
     sample: sanitizeSampleDescriptor(l.sample),
   }));
   return JSON.stringify({
@@ -336,6 +346,68 @@ export const useStacksStore = create<StacksStoreState>()(
             },
           };
         });
+      },
+
+      importRhythmLayers: ({ name, bpm, layers, mode }) => {
+        const cleanLayers: StackLayer[] = [];
+        for (const rawLayer of layers || []) {
+          if (!rawLayer || !rawLayer.sample || !Array.isArray(rawLayer.stepBeats)) continue;
+          const beats = Array.from(new Set(
+            rawLayer.stepBeats
+              .map((n) => Number(n))
+              .filter((n) => Number.isFinite(n) && n >= 0 && n < 4)
+              .map((n) => Number(n.toFixed(5))),
+          )).sort((a, b) => a - b).slice(0, 64);
+          if (!beats.length) continue;
+          cleanLayers.push({
+            ...rawLayer,
+            stepBeats: beats,
+            autoPitch: false,
+            pitchOffset: rawLayer.pitchOffset || 0,
+          });
+          if (cleanLayers.length >= MAX_STACK_LAYERS) break;
+        }
+        if (!cleanLayers.length) return { added: 0, dropped: (layers || []).length };
+        const cleanBpm = Math.round(clamp(bpm || 120, 40, 300));
+
+        if (mode === 'new') {
+          set(st => {
+            const targetKey = st.activeProject.targetKey || 'Cmin';
+            const proj: StackProject = {
+              ...createEmptyProject(name.slice(0, 60) || '自编节奏 Stack'),
+              bpm: cleanBpm,
+              baseBpm: cleanBpm,
+              targetKey,
+              baseTargetKey: targetKey,
+              layers: cloneLayers(cleanLayers),
+            };
+            return {
+              activeProject: proj,
+              past: withUserPast(st.past, st.activeProject),
+              future: [],
+              dirty: true,
+              revision: st.revision + 1,
+            };
+          });
+          return { added: cleanLayers.length, dropped: Math.max(0, (layers || []).length - cleanLayers.length) };
+        }
+
+        const st = get();
+        const remaining = Math.max(0, MAX_STACK_LAYERS - st.activeProject.layers.length);
+        const toAdd = cleanLayers.slice(0, remaining);
+        if (toAdd.length === 0) return { added: 0, dropped: (layers || []).length };
+        set(s => ({
+          past: withUserPast(s.past, s.activeProject),
+          future: [],
+          dirty: true,
+          revision: s.revision + 1,
+          activeProject: {
+            ...s.activeProject,
+            layers: [...cloneLayers(s.activeProject.layers), ...cloneLayers(toAdd)],
+            updatedAt: nowMs(),
+          },
+        }));
+        return { added: toAdd.length, dropped: Math.max(0, (layers || []).length - toAdd.length) };
       },
 
       addSampleLayer: (sample, role, keepPausedLayers = true) => {

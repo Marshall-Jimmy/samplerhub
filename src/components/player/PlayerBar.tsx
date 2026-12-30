@@ -4,10 +4,11 @@ import { usePitchStore } from '../../stores/pitchStore';
 import { usePlayerStore } from '../../stores/playerStore';
 import { getPitchedDragToken, preparePitchedDragToken, type PitchDragDescriptor } from '../../services/pitchService';
 import { feedback } from '../../utils/feedback';
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAudioPlayer } from '../../hooks/useAudioPlayer';
 import { ipcClient } from '../../services/ipcClient';
+import { loadSampleAudioBuffer } from '../../services/audio/sampleAudioCache';
 import { getOnlineDragToken, getOnlineDragMeta, prepareOnlineDrag } from '../../utils/onlineDrag';
 import { getCachedWaveformByPath, setCachedWaveformByPath, drawWaveformToCanvas } from '../../utils/waveformCache';
 import { LineIcon } from '../common/LineIcon';
@@ -38,29 +39,19 @@ import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 
 // 使用 Web Audio API 解码音频获取真实波形
 async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
-  let audioCtx: AudioContext | null = null;
   try {
-    const result = await window.electronAPI.invoke('audio:getBuffer', { filePath });
-    if (!result?.success || !result.data) return null;
-
-    const binaryString = atob(result.data);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-
-    audioCtx = new AudioContext();
-    const audioBuffer = await audioCtx.decodeAudioData(bytes.buffer);
-
+    // 复用共享解码缓存与共享 AudioContext（替代旧的 base64 逐字节循环 + 每次开关独立 AudioContext）
+    const audioBuffer = await loadSampleAudioBuffer(filePath);
     const rawData = audioBuffer.getChannelData(0);
     const SAMPLES = 200;
-    const blockSize = Math.floor(rawData.length / SAMPLES);
+    const blockSize = Math.max(1, Math.floor(rawData.length / SAMPLES));
     const waveform: number[] = [];
 
     for (let i = 0; i < SAMPLES; i++) {
       let sum = 0;
-      for (let j = 0; j < blockSize; j++) {
-        sum += Math.abs(rawData[i * blockSize + j]);
+      const end = Math.min(rawData.length, (i + 1) * blockSize);
+      for (let j = i * blockSize; j < end; j++) {
+        sum += Math.abs(rawData[j]);
       }
       waveform.push(sum / blockSize);
     }
@@ -75,8 +66,6 @@ async function decodeWithWebAudio(filePath: string): Promise<number[] | null> {
     return waveform;
   } catch {
     return null;
-  } finally {
-    audioCtx?.close();
   }
 }
 
@@ -208,6 +197,12 @@ const PlayerBar: React.FC = () => {
     return () => { cancelled = true; };
   }, [currentSamplePath, isCurrentMidi]);
 
+  // 仅在主题切换时重读 CSS 变量，避免每次 50ms 进度重绘触发全文档 getComputedStyle 重算
+  const brandColor = useMemo(
+    () => getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() || '#FF5A3C',
+    [currentTheme],
+  );
+
   // Draw waveform（使用统一绘制函数 + 峰值包络）
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -218,12 +213,11 @@ const PlayerBar: React.FC = () => {
       const w = canvas.getBoundingClientRect().width;
       const progressX = progress * w;
 
-      const brandColor = getComputedStyle(document.documentElement).getPropertyValue('--brand-primary').trim() || '#FF5A3C';
       drawWaveformToCanvas(canvas, waveform, {
         accentColor: brandColor,
         isPlaying,
         progressX,
-        hoverX: hoverTime !== null ? (hoverTime / duration) * w : null,
+        hoverX: hoverTime !== null && duration > 0 ? (hoverTime / duration) * w : null,
       });
 
     } else {
@@ -256,7 +250,7 @@ const PlayerBar: React.FC = () => {
         }
       }
     }
-  }, [progress, waveformLoaded, isPlaying, duration, hoverTime, currentTheme]);
+  }, [progress, waveformLoaded, isPlaying, duration, hoverTime, brandColor]);
 
   const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

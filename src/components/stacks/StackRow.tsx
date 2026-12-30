@@ -193,7 +193,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
 
   const metaText = loadError
     ? '音源暂未加载成功'
-    : [sourceBadgeLabel(layer.sample.source), srcBpm ? `${srcBpm} BPM` : ''].filter(Boolean).join(' · ');
+    : [(layer.sample.extras?.originLabel || sourceBadgeLabel(layer.sample.source)), srcBpm ? `${srcBpm} BPM` : ''].filter(Boolean).join(' · ');
 
   const meterPct = playing && audible ? Math.min(100, Math.round(level * 145)) : 0;
   const activeBars = layer.numBars || 4;
@@ -242,7 +242,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           </span>
           <div className={s.metaRow} data-ui={u(s.metaRow)}>
             {semis !== 0 && (layer.autoPitch || layer.pitchOffset !== 0) ? `${metaText} · ${semis > 0 ? '+' : ''}${semis}st` : metaText}
-            {layer.numBars ? ` · ${layer.numBars}B` : ''}
+            {layer.stepBeats && layer.stepBeats.length > 0 ? ' · 自编节奏' : (layer.numBars ? ` · ${layer.numBars}B` : '')}
             {(loading || swapping) ? ' · 准备中…' : ''}
           </div>
         </div>

@@ -22,6 +22,7 @@ import { ipcClient } from '../services/ipcClient';
 import { useLibraryStore } from '../stores/libraryStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { usePlaylistStore } from '../stores/playlistStore';
+import { useShallow } from 'zustand/react/shallow';
 import s from '../styles/components/sidebar.module.css';
 import sInline from './Sidebar.module.css';
 
@@ -43,8 +44,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed = false, onOpenOnline, onOp
   const [isCompact, setIsCompact] = useState(false);
   const onlineSampleEnabled = useSettingsStore(s => s.onlineSampleEnabled);
   const appMode = useProfileStore(s => s.appMode);
-  const { setActiveSection: setStoreSection, setScanning, isScanning } = useLibraryStore();
-  const { playlists, activePlaylistId, fetchPlaylists, createPlaylist, deletePlaylist, setActivePlaylist, updatePlaylist, exportPlaylist } = usePlaylistStore();
+  const { setActiveSection: setStoreSection, setScanning, isScanning } = useLibraryStore(useShallow(s => ({ setActiveSection: s.setActiveSection, setScanning: s.setScanning, isScanning: s.isScanning })));
+  const { playlists, activePlaylistId, fetchPlaylists, createPlaylist, deletePlaylist, setActivePlaylist, updatePlaylist, exportPlaylist } = usePlaylistStore(useShallow(s => ({ playlists: s.playlists, activePlaylistId: s.activePlaylistId, fetchPlaylists: s.fetchPlaylists, createPlaylist: s.createPlaylist, deletePlaylist: s.deletePlaylist, setActivePlaylist: s.setActivePlaylist, updatePlaylist: s.updatePlaylist, exportPlaylist: s.exportPlaylist })));
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingName, setEditingName] = useState('');
 

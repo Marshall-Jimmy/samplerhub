@@ -87,6 +87,7 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
@@ -230,6 +231,44 @@
   color: var(--text-secondary);
   font-size: 12.5px;
   gap: 8px;
+}
+
+.channelRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.channelCount {
+  margin-left: auto;
+}
+
+.emptyCard {
+  padding: 24px;
+  text-align: center;
+  gap: 12px;
+}
+
+.emptyTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.emptyDesc {
+  max-width: 440px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 .footer {

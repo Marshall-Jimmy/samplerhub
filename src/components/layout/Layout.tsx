@@ -34,6 +34,18 @@ const StacksPage = lazy(() => import('../../pages/StacksPage'));
 import StacksFloatingBar from '../stacks/StacksFloatingBar';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useProfileStore } from '../../stores/profileStore';
+import { useStacksStore } from '../../services/stacks/stacksStore';
+import { stacksEngine } from '../../services/stacks/stacksEngine';
+import { makeStackLayer } from '../../services/stacks/stackTheory';
+import { MAX_STACK_LAYERS, type StackLayer } from '../../services/stacks/stackTypes';
+import {
+  buildStacksLocalSample,
+  inferGroupRoleFromLabel,
+  stepsToStepBeats,
+  registerMusicBridgeHandler,
+  type PatternToStacksPayload,
+} from '../../services/musicBridge';
+import { feedback } from '../../utils/feedback';
 import { Modal } from 'antd';
 import DeliveryQAPanel from '../game/DeliveryQAPanel';
 
@@ -166,6 +178,79 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   useEffect(() => {
     window.addEventListener('samplerhub:open-stacks', openStacks);
     return () => window.removeEventListener('samplerhub:open-stacks', openStacks);
+  }, [openStacks]);
+
+  // 跨窗口音乐创作联动：接收步进音序器 / 鼓垫发来的自编鼓点节奏 → Stacks，及打开设置请求
+  useEffect(() => {
+    const handleOpenSettingsEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ tab?: string }>).detail;
+      setSettingsInitialTab(detail?.tab === 'ai' ? 'ai' : 'general');
+      setSettingsOpen(true);
+    };
+    window.addEventListener('samplerhub:open-settings', handleOpenSettingsEvent);
+
+    const offBridge = registerMusicBridgeHandler('main', (action, payload) => {
+      if (action === 'openSettings') {
+        const p = payload as { tab?: string } | undefined;
+        setSettingsInitialTab(p?.tab === 'ai' ? 'ai' : 'general');
+        setSettingsOpen(true);
+        return;
+      }
+      if (action === 'importPatternToStacks') {
+        const p = payload as PatternToStacksPayload;
+        if (!p || !Array.isArray(p.tracks)) return;
+        // 确保 Stacks 引擎已订阅 store（用户尚未打开过 Stacks 页面时也能正常同步与发声）
+        stacksEngine.start();
+        const layers: StackLayer[] = p.tracks
+          .slice(0, MAX_STACK_LAYERS)
+          .map((t) => {
+            const role = inferGroupRoleFromLabel(`${t.name} ${t.sampleName || ''}`);
+            const sample = buildStacksLocalSample({
+              savedFilePath: t.filePath,
+              displayName: t.sampleName || t.name,
+              role,
+              originLabel: p.sourceLabel || undefined,
+            });
+            const base = makeStackLayer(sample, role);
+            return {
+              ...base,
+              volume: Math.min(1.5, Math.max(0.05, t.velocity ?? 0.8)),
+              pan: Math.max(-1, Math.min(1, t.pan ?? 0)),
+              pitchOffset: Math.max(-12, Math.min(12, Math.round(t.pitch || 0))),
+              autoPitch: false,
+              stepBeats: stepsToStepBeats(Array.isArray(t.steps) ? t.steps : [], t.stepCount || 16),
+            };
+          })
+          .filter((l) => l.stepBeats && l.stepBeats.length > 0);
+
+        const res = useStacksStore.getState().importRhythmLayers({
+          name: p.name || '自编鼓点 Stack',
+          bpm: p.bpm || 120,
+          layers,
+          mode: p.mode === 'merge' ? 'merge' : 'new',
+        });
+
+        if (res.added > 0) {
+          openStacks();
+          stacksEngine.stop();
+          stacksEngine.play();
+          feedback.toast.success(
+            p.mode === 'merge' ? `已向当前 Stacks 叠入 ${res.added} 层节奏` : `已用 ${res.added} 层自编节奏生成 Stack`,
+            { description: p.mode === 'merge' ? `贴合当前 Stacks ${Math.round(stacksEngine.getSnapshot().bpm)} BPM 律动` : `${Math.round(p.bpm || 120)} BPM · 可在 Stacks 中继续编鼓` },
+          );
+        } else if (p.mode === 'merge') {
+          openStacks();
+          feedback.toast.info('当前 Stacks 已满 8 层，没有空位可叠加', { description: '可选择「新建 Stack 并播放」或先移除一层' });
+        } else {
+          feedback.toast.warning('没有可播放的步进节奏层');
+        }
+      }
+    });
+
+    return () => {
+      window.removeEventListener('samplerhub:open-settings', handleOpenSettingsEvent);
+      offBridge();
+    };
   }, [openStacks]);
 
   const openOnlineView = useCallback(() => {

@@ -2,13 +2,12 @@
  * SamplePickerModal — shared, searchable, previewable sample picker used by both
  * the Step Sequencer tracks and the Drum Pad grid.
  *
- * Improvements over the old inline `<button>` lists:
- *  - Server-side search (FTS) + server-side category filtering — never loads 40k rows.
- *  - Virtualized list with infinite paging — smooth with thousands of samples.
- *  - Tabs: 推荐音色 (filtered by instrument category/keywords) / 全部采样 / 我的收藏.
- *  - Single click (or ▶ button) auditions the sample through ONE shared AudioContext;
- *    double-click or “选用” commits it.
- *  - Explicit loading / error states; never silently swallows decode failures.
+ * 性能与体验设计：
+ *  - 本地搜索走服务端 FTS/分类分页 + react-window 虚拟列表；收藏也走服务端分页（不再拉全表前端 filter）。
+ *  - 试听与选用共用全局共享解码缓存（sampleAudioCache，LRU + in-flight 并发去重），
+ *    试听过的音色点「选用」零额外解码瞬间完成；按住方向键扫列表时微防抖，不堆积解码任务。
+ *  - 第 4 个标签页「在线」可直接搜索 Splice（实验性门禁）或免登录 LotsOfSounds 并一键绑定到轨道/鼓垫。
+ *  - 所有播放挂在共享 AudioContext 下，且每次使用前校验 GainNode 所属 context 未过期。
  */
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -22,8 +21,13 @@ import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-qu
 import { feedback } from '../../utils/feedback';
 import { ipcClient } from '../../services/ipcClient';
 import { AudioContextManager } from '../../services/audioContextManager';
+import { loadSampleAudioBuffer } from '../../services/audio/sampleAudioCache';
 import { getSampleSearchHints, type SampleSearchHints } from '../../utils/sampleFilter';
+import { persistOnlineSampleAudio, stripAudioExt } from '../../services/musicBridge';
+import { sendMusicBridge } from '../../services/musicBridge';
+import type { OnlineSampleItem } from '../../services/stacks/stackTypes';
 import type { Category, Sample } from '@shared/types/sample.types';
+import { OnlinePickerPanel } from './OnlinePickerPanel';
 import s from './SamplePickerModal.module.css';
 
 export interface PickedSample {
@@ -46,7 +50,7 @@ interface SamplePickerModalProps {
   onSelect: (sample: PickedSample) => Promise<boolean | void> | boolean | void;
 }
 
-type PickerTab = 'recommended' | 'all' | 'favorites';
+type PickerTab = 'recommended' | 'all' | 'favorites' | 'online';
 
 const PAGE_SIZE = 80;
 const MAX_PREVIEW_SECONDS = 5;
@@ -72,35 +76,42 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [previewingId, setPreviewingId] = useState<number | null>(null);
+  const [selectedOnlineKey, setSelectedOnlineKey] = useState<string | null>(null);
+  const [selectedOnline, setSelectedOnline] = useState<OnlineSampleItem | null>(null);
+  const [previewingKey, setPreviewingKey] = useState<string | null>(null);
   const [assigning, setAssigning] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   useFocusTrap({ active: mounted, containerRef: cardRef, initialFocusRef: searchInputRef });
 
-  // Preview audio resources (shared AudioContext, dedicated gain node so master volume is respected independently)
+  // Preview audio resources (共享 AudioContext，但用独立的 GainNode，关闭弹窗只断开自己的 Gain)
   const previewGainRef = useRef<GainNode | null>(null);
   const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const previewBufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
   const previewTokenRef = useRef(0);
+  const keyboardPreviewTimerRef = useRef<number | null>(null);
 
   const stopPreview = useCallback(() => {
     previewTokenRef.current++;
+    if (keyboardPreviewTimerRef.current !== null) {
+      window.clearTimeout(keyboardPreviewTimerRef.current);
+      keyboardPreviewTimerRef.current = null;
+    }
     const src = previewSourceRef.current;
     previewSourceRef.current = null;
     if (src) {
       try { src.onended = null; src.stop(); } catch { /* already stopped */ }
       try { src.disconnect(); } catch { /* ignore */ }
     }
-    setPreviewingId(null);
+    setPreviewingKey(null);
   }, []);
 
   useEffect(() => {
     if (!open) return;
-    // Reset state each time the modal opens for a (potentially different) track.
     setTab('recommended');
     setQuery('');
     setDebouncedQuery('');
     setSelectedId(null);
+    setSelectedOnlineKey(null);
+    setSelectedOnline(null);
     setAssigning(false);
   }, [open, targetLabel]);
 
@@ -111,21 +122,23 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
 
   // Clean up audio on close/unmount
   useEffect(() => {
-    if (!open) {
-      stopPreview();
-      if (previewGainRef.current) {
-        try { previewGainRef.current.disconnect(); } catch { /* ignore */ }
-        previewGainRef.current = null;
-      }
-    }
-    return () => {
+    const cleanupAudio = () => {
       stopPreview();
       if (previewGainRef.current) {
         try { previewGainRef.current.disconnect(); } catch { /* ignore */ }
         previewGainRef.current = null;
       }
     };
+    if (!open) cleanupAudio();
+    return () => cleanupAudio();
   }, [open, stopPreview]);
+
+  const switchTab = useCallback((next: PickerTab) => {
+    setTab(next);
+    stopPreview();
+    setSelectedOnlineKey(null);
+    setSelectedOnline(null);
+  }, [stopPreview]);
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ['categories', 'v2'],
@@ -144,19 +157,25 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     return ids;
   }, [categories, resolvedHints]);
 
+  const recCatKey = recommendedCategoryIds.join(',');
+
   const { data: searchData, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ['samplePicker', tab, debouncedQuery, recommendedCategoryIds.join(',')],
-    enabled: open,
+    queryKey: ['samplePicker', tab, debouncedQuery, recCatKey],
+    enabled: open && tab !== 'online',
     initialPageParam: 0,
     placeholderData: keepPreviousData,
     queryFn: async ({ pageParam }: { pageParam: number }) => {
       if (tab === 'favorites') {
-        if (pageParam > 0) return { items: [] as Sample[], total: 0, fallbackUsed: false };
-        const all = await ipcClient.getFavorites();
-        const items = debouncedQuery
-          ? all.filter((f) => f.fileName.toLowerCase().includes(debouncedQuery.toLowerCase()))
-          : all;
-        return { items, total: items.length, fallbackUsed: false };
+        // 收藏同样走服务端分页（支持关键词搜索），不再一次拉全量收藏到前端 filter
+        return { ...(await ipcClient.searchSamples({
+          isFavorite: true,
+          query: debouncedQuery || undefined,
+          fileType: 'audio',
+          limit: PAGE_SIZE,
+          offset: pageParam,
+          sortField: 'fileName',
+          sortDirection: 'asc',
+        })), fallbackUsed: false };
       }
       if (tab === 'recommended') {
         const categoryIds = recommendedCategoryIds.length > 0 ? recommendedCategoryIds : undefined;
@@ -170,9 +189,9 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
             sortField: 'fileName',
             sortDirection: 'asc',
           });
-          // If category filter yields nothing on page 1 (e.g. library wasn't classified), fall back to filename keywords.
-          if (res.items.length === 0 && pageParam === 0 && !debouncedQuery) {
-            for (const kw of resolvedHints.keywords) {
+          // 仅首页未命中分类时才回退关键词/全库（查询关键词时也触发回退以便搜到跨分类音色）
+          if (res.items.length === 0 && pageParam === 0) {
+            for (const kw of (debouncedQuery ? [debouncedQuery] : resolvedHints.keywords)) {
               const kwRes = await ipcClient.searchSamples({
                 query: kw,
                 fileType: 'audio',
@@ -183,12 +202,11 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
               });
               if (kwRes.items.length > 0) return { ...kwRes, fallbackUsed: true };
             }
-            const allRes = await ipcClient.searchSamples({ fileType: 'audio', limit: PAGE_SIZE, offset: 0, sortField: 'fileName', sortDirection: 'asc' });
+            const allRes = await ipcClient.searchSamples({ query: debouncedQuery || undefined, fileType: 'audio', limit: PAGE_SIZE, offset: 0, sortField: 'fileName', sortDirection: 'asc' });
             return { ...allRes, fallbackUsed: true };
           }
           return { ...res, fallbackUsed: false };
         }
-        // No category hint (custom track name) → search filename by hint keywords + user query
         const kw = debouncedQuery || resolvedHints.keywords[0] || '';
         return { ...(await ipcClient.searchSamples({
           query: kw || undefined,
@@ -209,7 +227,6 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
       })), fallbackUsed: false };
     },
     getNextPageParam: (lastPage, allPages) => {
-      if (tab === 'favorites') return undefined;
       const loaded = allPages.reduce((n, p) => n + (p?.items?.length ?? 0), 0);
       return loaded < (lastPage?.total ?? 0) && (lastPage?.items?.length ?? 0) > 0 ? loaded : undefined;
     },
@@ -225,62 +242,87 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     if (selectedId !== null && items.some((i) => i.id === selectedId)) return;
     const current = currentFilePath ? items.find((i) => i.filePath === currentFilePath) : undefined;
     setSelectedId(current ? current.id : items[0].id);
-    // Auto-select first item only; don't auto-preview (user clicks to audition).
   }, [items, selectedId, currentFilePath, open]);
 
   const selectedSample = useMemo(() => items.find((i) => i.id === selectedId) ?? null, [items, selectedId]);
 
-  const previewSample = useCallback(async (sample: Sample) => {
-    const ctx = AudioContextManager.getContext();
-    if (ctx.state === 'suspended') await ctx.resume();
-    if (!previewGainRef.current) {
+  const ensurePreviewGain = useCallback((ctx: AudioContext): GainNode => {
+    if (!previewGainRef.current || previewGainRef.current.context !== ctx) {
+      if (previewGainRef.current) {
+        try { previewGainRef.current.disconnect(); } catch { /* ignore */ }
+      }
       const gain = ctx.createGain();
       gain.gain.value = 0.9;
       gain.connect(ctx.destination);
       previewGainRef.current = gain;
     }
+    return previewGainRef.current;
+  }, []);
 
-    // Toggle off if clicking the sample that is already playing.
-    if (previewingId === sample.id && previewSourceRef.current) {
+  const playBufferWithToken = useCallback(async (buffer: AudioBuffer, key: string, myToken: number) => {
+    if (myToken !== previewTokenRef.current) return;
+    const ctx = AudioContextManager.getContext();
+    if (ctx.state === 'suspended') await ctx.resume();
+    if (myToken !== previewTokenRef.current) return;
+    const gain = ensurePreviewGain(ctx);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    src.onended = () => {
+      if (previewSourceRef.current === src) {
+        previewSourceRef.current = null;
+        setPreviewingKey(null);
+      }
+      try { src.disconnect(); } catch { /* ignore */ }
+    };
+    previewSourceRef.current = src;
+    setPreviewingKey(key);
+    src.start(0, 0, Math.min(MAX_PREVIEW_SECONDS, buffer.duration || MAX_PREVIEW_SECONDS));
+  }, [ensurePreviewGain]);
+
+  const previewSample = useCallback(async (sample: Sample) => {
+    const key = `file:${sample.filePath}`;
+    if (previewingKey === key && previewSourceRef.current) {
       stopPreview();
       return;
     }
     stopPreview();
-
     const myToken = previewTokenRef.current;
     try {
-      let buffer = previewBufferCacheRef.current.get(sample.filePath);
-      if (!buffer) {
-        const arr = await ipcClient.getAudioBuffer(sample.filePath);
-        const copy = arr instanceof ArrayBuffer ? arr.slice(0) : new Uint8Array(arr).slice().buffer;
-        buffer = await ctx.decodeAudioData(copy as ArrayBuffer);
-        const cache = previewBufferCacheRef.current;
-        cache.set(sample.filePath, buffer);
-        if (cache.size > 24) {
-          const oldestKey = cache.keys().next().value;
-          if (oldestKey) cache.delete(oldestKey);
-        }
-      }
-      if (myToken !== previewTokenRef.current) return; // another preview started meanwhile
-
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(previewGainRef.current!);
-      src.onended = () => {
-        if (previewSourceRef.current === src) {
-          previewSourceRef.current = null;
-          setPreviewingId(null);
-        }
-        try { src.disconnect(); } catch { /* ignore */ }
-      };
-      previewSourceRef.current = src;
-      setPreviewingId(sample.id);
-      src.start(0, 0, Math.min(MAX_PREVIEW_SECONDS, buffer.duration || MAX_PREVIEW_SECONDS));
+      const buffer = await loadSampleAudioBuffer(sample.filePath);
+      await playBufferWithToken(buffer, key, myToken);
     } catch (err) {
-      setPreviewingId(null);
+      if (myToken !== previewTokenRef.current) return;
+      setPreviewingKey(null);
       feedback.toast.error(`试听失败：${sample.fileName}`, { description: (err as Error)?.message?.slice(0, 120) });
     }
-  }, [previewingId, stopPreview]);
+  }, [previewingKey, stopPreview, playBufferWithToken]);
+
+  const previewOnline = useCallback((item: OnlineSampleItem) => {
+    const key = `online:${item.source}:${item.id}`;
+    if (previewingKey === key && previewSourceRef.current) {
+      stopPreview();
+      return;
+    }
+    stopPreview();
+    const myToken = previewTokenRef.current;
+    void (async () => {
+      try {
+        const rawUrl = item.previewUrl || item.downloadUrl || '';
+        if (!rawUrl) throw new Error('该采样暂无可试听地址');
+        const { previewUrl } = rawUrl.startsWith('online-preview://')
+          ? { previewUrl: rawUrl }
+          : await ipcClient.onlineCachePreview(rawUrl, item.source, item.name);
+        if (myToken !== previewTokenRef.current) return;
+        const buffer = await loadSampleAudioBuffer(previewUrl);
+        await playBufferWithToken(buffer, key, myToken);
+      } catch (err) {
+        if (myToken !== previewTokenRef.current) return;
+        setPreviewingKey(null);
+        feedback.toast.error(`试听失败：${item.name}`, { description: (err as Error)?.message?.slice(0, 120) });
+      }
+    })();
+  }, [previewingKey, stopPreview, playBufferWithToken]);
 
   const commitSelection = useCallback(async (sample: PickedSample | Sample | null) => {
     if (!sample || assigning) return;
@@ -302,6 +344,33 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     }
   }, [assigning, onSelect, onClose, stopPreview]);
 
+  const commitOnlineSelection = useCallback(async (item: OnlineSampleItem | null) => {
+    if (!item || assigning) return;
+    setAssigning(true);
+    stopPreview();
+    const toastId = feedback.toast.loading(`正在准备音色：${item.name}`);
+    try {
+      // 持久化到本地应用音频目录（内容哈希去重），避免 20 分钟预览缓存过期后轨道/Pad 变哑巴
+      const localPath = await persistOnlineSampleAudio(item);
+      const result = await onSelect({
+        id: 0,
+        filePath: localPath,
+        fileName: stripAudioExt(item.name),
+      });
+      if (result !== false) {
+        feedback.toast.success(`已选用音色：${stripAudioExt(item.name)}`, { id: toastId });
+        onClose();
+      } else {
+        feedback.toast.info('已取消选用', { id: toastId });
+      }
+    } catch (err) {
+      const msg = (err as Error)?.message?.slice(0, 140) || '请稍后重试';
+      feedback.toast.error(`在线音色加载失败：${msg}`, { id: toastId });
+    } finally {
+      setAssigning(false);
+    }
+  }, [assigning, onSelect, onClose, stopPreview]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -309,22 +378,28 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === 'Enter' && document.activeElement !== searchInputRef.current && selectedSample) {
-        // Enter from list context applies selected sample
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (tab === 'online') return;
         if (items.length === 0) return;
+        e.preventDefault();
         const idx = items.findIndex((i) => i.id === selectedId);
-        const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
+        const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, Math.max(0, idx + 1)) : Math.max(0, idx - 1);
         if (next >= 0 && items[next]) {
-          setSelectedId(items[next].id);
-          void previewSample(items[next]);
+          const nextSample = items[next];
+          setSelectedId(nextSample.id);
+          // 按住方向键连续移动时微防抖：只在按键停顿后试听最终停留的音色，避免堆积解码任务
+          if (keyboardPreviewTimerRef.current !== null) window.clearTimeout(keyboardPreviewTimerRef.current);
+          keyboardPreviewTimerRef.current = window.setTimeout(() => {
+            keyboardPreviewTimerRef.current = null;
+            void previewSample(nextSample);
+          }, 90);
           if (next >= items.length - 15 && hasNextPage && !isFetchingNextPage) void fetchNextPage();
         }
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, onClose, items, selectedId, selectedSample, previewSample, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [open, onClose, items, selectedId, tab, previewSample, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (!mounted) return null;
 
@@ -332,14 +407,18 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     ? (fallbackUsed
         ? `推荐分类暂无匹配采样，已回退为关键词「${resolvedHints.keywords[0] || resolvedHints.label}」或全部音频`
         : `按「${resolvedHints.label}」分类筛选 · 可输入关键词缩小范围`)
-    : tab === 'favorites' ? '仅显示收藏的音频采样' : '全库音频采样 · 支持文件名搜索';
+    : tab === 'favorites' ? '仅显示收藏的音频采样' : tab === 'online' ? '在线预览试听后一键下载绑定到目标' : '全库音频采样 · 支持文件名搜索';
+
+  const activeFooterName = tab === 'online'
+    ? (selectedOnline ? selectedOnline.name : '')
+    : (selectedSample ? selectedSample.fileName : '');
 
   const rowRenderer = ({ index, style }: { index: number; style: React.CSSProperties }) => {
     const sample = items[index];
     if (!sample) return null;
     const isSelected = selectedId === sample.id;
     const isCurrent = Boolean(currentFilePath && sample.filePath === currentFilePath);
-    const isPlayingPreview = previewingId === sample.id;
+    const isPlayingPreview = previewingKey === `file:${sample.filePath}`;
     return (
       <div
         role="option"
@@ -404,85 +483,106 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
           <input
             ref={searchInputRef}
             className={s.searchInput}
-            placeholder="输入文件名关键词搜索（如 kick 140、trap hat）…"
+            placeholder={tab === 'online' ? '搜索在线音色（如 kick 808 / clap 90s）…' : '输入文件名关键词搜索（如 kick 140、trap hat）…'}
             value={query}
             onChange={(e) => {
               const next = e.target.value;
               setQuery(next);
-              // Typing a keyword always searches the whole library ("全部采样")
-              // instead of silently intersecting with the track's category.
-              if (next.trim().length > 0 && tab === 'recommended') setTab('all');
+              // 本地模式下输入关键词默认切到全库搜（在线模式保留当前在线渠道搜）
+              if (tab !== 'online' && next.trim().length > 0 && tab === 'recommended') setTab('all');
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                if (selectedSample) void commitSelection(selectedSample);
+                if (tab === 'online') void commitOnlineSelection(selectedOnline);
+                else if (selectedSample) void commitSelection(selectedSample);
               }
             }}
            data-ui={uiClassTokens([s], (s.searchInput))}/>
           <div className={s.tabs} data-ui={uiClassTokens([s], (s.tabs))}>
-            <button type="button" className={`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`} onClick={() => setTab('recommended')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`))}>
+            <button type="button" className={`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`} onClick={() => switchTab('recommended')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`))}>
               推荐 · {resolvedHints.label}
             </button>
-            <button type="button" className={`${s.tab} ${tab === 'all' ? s.tabActive : ''}`} onClick={() => setTab('all')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'all' ? s.tabActive : ''}`))}>
+            <button type="button" className={`${s.tab} ${tab === 'all' ? s.tabActive : ''}`} onClick={() => switchTab('all')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'all' ? s.tabActive : ''}`))}>
               全部采样
             </button>
-            <button type="button" className={`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`} onClick={() => setTab('favorites')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`))}>
+            <button type="button" className={`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`} onClick={() => switchTab('favorites')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`))}>
               收藏
+            </button>
+            <button type="button" className={`${s.tab} ${tab === 'online' ? s.tabActive : ''}`} onClick={() => switchTab('online')} data-testid="picker-online-tab" data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'online' ? s.tabActive : ''}`))}>
+              在线
             </button>
           </div>
         </div>
 
-        <div className={s.hintLine} data-ui={uiClassTokens([s], (s.hintLine))}>
-          <span>{hintText}</span>
-          <span>{totalCount > 0 ? `${totalCount.toLocaleString()} 个匹配` : ''}</span>
-        </div>
+        {tab !== 'online' && (
+          <div className={s.hintLine} data-ui={uiClassTokens([s], (s.hintLine))}>
+            <span>{hintText}</span>
+            <span>{totalCount > 0 ? `${totalCount.toLocaleString()} 个匹配` : ''}</span>
+          </div>
+        )}
 
-        <div className={s.body} data-ui={uiClassTokens([s], (s.body))}>
-          {isLoading ? (
-            <div className={s.loading} data-ui={uiClassTokens([s], (s.loading))}>正在搜索采样…</div>
-          ) : isError ? (
-            <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>加载列表失败，请检查曲库数据库后重试。</div>
-          ) : items.length === 0 ? (
-            <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>
-              <span>{tab === 'recommended' && debouncedQuery ? '推荐分类内没有匹配这个关键词的采样' : '没有找到匹配的音频采样'}</span>
-              {tab === 'recommended' && debouncedQuery && (
-                <button type="button" className={s.btn} onClick={() => setTab('all')} data-ui={uiClassTokens([s], (s.btn))}>去「全部采样」搜索</button>
-              )}
-            </div>
-          ) : (
-            <AutoSizer disableWidth>
-              {({ height }) => (
-                <List
-                  height={height}
-                  itemCount={items.length}
-                  itemSize={52}
-                  width="100%"
-                  overscanCount={8}
-                  onItemsRendered={({ visibleStopIndex }) => {
-                    if (hasNextPage && !isFetchingNextPage && visibleStopIndex >= items.length - 20) {
-                      void fetchNextPage();
-                    }
-                  }}
-                >
-                  {rowRenderer}
-                </List>
-              )}
-            </AutoSizer>
-          )}
-        </div>
+        {tab === 'online' ? (
+          <OnlinePickerPanel
+            query={debouncedQuery}
+            targetLabel={targetLabel}
+            trackType={trackType}
+            selectedOnlineKey={selectedOnlineKey}
+            previewingKey={previewingKey ? previewingKey.replace(/^online:/, '') : null}
+            onSelectOnlineKey={(key, item) => { setSelectedOnlineKey(key); setSelectedOnline(item || null); }}
+            onPreviewOnline={previewOnline}
+            onAssignOnline={(item) => void commitOnlineSelection(item)}
+            onOpenSettings={() => {
+              void sendMusicBridge('main', 'openSettings', { tab: 'general' });
+            }}
+          />
+        ) : (
+          <div className={s.body} data-ui={uiClassTokens([s], (s.body))}>
+            {isLoading ? (
+              <div className={s.loading} data-ui={uiClassTokens([s], (s.loading))}>正在搜索采样…</div>
+            ) : isError ? (
+              <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>加载列表失败，请检查曲库数据库后重试。</div>
+            ) : items.length === 0 ? (
+              <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>
+                <span>{tab === 'recommended' && debouncedQuery ? '推荐分类内没有匹配这个关键词的采样' : '没有找到匹配的音频采样'}</span>
+                {tab === 'recommended' && debouncedQuery && (
+                  <button type="button" className={s.btn} onClick={() => switchTab('all')} data-ui={uiClassTokens([s], (s.btn))}>去「全部采样」搜索</button>
+                )}
+              </div>
+            ) : (
+              <AutoSizer disableWidth>
+                {({ height }) => (
+                  <List
+                    height={height}
+                    itemCount={items.length}
+                    itemSize={52}
+                    width="100%"
+                    overscanCount={8}
+                    onItemsRendered={({ visibleStopIndex }) => {
+                      if (hasNextPage && !isFetchingNextPage && visibleStopIndex >= items.length - 20) {
+                        void fetchNextPage();
+                      }
+                    }}
+                  >
+                    {rowRenderer}
+                  </List>
+                )}
+              </AutoSizer>
+            )}
+          </div>
+        )}
 
         <div className={s.footer} data-ui={uiClassTokens([s], (s.footer))}>
-          <span className={s.statusText} title={selectedSample?.fileName} data-ui={uiClassTokens([s], (s.statusText))}>
-            {selectedSample ? `已选：${selectedSample.fileName}` : '单击任意行可试听，双击直接选用'}
+          <span className={s.statusText} title={activeFooterName} data-ui={uiClassTokens([s], (s.statusText))}>
+            {activeFooterName ? `已选：${activeFooterName}` : '单击任意行可试听，双击直接选用'}
           </span>
           <div className={s.actions} data-ui={uiClassTokens([s], (s.actions))}>
             <button type="button" className={s.btn} onClick={onClose} disabled={assigning} data-ui={uiClassTokens([s], (s.btn))}>取消</button>
             <button
               type="button"
               className={`${s.btn} ${s.btnPrimary}`}
-              disabled={!selectedSample || assigning}
-              onClick={() => { void commitSelection(selectedSample); }}
+              disabled={tab === 'online' ? (!selectedOnline || assigning) : (!selectedSample || assigning)}
+              onClick={() => { if (tab === 'online') void commitOnlineSelection(selectedOnline); else void commitSelection(selectedSample); }}
              data-ui={uiClassTokens([s], (`${s.btn} ${s.btnPrimary}`))}>
               {assigning ? '加载中…' : '使用此音色'}
             </button>

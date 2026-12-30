@@ -5,6 +5,7 @@ import { LineIcon } from '../common/LineIcon';
 import TrafficLights from '../common/TrafficLights';
 import { useTranslation } from 'react-i18next';
 import { usePlayerStore } from '../../stores/playerStore';
+import { useShallow } from 'zustand/react/shallow';
 import { modUIRegistry, ModToolbarButton } from '../../mods/modUIRegistry';
 import { ModIcon } from '../mods/ModIcon';
 import s from '../../styles/components/toolbar.module.css';
@@ -34,7 +35,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
   onOpenLayout,
 }) => {
   const { t } = useTranslation();
-  const { currentSampleName, isPlaying } = usePlayerStore();
+  const { currentSampleName, isPlaying } = usePlayerStore(useShallow(s => ({ currentSampleName: s.currentSampleName, isPlaying: s.isPlaying })));
   const [modButtons, setModButtons] = useState<ModToolbarButton[]>([]);
   const [winWidth, setWinWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const [modMoreOpen, setModMoreOpen] = useState(false);

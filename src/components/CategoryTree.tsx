@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ipcClient } from '../services/ipcClient';
 import { useLibraryStore } from '../stores/libraryStore';
+import { useShallow } from 'zustand/react/shallow';
 import {
   CaretRightOutlined,
   FolderOutlined,
@@ -47,7 +48,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(['cat-100']));
   const [categoriesCollapsed, setCategoriesCollapsed] = useState(false);
   const [filesCollapsed, setFilesCollapsed] = useState(false);
-  const { setActiveCategory, setActiveFolder, setActiveSection, activeCategoryId, activeFolderPath } = useLibraryStore();
+  const { setActiveCategory, setActiveFolder, setActiveSection, activeCategoryId, activeFolderPath } = useLibraryStore(useShallow(s => ({ setActiveCategory: s.setActiveCategory, setActiveFolder: s.setActiveFolder, setActiveSection: s.setActiveSection, activeCategoryId: s.activeCategoryId, activeFolderPath: s.activeFolderPath })));
 
   const { data: categories } = useQuery({
     queryKey: ['categories', 'v2'], // v2: 修复了 children 污染问题后强制刷新缓存

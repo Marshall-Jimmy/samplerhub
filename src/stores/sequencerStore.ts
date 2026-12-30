@@ -3,6 +3,7 @@
  */
 import { logger } from '../utils/logger';
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { randomizePattern as generateRandomPattern } from '../utils/drumRandomizer';
 
 export type TrackType = 'drum' | 'loop';
@@ -94,11 +95,55 @@ let nextTrackIndex = 1;
 function resizeSteps(steps: boolean[], length: number): boolean[] {
   const out = Array(length).fill(false) as boolean[];
   const minLen = Math.min(steps.length, length);
-  for (let i = 0; i < minLen; i++) out[i] = Boolean(steps[i]);
+  // 严格判定亮格：兼容旧版 0/1 数字 pattern，但避免字符串 "false" 被 Boolean() 误判为 true
+  for (let i = 0; i < minLen; i++) out[i] = (steps[i] as unknown) === true || (steps[i] as unknown) === 1;
   return out;
 }
 
-export const useSequencerStore = create<SequencerState>((set, get) => ({
+function mergePersistedSequencer(persisted: unknown, current: SequencerState): SequencerState {
+  const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<SequencerState>;
+  const num = (v: unknown, fallback: number, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+  const rawTracks = Array.isArray(p.tracks) && p.tracks.length > 0 ? p.tracks : DEFAULT_TRACKS;
+  const tracks: Track[] = rawTracks.slice(0, 10).map((rt, idx) => {
+    const stepCount: StepCount = rt && (rt.stepCount === 8 || rt.stepCount === 32) ? rt.stepCount : 16;
+    const fallback = DEFAULT_TRACKS[idx] || DEFAULT_TRACKS[0];
+    if (!rt || typeof rt !== 'object') return { ...fallback, steps: Array(stepCount).fill(false), stepCount };
+    return {
+      id: typeof rt.id === 'string' && rt.id ? rt.id : `track-restored-${idx}`,
+      name: typeof rt.name === 'string' && rt.name ? rt.name : `Track ${idx + 1}`,
+      sampleName: typeof rt.sampleName === 'string' && rt.sampleName ? rt.sampleName : undefined,
+      type: rt.type === 'loop' ? 'loop' : 'drum',
+      stepCount,
+      steps: resizeSteps(Array.isArray(rt.steps) ? rt.steps : [], stepCount),
+      velocity: num(rt.velocity, 0.8, 0, 1),
+      pan: num(rt.pan, 0, -1, 1),
+      pitch: num(rt.pitch, 0, -12, 12),
+      delaySend: num(rt.delaySend, 0, 0, 1),
+      reverbSend: num(rt.reverbSend, 0, 0, 1),
+      muted: Boolean(rt.muted),
+      solo: Boolean(rt.solo),
+      sampleId: typeof rt.sampleId === 'number' ? rt.sampleId : undefined,
+      filePath: typeof rt.filePath === 'string' && rt.filePath ? rt.filePath : undefined,
+    };
+  });
+
+  return {
+    ...current,
+    tracks,
+    bpm: num(p.bpm, current.bpm, 20, 300),
+    swing: num(p.swing, current.swing, 0, 100),
+    masterVolume: num(p.masterVolume, current.masterVolume, 0, 1),
+    timeSignature: p.timeSignature === '3/4' || p.timeSignature === '6/8' ? p.timeSignature : '4/4',
+    delayTime: num(p.delayTime, current.delayTime, 0, 1),
+    delayFeedback: num(p.delayFeedback, current.delayFeedback, 0, 0.95),
+    delayMix: num(p.delayMix, current.delayMix, 0, 1),
+    reverbMix: num(p.reverbMix, current.reverbMix, 0, 1),
+  };
+}
+
+export const useSequencerStore = create<SequencerState>()(persist((set, get) => ({
   tracks: DEFAULT_TRACKS.map((t) => ({ ...t, steps: [...t.steps] })),
   bpm: 120,
   swing: 0,
@@ -330,4 +375,19 @@ export const useSequencerStore = create<SequencerState>((set, get) => ({
   setDelayFeedback: (delayFeedback) => set({ delayFeedback }),
   setDelayMix: (delayMix) => set({ delayMix }),
   setReverbMix: (reverbMix) => set({ reverbMix }),
+}), {
+  name: 'samplerhub-sequencer-state-v1',
+  storage: createJSONStorage(() => localStorage),
+  partialize: (state) => ({
+    tracks: state.tracks,
+    bpm: state.bpm,
+    swing: state.swing,
+    masterVolume: state.masterVolume,
+    timeSignature: state.timeSignature,
+    delayTime: state.delayTime,
+    delayFeedback: state.delayFeedback,
+    delayMix: state.delayMix,
+    reverbMix: state.reverbMix,
+  }),
+  merge: (persisted, current) => mergePersistedSequencer(persisted, current),
 }));

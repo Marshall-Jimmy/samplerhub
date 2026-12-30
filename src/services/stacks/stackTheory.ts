@@ -131,6 +131,7 @@ export function estimateLoopBeats(durationSec: number, bpm: number | null | unde
 }
 
 export function isOneShotLayer(layer: StackLayer): boolean {
+  if (layer.stepBeats && layer.stepBeats.length > 0) return true;
   if (layer.sample.extras?.category === 'loop') return false;
   if (layer.sample.extras?.category === 'oneshot') {
     return layer.sample.duration < 6;
@@ -150,6 +151,12 @@ export function oneShotStepPattern(role: GroupRole): number[] {
     case 'perc': return [0.75, 1.5, 2.75, 3.5];
     default: return [0];
   }
+}
+
+/** 层实际使用的触发拍位：优先自定义 stepBeats（音序器/鼓垫自编节奏），回退角色内置节奏 */
+export function getLayerOneShotPattern(layer: Pick<StackLayer, 'stepBeats' | 'role'>): number[] {
+  if (layer.stepBeats && layer.stepBeats.length > 0) return layer.stepBeats;
+  return oneShotStepPattern(layer.role);
 }
 
 /** 当前 Layer 循环占多少拍（用于无缝循环偏移） */

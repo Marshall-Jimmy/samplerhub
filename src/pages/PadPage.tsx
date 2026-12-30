@@ -1,28 +1,74 @@
 import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Dropdown } from 'antd';
 import { RedoOutlined, PushpinOutlined, PushpinFilled, StopOutlined, DownOutlined, RightOutlined } from '@ant-design/icons';
 import DrumPad from '../components/pad/DrumPad';
 import { StepSequencer } from '../components/sequencer/StepSequencer';
 import { PadSequencerEngine } from '../components/sequencer/PadSequencerEngine';
 import { Mixer } from '../components/mixer/Mixer';
 import { PadEngine } from '../components/pad/PadEngine';
-import { usePadStore } from '../stores/padStore';
-import { ipcClient } from '../services/ipcClient';
+import { usePadStore, type PadConfig } from '../stores/padStore';
 import { SamplePickerModal, type PickedSample } from '../components/common/SamplePickerModal';
-import s from '../styles/pages/pad-page.module.css';
+import { LineIcon } from '../components/common/LineIcon';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
+import { loadSampleAudioBuffer } from '../services/audio/sampleAudioCache';
+import {
+  persistLocalFileToStacksAudio,
+  sendMusicBridge,
+  registerMusicBridgeHandler,
+  stripAudioExt,
+  type SequencerToPadPayload,
+  type AssignSamplePayload,
+} from '../services/musicBridge';
+import { feedback } from '../utils/feedback';
+import s from '../styles/pages/pad-page.module.css';
 import sInline from './PadPage.module.css';
 
-// 通过 Electron 读取本地音频文件为 ArrayBuffer
-async function readLocalAudioFile(filePath: string): Promise<ArrayBuffer | null> {
-  try {
-    return await ipcClient.getAudioBuffer(filePath);
-  } catch {
-    return null;
-  }
+const MemoMixer = React.memo(Mixer);
+const MemoDrumPad = React.memo(DrumPad);
+const MemoStepSequencer = React.memo(StepSequencer);
+
+interface PadGridSectionProps {
+  onTrigger: (id: string, velocity?: number) => void;
+  onVolumeChange: (id: string, volume: number) => void;
+  onPanChange: (id: string, pan: number) => void;
+  onPitchChange: (id: string, pitch: number) => void;
+  onModeChange: (id: string, mode: 'oneshot' | 'loop') => void;
+  onDelaySendChange: (id: string, send: number) => void;
+  onReverbSendChange: (id: string, send: number) => void;
+  onFileUpload: (id: string, file: File) => void;
+  onSelectSample: (id: string) => void;
+  onDropSample: (id: string, filePath: string, fileName: string) => void;
 }
+
+/** 隔离 activeKeys 高频变化：播放闪烁只重绘对应鼓垫，不触发整个 PadPage 重建 */
+const PadGridSection: React.FC<PadGridSectionProps> = (props) => {
+  const pads = usePadStore(st => st.pads);
+  const activeKeys = usePadStore(st => st.activeKeys);
+  return (
+    <div className={s.padGrid} data-ui={uiClassTokens([s], (s.padGrid))}>
+      {pads.map((pad) => (
+        <MemoDrumPad
+          key={pad.id}
+          pad={pad}
+          isActive={activeKeys.has(pad.key)}
+          onTrigger={props.onTrigger}
+          onVolumeChange={props.onVolumeChange}
+          onPanChange={props.onPanChange}
+          onPitchChange={props.onPitchChange}
+          onModeChange={props.onModeChange}
+          onDelaySendChange={props.onDelaySendChange}
+          onReverbSendChange={props.onReverbSendChange}
+          onFileUpload={props.onFileUpload}
+          onSelectSample={props.onSelectSample}
+          onDropSample={props.onDropSample}
+        />
+      ))}
+    </div>
+  );
+};
 
 const PadPage: React.FC = () => {
   const [isPinned, setIsPinned] = useState(false);
@@ -31,7 +77,6 @@ const PadPage: React.FC = () => {
   const seqEngineRef = useRef<PadSequencerEngine>(new PadSequencerEngine());
   const {
     pads,
-    activeKeys,
     masterVolume,
     isInitialized,
     setPadVolume,
@@ -73,6 +118,9 @@ const PadPage: React.FC = () => {
     setSequencerVisible,
   } = usePadStore();
 
+  const padsRef = useRef<PadConfig[]>(pads);
+  padsRef.current = pads;
+
   const [selectingPadId, setSelectingPadId] = useState<string | null>(null);
 
   // 初始化音频引擎
@@ -93,13 +141,13 @@ const PadPage: React.FC = () => {
     };
   }, [setInitialized]);
 
-  // 设置音序器回调（单独处理，避免 TDZ）
+  // 设置音序器回调（只绑一次，内部读取 store 最新 pad，避免每次改参数重绑调度器回调）
   useEffect(() => {
     if (!isInitialized) return;
     seqEngineRef.current.setCallbacks({
       onStep: (step) => setCurrentStep(step),
       onTriggerPad: (padId, velocity) => {
-        const pad = pads.find((p) => p.id === padId);
+        const pad = usePadStore.getState().pads.find((p) => p.id === padId);
         if (!pad) return;
         const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
         if (typeof window !== 'undefined') {
@@ -125,7 +173,7 @@ const PadPage: React.FC = () => {
         }
       },
     });
-  }, [isInitialized, pads, masterVolume, triggerPad, releasePad, setCurrentStep]);
+  }, [isInitialized, triggerPad, releasePad, setCurrentStep]);
 
   // 同步混音台参数到独立混音总线（推子/声像/发送/M/S 实时生效）
   useEffect(() => {
@@ -167,41 +215,49 @@ const PadPage: React.FC = () => {
     engineRef.current.setReverbMix(reverbMix);
   }, [reverbMix]);
 
-  // 音序器播放控制
+  // 音序器 pattern 引用同步（点格子只更新 pattern 引用，不重启播放时钟）
   useEffect(() => {
     const pattern = patterns[currentPatternIndex] ?? patterns[0];
     seqEngineRef.current.setPattern(pattern);
+  }, [currentPatternIndex, patterns]);
+
+  // 音序器播放控制（仅在播放/暂停状态变化时启停）
+  useEffect(() => {
+    if (!isInitialized) return;
     if (isPlaying) {
       seqEngineRef.current.play();
     } else {
       seqEngineRef.current.stop();
       setCurrentStep(-1);
     }
-  }, [isPlaying, currentPatternIndex, patterns, setCurrentStep]);
+  }, [isPlaying, isInitialized, setCurrentStep]);
 
-  // 加载已分配采样的 buffer
+  // 仅在 padId/filePath 映射变化时并行加载音频（共享解码缓存；调音量推子不会触发）
+  const padSourceKey = useMemo(() => pads.map(p => `${p.id}=${p.filePath || ''}`).join('|'), [pads]);
+
   useEffect(() => {
     if (!isInitialized) return;
+    let cancelled = false;
     const loadBuffers = async () => {
-      for (const pad of pads) {
-        if (pad.filePath && !engineRef.current.hasBuffer(pad.id)) {
-          try {
-            const buffer = await readLocalAudioFile(pad.filePath);
-            if (buffer) {
-              await engineRef.current.loadSampleFromArrayBuffer(buffer, pad.id);
-            }
-          } catch (err) {
-            logger.error('[PadPage] Failed to load sample:', pad.filePath, err);
-          }
+      const engine = engineRef.current;
+      const targets = padsRef.current.filter(p => p.filePath && !engine.hasBufferForPath(p.id, p.filePath));
+      await Promise.all(targets.map(async (pad) => {
+        try {
+          const audioBuffer = await loadSampleAudioBuffer(pad.filePath!);
+          if (cancelled) return;
+          engine.setBuffer(pad.id, audioBuffer, pad.filePath);
+        } catch (err) {
+          if (!cancelled) logger.error('[PadPage] Failed to load sample:', pad.filePath, err);
         }
-      }
+      }));
     };
-    loadBuffers();
-  }, [pads, isInitialized]);
+    void loadBuffers();
+    return () => { cancelled = true; };
+  }, [padSourceKey, isInitialized]);
 
   const handleTrigger = useCallback(
     (padId: string, velocity = 1) => {
-      const pad = pads.find((p) => p.id === padId);
+      const pad = usePadStore.getState().pads.find((p) => p.id === padId);
       if (!pad) return;
 
       const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
@@ -228,10 +284,10 @@ const PadPage: React.FC = () => {
         }, 150);
       }
     },
-    [pads, masterVolume, triggerPad, releasePad]
+    [triggerPad, releasePad]
   );
 
-  // 键盘监听
+  // 键盘监听（回调引用稳定，不再随 pads 变动反复解绑/重绑）
   useEffect(() => {
     const isEditableElement = (el: EventTarget | null): boolean => {
       if (!el || !(el instanceof HTMLElement)) return false;
@@ -243,7 +299,7 @@ const PadPage: React.FC = () => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
       const key = event.key.toUpperCase();
-      const pad = pads.find((p) => p.key === key);
+      const pad = usePadStore.getState().pads.find((p) => p.key === key);
       if (pad) {
         event.preventDefault();
         handleTrigger(pad.id);
@@ -261,7 +317,7 @@ const PadPage: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [pads, handleTrigger, releasePad]);
+  }, [handleTrigger, releasePad]);
 
   const handleVolumeChange = useCallback(
     (id: string, volume: number) => {
@@ -307,9 +363,19 @@ const PadPage: React.FC = () => {
 
   const handleFileUpload = useCallback(
     async (id: string, file: File) => {
+      // 记录真实磁盘绝对路径，避免只存 file.name 导致重开窗口后无法恢复音色
+      let diskPath = '';
+      try { diskPath = window.electronAPI.getPathForFile(file) || ''; } catch { diskPath = ''; }
+      if (diskPath) {
+        const ok = await engineRef.current.loadSampleFromPath(diskPath, id);
+        if (ok) {
+          setPadSample(id, 0, diskPath, file.name.replace(/\.[^.]+$/, ''));
+          return;
+        }
+      }
       const success = await engineRef.current.loadSampleFromFile(file, id);
       if (success) {
-        setPadSample(id, 0, file.name, file.name.replace(/\.[^.]+$/, ''));
+        setPadSample(id, 0, diskPath || '', file.name.replace(/\.[^.]+$/, ''));
       }
     },
     [setPadSample]
@@ -320,12 +386,17 @@ const PadPage: React.FC = () => {
   }, []);
 
   const handlePickSample = useCallback(async (sample: PickedSample): Promise<boolean> => {
-    if (!selectingPadId || !engineRef.current) return false;
+    if (!selectingPadId) return false;
+    const padId = selectingPadId;
+    const displayName = sample.fileName.replace(/\.[^.]+$/, '');
+    // 先更新 UI 与持久化（消除 await 期间连选两次旧结果覆盖新结果的竞态），音频走共享缓存
+    setPadSample(padId, sample.id, sample.filePath, displayName);
     try {
-      const buffer = await readLocalAudioFile(sample.filePath);
-      if (!buffer) return false;
-      await engineRef.current.loadSampleFromArrayBuffer(buffer, selectingPadId);
-      setPadSample(selectingPadId, sample.id, sample.filePath, sample.fileName.replace(/\.[^.]+$/, ''));
+      const audioBuffer = await loadSampleAudioBuffer(sample.filePath);
+      const latest = usePadStore.getState().pads.find(p => p.id === padId);
+      if (!latest || latest.filePath !== sample.filePath) return false;
+      engineRef.current.setBuffer(padId, audioBuffer, sample.filePath);
+      engineRef.current.play(padId, { velocity: 0.85, pitch: latest.pitch, mode: 'oneshot' });
       return true;
     } catch (err) {
       logger.error('[PadPage] Failed to load sample:', err);
@@ -333,15 +404,15 @@ const PadPage: React.FC = () => {
     }
   }, [selectingPadId, setPadSample]);
 
-  // 拖放加载采样到 Pad
+  // 拖放加载采样到 Pad（共享解码缓存）
   const handleDropSample = useCallback(
     async (padId: string, filePath: string, fileName: string) => {
+      setPadSample(padId, 0, filePath, fileName.replace(/\.[^.]+$/, ''));
       try {
-        const buffer = await readLocalAudioFile(filePath);
-        if (buffer) {
-          await engineRef.current.loadSampleFromArrayBuffer(buffer, padId);
-          setPadSample(padId, 0, filePath, fileName.replace(/\.[^.]+$/, ''));
-        }
+        const audioBuffer = await loadSampleAudioBuffer(filePath);
+        const latest = usePadStore.getState().pads.find(p => p.id === padId);
+        if (!latest || latest.filePath !== filePath) return;
+        engineRef.current.setBuffer(padId, audioBuffer, filePath);
       } catch (err) {
         logger.error('[PadPage] Failed to load dropped sample:', err);
       }
@@ -349,7 +420,201 @@ const PadPage: React.FC = () => {
     [setPadSample]
   );
 
+  // ── 四方联动：鼓垫 → 步进音序器 / Stacks，接收来自其他模块的音色与节奏 ──────────
+
+  const handleSendToSequencer = useCallback(async () => {
+    const st = usePadStore.getState();
+    const pattern = st.patterns[st.currentPatternIndex] ?? st.patterns[0];
+    if (!pattern) return;
+    const stepCount = pattern.steps || 16;
+    const tracks: Record<string, Array<{ active: boolean; velocity: number }>> = {};
+    for (const p of st.pads) {
+      tracks[p.id] = Array.from({ length: stepCount }, (_, j) => {
+        const cell = pattern.tracks[p.id]?.[j];
+        return { active: Boolean(cell?.active), velocity: cell?.velocity ?? 0.8 };
+      });
+    }
+    const ok = await sendMusicBridge('sequencer', 'loadPadPatternToSeq', {
+      bpm: pattern.bpm || 120,
+      steps: stepCount,
+      pads: st.pads.map(p => ({
+        id: p.id,
+        name: p.name,
+        filePath: p.filePath,
+        sampleName: p.sampleName,
+        sampleId: p.sampleId,
+        volume: p.volume,
+        pan: p.pan,
+        pitch: p.pitch,
+      })),
+      tracks,
+    });
+    if (ok) feedback.toast.success('已发送到步进音序器', { description: '音色与鼓点节奏已同步到步进音序器窗口' });
+    else feedback.toast.error('发送失败，请重试');
+  }, []);
+
+  const handleSendToStacks = useCallback(async (mode: 'new' | 'merge') => {
+    const st = usePadStore.getState();
+    const pattern = st.patterns[st.currentPatternIndex] ?? st.patterns[0];
+    if (!pattern) return;
+    const activePads = st.pads.filter(p => {
+      const cells = pattern.tracks[p.id];
+      return p.filePath && Array.isArray(cells) && cells.some(c => c.active);
+    });
+    if (activePads.length === 0) {
+      feedback.toast.info('请先在鼓垫音序器中点亮几个格子并绑定音色', { description: '没有检测到可发送的节奏步进' });
+      return;
+    }
+    const toastId = feedback.toast.loading('正在把鼓垫节奏发送到 Stacks…');
+    try {
+      const stepCount = pattern.steps || 16;
+      const built = await Promise.all(activePads.slice(0, 8).map(async (p) => {
+        const stackFilePath = await persistLocalFileToStacksAudio(p.filePath!, p.sampleName || p.name);
+        const stepsBool = Array.from({ length: stepCount }, (_, j) => Boolean(pattern.tracks[p.id]?.[j]?.active));
+        return {
+          key: p.id,
+          name: p.name,
+          sampleName: p.sampleName || stripAudioExt(p.filePath!),
+          filePath: stackFilePath,
+          stepCount,
+          steps: stepsBool,
+          velocity: p.volume,
+          pan: p.pan,
+          pitch: p.pitch,
+        };
+      }));
+      const ok = await sendMusicBridge('main', 'importPatternToStacks', {
+        name: `鼓垫节奏 · ${pattern.name || 'Pattern'}`,
+        bpm: pattern.bpm || 120,
+        sourceLabel: '鼓垫',
+        mode,
+        tracks: built,
+      });
+      if (ok) {
+        feedback.toast.success(mode === 'new' ? '已发送到 Stacks（新建并播放）' : '已叠加到当前 Stacks', {
+          id: toastId,
+          description: '可在 Stacks 灵感叠层中继续调整层次与律动',
+        });
+      } else {
+        feedback.toast.error('发送到 Stacks 失败', { id: toastId });
+      }
+    } catch (err) {
+      feedback.toast.error('音色准备失败', { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isInitialized) return;
+    return registerMusicBridgeHandler('pad', async (action, payload) => {
+      const engine = engineRef.current;
+      if (action === 'assignSample') {
+        const p = payload as AssignSamplePayload;
+        if (!p?.filePath) return;
+        const currentPads = usePadStore.getState().pads;
+        const targetPad =
+          (p.padId && currentPads.find(x => x.id === p.padId)) ||
+          (typeof p.padIndex === 'number' && p.padIndex >= 0 ? currentPads[p.padIndex] : undefined) ||
+          currentPads.find(x => !x.filePath) ||
+          currentPads[0];
+        if (!targetPad) return;
+        const name = p.sampleName || stripAudioExt(p.filePath);
+        usePadStore.getState().setPadSample(targetPad.id, p.sampleId || 0, p.filePath, name);
+        try {
+          const buf = await loadSampleAudioBuffer(p.filePath);
+          const latest = usePadStore.getState().pads.find(x => x.id === targetPad.id);
+          if (!latest || latest.filePath !== p.filePath) return;
+          engine.setBuffer(targetPad.id, buf, p.filePath);
+          engine.play(targetPad.id, { velocity: latest.volume || 0.85, pitch: latest.pitch, mode: 'oneshot' });
+          usePadStore.getState().triggerPad(targetPad.key);
+          window.setTimeout(() => usePadStore.getState().releasePad(targetPad.key), 220);
+          feedback.toast.success(`已载入鼓垫 ${targetPad.key}：${name}`);
+        } catch (err) {
+          feedback.toast.error(`鼓垫音色加载失败：${(err as Error)?.message?.slice(0, 80) || ''}`);
+        }
+        return;
+      }
+
+      if (action === 'loadSeqPatternToPad') {
+        const p = payload as SequencerToPadPayload;
+        if (!p || !Array.isArray(p.tracks)) return;
+        const currentPads = usePadStore.getState().pads;
+        const stepCounts = [8, 16, 32];
+        const rawSteps = p.tracks[0]?.stepCount || 16;
+        const targetSteps = stepCounts.includes(rawSteps) ? rawSteps : (rawSteps < 12 ? 8 : rawSteps > 24 ? 32 : 16);
+        const nextPatternTracks: Record<string, Array<{ active: boolean; velocity: number }>> = {};
+        const nextPads = currentPads.map((pad, idx) => {
+          const src = p.tracks[idx];
+          if (!src) {
+            nextPatternTracks[pad.id] = Array.from({ length: targetSteps }, () => ({ active: false, velocity: 0.8 }));
+            return pad;
+          }
+          nextPatternTracks[pad.id] = Array.from({ length: targetSteps }, (_, j) => ({
+            active: Boolean(src.steps[j]),
+            velocity: src.velocity ?? 0.8,
+          }));
+          return {
+            ...pad,
+            filePath: src.filePath || undefined,
+            sampleId: src.sampleId ?? 0,
+            sampleName: src.sampleName || (src.filePath ? stripAudioExt(src.filePath) : undefined),
+            volume: src.velocity ?? pad.volume,
+            pan: src.pan ?? 0,
+            pitch: src.pitch ?? 0,
+          };
+        });
+        const curIdx = usePadStore.getState().currentPatternIndex;
+        usePadStore.getState().setPads(nextPads);
+        usePadStore.getState().updatePattern(curIdx, {
+          bpm: Math.min(250, Math.max(40, Math.round(p.bpm || 120))),
+          steps: targetSteps as 8 | 16 | 32,
+          tracks: nextPatternTracks,
+        });
+        // 并行预载音频到引擎（共享缓存）
+        void Promise.all(nextPads.map(async (pad) => {
+          if (!pad.filePath || engine.hasBufferForPath(pad.id, pad.filePath)) return;
+          try {
+            const buf = await loadSampleAudioBuffer(pad.filePath);
+            engine.setBuffer(pad.id, buf, pad.filePath);
+          } catch { /* 单个文件缺失不影响其他 pad */ }
+        }));
+        feedback.toast.success('已从步进音序器载入鼓垫音色与节奏', { description: '点击播放即可循环试听' });
+      }
+    });
+  }, [isInitialized]);
+
   const getMixerLevels = useCallback(() => engineRef.current.getLevels(), []);
+
+  const mixerChannels = useMemo(() => pads.map((pad) => ({
+    id: pad.id,
+    name: pad.name,
+    key: pad.key,
+    volume: pad.volume,
+    pan: pad.pan,
+    pitch: pad.pitch,
+    delaySend: pad.delaySend,
+    reverbSend: pad.reverbSend,
+    muted: pad.muted,
+    solo: pad.solo,
+  })), [pads]);
+  const mixerEffects = useMemo(() => ({ delayTime, delayFeedback, delayMix, reverbMix }), [delayTime, delayFeedback, delayMix, reverbMix]);
+  const handleMixerEffectChange = useCallback((key: string, value: number) => {
+    switch (key) {
+      case 'delayTime': setDelayTime(value); break;
+      case 'delayFeedback': setDelayFeedback(value); break;
+      case 'delayMix': setDelayMix(value); break;
+      case 'reverbMix': setReverbMix(value); break;
+    }
+  }, [setDelayTime, setDelayFeedback, setDelayMix, setReverbMix]);
+  const handleToggleMixer = useCallback(() => setMixerVisible(!usePadStore.getState().mixerVisible), [setMixerVisible]);
+  const mixerCallbacks = useMemo(() => ({
+    onVolumeChange: handleVolumeChange,
+    onPanChange: handlePanChange,
+    onPitchChange: handlePitchChange,
+    onDelaySendChange: handleDelaySendChange,
+    onReverbSendChange: handleReverbSendChange,
+    onMuteToggle: (id: string) => { const p = usePadStore.getState().pads.find(x => x.id === id); if (p) setPadMuted(id, !p.muted); },
+    onSoloToggle: (id: string) => { const p = usePadStore.getState().pads.find(x => x.id === id); if (p) setPadSolo(id, !p.solo); },
+  }), [handleVolumeChange, handlePanChange, handlePitchChange, handleDelaySendChange, handleReverbSendChange, setPadMuted, setPadSolo]);
 
   return (
     <div className={`${s.pageShell} ui-pad-page`} data-ui={uiClassTokens([s, sInline], (`${s.pageShell} ui-pad-page`))}>
@@ -366,10 +631,37 @@ const PadPage: React.FC = () => {
             <StopOutlined />
             <span>{t('pad.stopAll')}</span>
           </button>
-          <button onClick={resetPads} className={s.headerBtn} title={t('pad.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
+          <button onClick={() => { engineRef.current.clearBuffers(); resetPads(); }} className={s.headerBtn} title={t('pad.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <RedoOutlined />
             <span>{t('pad.reset')}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => void handleSendToSequencer()}
+            className={s.headerBtn}
+            title="将当前鼓垫音色与节奏发送到步进音序器"
+            data-testid="pad-send-to-seq"
+            data-ui={uiClassTokens([s, sInline], s.headerBtn)}
+          >
+            <LineIcon name="waveform" size={13} />
+            <span>到音序器</span>
+          </button>
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: '新建 Stack 并播放（同步当前 BPM）' },
+                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: '叠加到当前 Stacks（贴合当前律动）' },
+              ],
+              onClick: ({ key }) => { void handleSendToStacks(key === 'merge' ? 'merge' : 'new'); },
+            }}
+          >
+            <button type="button" className={s.headerBtn} title="把鼓垫自编鼓点节奏发送到 Stacks 灵感叠层" data-testid="pad-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
+              <LineIcon name="stack" size={13} />
+              <span>到 Stacks</span>
+            </button>
+          </Dropdown>
           <button
             onClick={async () => {
               const newState = !isPinned;
@@ -394,7 +686,7 @@ const PadPage: React.FC = () => {
           <span>{t('sequencer.title')}</span>
         </button>
         {sequencerVisible && (
-          <StepSequencer
+          <MemoStepSequencer
             pads={pads}
             pattern={patterns[currentPatternIndex] ?? patterns[0]}
             currentPatternIndex={currentPatternIndex}
@@ -414,25 +706,18 @@ const PadPage: React.FC = () => {
       </div>
 
       {/* Pad Grid */}
-      <div className={s.padGrid} data-ui={uiClassTokens([s, sInline], (s.padGrid))}>
-        {pads.map((pad) => (
-          <DrumPad
-            key={pad.id}
-            pad={pad}
-            isActive={activeKeys.has(pad.key)}
-            onTrigger={handleTrigger}
-            onVolumeChange={handleVolumeChange}
-            onPanChange={handlePanChange}
-            onPitchChange={handlePitchChange}
-            onModeChange={handleModeChange}
-            onDelaySendChange={handleDelaySendChange}
-            onReverbSendChange={handleReverbSendChange}
-            onFileUpload={handleFileUpload}
-            onSelectSample={handleSelectSample}
-            onDropSample={handleDropSample}
-          />
-        ))}
-      </div>
+      <PadGridSection
+        onTrigger={handleTrigger}
+        onVolumeChange={handleVolumeChange}
+        onPanChange={handlePanChange}
+        onPitchChange={handlePitchChange}
+        onModeChange={handleModeChange}
+        onDelaySendChange={handleDelaySendChange}
+        onReverbSendChange={handleReverbSendChange}
+        onFileUpload={handleFileUpload}
+        onSelectSample={handleSelectSample}
+        onDropSample={handleDropSample}
+      />
 
       {/* Keyboard hint */}
       <div className={s.keyboardHint} data-ui={uiClassTokens([s, sInline], (s.keyboardHint))}>
@@ -450,46 +735,15 @@ const PadPage: React.FC = () => {
 
     </div>
       {/* Mixer — docked to window bottom, outside scroll container */}
-      <Mixer
-        channels={pads.map((pad) => ({
-          id: pad.id,
-          name: pad.filePath ? pad.name : pad.name,
-          key: pad.key,
-          volume: pad.volume,
-          pan: pad.pan,
-          pitch: pad.pitch,
-          delaySend: pad.delaySend,
-          reverbSend: pad.reverbSend,
-          muted: pad.muted,
-          solo: pad.solo,
-        }))}
+      <MemoMixer
+        channels={mixerChannels}
         masterVolume={masterVolume}
-        effects={{
-          delayTime,
-          delayFeedback,
-          delayMix,
-          reverbMix,
-        }}
+        effects={mixerEffects}
         visible={mixerVisible}
-        onToggleVisible={() => setMixerVisible(!mixerVisible)}
+        onToggleVisible={handleToggleMixer}
         onMasterVolumeChange={setMasterVolume}
-        onEffectChange={(key, value) => {
-          switch (key) {
-            case 'delayTime': setDelayTime(value); break;
-            case 'delayFeedback': setDelayFeedback(value); break;
-            case 'delayMix': setDelayMix(value); break;
-            case 'reverbMix': setReverbMix(value); break;
-          }
-        }}
-        callbacks={{
-          onVolumeChange: handleVolumeChange,
-          onPanChange: handlePanChange,
-          onPitchChange: handlePitchChange,
-          onDelaySendChange: handleDelaySendChange,
-          onReverbSendChange: handleReverbSendChange,
-          onMuteToggle: (id) => { const p = pads.find(x => x.id === id); if (p) setPadMuted(id, !p.muted); },
-          onSoloToggle: (id) => { const p = pads.find(x => x.id === id); if (p) setPadSolo(id, !p.solo); },
-        }}
+        onEffectChange={handleMixerEffectChange}
+        callbacks={mixerCallbacks}
         getLevels={getMixerLevels}
       />
       </div>

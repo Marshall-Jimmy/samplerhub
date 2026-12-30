@@ -2,7 +2,7 @@ import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Select } from 'antd';
+import { Select, Dropdown } from 'antd';
 import { CaretRightOutlined, BorderOutlined, RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, CustomerServiceOutlined, DownloadOutlined, ShakeOutlined, PlusOutlined, CloseOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
 import { feedback } from '../utils/feedback';
 import { useShallow } from 'zustand/react/shallow';
@@ -11,7 +11,18 @@ import { Mixer } from '../components/mixer/Mixer';
 import { SamplePickerModal, type PickedSample } from '../components/common/SamplePickerModal';
 import { useSequencerStore, TrackType, StepCount, TimeSignature, Track } from '../stores/sequencerStore';
 import { ipcClient } from '../services/ipcClient';
+import { loadSampleAudioBuffer } from '../services/audio/sampleAudioCache';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
+import { LineIcon } from '../components/common/LineIcon';
+import {
+  persistLocalFileToStacksAudio,
+  sendMusicBridge,
+  registerMusicBridgeHandler,
+  stripAudioExt,
+  inferGroupRoleFromLabel,
+  type AssignSamplePayload,
+  type PadToSequencerPayload,
+} from '../services/musicBridge';
 import s from '../styles/pages/sequencer-page.module.css';
 import sInline from './SequencerPage.module.css';
 
@@ -122,6 +133,65 @@ const StepCell = React.memo(function StepCell(props: {
   );
 });
 
+/** 轨道左侧标签列独立 memo：播放时 currentStep 高频跳动不再触发 antd Select 等重组件重渲染 */
+const TrackLabelCell = React.memo(function TrackLabelCell(props: {
+  trackId: string;
+  name: string;
+  sampleName?: string;
+  type: TrackType;
+  stepCount: StepCount;
+  stepCountTitle: string;
+  removeTitle: string;
+  onSelect: (trackId: string) => void;
+  onStepCountChange: (trackId: string, count: StepCount) => void;
+  onRemove: (trackId: string) => void;
+}) {
+  const { trackId, name, sampleName, type, stepCount, stepCountTitle, removeTitle, onSelect, onStepCountChange, onRemove } = props;
+  return (
+    <div className={s.trackInfo} data-ui={uiClassTokens([s], (s.trackInfo))}>
+      <button
+        type="button"
+        className={`${s.trackNameBtn} track-sel-btn`}
+        onClick={() => onSelect(trackId)}
+        title={`${sampleName || '点击选择音色'} · 点击更换音色`}
+       data-ui={uiClassTokens([s], (`${s.trackNameBtn} track-sel-btn`))}>
+        <span className="track-sel-title">
+          <CustomerServiceOutlined className="track-sel-icon" />
+          <span className="track-sel-name">{name}</span>
+        </span>
+        <span className={`track-sel-sub ${sampleName ? '' : 'track-sel-sub--empty'}`} data-ui={uiClassTokens([s], (`track-sel-sub ${sampleName ? '' : 'track-sel-sub--empty'}`))}>
+          {sampleName || '点击选音色'}
+        </span>
+      </button>
+      {type !== 'loop' ? (
+        <Select
+          value={stepCount}
+          onChange={(v) => onStepCountChange(trackId, v as StepCount)}
+          options={[
+            { value: 8, label: '8' },
+            { value: 16, label: '16' },
+            { value: 32, label: '32' },
+          ]}
+          size="small"
+          className={s.trackStepSelect}
+          data-ui="trackStepSelect"
+          title={stepCountTitle}
+        />
+      ) : (
+        <span className={s.trackLoopTag} data-ui={uiClassTokens([s], (s.trackLoopTag))}>LOOP</span>
+      )}
+      <button
+        type="button"
+        className={s.removeTrackBtn}
+        onClick={() => onRemove(trackId)}
+        title={removeTitle}
+       data-ui={uiClassTokens([s], (s.removeTrackBtn))}>
+        <CloseOutlined />
+      </button>
+    </div>
+  );
+});
+
 const MemoMixer = React.memo(Mixer);
 const BASE_GRID_COLS = 32;
 
@@ -215,37 +285,35 @@ const SequencerPage: React.FC = () => {
   useEffect(() => { engineRef.current?.setTimeSignature(timeSignature); }, [timeSignature]);
   useEffect(() => { engineRef.current?.setMasterVolume(masterVolume); }, [masterVolume]);
 
-  // 加载已分配采样的 buffer —— 按 (trackId, filePath) 判断，换音色 / 导入 Pattern 后一定重新解码！
+  // 仅在 (trackId, filePath) 映射变化时并行加载缺失 buffer —— 点格子 / 推子 / BPM 调整不会重复跑加载循环
+  const trackSourceKey = useMemo(() => tracks.map(t => `${t.id}=${t.filePath || ''}`).join('|'), [tracks]);
+
   useEffect(() => {
     let cancelled = false;
     const loadBuffers = async () => {
       const engine = engineRef.current;
       if (!engine) return;
-      for (const track of tracks) {
-        if (!track.filePath) continue;
-        if (engine.hasBufferForPath(track.id, track.filePath)) continue;
-        const pathAtStart = track.filePath;
+      engine.pruneUnusedBuffers(new Set(tracksRef.current.map(t => t.id)));
+      const missing = tracksRef.current.filter(t => t.filePath && !engine.hasBufferForPath(t.id, t.filePath));
+      if (missing.length === 0) return;
+      await Promise.all(missing.map(async (track) => {
+        const pathAtStart = track.filePath!;
         try {
-          const raw = await ipcClient.getAudioBuffer(pathAtStart);
+          const audioBuffer = await loadSampleAudioBuffer(pathAtStart);
           if (cancelled) return;
-          const ctx = engine.getContext();
-          if (!ctx) continue;
-          const audioBuffer = await ctx.decodeAudioData(raw instanceof ArrayBuffer ? raw.slice(0) : new Uint8Array(raw).slice().buffer);
-          if (cancelled) return;
-          // Only apply if the track's filePath didn't change to another sample while decoding
           const latestTrack = tracksRef.current.find((t) => t.id === track.id);
           if (latestTrack && latestTrack.filePath === pathAtStart) {
             engine.loadBuffer(track.id, audioBuffer, pathAtStart);
-            engine.syncLoops(tracksRef.current);
           }
         } catch (err) {
           if (!cancelled) logger.warn('[SequencerPage] Failed to load sample:', pathAtStart, (err as Error)?.message);
         }
-      }
+      }));
+      if (!cancelled) engine.syncLoops(useSequencerStore.getState().tracks);
     };
     void loadBuffers();
     return () => { cancelled = true; };
-  }, [tracks]);
+  }, [trackSourceKey]);
 
   // 播放期间同步鼓轨道参数与 loop 轨道状态（新选音色 / 换音色 / 调 pitch 立即生效）
   useEffect(() => {
@@ -339,13 +407,14 @@ const SequencerPage: React.FC = () => {
   const handleTrackDrop = useCallback(async (trackId: string, filePath: string, fileName: string) => {
     const engine = engineRef.current;
     if (!engine) return;
+    const displayName = fileName.replace(/\.[^.]+$/, '');
+    setTrackSample(trackId, 0, filePath, displayName);
     try {
-      const raw = await ipcClient.getAudioBuffer(filePath);
-      const ctx = engine.getContext();
-      if (!ctx) return;
-      const audioBuffer = await ctx.decodeAudioData(raw instanceof ArrayBuffer ? raw.slice(0) : new Uint8Array(raw).slice().buffer);
+      const audioBuffer = await loadSampleAudioBuffer(filePath);
+      const latest = useSequencerStore.getState().tracks.find(t => t.id === trackId);
+      if (!latest || latest.filePath !== filePath) return;
       engine.loadBuffer(trackId, audioBuffer, filePath);
-      setTrackSample(trackId, 0, filePath, fileName.replace(/\.[^.]+$/, ''));
+      engine.syncLoops(useSequencerStore.getState().tracks);
     } catch (err) {
       feedback.toast.error('无法加载拖入的音频', { description: `${fileName}: ${(err as Error)?.message?.slice(0, 80) ?? ''}` });
     }
@@ -353,16 +422,24 @@ const SequencerPage: React.FC = () => {
 
   const handlePickerSelect = useCallback(async (sample: PickedSample) => {
     if (!selectingTrackId) return false;
+    const trackId = selectingTrackId;
     const engine = engineRef.current;
     if (!engine) return false;
-    const ctx = engine.getContext();
-    if (!ctx) return false;
-    const raw = await ipcClient.getAudioBuffer(sample.filePath);
-    const audioBuffer = await ctx.decodeAudioData(raw instanceof ArrayBuffer ? raw.slice(0) : new Uint8Array(raw).slice().buffer);
-    engine.loadBuffer(selectingTrackId, audioBuffer, sample.filePath);
-    setTrackSample(selectingTrackId, sample.id, sample.filePath, sample.fileName.replace(/\.[^.]+$/, ''));
-    engine.syncLoops(tracksRef.current);
-    return true;
+    const displayName = sample.fileName.replace(/\.[^.]+$/, '');
+    // 先绑定 store 再读共享缓存：试听过的采样瞬间命中，且连选时旧异步不会覆盖新选择
+    setTrackSample(trackId, sample.id, sample.filePath, displayName);
+    try {
+      const audioBuffer = await loadSampleAudioBuffer(sample.filePath);
+      const latest = useSequencerStore.getState().tracks.find(t => t.id === trackId);
+      if (!latest || latest.filePath !== sample.filePath) return false;
+      engine.loadBuffer(trackId, audioBuffer, sample.filePath);
+      engine.syncLoops(useSequencerStore.getState().tracks);
+      if (latest.type !== 'loop') engine.previewTrack(latest);
+      return true;
+    } catch (err) {
+      feedback.toast.error('加载音色失败', { description: (err as Error)?.message?.slice(0, 120) });
+      return false;
+    }
   }, [selectingTrackId, setTrackSample]);
 
   const handleExportMidi = useCallback(async () => {
@@ -422,6 +499,153 @@ const SequencerPage: React.FC = () => {
     setNewTrackName('');
     setShowAddTrack(false);
   }, [newTrackName, newTrackType, addTrack]);
+
+  const handleSelectTrack = useCallback((trackId: string) => setSelectingTrackId(trackId), []);
+  const handleStepCountChange = useCallback((trackId: string, count: StepCount) => setTrackStepCount(trackId, count), [setTrackStepCount]);
+  const handleRemoveTrackById = useCallback((trackId: string) => removeTrack(trackId), [removeTrack]);
+
+  // ── 四方联动：步进音序器 → 鼓垫 / Stacks，接收来自其他模块的音色与节奏 ──────────
+
+  const handleSendToPad = useCallback(async () => {
+    const st = useSequencerStore.getState();
+    const drumTracks = st.tracks.filter(t => t.type === 'drum').slice(0, 9);
+    if (drumTracks.length === 0) {
+      feedback.toast.info('当前没有鼓组轨道可发送到鼓垫');
+      return;
+    }
+    const ok = await sendMusicBridge('pad', 'loadSeqPatternToPad', {
+      bpm: st.bpm,
+      tracks: drumTracks.map(t => ({
+        id: t.id,
+        name: t.name,
+        filePath: t.filePath,
+        sampleName: t.sampleName,
+        sampleId: t.sampleId,
+        velocity: t.velocity,
+        pan: t.pan,
+        pitch: t.pitch,
+        steps: [...t.steps],
+        stepCount: t.stepCount,
+      })),
+    });
+    if (ok) feedback.toast.success('已发送到鼓垫', { description: '前 9 条鼓轨的音色与节奏已同步到鼓垫窗口' });
+    else feedback.toast.error('发送失败，请重试');
+  }, []);
+
+  const handleSendToStacks = useCallback(async (mode: 'new' | 'merge') => {
+    const st = useSequencerStore.getState();
+    const candidates = st.tracks.filter(t => t.type === 'drum' && t.filePath && !t.muted && t.steps.some(Boolean)).slice(0, 8);
+    if (candidates.length === 0) {
+      feedback.toast.info('请先在鼓轨道上绑定音色并点亮几个步进格', { description: '没有检测到可发送的节奏步进' });
+      return;
+    }
+    const toastId = feedback.toast.loading('正在把音序器节奏发送到 Stacks…');
+    try {
+      const results = await Promise.all(candidates.map(async (t) => {
+        try {
+          const stackFilePath = await persistLocalFileToStacksAudio(t.filePath!, t.sampleName || t.name);
+          return {
+            key: t.id,
+            name: t.name,
+            sampleName: t.sampleName || stripAudioExt(t.filePath!),
+            filePath: stackFilePath,
+            stepCount: t.stepCount,
+            steps: [...t.steps],
+            velocity: t.velocity,
+            pan: t.pan,
+            pitch: t.pitch,
+          };
+        } catch {
+          return null;
+        }
+      }));
+      const built = results.filter((r): r is NonNullable<typeof r> => r !== null);
+      if (built.length === 0) throw new Error('轨道音频读取失败，请检查采样文件是否存在');
+      const ok = await sendMusicBridge('main', 'importPatternToStacks', {
+        name: `音序器节奏 · ${st.bpm} BPM`,
+        bpm: st.bpm,
+        sourceLabel: '步进音序器',
+        mode,
+        tracks: built,
+      });
+      if (ok) {
+        feedback.toast.success(mode === 'new' ? '已发送到 Stacks（新建并播放）' : '已叠加到当前 Stacks', {
+          id: toastId,
+          description: '可在 Stacks 灵感叠层中继续编鼓、叠 Loop',
+        });
+      } else {
+        feedback.toast.error('发送到 Stacks 失败', { id: toastId });
+      }
+    } catch (err) {
+      feedback.toast.error('发送到 Stacks 失败', { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
+    }
+  }, []);
+
+  useEffect(() => {
+    return registerMusicBridgeHandler('sequencer', async (action, payload) => {
+      let engine = engineRef.current;
+      if (!engine) return;
+      if (!engine.getContext()) {
+        await engine.initialize();
+        engine = engineRef.current;
+        if (!engine) return;
+      }
+
+      if (action === 'assignSample') {
+        const p = payload as AssignSamplePayload;
+        if (!p?.filePath) return;
+        const curTracks = useSequencerStore.getState().tracks;
+        const hint = (p.roleHint || inferGroupRoleFromLabel(p.sampleName || p.filePath)).toLowerCase();
+        const target =
+          (p.trackId && curTracks.find(t => t.id === p.trackId)) ||
+          (hint && curTracks.find(t => t.type === 'drum' && t.name.toLowerCase().includes(hint))) ||
+          curTracks.find(t => t.type === 'drum' && !t.filePath) ||
+          curTracks[0];
+        if (!target) return;
+        const name = p.sampleName || stripAudioExt(p.filePath);
+        setTrackSample(target.id, p.sampleId || 0, p.filePath, name);
+        try {
+          const buf = await loadSampleAudioBuffer(p.filePath);
+          const latest = useSequencerStore.getState().tracks.find(t => t.id === target.id);
+          if (!latest || latest.filePath !== p.filePath) return;
+          engine.loadBuffer(target.id, buf, p.filePath);
+          engine.previewTrack(latest);
+          feedback.toast.success(`已载入轨道 ${latest.name}：${name}`);
+        } catch (err) {
+          feedback.toast.error(`音色加载失败：${(err as Error)?.message?.slice(0, 80) || ''}`);
+        }
+        return;
+      }
+
+      if (action === 'loadPadPatternToSeq') {
+        const p = payload as PadToSequencerPayload;
+        if (!p || !Array.isArray(p.pads)) return;
+        const rawSteps = p.steps || 16;
+        const stepCount: StepCount = rawSteps === 8 || rawSteps === 32 ? rawSteps : 16;
+        const nextTracks: Track[] = p.pads.slice(0, 10).map((pad, idx) => {
+          const srcArr = p.tracks?.[pad.id] || [];
+          return {
+            id: `pad-seq-${idx}-${pad.id}`,
+            name: pad.name,
+            sampleName: pad.sampleName || (pad.filePath ? stripAudioExt(pad.filePath) : undefined),
+            type: 'drum',
+            stepCount,
+            steps: Array.from({ length: stepCount }, (_, j) => Boolean(srcArr[j]?.active)),
+            velocity: Math.min(1, Math.max(0.1, pad.volume || 0.8)),
+            pan: pad.pan || 0,
+            pitch: pad.pitch || 0,
+            delaySend: 0,
+            reverbSend: 0,
+            sampleId: pad.sampleId,
+            filePath: pad.filePath,
+          };
+        });
+        useSequencerStore.getState().setBpm(Math.min(250, Math.max(40, Math.round(p.bpm || 120))));
+        useSequencerStore.getState().setTracks(nextTracks);
+        feedback.toast.success('已从鼓垫载入音色与节奏', { description: '点击播放即可试听' });
+      }
+    });
+  }, [setTrackSample]);
 
   const selectingTrack = useMemo(
     () => tracks.find((t) => t.id === selectingTrackId) ?? null,
@@ -501,6 +725,33 @@ const SequencerPage: React.FC = () => {
             <RedoOutlined />
             <span>{t('sequencer.reset')}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => void handleSendToPad()}
+            className={s.headerBtn}
+            title="将鼓轨音色与节奏发送到鼓垫"
+            data-testid="seq-send-to-pad"
+            data-ui={uiClassTokens([s, sInline], s.headerBtn)}
+          >
+            <LineIcon name="grid" size={13} />
+            <span>到鼓垫</span>
+          </button>
+          <Dropdown
+            trigger={['click']}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: '新建 Stack 并播放（同步当前 BPM）' },
+                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: '叠加到当前 Stacks（贴合当前律动）' },
+              ],
+              onClick: ({ key }) => { void handleSendToStacks(key === 'merge' ? 'merge' : 'new'); },
+            }}
+          >
+            <button type="button" className={s.headerBtn} title="把步进音序器自编鼓点节奏发送到 Stacks 灵感叠层" data-testid="seq-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
+              <LineIcon name="stack" size={13} />
+              <span>到 Stacks</span>
+            </button>
+          </Dropdown>
           <button
             onClick={async () => {
               const newState = !isPinned;
@@ -630,47 +881,18 @@ const SequencerPage: React.FC = () => {
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, track.id)}
            data-ui={uiClassTokens([s, sInline], (s.trackRow))}>
-            <div className={s.trackInfo} data-ui={uiClassTokens([s, sInline], (s.trackInfo))}>
-              <button
-                type="button"
-                className={`${s.trackNameBtn} track-sel-btn`}
-                onClick={() => setSelectingTrackId(track.id)}
-                title={`${track.sampleName || '点击选择音色'} · 点击更换音色`}
-               data-ui={uiClassTokens([s, sInline], (`${s.trackNameBtn} track-sel-btn`))}>
-                <span className="track-sel-title">
-                  <CustomerServiceOutlined className="track-sel-icon" />
-                  <span className="track-sel-name">{track.name}</span>
-                </span>
-                <span className={`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`} data-ui={uiClassTokens([s, sInline], (`track-sel-sub ${track.sampleName ? '' : 'track-sel-sub--empty'}`))}>
-                  {track.sampleName || '点击选音色'}
-                </span>
-              </button>
-              {track.type !== 'loop' ? (
-                <Select
-                  value={track.stepCount}
-                  onChange={(v) => setTrackStepCount(track.id, v as StepCount)}
-                  options={[
-                    { value: 8, label: '8' },
-                    { value: 16, label: '16' },
-                    { value: 32, label: '32' },
-                  ]}
-                  size="small"
-                  className={s.trackStepSelect}
-                  data-ui="trackStepSelect"
-                  title={t('sequencer.stepCount')}
-                />
-              ) : (
-                <span className={s.trackLoopTag} data-ui={uiClassTokens([s, sInline], (s.trackLoopTag))}>LOOP</span>
-              )}
-              <button
-                type="button"
-                className={s.removeTrackBtn}
-                onClick={() => removeTrack(track.id)}
-                title={t('sequencer.removeTrack')}
-               data-ui={uiClassTokens([s, sInline], (s.removeTrackBtn))}>
-                <CloseOutlined />
-              </button>
-            </div>
+            <TrackLabelCell
+              trackId={track.id}
+              name={track.name}
+              sampleName={track.sampleName}
+              type={track.type}
+              stepCount={track.stepCount}
+              stepCountTitle={t('sequencer.stepCount')}
+              removeTitle={t('sequencer.removeTrack')}
+              onSelect={handleSelectTrack}
+              onStepCountChange={handleStepCountChange}
+              onRemove={handleRemoveTrackById}
+            />
             {track.type === 'loop' ? (
               <div className={s.loopWaveformContainer} onClick={() => setSelectingTrackId(track.id)} style={{ cursor: 'pointer' }} title="点击更换 Loop 采样" data-ui={uiClassTokens([s, sInline], (s.loopWaveformContainer))}>
                 {track.filePath ? (

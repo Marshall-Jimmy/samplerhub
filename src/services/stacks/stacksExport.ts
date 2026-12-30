@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 import { encodeWavPcm16 } from '@shared/audio/pitchDsp';
 import { ipcClient } from '../ipcClient';
 import { fetchOnlineAudioBuffer } from './onlineStacksSource';
-import { computeLayerSemitones, getLayerLoopBeats, getProjectCycleBeats, isOneShotLayer, oneShotStepPattern, parseSampleBpm } from './stackTheory';
+import { computeLayerSemitones, getLayerLoopBeats, getLayerOneShotPattern, getProjectCycleBeats, isOneShotLayer, parseSampleBpm } from './stackTheory';
 import { serializeStackRecipeJson, useStacksStore } from './stacksStore';
 import { getWarpedAudioBuffer } from './warpLoopAsync';
 import type { StackLayer, StackProject } from './stackTypes';
@@ -93,7 +93,7 @@ async function renderLayerCycleChannels(
     const pitchAndRateRatio = rate * (original.sampleRate / sampleRate);
     const srcCh = Array.from({ length: original.numberOfChannels }, (_, c) => original.getChannelData(c));
     const n = original.length;
-    const pattern = oneShotStepPattern(layer.role);
+    const pattern = getLayerOneShotPattern(layer);
     const beatsPerCycle = project.bars * 4;
     for (let b = 0; b < beatsPerCycle; b += 4) {
       for (const pat of pattern) {

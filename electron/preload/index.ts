@@ -164,6 +164,8 @@ const ALLOWED_INVOKE_CHANNELS = new Set<string>([
   IPC_CHANNELS.MOD_KV_DELETE,
   IPC_CHANNELS.MOD_KV_KEYS,
   IPC_CHANNELS.MOD_KV_CLEAR,
+  'music-bridge:send',
+  'music-bridge:drain',
 ])
 
 const ALLOWED_ON_CHANNELS = new Set<string>([
@@ -181,6 +183,7 @@ const ALLOWED_ON_CHANNELS = new Set<string>([
   'download-progress',
   'update-downloaded',
   'internal-drag:state',
+  'music-bridge:event',
 ])
 
 const ALLOWED_SEND_CHANNELS = new Set<string>([

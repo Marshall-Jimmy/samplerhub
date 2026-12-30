@@ -11,7 +11,7 @@ import { logger } from '../../utils/logger';
 import { getSharedAudioContext, resumeSharedAudio, connectToMasterRack } from '../audio/masterRack';
 import { fetchOnlineAudioBuffer, audioBufferToChannels } from './onlineStacksSource';
 import { getWarpedAudioBuffer } from './warpLoopAsync';
-import { computeLayerSemitones, getLayerLoopBeats, inferRoleFromSample, isOneShotLayer, makeStackLayer, oneShotStepPattern, parseSampleBpm } from './stackTheory';
+import { computeLayerSemitones, getLayerLoopBeats, getLayerOneShotPattern, inferRoleFromSample, isOneShotLayer, makeStackLayer, parseSampleBpm } from './stackTheory';
 import { useStacksStore } from './stacksStore';
 import type { OnlineSampleItem, StackLayer, StackProject } from './stackTypes';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -482,7 +482,7 @@ class StacksEngine {
           if (!isOneShotLayer(layer)) continue;
           const rt = this.runtimes.get(layer.uid);
           if (!rt || !rt.buffer || rt.loading) continue;
-          const pattern = oneShotStepPattern(layer.role);
+          const pattern = getLayerOneShotPattern(layer);
           if (!pattern.some(p => Math.abs(p - beatInBar) < 0.01)) continue;
 
           const semis = computeLayerSemitones(layer, proj.targetKey);

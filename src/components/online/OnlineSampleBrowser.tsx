@@ -1,6 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import { Input, Tag, Empty, Tooltip, Popover, Switch } from 'antd';
+import { Input, Tag, Empty, Tooltip, Popover, Switch, Dropdown, type MenuProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { NiceSelect } from '../common/NiceSelect';
 import { feedback } from '../../utils/feedback';
@@ -40,6 +40,13 @@ import {
   type OnlineFilterSnapshot,
 } from '../../stores/onlineLibraryStore';
 import ChannelAgreementModal from './ChannelAgreementModal';
+import {
+  persistOnlineSampleAudio,
+  sendMusicBridge,
+  stripAudioExt,
+  getPersistedPadSlots,
+  type AssignSamplePayload,
+} from '../../services/musicBridge';
 import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
 import { prepareOnlineDrag, getOnlineDragToken } from '../../utils/onlineDrag';
@@ -940,6 +947,58 @@ const OnlineSampleBrowser: React.FC = () => {
     }
   }, [stacksEngineState.playing]);
 
+  const [sendingToDeviceId, setSendingToDeviceId] = useState<string | null>(null);
+
+  const handleSendSampleToDevice = useCallback(async (sample: OnlineSampleItem, menuKey: string) => {
+    if (sendingToDeviceId) return;
+    const isPad = menuKey.startsWith('pad:');
+    const targetLabel = isPad ? '鼓垫' : '步进音序器';
+    setSendingToDeviceId(sample.id);
+    const toastId = feedback.toast.loading(`正在准备音色并发送到${targetLabel}…`, { description: sample.name });
+    try {
+      // 预览音频持久化到本地应用音频目录（不依赖 20 分钟内存预览缓存）
+      const filePath = await persistOnlineSampleAudio(sample);
+      const payload: AssignSamplePayload = {
+        filePath,
+        sampleName: stripAudioExt(sample.name),
+        roleHint: sample.tags?.[0] || sample.name,
+      };
+      if (isPad && menuKey !== 'pad:auto') {
+        const idx = Number(menuKey.slice('pad:'.length));
+        if (Number.isInteger(idx) && idx >= 0) payload.padIndex = idx;
+      }
+      if (!isPad && menuKey.startsWith('seq:role:')) {
+        payload.roleHint = menuKey.slice('seq:role:'.length);
+      }
+      const ok = await sendMusicBridge(isPad ? 'pad' : 'sequencer', 'assignSample', payload);
+      if (ok) {
+        feedback.toast.success(`已发送到${targetLabel}`, { id: toastId, description: `${payload.sampleName} · 已载入并自动试听` });
+      } else {
+        feedback.toast.error(`发送到${targetLabel}失败`, { id: toastId });
+      }
+    } catch (err) {
+      feedback.toast.error('在线音色准备失败', { id: toastId, description: (err as Error)?.message?.slice(0, 100) || '网络或渠道受限' });
+    } finally {
+      setSendingToDeviceId(null);
+    }
+  }, [sendingToDeviceId]);
+
+  const buildSendDeviceMenu = useCallback((): MenuProps['items'] => {
+    const padSlots = getPersistedPadSlots();
+    return [
+      { key: 'grp-pad', label: '发送到鼓垫（自动唤起鼓垫窗口）', type: 'group' },
+      { key: 'pad:auto', label: '自动分配到空闲鼓垫' },
+      ...padSlots.map((slot, idx) => ({ key: `pad:${idx}`, label: slot.label })),
+      { type: 'divider' },
+      { key: 'grp-seq', label: '发送到步进音序器轨道', type: 'group' },
+      { key: 'seq:auto', label: '自动匹配乐器轨道' },
+      { key: 'seq:role:kick', label: '轨道 · Kick 底鼓' },
+      { key: 'seq:role:snare', label: '轨道 · Snare 军鼓' },
+      { key: 'seq:role:hat', label: '轨道 · Hi-Hat 踩镲' },
+      { key: 'seq:role:perc', label: '轨道 · 打击乐 Perc' },
+    ];
+  }, []);
+
   const visibleFavorites = useMemo(() => {
     if (favSourceFilter === 'all') return favorites;
     return favorites.filter(f => f.sample.source === favSourceFilter);
@@ -1761,6 +1820,25 @@ const OnlineSampleBrowser: React.FC = () => {
                         </Tooltip>
                       );
                     })()}
+
+                    {/* Send to Drum Pad / Step Sequencer（跨窗口联动，自动落盘持久音色并唤起目标窗口） */}
+                    <Dropdown
+                      trigger={['click']}
+                      placement="bottomRight"
+                      menu={{ items: buildSendDeviceMenu(), onClick: ({ key }) => void handleSendSampleToDevice(sample, String(key)) }}
+                    >
+                      <button
+                        type="button"
+                        className={s.rowActionBtn}
+                        disabled={sendingToDeviceId === sample.id}
+                        data-send-target-btn={sample.id}
+                        title="发送到鼓垫 / 步进音序器"
+                        aria-label="发送到鼓垫或步进音序器"
+                        data-ui={uiClassTokens([s, sInline], (s.rowActionBtn))}
+                      >
+                        {sendingToDeviceId === sample.id ? <LoadingOutlined spin /> : <LineIcon name="swap" size={14} />}
+                      </button>
+                    </Dropdown>
 
                     {/* One-click Import / Download (auto-dedup + target category/tags) */}
                     <Tooltip title={isImported

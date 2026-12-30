@@ -2,6 +2,7 @@
  * PadStore - 打击垫状态管理 (Zustand)
  */
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 
 export interface PadConfig {
   id: string;
@@ -117,7 +118,75 @@ const createEmptyPattern = (index: number): SequencerPattern => ({
 
 const DEFAULT_PATTERNS: SequencerPattern[] = Array.from({ length: 8 }, (_, i) => createEmptyPattern(i));
 
-export const usePadStore = create<PadState>((set) => ({
+function mergePersistedPads(persisted: unknown, current: PadState): PadState {
+  const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<PadState>;
+  const num = (v: unknown, fallback: number, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+
+  const persistedPads = Array.isArray(p.pads) ? p.pads : [];
+  const pads: PadConfig[] = DEFAULT_PADS.map((base, idx) => {
+    const raw = persistedPads.find((item) => item && typeof item.id === 'string' && item.id === base.id) ?? persistedPads[idx];
+    if (!raw || typeof raw !== 'object') return { ...base };
+    return {
+      ...base,
+      filePath: typeof raw.filePath === 'string' && raw.filePath ? raw.filePath : undefined,
+      sampleId: typeof raw.sampleId === 'number' ? raw.sampleId : undefined,
+      sampleName: typeof raw.sampleName === 'string' && raw.sampleName ? raw.sampleName : undefined,
+      volume: num(raw.volume, base.volume, 0, 1),
+      pan: num(raw.pan, base.pan, -1, 1),
+      pitch: num(raw.pitch, base.pitch, -12, 12),
+      mode: raw.mode === 'loop' ? 'loop' : 'oneshot',
+      delaySend: num(raw.delaySend, base.delaySend, 0, 1),
+      reverbSend: num(raw.reverbSend, base.reverbSend, 0, 1),
+      muted: Boolean(raw.muted),
+      solo: Boolean(raw.solo),
+    };
+  });
+
+  const rawPatterns = Array.isArray(p.patterns) ? p.patterns : [];
+  const patterns: SequencerPattern[] = (rawPatterns.length > 0 ? rawPatterns : DEFAULT_PATTERNS).slice(0, 64).map((rp, i) => {
+    const steps = rp && (rp.steps === 8 || rp.steps === 16 || rp.steps === 32) ? rp.steps : 16;
+    const tracks: SequencerPattern['tracks'] = {};
+    if (rp && rp.tracks && typeof rp.tracks === 'object') {
+      for (const pad of pads) {
+        const arr = (rp.tracks as Record<string, unknown>)[pad.id];
+        if (!Array.isArray(arr)) continue;
+        tracks[pad.id] = Array.from({ length: steps }, (_, j) => {
+          const cell = arr[j] as Partial<SequencerStep> | undefined;
+          return {
+            active: Boolean(cell && typeof cell === 'object' && cell.active),
+            velocity: num(cell && typeof cell === 'object' ? cell.velocity : undefined, 0.8, 0.05, 1),
+          };
+        });
+      }
+    }
+    return {
+      id: rp && typeof rp.id === 'string' ? rp.id : `pattern-${i}`,
+      name: rp && typeof rp.name === 'string' && rp.name ? rp.name : `Pattern ${i + 1}`,
+      steps,
+      swing: num(rp?.swing, 0, 0, 100),
+      bpm: num(rp?.bpm, 120, 40, 250),
+      tracks,
+    };
+  });
+
+  const currentPatternIndex = Math.max(0, Math.min(patterns.length - 1, Math.trunc(Number(p.currentPatternIndex)) || 0));
+  return {
+    ...current,
+    pads,
+    patterns,
+    currentPatternIndex,
+    masterVolume: num(p.masterVolume, current.masterVolume, 0, 1),
+    delayTime: num(p.delayTime, current.delayTime, 0, 1),
+    delayFeedback: num(p.delayFeedback, current.delayFeedback, 0, 0.95),
+    delayMix: num(p.delayMix, current.delayMix, 0, 1),
+    reverbMix: num(p.reverbMix, current.reverbMix, 0, 1),
+    mixerVisible: Boolean(p.mixerVisible),
+    sequencerVisible: Boolean(p.sequencerVisible),
+  };
+}
+
+export const usePadStore = create<PadState>()(persist((set) => ({
   pads: [...DEFAULT_PADS],
   activeKeys: new Set(),
   masterVolume: 1,
@@ -301,4 +370,20 @@ export const usePadStore = create<PadState>((set) => ({
   // Mixer
   setMixerVisible: (mixerVisible) => set({ mixerVisible }),
   setSequencerVisible: (sequencerVisible) => set({ sequencerVisible }),
+}), {
+  name: 'samplerhub-pad-state-v1',
+  storage: createJSONStorage(() => localStorage),
+  partialize: (state) => ({
+    pads: state.pads,
+    patterns: state.patterns,
+    currentPatternIndex: state.currentPatternIndex,
+    masterVolume: state.masterVolume,
+    delayTime: state.delayTime,
+    delayFeedback: state.delayFeedback,
+    delayMix: state.delayMix,
+    reverbMix: state.reverbMix,
+    mixerVisible: state.mixerVisible,
+    sequencerVisible: state.sequencerVisible,
+  }),
+  merge: (persisted, current) => mergePersistedPads(persisted, current),
 }));

@@ -40,6 +40,11 @@ export interface StackLayer {
   numBars?: number;
   /** 单层锁定：重抽未锁定层 (Spin) / 替换 / 删除时保留该层 */
   locked?: boolean;
+  /**
+   * 自定义 One-shot 触发拍位（一小节 0~4 拍内的拍位，支持 16/32 分小数精度）。
+   * 非空时强制该层按节奏触发（替代角色内置节奏），供步进音序器 / 鼓垫节奏一键发送到 Stacks。
+   */
+  stepBeats?: number[];
 }
 
 export interface StackProject {
