@@ -11,6 +11,15 @@
   <meta property="og:type" content="website" />
   <meta property="og:image" content="assets/screenshots/main-library.png" />
   <link rel="icon" type="image/png" href="assets/favicon_64.png" />
+  <script>
+    // Apply saved theme before first paint to avoid flash-of-wrong-theme
+    (function () {
+      try {
+        var t = localStorage.getItem('samplerhub-site-theme');
+        if (t === 'glass-light' || t === 'glass-dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -543,7 +552,7 @@
 
         <div class="gallery-viewer glass-regular reveal">
           <div class="gallery-frame" id="gallery-frame">
-            <img src="assets/screenshots/main-library.png" alt="采样库主界面" id="gallery-img" />
+            <img src="assets/screenshots/main-library.png" alt="采样库主界面" id="gallery-img" tabindex="0" role="button" />
             <button type="button" class="gallery-nav gallery-prev" id="gallery-prev" aria-label="Previous" data-icon="chevronLeft"></button>
             <button type="button" class="gallery-nav gallery-next" id="gallery-next" aria-label="Next" data-icon="chevronRight"></button>
             <button type="button" class="gallery-zoom" id="gallery-zoom" data-i18n="gallery.zoom">点击放大</button>
@@ -795,6 +804,19 @@
     <img src="assets/screenshots/main-library.png" alt="" id="lightbox-img" />
     <button type="button" class="gallery-nav lightbox-prev" id="lightbox-prev" aria-label="Previous" data-icon="chevronLeft"></button>
     <button type="button" class="gallery-nav lightbox-next" id="lightbox-next" aria-label="Next" data-icon="chevronRight"></button>
+  </div>
+
+  <!-- Floating mini player (mirrors app's "stay in flow" floating mini transport) -->
+  <div class="mini-player glass-thick" id="mini-player" hidden aria-label="Mini player">
+    <div class="mini-eq" id="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button type="button" class="mini-info" id="mini-info" title="Back to player">
+      <span class="mini-title" id="mini-player-title">—</span>
+      <span class="mini-track"><span id="mini-player-fill"></span></span>
+    </button>
+    <button type="button" class="icon-btn mini-btn" id="mini-play-btn" aria-label="Play/Pause"></button>
+    <button type="button" class="icon-btn mini-btn" id="mini-close-btn" aria-label="Stop">
+      <svg class="li" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg>
+    </button>
   </div>
 
   <!-- Toast container (glass popup material, aligned with app feedback layer) -->

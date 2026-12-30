@@ -10,6 +10,11 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const prefersReducedMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function smoothScrollEl(el, block = 'start') {
+    if (!el) return;
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block });
+  }
 
   /* ─────────────────────────────────────────────────────────────
      1. Icons (LineIcon paths + HIG-consistent site icons)
@@ -215,6 +220,7 @@
       'os.h3': '64 个服务 · SQLite + Drizzle + FTS5',
       'os.h5': '原生 ESM 模组沙箱',
       'dl.macSub': 'Apple Silicon 与 Intel 原生构建',
+      'mini.play': '继续播放', 'mini.pause': '暂停试听', 'mini.stop': '停止试听并收起悬浮条', 'mini.back': '返回工作台播放器',
     },
     en: {
       title: 'Jima\'s SamplerHub — Find the sound. Stay in the groove.',
@@ -331,6 +337,7 @@
       'os.h3': '64 services · SQLite + Drizzle + FTS5',
       'os.h5': 'Native ESM mod sandbox',
       'dl.macSub': 'Native builds for Apple Silicon & Intel',
+      'mini.play': 'Resume', 'mini.pause': 'Pause audition', 'mini.stop': 'Stop audition and dismiss', 'mini.back': 'Back to workstation player',
     },
   };
 
@@ -1143,6 +1150,43 @@
       pbTitle.textContent = t('app.statusReady');
       playBtn.innerHTML = iconMarkup('play', 16);
     }
+    updateMiniPlayer(true);
+  }
+
+  // Floating mini player state (shown when playing and hero transport bar is offscreen)
+  function updateMiniPlayer(forceText = false) {
+    const box = $('#mini-player');
+    if (!box) return;
+    const pb = $('.app-playerbar');
+    const r = pb ? pb.getBoundingClientRect() : null;
+    const transportOffscreen = r ? (r.bottom < 80 || r.top > window.innerHeight) : true;
+    const shouldShow = Boolean(heroState.playing && transportOffscreen && !lightboxOpen);
+    if (box.hidden === shouldShow) box.hidden = !shouldShow;
+    if (!shouldShow) return;
+
+    const sample = [...LOCAL_SAMPLES, ...ONLINE_SAMPLES].find((s) => s.id === heroState.currentId);
+    const titleEl = $('#mini-player-title');
+    const txt = sample ? sample.name : '';
+    if (forceText || titleEl.textContent !== txt) titleEl.textContent = txt;
+
+    const playBtn = $('#mini-play-btn');
+    const iconState = heroState.playing ? 'pause' : 'play';
+    if (playBtn.dataset.state !== iconState) {
+      playBtn.dataset.state = iconState;
+      playBtn.innerHTML = iconMarkup(iconState, 16);
+    }
+    playBtn.setAttribute('aria-label', t(heroState.playing ? 'mini.pause' : 'mini.play'));
+    playBtn.title = t(heroState.playing ? 'mini.pause' : 'mini.play');
+    $('#mini-close-btn').setAttribute('aria-label', t('mini.stop'));
+    $('#mini-close-btn').title = t('mini.stop');
+    $('#mini-info').title = t('mini.back');
+  }
+
+  function initMiniPlayer() {
+    $('#mini-play-btn').addEventListener('click', () => { toggleHeroPlay(); updateMiniPlayer(true); });
+    $('#mini-close-btn').addEventListener('click', () => { stopHeroPreview(true); updateMiniPlayer(true); });
+    $('#mini-info').addEventListener('click', () => smoothScrollEl($('#hero-app-window'), 'center'));
+    window.addEventListener('scroll', () => updateMiniPlayer(false), { passive: true });
   }
 
   function sampleWaveBars(sample) {
@@ -1313,7 +1357,7 @@
       renderHeroRows(true);
     }));
     $$('[data-scroll-stacks]').forEach((b) => b.addEventListener('click', () => scrollToStacks()));
-    $$('[data-scroll-features]').forEach((b) => b.addEventListener('click', () => $('#features').scrollIntoView({ behavior: 'smooth' })));
+    $$('[data-scroll-features]').forEach((b) => b.addEventListener('click', () => smoothScrollEl($('#features'))));
 
     $('#hero-search-input').addEventListener('input', (e) => {
       heroState.query = e.target.value;
@@ -1362,7 +1406,7 @@
     importBtns.forEach((id) => $(id).addEventListener('click', () => toast(t('app.toastImport'), 'info')));
     $('#hero-similar-shortcut').addEventListener('click', () => {
       toast(t('app.toastSimilar'), 'info');
-      $('#similar-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      smoothScrollEl($('#similar-card'), 'center');
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1383,7 +1427,10 @@
         $('#hero-pb-time').textContent = `0:${String(Math.floor(secs)).padStart(2, '0')}`;
         const activeRow = $('#hero-sample-list .sample-row.is-playing .s-row-wave');
         if (activeRow) activeRow.style.setProperty('--played', pct);
+        const mpBox = $('#mini-player');
+        if (mpBox && !mpBox.hidden) $('#mini-player-fill').style.width = pct;
       }
+      updateMiniPlayer(false);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -2003,8 +2050,8 @@
 
 
   function scrollToStacks(autoPlay = false) {
-    $('#stacks').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (autoPlay) setTimeout(() => { if (!stacks.playing) playStacks(); }, 650);
+    smoothScrollEl($('#stacks'), 'start');
+    if (autoPlay) setTimeout(() => { if (!stacks.playing) playStacks(); }, prefersReducedMotion() ? 80 : 650);
   }
 
   /* ─────────────────────────────────────────────────────────────
@@ -2148,7 +2195,13 @@
 
   function initSimCard() {
     $$('#sim-seeds .sim-seed').forEach((btn) => {
-      btn.addEventListener('click', () => { simSeedIndex = Number(btn.dataset.seed); renderSimResults(); });
+      btn.addEventListener('click', () => {
+        simSeedIndex = Number(btn.dataset.seed);
+        renderSimResults();
+        // Audition the selected seed sound as well (controllable via floating mini player)
+        const match = LOCAL_SAMPLES.find((s) => s.kind === SIM_SEEDS[simSeedIndex].kind) || LOCAL_SAMPLES[0];
+        startHeroPreview(match.id);
+      });
     });
     renderFeatureChips();
     renderSimResults();
@@ -2474,6 +2527,7 @@
     const apply = () => {
       img.src = `assets/screenshots/${s.file}`;
       img.alt = lang === 'zh-CN' ? s.tZh : s.tEn;
+      img.setAttribute('aria-label', (lang === 'zh-CN' ? s.tZh : s.tEn) + ' — ' + t('gallery.zoom'));
       img.onload = () => img.classList.remove('is-fading');
       setTimeout(() => img.classList.remove('is-fading'), 200);
       $('#gallery-title').textContent = lang === 'zh-CN' ? s.tZh : s.tEn;
@@ -2498,17 +2552,28 @@
     $('#lightbox-counter').textContent = `${galleryIndex + 1} / ${SHOTS.length}`;
   }
 
+  let lastLightboxFocus = null;
+
   function openLightbox() {
+    lastLightboxFocus = document.activeElement;
     lightboxOpen = true;
     $('#lightbox').hidden = false;
     document.body.style.overflow = 'hidden';
     syncLightbox();
+    updateMiniPlayer(true);
+    const closeBtn = $('#lightbox .lightbox-bar button[data-close-lightbox]');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
   function closeLightbox() {
+    if (!lightboxOpen) return;
     lightboxOpen = false;
     $('#lightbox').hidden = true;
     document.body.style.overflow = '';
+    if (lastLightboxFocus && typeof lastLightboxFocus.focus === 'function' && document.contains(lastLightboxFocus)) {
+      lastLightboxFocus.focus({ preventScroll: true });
+    }
+    updateMiniPlayer(true);
   }
 
   function initGallery() {
@@ -2517,6 +2582,9 @@
     $('#gallery-prev').addEventListener('click', () => setGalleryIndex(galleryIndex - 1));
     $('#gallery-next').addEventListener('click', () => setGalleryIndex(galleryIndex + 1));
     $('#gallery-img').addEventListener('click', openLightbox);
+    $('#gallery-img').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); openLightbox(); }
+    });
     $('#gallery-zoom').addEventListener('click', openLightbox);
     $('#lightbox-prev').addEventListener('click', () => setGalleryIndex(galleryIndex - 1));
     $('#lightbox-next').addEventListener('click', () => setGalleryIndex(galleryIndex + 1));
@@ -2524,9 +2592,16 @@
 
     document.addEventListener('keydown', (e) => {
       if (!lightboxOpen) return;
-      if (e.key === 'Escape') closeLightbox();
-      else if (e.key === 'ArrowRight') setGalleryIndex(galleryIndex + 1);
-      else if (e.key === 'ArrowLeft') setGalleryIndex(galleryIndex - 1);
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setGalleryIndex(galleryIndex + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setGalleryIndex(galleryIndex - 1); }
+      else if (e.key === 'Tab') {
+        const focusables = $$('#lightbox button:not([disabled])').filter((b) => b.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
     });
   }
 
@@ -2646,18 +2721,39 @@
       renderMode();
     }));
 
-    // Mobile nav menu
+    // Mobile nav menu (closes on link, outside click, Escape and desktop resize)
     const burger = $('#nav-burger');
     const menu = $('#mobile-menu');
-    burger.addEventListener('click', () => {
-      const open = menu.hidden;
-      menu.hidden = !open;
-      burger.setAttribute('aria-expanded', String(open));
-    });
-    $$('#mobile-menu a').forEach((a) => a.addEventListener('click', () => {
+    const closeMobileMenu = (restoreFocus = false) => {
+      if (menu.hidden) return;
       menu.hidden = true;
       burger.setAttribute('aria-expanded', 'false');
-    }));
+      if (restoreFocus) burger.focus({ preventScroll: true });
+    };
+    burger.addEventListener('click', () => {
+      const open = menu.hidden;
+      if (open) { menu.hidden = false; burger.setAttribute('aria-expanded', 'true'); }
+      else closeMobileMenu(false);
+    });
+    $$('#mobile-menu a').forEach((a) => a.addEventListener('click', () => closeMobileMenu(false)));
+    document.addEventListener('pointerdown', (e) => {
+      if (!menu.hidden && !e.target.closest('#site-nav')) closeMobileMenu(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) closeMobileMenu(true);
+    });
+    const desktopMq = window.matchMedia('(min-width: 681px)');
+    if (desktopMq.addEventListener) desktopMq.addEventListener('change', (e) => { if (e.matches) closeMobileMenu(false); });
+    else window.addEventListener('resize', () => { if (window.innerWidth >= 681) closeMobileMenu(false); });
+
+    // Cross-tab preference sync
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'samplerhub-site-theme' && (e.newValue === 'glass-light' || e.newValue === 'glass-dark') && e.newValue !== currentTheme) {
+        setTheme(e.newValue, false);
+      } else if (e.key === 'samplerhub-site-lang' && (e.newValue === 'zh-CN' || e.newValue === 'en') && e.newValue !== lang) {
+        setLang(e.newValue);
+      }
+    });
 
     window.addEventListener('scroll', () => {
       $('#site-nav').classList.toggle('is-scrolled', window.scrollY > 24);
@@ -2702,6 +2798,7 @@
     initPads();
     renderMode();
     initGallery();
+    initMiniPlayer();
     document.documentElement.dataset.ready = 'true';
   }
 
