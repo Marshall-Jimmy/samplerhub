@@ -1016,6 +1016,7 @@
     stepIndex: 0,
     nextNoteTime: 0,
     timer: null,
+    stopTimer: null,
     pattern: null,
     bus: null,
     musical: null,
@@ -1031,9 +1032,14 @@
     }
   }
 
+  function clearHeroTimers() {
+    if (heroState.timer) { clearInterval(heroState.timer); heroState.timer = null; }
+    if (heroState.stopTimer) { clearTimeout(heroState.stopTimer); heroState.stopTimer = null; }
+  }
+
   function stopHeroPreview(resetPos = true) {
     heroState.playing = false;
-    if (heroState.timer) { clearInterval(heroState.timer); heroState.timer = null; }
+    clearHeroTimers();
     if (heroState.bus && audioCtx) {
       const now = audioCtx.currentTime;
       if (resetPos) {
@@ -1054,6 +1060,13 @@
     const sd = stepDurForBpm(bpm);
     heroState.curStepDur = sd;
     heroState.cycleSteps = sample.kind === 'kick' || sample.kind === 'hihat' || sample.kind === 'snare' ? 32 : 64;
+    // Background-tab throttle guard: skip missed steps instead of burst-scheduling them
+    if (heroState.nextNoteTime < ctx.currentTime - sd) {
+      const skipped = Math.ceil((ctx.currentTime - heroState.nextNoteTime) / sd);
+      heroState.stepIndex += skipped;
+      heroState.nextNoteTime += skipped * sd;
+      heroState.startCtxTime = heroState.nextNoteTime - heroState.stepIndex * sd;
+    }
     while (heroState.nextNoteTime < ctx.currentTime + 0.12) {
       const step = heroState.stepIndex % heroState.cycleSteps;
       const swing = (heroState.layerKind === 'hihat' || sample.kind === 'hihat') && step % 2 === 1 ? sd * 0.14 : 0;
@@ -1061,14 +1074,14 @@
       const fakeLayer = { kind: sample.kind, variant: 0, gain: 85 };
       triggerLayerStep(ctx, heroState.bus.master, heroState.bus, fakeLayer, heroState.pattern, step, t, sd, heroState.musical);
       heroState.stepIndex++;
+      heroState.nextNoteTime += sd;
       if (heroState.stepIndex % heroState.cycleSteps === 0 && !heroState.loop) {
-        heroState.nextNoteTime += sd;
         const endTime = heroState.nextNoteTime;
-        setTimeout(() => stopHeroPreview(true), Math.max(0, (endTime - ctx.currentTime) * 1000));
-        clearInterval(heroState.timer); heroState.timer = null;
+        if (heroState.timer) { clearInterval(heroState.timer); heroState.timer = null; }
+        if (heroState.stopTimer) clearTimeout(heroState.stopTimer);
+        heroState.stopTimer = setTimeout(() => stopHeroPreview(true), Math.max(0, (endTime - ctx.currentTime) * 1000));
         return;
       }
-      heroState.nextNoteTime += sd;
     }
   }
 
@@ -1076,7 +1089,7 @@
     pauseStacksForExternalPreview();
     getAudioContext();
     initHeroBus();
-    if (heroState.timer) clearInterval(heroState.timer);
+    clearHeroTimers();
 
     const sample = [...LOCAL_SAMPLES, ...ONLINE_SAMPLES].find((s) => s.id === sampleId) || LOCAL_SAMPLES[0];
     heroState.currentId = sample.id;
@@ -1094,9 +1107,9 @@
     const offset = fromOffsetSec != null ? fromOffsetSec : 0;
     const cycleSec = heroState.cycleSteps * sd;
     const wrapped = ((offset % cycleSec) + cycleSec) % cycleSec;
-    heroState.startCtxTime = audioCtx.currentTime + 0.04 - wrapped;
     heroState.stepIndex = Math.floor(wrapped / sd);
-    heroState.nextNoteTime = heroState.startCtxTime + heroState.stepIndex * sd;
+    heroState.nextNoteTime = audioCtx.currentTime + 0.05;
+    heroState.startCtxTime = heroState.nextNoteTime - heroState.stepIndex * sd;
     heroState.playing = true;
 
     heroScheduleTick();
@@ -1158,7 +1171,11 @@
   }
 
   function filterHeroSamples() {
-    const pool = heroState.view === 'online' ? ONLINE_SAMPLES : heroState.view === 'favorites' ? LOCAL_SAMPLES.filter((s) => heroState.favorites.has(s.id)) : LOCAL_SAMPLES;
+    const pool = heroState.view === 'online'
+      ? ONLINE_SAMPLES
+      : heroState.view === 'favorites'
+        ? [...LOCAL_SAMPLES, ...ONLINE_SAMPLES].filter((s) => heroState.favorites.has(s.id))
+        : LOCAL_SAMPLES;
     const q = heroState.query.trim().toLowerCase();
     return pool.filter((s) => {
       if (heroState.category !== 'all' && s.cat !== heroState.category) return false;
@@ -1287,7 +1304,12 @@
 
     $$('.source-item[data-view]').forEach((b) => b.addEventListener('click', () => {
       heroState.view = b.dataset.view;
+      heroState.category = 'all';
+      heroState.query = '';
+      $('#hero-search-input').value = '';
       syncHeroViewButtons();
+      renderHeroTree();
+      renderHeroChips();
       renderHeroRows(true);
     }));
     $$('[data-scroll-stacks]').forEach((b) => b.addEventListener('click', () => scrollToStacks()));
@@ -1316,14 +1338,24 @@
     setRangeFill(vol);
 
     const ruler = $('#hero-pb-ruler');
-    ruler.addEventListener('click', (e) => {
+    const seekRulerFrac = (frac) => {
       if (!heroState.currentId) return;
-      const r = ruler.getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const f = Math.max(0, Math.min(0.999, frac));
       const sample = LOCAL_SAMPLES.find((s) => s.id === heroState.currentId) || ONLINE_SAMPLES.find((s) => s.id === heroState.currentId);
       const sd = stepDurForBpm(sample ? sample.bpm || 120 : 120);
-      const cycleSec = heroState.cycleSteps * sd;
-      startHeroPreview(heroState.currentId, frac * cycleSec);
+      const cycleSteps = sample && (sample.kind === 'kick' || sample.kind === 'hihat' || sample.kind === 'snare') ? 32 : 64;
+      startHeroPreview(heroState.currentId, f * cycleSteps * sd);
+    };
+    ruler.addEventListener('click', (e) => {
+      const r = ruler.getBoundingClientRect();
+      seekRulerFrac((e.clientX - r.left) / r.width);
+    });
+    ruler.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const cur = Number(ruler.getAttribute('aria-valuenow') || 0) / 100;
+        seekRulerFrac(cur + (e.key === 'ArrowRight' ? 0.06 : -0.06));
+      } else if (e.key === 'Home') { e.preventDefault(); seekRulerFrac(0); }
     });
 
     const importBtns = ['#hero-add-folder', '#hero-head-import'];
@@ -1361,8 +1393,8 @@
     const pool = heroState.filtered.length ? heroState.filtered : filterHeroSamples();
     if (!pool.length) return;
     const idx = pool.findIndex((s) => s.id === heroState.currentId);
-    const next = pool[((idx < 0 ? 0 : idx) + dir + pool.length) % pool.length];
-    startHeroPreview(next.id);
+    const nextIdx = idx < 0 ? (dir > 0 ? 0 : pool.length - 1) : (idx + dir + pool.length) % pool.length;
+    startHeroPreview(pool[nextIdx].id);
   }
 
   function setRangeFill(input) {
@@ -1388,6 +1420,8 @@
     layers: [],
     history: [],
     timer: null,
+    stopTimer: null,
+    pausedFrac: 0,
     stepIndex: 0,
     nextNoteTime: 0,
     anchorTime: 0,
@@ -1408,7 +1442,7 @@
       pattern: buildPattern(r.id, [0, 0, 1, 1, 0, 0, 1, 0][i]),
       name: r.names[[0, 0, 1, 1, 0, 0, 1, 0][i]],
     }));
-    stacks.layers.forEach((l) => { l.bars = patternWaveform(l, l.pattern); });
+    stacks.layers.forEach((l) => { l.bars = patternWaveform(l, l.pattern); l.color = l.color || ROLE_DEFS.find((r) => r.id === l.kind).color; });
   }
 
   function stacksMusical() {
@@ -1418,9 +1452,10 @@
   function stacksCurStepDur() { return stepDurForBpm(stacks.bpm); }
 
   function effectiveMuted(layer) {
+    // Mute always wins (matches lit M indicator); otherwise solo excludes non-soloed layers
+    if (layer.muted) return true;
     const anySolo = stacks.layers.some((l) => l.solo);
-    if (anySolo) return !layer.solo;
-    return layer.muted;
+    return anySolo ? !layer.solo : false;
   }
 
   function initStacksBus() {
@@ -1445,6 +1480,13 @@
     const sd = stacksCurStepDur();
     stacks.bus.delay.delayTime.setTargetAtTime(sd * 3, ctx.currentTime, 0.02);
     const musical = stacksMusical();
+    // Background-tab throttle guard: advance past missed steps rather than burst-scheduling them
+    if (stacks.nextNoteTime < ctx.currentTime - sd) {
+      const skipped = Math.ceil((ctx.currentTime - stacks.nextNoteTime) / sd);
+      stacks.stepIndex = (stacks.stepIndex + skipped) % STACK_STEPS;
+      stacks.nextNoteTime += skipped * sd;
+      stacks.anchorTime = stacks.nextNoteTime - stacks.stepIndex * sd;
+    }
     while (stacks.nextNoteTime < ctx.currentTime + 0.12) {
       const step = stacks.stepIndex % STACK_STEPS;
       const swingOffset = step % 2 === 1 ? sd * 0.11 : 0;
@@ -1456,19 +1498,30 @@
         stacks.visualQueue.push({ time: tt, idx, gain: layer.gain / 100 });
       });
       stacks.stepIndex = (stacks.stepIndex + 1) % STACK_STEPS;
-      if (stacks.stepIndex === 0 && !stacks.loop) {
-        const endT = stacks.nextNoteTime + sd;
-        setTimeout(() => { if (!stacks.loop) stopStacks(); }, Math.max(0, (endT - ctx.currentTime) * 1000));
-      }
       stacks.nextNoteTime += sd;
+      if (stacks.stepIndex === 0 && !stacks.loop) {
+        const endT = stacks.nextNoteTime;
+        if (stacks.timer) { clearInterval(stacks.timer); stacks.timer = null; }
+        if (stacks.stopTimer) clearTimeout(stacks.stopTimer);
+        stacks.stopTimer = setTimeout(() => {
+          stacks.stopTimer = null;
+          if (!stacks.loop && stacks.playing) { stopStacks(); stacks.stepIndex = 0; }
+        }, Math.max(0, (endT - ctx.currentTime) * 1000));
+        break;
+      }
     }
+  }
+
+  function clearStacksTimers() {
+    if (stacks.timer) { clearInterval(stacks.timer); stacks.timer = null; }
+    if (stacks.stopTimer) { clearTimeout(stacks.stopTimer); stacks.stopTimer = null; }
   }
 
   function playStacks() {
     pauseHeroForExternal();
     getAudioContext();
     initStacksBus();
-    if (stacks.timer) clearInterval(stacks.timer);
+    clearStacksTimers();
     const sd = stacksCurStepDur();
     stacks.nextNoteTime = audioCtx.currentTime + 0.06;
     stacks.anchorTime = stacks.nextNoteTime - stacks.stepIndex * sd;
@@ -1481,7 +1534,8 @@
 
   function stopStacks() {
     stacks.playing = false;
-    if (stacks.timer) { clearInterval(stacks.timer); stacks.timer = null; }
+    stacks.pausedFrac = stacksPositionFraction() || stacks.pausedFrac;
+    clearStacksTimers();
     stacks.visualQueue.length = 0;
     updateStacksPlayUi();
   }
@@ -1495,12 +1549,29 @@
   }
 
   function seekStacksToStep(targetStep) {
-    if (!audioCtx) { stacks.stepIndex = Math.floor(targetStep) % STACK_STEPS; return; }
+    const step = ((Math.floor(targetStep) % STACK_STEPS) + STACK_STEPS) % STACK_STEPS;
+    stacks.stepIndex = step;
+    stacks.pausedFrac = step / STACK_STEPS;
+    if (!audioCtx) return;
     const sd = stacksCurStepDur();
-    stacks.stepIndex = ((Math.floor(targetStep) % STACK_STEPS) + STACK_STEPS) % STACK_STEPS;
+    if (stacks.stopTimer) { clearTimeout(stacks.stopTimer); stacks.stopTimer = null; }
     stacks.nextNoteTime = audioCtx.currentTime + 0.04;
     stacks.anchorTime = stacks.nextNoteTime - stacks.stepIndex * sd;
     stacks.visualQueue = stacks.visualQueue.filter((ev) => ev.time > audioCtx.currentTime + 0.2);
+    if (!stacks.playing) {
+      const pos = stacks.stepIndex / STACK_STEPS;
+      stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
+      updateStacksPositionReadout(stacks.stepIndex);
+    }
+  }
+
+  function updateStacksPositionReadout(elapsedSteps) {
+    const sd = stacksCurStepDur();
+    const s = ((elapsedSteps % STACK_STEPS) + STACK_STEPS) % STACK_STEPS;
+    const bar = Math.floor(s / 16) + 1;
+    const beat = Math.floor((s % 16) / 4) + 1;
+    const sec = s * sd;
+    $('#sc-position-readout').textContent = `${bar}.${beat} · 00:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
   }
 
   function updateStacksPlayUi() {
@@ -1564,6 +1635,7 @@
     $('#sc-key-select').value = `${stacks.keyPc}-${stacks.mode === 'min' ? 'min' : 'maj'}`;
     stacksStatus('stacks.statusSpin');
     renderStackRows();
+    if (audioCtx) stacks.layerGains.forEach((g, i) => g.gain.setTargetAtTime(stacks.layers[i].gain / 65, audioCtx.currentTime, 0.02));
   }
 
   function drawLayerWave(rowRef, layer, idx, progressFrac) {
@@ -1699,9 +1771,7 @@
         const r = box.getBoundingClientRect();
         const frac = Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width));
         seekStacksToStep(frac * STACK_STEPS);
-        if (!stacks.playing) {
-          stacks.rowRefs.forEach((rf, i2) => drawLayerWave(rf, stacks.layers[i2], i2, stacks.playing ? stacksPositionFraction() : -1));
-        }
+        // seekStacksToStep already repaints waveforms and readout when paused
       });
 
       const canvas = $('canvas', row);
@@ -1713,7 +1783,7 @@
     // Paint waveforms at next frame after layout
     requestAnimationFrame(() => {
       resizeStackCanvases();
-      const pos = stacks.playing ? stacksPositionFraction() : -1;
+      const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
       stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
     });
   }
@@ -1733,6 +1803,7 @@
     $('#sc-stop-btn').addEventListener('click', () => {
       stopStacks();
       stacks.stepIndex = 0;
+      stacks.pausedFrac = 0;
       if (audioCtx) stacks.anchorTime = audioCtx.currentTime;
       stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, -1));
       $('#sc-position-readout').textContent = '1.1 · 00:00.0';
@@ -1788,12 +1859,15 @@
       }
     });
     document.addEventListener('keydown', (e) => {
-      if (!stacksContainerHasFocus()) return;
+      const active = document.activeElement;
+      if (!consoleEl.contains(active)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (active.tagName === 'INPUT') return; // native input undo
         e.preventDefault(); undoStacks(); return;
       }
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if (e.code === 'Space') { e.preventDefault(); toggleStacksPlay(); }
+      if (active.tagName === 'INPUT' || active.tagName === 'SELECT') return;
+      // Space on a focused button natively clicks that button; only handle on console container itself
+      if (e.code === 'Space' && active === consoleEl) { e.preventDefault(); toggleStacksPlay(); }
       else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); spinUnlockedLayers(); }
     });
 
@@ -1801,13 +1875,13 @@
       if ($('#stacks-console')) { resizeStackCanvases(); }
     });
     window.addEventListener('samplerhub-theme-changed', () => {
-      const pos = stacks.playing ? stacksPositionFraction() : -1;
+      const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
       stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
     });
 
     // rAF playhead & VU meter loop
     const animate = () => {
-      const pos = stacks.playing ? stacksPositionFraction() : -1;
+      const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
       if (stacks.playing) {
         const sd = stacksCurStepDur();
         const elapsedSteps = (((audioCtx.currentTime - stacks.anchorTime) / sd) % STACK_STEPS + STACK_STEPS) % STACK_STEPS;
@@ -1844,10 +1918,7 @@
 
   function stacksContainerHasFocus() {
     const el = $('#stacks-console');
-    if (!el) return false;
-    if (el.contains(document.activeElement)) return true;
-    const r = el.getBoundingClientRect();
-    return el.matches(':hover') && (r.bottom > 0 && r.top < window.innerHeight);
+    return Boolean(el && el.contains(document.activeElement));
   }
 
   function changeStacksBpm(delta) {
@@ -1870,8 +1941,11 @@
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) { toast(t('stacks.exportErr'), 'warning'); return; }
 
-    // Check at least one audible layer
-    if (!stacks.layers.some((l) => !effectiveMuted(l))) toast(t('stacks.allMuted'), 'warning');
+    // Abort when every layer is inaudible (never export a silent file)
+    if (!stacks.layers.some((l) => !effectiveMuted(l))) {
+      toast(t('stacks.allMuted'), 'warning');
+      return;
+    }
 
     stacks.rendering = true;
     const btn = $('#sc-export-btn');
@@ -1884,7 +1958,8 @@
       const sd = stepDurForBpm(bpm);
       const totalSec = STACK_STEPS * sd;
       const sampleRate = 48000;
-      const offline = new OAC(2, Math.ceil((totalSec + 0.4) * sampleRate), sampleRate);
+      const loopFrames = Math.round(totalSec * sampleRate);
+      const offline = new OAC(2, loopFrames, sampleRate);
       const bus = makeBus(offline, stacks.masterGain * 1.12);
       bus.delay.delayTime.value = sd * 3;
       bus.curve = getResources(offline).curve;
@@ -1906,8 +1981,7 @@
       });
 
       const rendered = await offline.startRendering();
-      const loopFrames = Math.round(totalSec * sampleRate);
-      const wavBlob = encodeWav16(extractExactLoop(rendered, loopFrames, sampleRate));
+      const wavBlob = encodeWav16(rendered);
       const sizeMB = (wavBlob.size / 1048576).toFixed(2);
       const name = ($('#sc-name-input').value || 'SamplerHub_Stack').trim().replace(/[\\/:*?"<>|]+/g, '_');
       const filename = `${name}_${bpm}BPM_${keyShortName(stacks.keyPc, stacks.mode)}_16bit48k.wav`;
@@ -1927,13 +2001,6 @@
     }
   }
 
-  function extractExactLoop(buffer, loopFrames, sampleRate) {
-    const len = Math.min(loopFrames, buffer.length);
-    const b = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate });
-    b.copyToChannel(buffer.getChannelData(0).subarray(0, len), 0);
-    b.copyToChannel((buffer.getChannelData(1) || buffer.getChannelData(0)).subarray(0, len), 1);
-    return b;
-  }
 
   function scrollToStacks(autoPlay = false) {
     $('#stacks').scrollIntoView({ behavior: 'smooth', block: 'start' });
