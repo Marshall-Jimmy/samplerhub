@@ -221,6 +221,7 @@
       'os.h5': '原生 ESM 模组沙箱',
       'dl.macSub': 'Apple Silicon 与 Intel 原生构建',
       'mini.play': '继续播放', 'mini.pause': '暂停试听', 'mini.stop': '停止试听并收起悬浮条', 'mini.back': '返回工作台播放器',
+      'audio.unavailable': '当前环境无法启动音频（请检查浏览器音频权限或输出设备）',
     },
     en: {
       title: 'Jima\'s SamplerHub — Find the sound. Stay in the groove.',
@@ -338,6 +339,7 @@
       'os.h5': 'Native ESM mod sandbox',
       'dl.macSub': 'Native builds for Apple Silicon & Intel',
       'mini.play': 'Resume', 'mini.pause': 'Pause audition', 'mini.stop': 'Stop audition and dismiss', 'mini.back': 'Back to workstation player',
+      'audio.unavailable': 'Audio could not start in this environment (check browser audio permissions or output device)',
     },
   };
 
@@ -1028,7 +1030,9 @@
     bus: null,
     musical: null,
     cycleSteps: 64,
+    inView: true,
   };
+  let heroTransportVisible = true;
 
   function stepDurForBpm(bpm) { return 60 / bpm / 4; }
 
@@ -1093,9 +1097,14 @@
   }
 
   function startHeroPreview(sampleId, fromOffsetSec = null) {
+    try {
+      getAudioContext();
+      initHeroBus();
+    } catch (e) {
+      toast(t('audio.unavailable'), 'warning');
+      return;
+    }
     pauseStacksForExternalPreview();
-    getAudioContext();
-    initHeroBus();
     clearHeroTimers();
 
     const sample = [...LOCAL_SAMPLES, ...ONLINE_SAMPLES].find((s) => s.id === sampleId) || LOCAL_SAMPLES[0];
@@ -1122,7 +1131,6 @@
     heroScheduleTick();
     heroState.timer = setInterval(heroScheduleTick, 25);
     updateHeroStatus();
-    renderHeroRows(false);
   }
 
   function toggleHeroPlay() {
@@ -1150,17 +1158,22 @@
       pbTitle.textContent = t('app.statusReady');
       playBtn.innerHTML = iconMarkup('play', 16);
     }
+    // Keep row highlight and play icons in sync with actual playback state (including pause and mutual exclusion)
+    $$('#hero-sample-list .sample-row').forEach((row) => {
+      const active = Boolean(heroState.playing && Number(row.dataset.sampleId) === heroState.currentId);
+      row.classList.toggle('is-playing', active);
+      const btn = row.querySelector('.s-row-play');
+      if (btn) btn.innerHTML = iconMarkup(active ? 'pause' : 'play', 12);
+    });
     updateMiniPlayer(true);
   }
 
-  // Floating mini player state (shown when playing and hero transport bar is offscreen)
+  // Floating mini player state (shown when playing and hero transport bar is offscreen; zero layout reads)
+  let lastMiniPct = '';
   function updateMiniPlayer(forceText = false) {
     const box = $('#mini-player');
     if (!box) return;
-    const pb = $('.app-playerbar');
-    const r = pb ? pb.getBoundingClientRect() : null;
-    const transportOffscreen = r ? (r.bottom < 80 || r.top > window.innerHeight) : true;
-    const shouldShow = Boolean(heroState.playing && transportOffscreen && !lightboxOpen);
+    const shouldShow = Boolean(heroState.playing && !heroTransportVisible && !lightboxOpen);
     if (box.hidden === shouldShow) box.hidden = !shouldShow;
     if (!shouldShow) return;
 
@@ -1168,6 +1181,13 @@
     const titleEl = $('#mini-player-title');
     const txt = sample ? sample.name : '';
     if (forceText || titleEl.textContent !== txt) titleEl.textContent = txt;
+
+    if (audioCtx && heroState.playing && sample) {
+      const cycleSec = heroState.cycleSteps * heroState.curStepDur;
+      const frac = cycleSec > 0 ? ((Math.max(0, audioCtx.currentTime - heroState.startCtxTime) % cycleSec) / cycleSec) : 0;
+      const pct = `${(frac * 100).toFixed(1)}%`;
+      if (pct !== lastMiniPct) { lastMiniPct = pct; $('#mini-player-fill').style.width = pct; }
+    }
 
     const playBtn = $('#mini-play-btn');
     const iconState = heroState.playing ? 'pause' : 'play';
@@ -1416,19 +1436,28 @@
       }
     });
 
-    // Smooth progress animation loop for hero rows
+    const pbEl = $('.app-playerbar');
+    if (pbEl && 'IntersectionObserver' in window) {
+      const pbIo = new IntersectionObserver((entries) => {
+        heroTransportVisible = entries[0] ? entries[0].isIntersecting : true;
+        updateMiniPlayer(false);
+      }, { threshold: 0 });
+      pbIo.observe(pbEl);
+    }
+
+    // Smooth progress animation loop: hero DOM updates only while hero transport is onscreen
+    let lastPbTimeText = '';
     const tick = () => {
-      if (heroState.playing && audioCtx) {
+      if (heroState.playing && audioCtx && heroTransportVisible) {
         const frac = Math.max(0, (audioCtx.currentTime - heroState.startCtxTime)) / (heroState.cycleSteps * heroState.curStepDur);
-        const pct = `${(Math.max(0, Math.min(1, frac % 1))) * 100}%`;
+        const pct = `${(Math.max(0, Math.min(1, frac % 1))).toFixed(1)}%`;
         $('#hero-pb-fill').style.setProperty('--played', pct);
         ruler.setAttribute('aria-valuenow', String(Math.round((frac % 1) * 100)));
         const secs = (frac % 1) * heroState.cycleSteps * heroState.curStepDur;
-        $('#hero-pb-time').textContent = `0:${String(Math.floor(secs)).padStart(2, '0')}`;
+        const timeText = `0:${String(Math.floor(secs)).padStart(2, '0')}`;
+        if (timeText !== lastPbTimeText) { lastPbTimeText = timeText; $('#hero-pb-time').textContent = timeText; }
         const activeRow = $('#hero-sample-list .sample-row.is-playing .s-row-wave');
         if (activeRow) activeRow.style.setProperty('--played', pct);
-        const mpBox = $('#mini-player');
-        if (mpBox && !mpBox.hidden) $('#mini-player-fill').style.width = pct;
       }
       updateMiniPlayer(false);
       requestAnimationFrame(tick);
@@ -1469,6 +1498,9 @@
     timer: null,
     stopTimer: null,
     pausedFrac: 0,
+    inView: true,
+    dirty: true,
+    lastReadout: '',
     stepIndex: 0,
     nextNoteTime: 0,
     anchorTime: 0,
@@ -1565,9 +1597,14 @@
   }
 
   function playStacks() {
+    try {
+      getAudioContext();
+      initStacksBus();
+    } catch (e) {
+      toast(t('audio.unavailable'), 'warning');
+      return;
+    }
     pauseHeroForExternal();
-    getAudioContext();
-    initStacksBus();
     clearStacksTimers();
     const sd = stacksCurStepDur();
     stacks.nextNoteTime = audioCtx.currentTime + 0.06;
@@ -1584,6 +1621,7 @@
     stacks.pausedFrac = stacksPositionFraction() || stacks.pausedFrac;
     clearStacksTimers();
     stacks.visualQueue.length = 0;
+    stacks.dirty = true;
     updateStacksPlayUi();
   }
 
@@ -1599,15 +1637,17 @@
     const step = ((Math.floor(targetStep) % STACK_STEPS) + STACK_STEPS) % STACK_STEPS;
     stacks.stepIndex = step;
     stacks.pausedFrac = step / STACK_STEPS;
+    stacks.dirty = true;
     if (!audioCtx) return;
     const sd = stacksCurStepDur();
     if (stacks.stopTimer) { clearTimeout(stacks.stopTimer); stacks.stopTimer = null; }
     stacks.nextNoteTime = audioCtx.currentTime + 0.04;
     stacks.anchorTime = stacks.nextNoteTime - stacks.stepIndex * sd;
     stacks.visualQueue = stacks.visualQueue.filter((ev) => ev.time > audioCtx.currentTime + 0.2);
-    if (!stacks.playing) {
-      const pos = stacks.stepIndex / STACK_STEPS;
-      stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
+    if (!stacks.playing && stacks.inView) {
+      stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, stacks.pausedFrac));
+      stacks.dirty = false;
+      stacks.lastReadout = '';
       updateStacksPositionReadout(stacks.stepIndex);
     }
   }
@@ -1618,7 +1658,8 @@
     const bar = Math.floor(s / 16) + 1;
     const beat = Math.floor((s % 16) / 4) + 1;
     const sec = s * sd;
-    $('#sc-position-readout').textContent = `${bar}.${beat} · 00:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
+    const text = `${bar}.${beat} · 00:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
+    if (text !== stacks.lastReadout) { stacks.lastReadout = text; $('#sc-position-readout').textContent = text; }
   }
 
   function updateStacksPlayUi() {
@@ -1682,7 +1723,14 @@
     $('#sc-key-select').value = `${stacks.keyPc}-${stacks.mode === 'min' ? 'min' : 'maj'}`;
     stacksStatus('stacks.statusSpin');
     renderStackRows();
-    if (audioCtx) stacks.layerGains.forEach((g, i) => g.gain.setTargetAtTime(stacks.layers[i].gain / 65, audioCtx.currentTime, 0.02));
+    if (audioCtx) {
+      stacks.layerGains.forEach((g, i) => g.gain.setTargetAtTime(stacks.layers[i].gain / 65, audioCtx.currentTime, 0.02));
+      if (stacks.playing) {
+        const sd = stacksCurStepDur();
+        stacks.anchorTime = audioCtx.currentTime + 0.02 - stacks.stepIndex * sd;
+        stacks.nextNoteTime = audioCtx.currentTime + 0.02;
+      }
+    }
   }
 
   function drawLayerWave(rowRef, layer, idx, progressFrac) {
@@ -1832,7 +1880,9 @@
       resizeStackCanvases();
       const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
       stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
+      stacks.dirty = false;
     });
+    stacks.dirty = true;
   }
 
   function stacksPositionFraction() {
@@ -1852,6 +1902,7 @@
       stacks.stepIndex = 0;
       stacks.pausedFrac = 0;
       if (audioCtx) stacks.anchorTime = audioCtx.currentTime;
+      stacks.lastReadout = '';
       stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, -1));
       $('#sc-position-readout').textContent = '1.1 · 00:00.0';
     });
@@ -1919,28 +1970,25 @@
     });
 
     window.addEventListener('resize', () => {
-      if ($('#stacks-console')) { resizeStackCanvases(); }
+      if ($('#stacks-console')) { resizeStackCanvases(); stacks.dirty = true; }
     });
-    window.addEventListener('samplerhub-theme-changed', () => {
-      const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
-      stacks.rowRefs.forEach((rf, i) => drawLayerWave(rf, stacks.layers[i], i, pos));
-    });
+    window.addEventListener('samplerhub-theme-changed', () => { stacks.dirty = true; });
 
-    // rAF playhead & VU meter loop
+    const stacksEl = $('#stacks-console');
+    if (stacksEl && 'IntersectionObserver' in window) {
+      const scIo = new IntersectionObserver((entries) => {
+        const vis = entries[0] ? entries[0].isIntersecting : true;
+        if (vis && !stacks.inView) stacks.dirty = true; // repaint once when returning into view
+        stacks.inView = vis;
+      }, { threshold: 0 });
+      scIo.observe(stacksEl);
+    }
+
+    // rAF playhead & VU loop: skips canvas/DOM work when offscreen or paused & unchanged
     const animate = () => {
-      const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
-      if (stacks.playing) {
-        const sd = stacksCurStepDur();
-        const elapsedSteps = (((audioCtx.currentTime - stacks.anchorTime) / sd) % STACK_STEPS + STACK_STEPS) % STACK_STEPS;
-        const bar = Math.floor(elapsedSteps / 16) + 1;
-        const beat = Math.floor((elapsedSteps % 16) / 4) + 1;
-        const sec = elapsedSteps * sd;
-        $('#sc-position-readout').textContent = `${bar}.${beat} · 00:${sec < 10 ? '0' : ''}${sec.toFixed(1)}`;
-      }
-
-      // Process scheduled visual hits for smooth VU meters
-      if (audioCtx && stacks.visualQueue.length) {
-        const now = audioCtx.currentTime;
+      const now = audioCtx ? audioCtx.currentTime : 0;
+      // Always drain scheduled visual events (bounded memory) and decay meter levels
+      if (stacks.visualQueue.length) {
         for (let i = stacks.visualQueue.length - 1; i >= 0; i--) {
           const ev = stacks.visualQueue[i];
           if (ev.time <= now) {
@@ -1951,13 +1999,29 @@
           }
         }
       }
+      for (let i = 0; i < stacks.vu.length; i++) stacks.vu[i] *= 0.86;
 
-      stacks.rowRefs.forEach((rf, i) => {
-        drawLayerWave(rf, stacks.layers[i], i, pos);
-        stacks.vu[i] *= 0.86;
-        const lv = Math.min(1, stacks.vu[i]);
-        if (rf.meter) rf.meter.style.width = `${Math.round(lv * 100)}%`;
-      });
+      if (stacks.inView) {
+        if (stacks.playing) {
+          const sd = stacksCurStepDur();
+          const elapsedSteps = (((now - stacks.anchorTime) / sd) % STACK_STEPS + STACK_STEPS) % STACK_STEPS;
+          updateStacksPositionReadout(elapsedSteps);
+        }
+        if (stacks.playing || stacks.dirty) {
+          const pos = stacks.playing ? stacksPositionFraction() : stacks.pausedFrac;
+          stacks.rowRefs.forEach((rf, i) => {
+            drawLayerWave(rf, stacks.layers[i], i, pos);
+            const w = `${Math.round(Math.min(1, stacks.vu[i]) * 100)}%`;
+            if (rf.meter && rf._lastW !== w) { rf._lastW = w; rf.meter.style.width = w; }
+          });
+          stacks.dirty = false;
+        } else {
+          stacks.rowRefs.forEach((rf, i) => {
+            const w = `${Math.round(Math.min(1, stacks.vu[i]) * 100)}%`;
+            if (rf.meter && rf._lastW !== w) { rf._lastW = w; rf.meter.style.width = w; }
+          });
+        }
+      }
       requestAnimationFrame(animate);
     };
     requestAnimationFrame(animate);
@@ -2030,7 +2094,12 @@
       const rendered = await offline.startRendering();
       const wavBlob = encodeWav16(rendered);
       const sizeMB = (wavBlob.size / 1048576).toFixed(2);
-      const name = ($('#sc-name-input').value || 'SamplerHub_Stack').trim().replace(/[\\/:*?"<>|]+/g, '_');
+      const rawName = String($('#sc-name-input').value || '')
+        .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^[._\s]+|[._\s]+$/g, '')
+        .slice(0, 48);
+      const name = rawName || 'SamplerHub_Stack';
       const filename = `${name}_${bpm}BPM_${keyShortName(stacks.keyPc, stacks.mode)}_16bit48k.wav`;
       const url = URL.createObjectURL(wavBlob);
       const a = document.createElement('a');
@@ -2288,10 +2357,15 @@
   let padCardHover = false;
 
   function triggerPadSound(sound) {
-    getAudioContext();
-    if (!padBus) {
-      padBus = makeBus(audioCtx, 0.78);
-      padBus.curve = getResources(audioCtx).curve;
+    try {
+      getAudioContext();
+      if (!padBus) {
+        padBus = makeBus(audioCtx, 0.78);
+        padBus.curve = getResources(audioCtx).curve;
+      }
+    } catch (e) {
+      toast(t('audio.unavailable'), 'warning');
+      return;
     }
     const t = audioCtx.currentTime + 0.005;
     const out = padBus.master, buses = padBus, r = getResources(audioCtx);

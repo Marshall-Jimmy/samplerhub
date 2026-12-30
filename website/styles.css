@@ -1358,3 +1358,13 @@ section[id], [id="similar-card"] { scroll-margin-top: 92px; }
 @media (prefers-reduced-motion: reduce) {
   .mini-eq i { animation: none; height: 70%; }
 }
+
+/* Fallback tints for engines without CSS color-mix() (Safari < 16.2) */
+@supports not (background-color: color-mix(in srgb, #000 10%, transparent)) {
+  .s-row-icon { background-color: rgba(120, 120, 128, 0.1); }
+  .sc-variant-badge { background-color: rgba(120, 120, 128, 0.16); }
+  .tag-green { background-color: rgba(52, 199, 89, 0.12); }
+  .tag-purple { background-color: rgba(139, 92, 246, 0.12); }
+  .mini-pad { background-image: none; background-color: var(--pad-surface); }
+  .sim-local-badge { background-color: rgba(30, 158, 68, 0.1); }
+}
