@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Busca por som semelhante",
-    "subtitle": "Arraste um arquivo de áudio ou grave alguns segundos para encontrar amostras semelhantes na biblioteca pelas características do som",
+    "subtitle": "Escolha um sample da biblioteca ou arraste áudio da biblioteca ou do computador para encontrar sons parecidos",
     "close": "Fechar",
     "seedLabel": "Áudio de referência",
-    "dropTitle": "Arraste um arquivo de áudio aqui ou clique para escolher",
+    "dropTitle": "Arraste áudio ou um sample, ou clique para escolher",
     "dropHint": "WAV funciona melhor; MP3 / M4A / FLAC etc. exigem o ffmpeg instalado",
     "record": "Gravar um trecho (até 5 s)",
     "recordStop": "Parar e buscar",
     "searching": "Analisando características do som e buscando na biblioteca…",
-    "empty": "Ainda sem resultados — arraste um áudio, grave um trecho ou clique em “Buscar semelhante” em uma amostra selecionada.",
+    "empty": "Ainda sem resultados — escolha um sample acima ou arraste um áudio para começar.",
     "results": "Amostras semelhantes ({{count}})",
     "play": "Ouvir",
     "locate": "Localizar",
@@ -792,6 +792,13 @@
     "tooLarge": "O arquivo de áudio é grande demais (máx. 100MB)",
     "failed": "Não foi possível analisar este áudio: tente um arquivo WAV ou instale ffmpeg para outros formatos.",
     "emptyLibrary": "Ainda não há amostras com características de som. Importe amostras e aguarde a análise em segundo plano.",
-    "micError": "Acesso ao microfone ou gravação não está disponível neste ambiente"
+    "micError": "Acesso ao microfone ou gravação não está disponível neste ambiente",
+    "tabLibrary": "Da biblioteca",
+    "tabExternal": "Áudio externo / Gravar",
+    "libSearchPlaceholder": "Buscar samples da biblioteca como semente…",
+    "libHint": "Clique em um sample para buscar na hora, ou arraste da lista principal para esta janela",
+    "libLoading": "Carregando biblioteca…",
+    "libEmpty": "Nenhum sample de áudio encontrado",
+    "dropUnsupported": "Solte um arquivo de áudio ou um sample da sua biblioteca"
   }
 }

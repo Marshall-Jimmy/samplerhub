@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Ricerca per suono simile",
-    "subtitle": "Trascina un file audio o registra qualche secondo per trovare campioni simili nella tua libreria in base alle caratteristiche sonore",
+    "subtitle": "Scegli un sample dalla libreria oppure trascina audio dalla libreria o dal computer per trovare suoni simili",
     "close": "Chiudi",
     "seedLabel": "Audio di riferimento",
-    "dropTitle": "Trascina qui un file audio o fai clic per scegliere",
+    "dropTitle": "Trascina audio o un sample qui, oppure clicca per scegliere",
     "dropHint": "WAV funziona meglio; MP3 / M4A / FLAC ecc. richiedono ffmpeg installato",
     "record": "Registra una clip (max 5 s)",
     "recordStop": "Ferma e cerca",
     "searching": "Analisi delle caratteristiche sonore e ricerca nella libreria…",
-    "empty": "Ancora nessun risultato — trascina un audio, registra una clip o fai clic su «Trova simili» su un campione selezionato.",
+    "empty": "Nessun risultato — scegli un sample qui sopra o trascina un audio per iniziare.",
     "results": "Campioni simili ({{count}})",
     "play": "Riproduci",
     "locate": "Trova in libreria",
@@ -792,6 +792,13 @@
     "tooLarge": "Il file audio è troppo grande (max 100MB)",
     "failed": "Impossibile analizzare questo audio: prova un file WAV o installa ffmpeg per gli altri formati.",
     "emptyLibrary": "Nessun campione con caratteristiche sonore. Importa campioni e attendi il completamento dell’analisi in background.",
-    "micError": "Accesso al microfono o registrazione non disponibile in questo ambiente"
+    "micError": "Accesso al microfono o registrazione non disponibile in questo ambiente",
+    "tabLibrary": "Dalla libreria",
+    "tabExternal": "Audio esterno / Registra",
+    "libSearchPlaceholder": "Cerca sample nella libreria come riferimento…",
+    "libHint": "Clicca un sample per cercare subito, oppure trascinalo dalla lista principale in questa finestra",
+    "libLoading": "Caricamento libreria…",
+    "libEmpty": "Nessun sample audio trovato",
+    "dropUnsupported": "Trascina un file audio o un sample della libreria"
   }
 }

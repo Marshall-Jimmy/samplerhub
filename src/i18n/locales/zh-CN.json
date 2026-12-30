@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "相似音检索",
-    "subtitle": "拖入一段音频或现场录几秒，按声音特征在你的曲库里找相似采样",
+    "subtitle": "从曲库挑采样、直接拖入库内采样或外部音频，找相似声音",
     "close": "关闭",
     "seedLabel": "种子音频",
-    "dropTitle": "拖入音频文件，或点击选择",
+    "dropTitle": "拖入音频或库内采样，或点击选择文件",
     "dropHint": "WAV 识别效果最好；MP3 / M4A / FLAC 等需系统安装 ffmpeg",
     "record": "录一段找相似（最多 5 秒）",
     "recordStop": "停止并检索",
     "searching": "正在分析声音特征并检索曲库…",
-    "empty": "还没有结果 —— 拖入音频、录一段，或对选中的采样点击“找相似”。",
+    "empty": "还没有结果 —— 从上方曲库点选一个采样，或拖入音频开始检索。",
     "results": "相似采样（{{count}}）",
     "play": "试听",
     "locate": "定位",
@@ -792,6 +792,13 @@
     "tooLarge": "音频文件过大（上限 100MB）",
     "failed": "无法分析这段音频：请尝试 WAV 文件，或安装 ffmpeg 以解析其它格式。",
     "emptyLibrary": "曲库中还没有带声音特征向量的采样。请先导入采样，等待后台自动分析完成后再试。",
-    "micError": "当前环境无法访问麦克风或开始录音"
+    "micError": "当前环境无法访问麦克风或开始录音",
+    "tabLibrary": "从曲库选择",
+    "tabExternal": "外部音频 / 录音",
+    "libSearchPlaceholder": "搜索曲库采样名作为种子…",
+    "libHint": "点击任意采样立即检索；也可以从主库直接拖采样进本窗口",
+    "libLoading": "正在加载曲库…",
+    "libEmpty": "没有找到匹配的音频采样",
+    "dropUnsupported": "请拖入音频文件或曲库里的音频采样"
   }
 }

@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Búsqueda por sonido similar",
-    "subtitle": "Arrastra un archivo de audio o graba unos segundos para encontrar muestras similares en tu biblioteca según sus características sonoras",
+    "subtitle": "Elige un sample de la biblioteca o arrastra audio desde la biblioteca o tu equipo para buscar sonidos similares",
     "close": "Cerrar",
     "seedLabel": "Audio de referencia",
-    "dropTitle": "Arrastra un archivo de audio aquí o haz clic para elegir",
+    "dropTitle": "Arrastra audio o un sample, o haz clic para elegir",
     "dropHint": "WAV funciona mejor; MP3 / M4A / FLAC, etc. requieren ffmpeg instalado",
     "record": "Grabar un clip (máx. 5 s)",
     "recordStop": "Detener y buscar",
     "searching": "Analizando características de sonido y buscando en la biblioteca…",
-    "empty": "Aún no hay resultados: arrastra audio, graba un clip o pulsa «Buscar similar» en una muestra seleccionada.",
+    "empty": "Sin resultados todavía: elige un sample arriba o arrastra audio para empezar.",
     "results": "Muestras similares ({{count}})",
     "play": "Reproducir",
     "locate": "Ubicar",
@@ -792,6 +792,13 @@
     "tooLarge": "El archivo de audio es demasiado grande (máx. 100MB)",
     "failed": "No se pudo analizar este audio: prueba con un archivo WAV o instala ffmpeg para otros formatos.",
     "emptyLibrary": "Aún no hay muestras con características de sonido. Importa muestras y espera a que termine el análisis en segundo plano.",
-    "micError": "El acceso al micrófono o la grabación no está disponible en este entorno"
+    "micError": "El acceso al micrófono o la grabación no está disponible en este entorno",
+    "tabLibrary": "Desde biblioteca",
+    "tabExternal": "Audio externo / Grabar",
+    "libSearchPlaceholder": "Buscar samples en la biblioteca…",
+    "libHint": "Haz clic en un sample para buscar al instante, o arrástralo desde la lista principal a esta ventana",
+    "libLoading": "Cargando biblioteca…",
+    "libEmpty": "No se encontraron samples de audio",
+    "dropUnsupported": "Arrastra un archivo de audio o un sample de tu biblioteca"
   }
 }

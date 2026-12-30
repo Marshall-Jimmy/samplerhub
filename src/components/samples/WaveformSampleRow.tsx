@@ -25,6 +25,8 @@ interface WaveformSampleRowProps {
   onSeek: (id: number, time: number) => void;
   onContextMenu?: (e: React.MouseEvent, sample: Sample) => void;
   onNativeDragStart?: (id: number) => void;
+  /** 页面内投放目标（如相似音弹窗）打开时接管拖拽 */
+  onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
 }
 
 const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
@@ -38,6 +40,7 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
   onSeek,
   onContextMenu,
   onNativeDragStart,
+  onInternalSampleDrag,
 }) => {
   const isPlaying = usePlayerStore(st => st.currentSampleId === sample.id && st.isPlaying);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -71,11 +74,20 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
   }, [isMultiSelectMode, sample.id, index, onSelect, onPlay]);
 
   const handleDragStart = useCallback((e: React.DragEvent) => {
+    if (sample.fileType !== 'audio') {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (onInternalSampleDrag) {
+      onInternalSampleDrag(e, sample.id);
+      setIsDragging(true);
+      return;
+    }
     e.preventDefault(); e.stopPropagation();
-    if (sample.fileType !== 'audio') return;
     onNativeDragStart?.(sample.id);
     setIsDragging(true);
-  }, [sample.fileType, sample.id, onNativeDragStart]);
+  }, [sample.fileType, sample.id, onNativeDragStart, onInternalSampleDrag]);
 
   return (
     <div

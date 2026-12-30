@@ -337,6 +337,22 @@ const LibraryPage: React.FC = () => {
     else ipcClient.startSampleDrag(ids);
   }, [selectedIds, visibleSampleIds, displaySamples]);
 
+  // 相似音弹窗打开期间：库内采样拖拽走窗口内 HTML5 dataTransfer，可直接拖进弹窗检索（弹窗关闭立即恢复原生 DAW 拖拽）
+  const displaySamplesRef = useRef(displaySamples);
+  displaySamplesRef.current = displaySamples;
+  const handleInternalSampleDrag = useCallback((e: React.DragEvent, sampleId: number) => {
+    e.stopPropagation();
+    e.dataTransfer.effectAllowed = 'copy';
+    const smp = displaySamplesRef.current.find(s => s.id === sampleId);
+    const info = { id: sampleId, filePath: smp?.filePath || '', fileName: smp?.fileName || '' };
+    e.dataTransfer.setData('application/x-samplerhub-sample', JSON.stringify(info));
+    if (info.filePath) {
+      e.dataTransfer.setData('text/x-file-path', info.filePath);
+      e.dataTransfer.setData('text/plain', info.filePath);
+    }
+  }, []);
+  const internalSampleDragHandler = similarModalOpen ? handleInternalSampleDrag : undefined;
+
   const handleSelectedNativeDragStart = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -914,12 +930,13 @@ const LibraryPage: React.FC = () => {
             onSelect={handleSelect}
             onContextMenu={(e, _id) => handleSampleContextMenu(e, sample)}
             onNativeDragStart={handleNativeDragStart}
+            onInternalSampleDrag={internalSampleDragHandler}
             searchQuery={debouncedQuery}
           />
         </div>
       </div>
     );
-  }, [displaySamples, focusedIndex, selectedIds, isMultiSelectMode, handlePlay, handleFavorite, handleSelect, handleSampleContextMenu, handleNativeDragStart, debouncedQuery, isPlaylistView, dragIndex, dragOverIndex, handlePlaylistDragStart, handlePlaylistDragOver, handlePlaylistDrop, handlePlaylistDragEnd, t]);
+  }, [displaySamples, focusedIndex, selectedIds, isMultiSelectMode, handlePlay, handleFavorite, handleSelect, handleSampleContextMenu, handleNativeDragStart, internalSampleDragHandler, debouncedQuery, isPlaylistView, dragIndex, dragOverIndex, handlePlaylistDragStart, handlePlaylistDragOver, handlePlaylistDrop, handlePlaylistDragEnd, t]);
 
   useEffect(() => {
     listRef.current?.scrollTo(0);
@@ -1323,7 +1340,7 @@ const LibraryPage: React.FC = () => {
                     const sample = displaySamples[idx];
                     return (
                       <div style={{ ...style, padding: '6px 7px' }} data-motion-row>
-                        <GridSampleCard sample={sample} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={idx} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
+                        <GridSampleCard sample={sample} isSelected={selectedIds.has(sample.id)} isMultiSelectMode={isMultiSelectMode} index={idx} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} onInternalSampleDrag={internalSampleDragHandler} />
                       </div>
                     );
                   };
@@ -1361,7 +1378,7 @@ const LibraryPage: React.FC = () => {
                       if (!sample) return null;
                       return (
                         <div style={style} data-motion-row>
-                          <WaveformRowView sample={sample} index={index} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onSeek={handleSeek} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} />
+                          <WaveformRowView sample={sample} index={index} onPlay={handlePlay} onFavorite={handleFavorite} onSelect={handleSelect} onSeek={handleSeek} onContextMenu={handleSampleContextMenu} onNativeDragStart={handleNativeDragStart} onInternalSampleDrag={internalSampleDragHandler} />
                         </div>
                       );
                     }}
@@ -1487,7 +1504,7 @@ const LibraryPage: React.FC = () => {
       {/* Detail panel */}
       {detailSample && (
         <React.Suspense fallback={null}>
-          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} onFindSimilar={(smp) => { setSimilarSeedId(smp.id); setSimilarModalOpen(true); }} />
+          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} onFindSimilar={(smp) => { setSimilarSeedId(smp.id); setSimilarModalOpen(true); }} onInternalSampleDrag={internalSampleDragHandler} />
         </React.Suspense>
       )}
       <SimilarSoundModal
@@ -1504,7 +1521,7 @@ const LibraryPage: React.FC = () => {
 };
 
 // Isolated waveform row: subscribes to playback currentTime ONLY when this sample is active.
-const WaveformRowView: React.FC<any> = React.memo(({ sample, index, onPlay, onFavorite, onSelect, onSeek, onContextMenu, onNativeDragStart }) => {
+const WaveformRowView: React.FC<any> = React.memo(({ sample, index, onPlay, onFavorite, onSelect, onSeek, onContextMenu, onNativeDragStart, onInternalSampleDrag }) => {
   const currentTime = usePlayerStore((s) => (s.currentSampleId === sample.id ? s.currentTime : 0));
   const isSelected = useLibraryStore((s) => s.selectedIds.has(sample.id));
   const isMultiSelectMode = useLibraryStore((s) => s.isMultiSelectMode);
@@ -1521,6 +1538,7 @@ const WaveformRowView: React.FC<any> = React.memo(({ sample, index, onPlay, onFa
       onSeek={onSeek}
       onContextMenu={onContextMenu}
       onNativeDragStart={onNativeDragStart}
+      onInternalSampleDrag={onInternalSampleDrag}
     />
   );
 });

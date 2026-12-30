@@ -22,6 +22,8 @@ interface GridSampleCardProps {
   onSelect: (id: number, index: number, e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent, sample: Sample) => void;
   onNativeDragStart?: (id: number) => void;
+  /** 页面内投放目标（如相似音弹窗）打开时接管拖拽，走 HTML5 dataTransfer 而非原生 startDrag */
+  onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
 }
 
 const GridSampleCard: React.FC<GridSampleCardProps> = ({
@@ -34,6 +36,7 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
   onSelect,
   onContextMenu,
   onNativeDragStart,
+  onInternalSampleDrag,
 }) => {
   const isPlaying = usePlayerStore(st => st.currentSampleId === sample.id && st.isPlaying);
   const [isDragging, setIsDragging] = useState(false);
@@ -52,12 +55,21 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
   });
 
   const handleDragStart = useCallback((e: React.DragEvent) => {
+    if (sample.fileType !== 'audio') {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (onInternalSampleDrag) {
+      onInternalSampleDrag(e, sample.id);
+      setIsDragging(true);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    if (sample.fileType !== 'audio') return;
     onNativeDragStart?.(sample.id);
     setIsDragging(true);
-  }, [sample.fileType, sample.id, onNativeDragStart]);
+  }, [sample.fileType, sample.id, onNativeDragStart, onInternalSampleDrag]);
 
   const handleDragEnd = useCallback(() => setIsDragging(false), []);
 

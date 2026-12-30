@@ -38,12 +38,14 @@ interface SampleDetailPanelProps {
   onPlaySample?: (sample: Sample) => void;
   /** 打开「相似音检索」并以当前采样为种子 */
   onFindSimilar?: (sample: Sample) => void;
+  /** 页面内投放目标（如相似音弹窗）打开时接管拖拽 */
+  onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
 }
 
 const MIN_WIDTH = 240;
 const MAX_WIDTH = 560;
 
-const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample, onFindSimilar }) => {
+const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample, onFindSimilar, onInternalSampleDrag }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -189,6 +191,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
               audioSegments={audioSegments}
               onPlaySample={onPlaySample}
               onFindSimilar={onFindSimilar}
+              onInternalSampleDrag={onInternalSampleDrag}
               metaItems={metaItems}
             />
           </div>
@@ -227,6 +230,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
           audioSegments={audioSegments}
           onPlaySample={onPlaySample}
               onFindSimilar={onFindSimilar}
+          onInternalSampleDrag={onInternalSampleDrag}
           metaItems={metaItems}
         />
       </div>
@@ -280,12 +284,13 @@ interface DetailContentProps {
   }>;
   onPlaySample?: (sample: Sample) => void;
   onFindSimilar?: (sample: Sample) => void;
+  onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
   metaItems: { label: string; value: string }[];
 }
 
 const DetailContent: React.FC<DetailContentProps> = ({
   sample, canvasRef, setHoverX, isCurrentPlaying,
-  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, onFindSimilar, metaItems,
+  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, onFindSimilar, onInternalSampleDrag, metaItems,
 }) => {
   const { t } = useTranslation();
   // tags 可能是 Tag[]（列表接口）或逗号分隔字符串（原始行接口），统一归一化，避免 string.map 崩溃。
@@ -360,6 +365,10 @@ const DetailContent: React.FC<DetailContentProps> = ({
         draggable
         title="按住拖动到 DAW（直接导入此音频文件）"
         onDragStart={(e) => {
+          if (sample.fileType === 'audio' && onInternalSampleDrag) {
+            onInternalSampleDrag(e, sample.id);
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
           if (sample.fileType === 'audio') startSmartLocalDrag([sample]);
@@ -409,6 +418,10 @@ const DetailContent: React.FC<DetailContentProps> = ({
         title="按住左键拖到 DAW 轨道或桌面（点击不会触发，需按住拖动）"
         draggable={sample.fileType === 'audio'}
         onDragStart={(e) => {
+          if (sample.fileType === 'audio' && onInternalSampleDrag) {
+            onInternalSampleDrag(e, sample.id);
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
           if (sample.fileType === 'audio') startSmartLocalDrag([sample]);

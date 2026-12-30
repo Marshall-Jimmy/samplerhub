@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Recherche par sonorité proche",
-    "subtitle": "Déposez un fichier audio ou enregistrez quelques secondes pour trouver des échantillons similaires dans votre bibliothèque selon leurs caractéristiques sonores",
+    "subtitle": "Choisissez un sample de la bibliothèque ou glissez un audio depuis la bibliothèque ou votre appareil pour trouver des sons similaires",
     "close": "Fermer",
     "seedLabel": "Audio de référence",
-    "dropTitle": "Déposez un fichier audio ici ou cliquez pour choisir",
+    "dropTitle": "Glissez un audio ou un sample, ou cliquez pour parcourir",
     "dropHint": "Le WAV fonctionne le mieux ; MP3 / M4A / FLAC, etc. nécessitent ffmpeg installé",
     "record": "Enregistrer un extrait (5 s max)",
     "recordStop": "Arrêter et rechercher",
     "searching": "Analyse des caractéristiques sonores et recherche dans la bibliothèque…",
-    "empty": "Aucun résultat pour l’instant — déposez un audio, enregistrez un extrait ou cliquez sur « Trouver similaire » sur un échantillon sélectionné.",
+    "empty": "Aucun résultat pour l’instant — choisissez un sample ci-dessus ou glissez un audio.",
     "results": "Échantillons similaires ({{count}})",
     "play": "Écouter",
     "locate": "Localiser",
@@ -792,6 +792,13 @@
     "tooLarge": "Le fichier audio est trop volumineux (100 Mo max)",
     "failed": "Impossible d’analyser cet audio : essayez un fichier WAV ou installez ffmpeg pour les autres formats.",
     "emptyLibrary": "Aucun échantillon avec caractéristiques sonores pour l’instant. Importez des échantillons et attendez la fin de l’analyse en arrière-plan.",
-    "micError": "L’accès au micro ou l’enregistrement n’est pas disponible dans cet environnement"
+    "micError": "L’accès au micro ou l’enregistrement n’est pas disponible dans cet environnement",
+    "tabLibrary": "Depuis la bibliothèque",
+    "tabExternal": "Audio externe / Enregistrement",
+    "libSearchPlaceholder": "Rechercher un sample de la bibliothèque…",
+    "libHint": "Cliquez sur un sample pour lancer la recherche, ou glissez-le depuis la liste principale vers cette fenêtre",
+    "libLoading": "Chargement de la bibliothèque…",
+    "libEmpty": "Aucun sample audio correspondant trouvé",
+    "dropUnsupported": "Veuillez déposer un fichier audio ou un sample de la bibliothèque"
   }
 }

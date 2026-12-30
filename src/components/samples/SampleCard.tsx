@@ -46,6 +46,8 @@ interface SampleCardProps {
   onSelect?: (id: number, index: number, e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent, id: number) => void;
   onNativeDragStart?: (id: number) => void;
+  /** 页面内投放目标（如相似音弹窗）打开时接管拖拽 */
+  onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
   searchQuery?: string;
 }
 
@@ -71,6 +73,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
   onSelect,
   onContextMenu,
   onNativeDragStart,
+  onInternalSampleDrag,
   searchQuery,
 }) => {
   const { t } = useTranslation();
@@ -134,11 +137,19 @@ const SampleCard: React.FC<SampleCardProps> = ({
   }, [id, isMidi, filePath, duration, onPlay, seek]);
 
   const handleDragStart = useCallback((e: React.DragEvent) => {
+    if (!filePath || isMidi) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (onInternalSampleDrag) {
+      onInternalSampleDrag(e, id);
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    if (!filePath || isMidi) return;
     onNativeDragStart?.(id);
-  }, [filePath, isMidi, id, onNativeDragStart]);
+  }, [filePath, isMidi, id, onNativeDragStart, onInternalSampleDrag]);
 
   return (
     <div

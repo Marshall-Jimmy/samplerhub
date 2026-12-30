@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Similar Sound Search",
-    "subtitle": "Drop an audio clip or record a few seconds to find similar samples in your library by sound",
+    "subtitle": "Pick a library sample, or drag audio from your library or computer, to find similar sounds",
     "close": "Close",
     "seedLabel": "Seed audio",
-    "dropTitle": "Drop an audio file here, or click to choose",
+    "dropTitle": "Drop audio or a library sample, or click to browse",
     "dropHint": "WAV works best; MP3 / M4A / FLAC etc. require ffmpeg installed",
     "record": "Record a clip (up to 5s)",
     "recordStop": "Stop & search",
     "searching": "Analyzing sound features and searching your library…",
-    "empty": "No results yet — drop audio, record a clip, or click “Find similar” on a selected sample.",
+    "empty": "No results yet — pick a sample above or drop in audio to start.",
     "results": "Similar samples ({{count}})",
     "play": "Play",
     "locate": "Locate",
@@ -792,6 +792,13 @@
     "tooLarge": "Audio file is too large (100MB max)",
     "failed": "Could not analyze this audio: try a WAV file, or install ffmpeg for other formats.",
     "emptyLibrary": "No samples with sound features yet. Import samples and wait for background analysis to finish.",
-    "micError": "Microphone access or recording is unavailable in this environment"
+    "micError": "Microphone access or recording is unavailable in this environment",
+    "tabLibrary": "From Library",
+    "tabExternal": "External / Record",
+    "libSearchPlaceholder": "Search library samples as seed…",
+    "libHint": "Click any sample to search instantly, or drag samples from the main list into this window",
+    "libLoading": "Loading library…",
+    "libEmpty": "No matching audio samples found",
+    "dropUnsupported": "Please drop an audio file or a sample from your library"
   }
 }

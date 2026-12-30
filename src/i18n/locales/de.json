@@ -776,15 +776,15 @@
   },
   "similar": {
     "title": "Ähnlichkeitssuche nach Klang",
-    "subtitle": "Audiodatei ablegen oder ein paar Sekunden aufnehmen, um anhand von Klangmerkmalen ähnliche Samples in deiner Bibliothek zu finden",
+    "subtitle": "Wähle ein Sample aus der Bibliothek oder ziehe Audio aus der Bibliothek oder vom Computer herein, um ähnliche Sounds zu finden",
     "close": "Schließen",
     "seedLabel": "Referenzaudio",
-    "dropTitle": "Audiodatei hierher ziehen oder klicken zum Auswählen",
+    "dropTitle": "Audio oder Sample hier ablegen oder klicken",
     "dropHint": "WAV funktioniert am besten; für MP3 / M4A / FLAC usw. ist ffmpeg erforderlich",
     "record": "Clip aufnehmen (max. 5 s)",
     "recordStop": "Stoppen & suchen",
     "searching": "Klangmerkmale werden analysiert und Bibliothek durchsucht…",
-    "empty": "Noch keine Ergebnisse – Audio ablegen, aufnehmen oder bei einem ausgewählten Sample auf „Ähnliche finden“ klicken.",
+    "empty": "Noch keine Ergebnisse – wähle oben ein Sample oder ziehe Audio herein.",
     "results": "Ähnliche Samples ({{count}})",
     "play": "Abspielen",
     "locate": "Anzeigen",
@@ -792,6 +792,13 @@
     "tooLarge": "Audiodatei ist zu groß (max. 100MB)",
     "failed": "Audio konnte nicht analysiert werden: Versuche eine WAV-Datei oder installiere ffmpeg für andere Formate.",
     "emptyLibrary": "Noch keine Samples mit Klangmerkmalen. Importiere Samples und warte auf die Hintergrundanalyse.",
-    "micError": "Mikrofonzugriff oder Aufnahme ist in dieser Umgebung nicht verfügbar"
+    "micError": "Mikrofonzugriff oder Aufnahme ist in dieser Umgebung nicht verfügbar",
+    "tabLibrary": "Aus Bibliothek",
+    "tabExternal": "Extern / Aufnahme",
+    "libSearchPlaceholder": "Bibliotheks-Samples als Referenz suchen…",
+    "libHint": "Sample anklicken zum Suchen oder direkt aus der Liste hierher ziehen",
+    "libLoading": "Bibliothek wird geladen…",
+    "libEmpty": "Keine passenden Audio-Samples gefunden",
+    "dropUnsupported": "Bitte eine Audiodatei oder ein Sample aus der Bibliothek ablegen"
   }
 }
