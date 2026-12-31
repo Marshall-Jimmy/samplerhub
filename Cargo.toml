@@ -44,7 +44,7 @@ memmap2 = "0.9"
 karbon-audio = { version = "=0.3.13", default-features = false, features = ["wma"] }
 unicode-normalization = "0.1"
 libm = "0.2"
-safetensors = "0.6"
+safetensors = "0.8"
 sha2 = "0.10"
 matrixmultiply = "0.3"
 
