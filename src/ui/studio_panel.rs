@@ -315,6 +315,16 @@ impl Hub {
                 }
             });
         }
+        if k == Kind::Stack {
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.discover.dock_splice, false, tr("本地曲库"));
+                ui.selectable_value(&mut self.discover.dock_splice, true, "Splice");
+            });
+            if self.discover.dock_splice {
+                self.splice_dock(ui, s, locked);
+                return;
+            }
+        }
         field(ui, c, &mut self.studio.search, tr("搜索采样、标签、调性"));
         ui.horizontal(|ui| {
             let cat = self.studio.local_category;

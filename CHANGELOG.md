@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rust desktop UI, a local SQLite catalog, parallel ingestion, cached waveform rendering and a shared native audio engine.
 - An independent native profile, read-only v1 library import, Stacks recipe conversion and validated backups. See [migration](docs/native/migration.md).
 - Offline text embeddings, full-index similarity, a five-second microphone query, a sequencer-to-Stacks workflow, scene editing, loudness checks and asset delivery tools.
+- Opt-in Splice search, autocomplete, pack art, waveform previews, favorites, Stacks and AI Sample Finder integration. Cloud previews use the official page. Local file linking supports synced or individually selected licensed files.
+- Restored the v2 MIDI, instrument and effects categories and preserved alternatives in imported keyword and folder rules.
 - Headless interaction tests, deterministic [query measurements](docs/native/performance.md) and portable desktop packaging with source archives.
 
 ### Changed
@@ -22,7 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
-- The Electron/React desktop, Node build chain, Python inference services, JavaScript mods and experimental Splice direct channel. Previously stored CLAP vectors and event metadata remain importable.
+- The Electron/React desktop, Node build chain, Python inference services, JavaScript mods and the old Splice preview processing path. Previously stored CLAP vectors and event metadata remain importable.
 
 ## [1.2.0] - 2026-12-30
 

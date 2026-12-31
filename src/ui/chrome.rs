@@ -469,9 +469,16 @@ impl Hub {
             self.nav_scroll = 0.;
         }
         let expand = hit(ui, rect(w - 82., y0 + 8., 77., 27.), "expandcats");
+        let groups = || {
+            CATEGORIES
+                .iter()
+                .filter(|c| c.parent == 0 && c.id != 106)
+                .map(|c| c.id)
+        };
+        let expanded_all = groups().all(|id| self.expanded.contains(&id));
         let label = if self.nav_files {
             tr("刷新")
-        } else if self.expanded.len() >= 6 {
+        } else if expanded_all {
             tr("收起全部")
         } else {
             tr("展开全部")
@@ -483,7 +490,7 @@ impl Hub {
                 &p,
                 if self.nav_files {
                     "refresh"
-                } else if self.expanded.len() >= 6 {
+                } else if expanded_all {
                     "chevronUp"
                 } else {
                     "chevronDown"
@@ -500,10 +507,10 @@ impl Hub {
         if expand.clicked() {
             if self.nav_files {
                 self.import(info.roots.iter().map(PathBuf::from).collect());
-            } else if self.expanded.len() >= 6 {
+            } else if expanded_all {
                 self.expanded.clear();
             } else {
-                self.expanded = (100..106).collect();
+                self.expanded = groups().collect();
             }
         }
         let tree = rect(0., y0 + 37., w - 1., split - y0 - 37.);

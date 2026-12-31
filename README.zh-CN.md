@@ -30,7 +30,7 @@ SamplerHub 集成本地采样库、MIDI 管理、九键打击垫、步进音序�
 | 试鼓和编排 | 用 **QWE / ASD / ZXC** 敲击打击垫，把鼓组送入音序器，拖动刷格、调力度、摇摆和轨道循环长度。可导出 MIDI，或追加有声轨到 Stacks。 |
 | 叠层与交付 | 锁定喜欢的层，联动 BPM 和调性，独奏、混音、按小节录音。导出立体声 WAV、分轨包、原始素材包或 JSON 配方。 |
 | 影视与游戏音效 | 按帧定位声音，按场景和角色混音。检查响度、真峰值及素材分类，生成 Unity、Unreal 或 Godot 可用的目录。 |
-| 在线采样 | 支持 Lots of Sounds 和 Freesound，按来源要求填写会话密钥。Splice、Pixabay 和 SND.dev 通过官网获取授权文件，可指定下载目录自动入库。 |
+| 在线采样 | 可直接搜索 Splice、Lots of Sounds 和 Freesound。Freesound 使用会话密钥。可连接 Splice、Pixabay 和 SND.dev 的本地授权文件夹。 |
 | 复用设置 | 通过 [JSON 工作流模组](docs/modding-guide.md) 保存和交换筛选、布局与分类规则。 |
 
 <table>
@@ -38,9 +38,15 @@ SamplerHub 集成本地采样库、MIDI 管理、九键打击垫、步进音序�
   <tr><td><img src="screenshots/drum-pad.png" alt="九键打击垫"></td><td><img src="screenshots/scene-editor.png" alt="影视场景"></td></tr>
 </table>
 
+## 使用 Splice
+
+1. 选择 **在线采样 → Splice → 同意并启用**。支持搜索联想、标签、速度、调性、排序和收藏。AI 选样和 Stacks 的采样面板也可切换至 Splice。
+2. 点击云端结果，在 Splice 官方页面内操作试听。macOS 使用系统 WebKit，Windows 需要 WebView2 运行时。点击 **在官网获取 / 登录**，在浏览器中登录或获取授权。Linux 直接使用浏览器。
+3. 点击文件夹图标，连接 Splice 同步目录。名称唯一且时长相符的采样会关联本地文件，遇到重名时可以手动选文件。关联后可直接播放、加入 Stacks，或拖到工作站。可在 **设置 → 常规** 中关闭在线检索。
+
 ## 升级前先看
 
-原生版只读导入旧库，使用新的 SQLite 数据库。可以读取已有 CLAP 向量和声音事件标注。原 Python 推理服务、JavaScript 模组和实验性 Splice 直连已移除。工作室工具整合在主窗口内，密钥仅在当前会话有效。更多差异见[兼容说明](docs/native/migration.md)。
+原生版只读导入旧库，使用新的 SQLite 数据库。可以读取已有 CLAP 向量和声音事件标注。旧版 Python 推理服务和 JavaScript 模组已移除。Splice 云端试听和授权由官方页面提供。工作室工具整合在主窗口内，密钥仅在当前会话有效。更多差异见[兼容说明](docs/native/migration.md)。
 
 在 Apple M5 上，用 25,000 条合成记录做了三轮配对测试。**每轮 132 次曲库调用**的总耗时中位数从 **3,467.3 毫秒降到 98.0 毫秒**，六项操作合计 396 次的结果数量与 ID 顺序全部一致。该组调用提速 35.37 倍，计时不含输入等待、界面绘制或音频播放。独立的音频分析测试提速 1.95 倍。详见[数据、排除项和复测命令](docs/native/performance.md)。
 

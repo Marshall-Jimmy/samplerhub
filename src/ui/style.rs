@@ -326,6 +326,35 @@ fn system_fonts() -> Fonts {
             }
         }
     }
+    // Non-standard installations may keep Chinese faces under a different name.
+    // Only enumerate fonts when none of the normal platform paths was usable.
+    if fonts.cjk.is_empty() {
+        let mut db = fontdb::Database::new();
+        let root = if cfg!(windows) {
+            PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()))
+                .join("Fonts")
+        } else if cfg!(target_os = "macos") {
+            PathBuf::from("/System/Library/Fonts")
+        } else {
+            PathBuf::from("/usr/share/fonts")
+        };
+        db.load_fonts_dir(root);
+        let mut choices: Vec<_> = db
+            .faces()
+            .filter(|f| f.style == fontdb::Style::Normal)
+            .collect();
+        choices.sort_by_key(|f| (!f.post_script_name.contains("SC"), f.weight.0.abs_diff(400)));
+        for face in choices {
+            if let fontdb::Source::File(path) = &face.source
+                && let Some(data) = mapped(path, face.index)
+                && ttf_parser::Face::parse(&data, face.index)
+                    .is_ok_and(|f| "采样库".chars().all(|c| f.glyph_index(c).is_some()))
+            {
+                fonts.cjk.push(("SystemCJK", data, [face.index; 3]));
+                break;
+            }
+        }
+    }
     fonts
 }
 pub fn install_fonts(ctx: &Context) {
@@ -450,7 +479,8 @@ impl Icons {
             "Sub Bass" => "sub".into(),
             "Synths" => "synth".into(),
             "Synth Lead" => "lead".into(),
-            "Vocal & FX" => "vocals".into(),
+            "Effects" => "fxgroup".into(),
+            "Impulse Response" => "ir".into(),
             other => other.to_lowercase().replace([' ', '-'], ""),
         };
         self.draw(p, &format!("c_{id}"), at, size, c);
@@ -584,7 +614,9 @@ pub fn category_color(id: i64) -> Color32 {
         4 | 5 | 21..=23 => 0xf5ac00,
         7 | 8 | 102 | 10 | 16 | 25..=28 => 0x9465ff,
         15 | 104 | 13 | 14 | 17 | 42 | 43 => 0x22ba78,
-        105 | 11 | 12 | 44..=48 => 0xef5b91,
+        105 | 11 | 44 => 0xef5b91,
+        107 | 12 | 18 | 45..=48 | 113 | 114 => 0xe97642,
+        108..=112 => 0x00a5ad,
         _ => 0x168cff,
     })
 }

@@ -71,7 +71,7 @@ fn run() -> Result<()> {
             }
             "--help" => {
                 println!(
-                    "samplerhub [--profile DIR] [--model-dir DIR] [--demo] [--offscreen] [--view list|grid|wave|pad|sequencer|stacks|scene|board|cue|settings|online|ai] [--capture FILE.png] [--verify FILE.json] [--density 1|2] [--dark] [--query TEXT] [files...]\nCapture, verification, --measure-ready and --bench-library run offscreen by default. Use --profile DIR to capture a specific library. --demo, --verify and --bench-library always use disposable data."
+                    "samplerhub [--profile DIR] [--model-dir DIR] [--demo] [--offscreen] [--view list|grid|wave|pad|sequencer|stacks|scene|board|cue|settings|online|splice|ai] [--capture FILE.png] [--verify FILE.json] [--density 1|2] [--dark] [--query TEXT] [files...]\nCapture, verification, --measure-ready and --bench-library run offscreen by default. Use --profile DIR to capture a specific library. --demo, --verify and --bench-library always use disposable data."
                 );
                 return Ok(());
             }

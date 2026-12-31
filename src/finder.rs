@@ -29,6 +29,7 @@ pub struct Request {
     pub model: String,
     pub token: String,
     pub freesound: String,
+    pub splice_consent: String,
     pub use_ai: bool,
     pub harmonic: bool,
 }
@@ -383,13 +384,14 @@ pub fn find(q: &Request, rows: &[Row]) -> Result<Plan> {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
-        match online::search(
+        match online::search_with_consent(
             &Browse {
                 source: q.source,
                 text: query,
                 ..Default::default()
             },
             &q.freesound,
+            &q.splice_consent,
         ) {
             Ok(results) => {
                 let items = results

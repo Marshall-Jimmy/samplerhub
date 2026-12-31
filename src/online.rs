@@ -16,9 +16,10 @@ use std::{
     time::Duration,
 };
 use url::Url;
+pub mod splice;
 const LOS: &str = "https://api.lotsofsounds.com";
 const FS: &str = "https://freesound.org";
-pub const CONSENT: &str = "official-outbound-1";
+pub const CONSENT: &str = "splice-catalogue-v1";
 #[derive(
     Clone, Copy, Serialize, Deserialize, Default, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
@@ -51,7 +52,7 @@ impl Source {
         }
     }
     pub fn remote(self) -> bool {
-        matches!(self, Self::Lots | Self::Freesound)
+        matches!(self, Self::Lots | Self::Freesound | Self::Splice)
     }
     pub fn site(self, q: &str) -> Result<Url> {
         let mut url = Url::parse(match self {
@@ -99,7 +100,23 @@ pub struct Browse {
     pub kind: u8,
     pub order: usize,
     pub page: u32,
+    pub splice_tags: Vec<(String, String)>,
+    pub shuffle: u64,
 }
+pub const SPLICE_ORDERS: [&str; 12] = [
+    "相关度",
+    "最新",
+    "名称 A–Z",
+    "名称 Z–A",
+    "时长 ↑",
+    "时长 ↓",
+    "BPM ↑",
+    "BPM ↓",
+    "热门",
+    "随机",
+    "调性 ↑",
+    "调性 ↓",
+];
 pub const ORDERS: [&str; 8] = [
     "相关度",
     "最新",
@@ -127,12 +144,20 @@ pub struct Item {
     pub local: Option<String>,
     pub index: i64,
     pub date: String,
+    #[serde(skip)]
+    pub visuals: splice::Visuals,
 }
 impl Item {
     pub fn uid(&self) -> String {
         format!("{}:{}", self.source.name(), self.id)
     }
+    pub fn cloud_splice(&self) -> bool {
+        self.source == Source::Splice && self.local.is_none()
+    }
     pub fn looping(&self) -> bool {
+        if self.source == Source::Splice && self.tags.iter().any(|s| s == "one-shot") {
+            return false;
+        }
         self.tags.iter().any(|s| s.eq_ignore_ascii_case("loop"))
             || self.name.to_lowercase().contains("loop")
     }
@@ -159,6 +184,9 @@ impl Item {
         dir.join(format!("{}.mp3", self.cache_key()))
     }
     pub fn page(&self) -> Result<Url> {
+        if self.source == Source::Splice {
+            return splice::sample_url(&self.id);
+        }
         if let Ok(u) = Url::parse(&self.link)
             && allowed(&u, self.source)
         {
@@ -237,6 +265,7 @@ pub struct Results {
     pub total: usize,
     pub more: bool,
     pub info: String,
+    pub facets: Vec<(String, String)>,
 }
 impl Browse {
     pub fn filter(&self, items: &[Item], local: bool) -> Vec<usize> {
@@ -266,7 +295,7 @@ impl Browse {
             })
             .map(|(i, _)| i)
             .collect();
-        if self.order != 0 {
+        if (1..=7).contains(&self.order) && (self.source != Source::Splice || local) {
             ids.sort_by(|&a, &b| {
                 let (a, b) = (&items[a], &items[b]);
                 match self.order {
@@ -432,6 +461,7 @@ fn parse(source: Source, v: &Value, page: u32) -> Result<Results> {
             .is_some_and(|n| n > page as u64)
     };
     Ok(Results {
+        facets: vec![],
         items,
         total,
         more,
@@ -443,6 +473,12 @@ fn parse(source: Source, v: &Value, page: u32) -> Result<Results> {
     })
 }
 pub fn search(b: &Browse, key: &str) -> Result<Results> {
+    search_with_consent(b, key, "")
+}
+pub fn search_with_consent(b: &Browse, key: &str, consent: &str) -> Result<Results> {
+    if b.source == Source::Splice {
+        return splice::catalogue(b, consent);
+    }
     let page = b.page.clamp(1, 10000);
     let query = b.text.trim().chars().take(180).collect::<String>();
     let mut u;
@@ -494,6 +530,10 @@ pub struct Ready {
     pub hash: String,
 }
 fn fetch(item: &Item, folder: &Path) -> Result<PathBuf> {
+    ensure!(
+        item.source != Source::Splice,
+        "请在 Splice 试听并同步已授权的文件"
+    );
     let mut url = Url::parse(&item.preview).context("此条目未提供音频地址")?;
     std::fs::create_dir_all(folder)?;
     let path = item.cache(folder);

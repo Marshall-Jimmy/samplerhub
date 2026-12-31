@@ -32,6 +32,7 @@ cats! {
     101 0 "Bass" "bass|bassline|贝斯|低音",
     6 101 "808 Bass" "808|808s|808 bass",
     9 101 "Sub Bass" "sub|sub bass|subbass|超低音",
+    33 101 "Bass Guitar" "bass guitar|bassguitar|贝斯吉他",
     24 101 "Acoustic Bass" "acoustic bass|upright bass|double bass|原声贝斯|低音提琴",
     102 0 "Synths" "synths|synth|合成器",
     10 102 "Synth Lead" "lead|leads|synth lead|主音",
@@ -40,11 +41,11 @@ cats! {
     26 102 "Arp" "arp|arps|arpeggio|琶音",
     27 102 "Chord" "chord|chords|和弦",
     28 102 "Stab" "stab|stabs|短奏",
+    115 102 "Wavetable" "wavetable|wavetables|wave table|波表",
     103 0 "Instruments" "instruments|instrument|乐器",
     30 103 "Piano" "piano|keys|rhodes|钢琴|电钢",
     31 103 "Guitar" "guitar|gtr|acoustic guitar|吉他",
     32 103 "Electric Guitar" "electric guitar|egtr|电吉他",
-    33 103 "Bass Guitar" "bass guitar|bassguitar|贝斯吉他",
     34 103 "Violin" "violin|小提琴",
     35 103 "Cello" "cello|大提琴",
     36 103 "Strings" "strings|string|弦乐",
@@ -53,21 +54,30 @@ cats! {
     39 103 "Organ" "organ|风琴",
     40 103 "Flute" "flute|笛",
     41 103 "Saxophone" "saxophone|sax|萨克斯",
+    116 103 "Bell" "bell|bells|铃铛|钟声",
     104 0 "Loops" "循环乐段",
     13 104 "Drum Loop" "drum loop|drums loop|drumloop|drum loops|breakbeat|鼓循环",
     14 104 "Top Loop" "top loop|toploop|tops loop|顶层循环",
     17 104 "Loop" "loop|loops|循环",
     42 104 "Instrument Loop" "instrument loop|music loop|melody loop|乐器循环",
-    43 104 "Vocal Loop" "vocal loop|vox loop|人声循环",
-    105 0 "Vocal & FX" "人声和音效",
+    105 0 "Vocals" "人声和唱腔",
     11 105 "Vocal" "vocal|vocals|vox|acapella|voice|choir|人声|歌声|合唱",
     44 105 "Vocal Chop" "vocal chop|vox chop|vocal chops|人声切片",
-    12 105 "FX" "fx|sfx|effect|effects|foley|ambience|atmosphere|音效|环境声|特效",
-    45 105 "Riser" "riser|rise|uplifter|上升",
-    46 105 "Impact" "impact|hit|boom|撞击|冲击",
-    47 105 "Sweep" "sweep|swoosh|whoosh|扫频|呼啸",
-    48 105 "Transition" "transition|fill|downlifter|过渡|转场",
-    18 105 "One Shot" "one shot|oneshot|one shots|单音|单次",
+    43 105 "Vocal Loop" "vocal loop|vox loop|人声循环",
+    107 0 "Effects" "效果音",
+    12 107 "FX" "fx|sfx|effect|effects|foley|ambience|atmosphere|音效|环境声|特效",
+    45 107 "Riser" "riser|rise|uplifter|上升",
+    113 107 "Downlifter" "downlifter|downlifters|downer|下降音效",
+    46 107 "Impact" "impact|hit|boom|撞击|冲击",
+    47 107 "Sweep" "sweep|swoosh|whoosh|扫频|呼啸",
+    48 107 "Transition" "transition|fill|过渡|转场",
+    18 107 "One Shot" "one shot|oneshot|one shots|单音|单次",
+    114 107 "Impulse Response" "impulse response|impulse responses|ir|脉冲响应",
+    108 0 "MIDI" "midi",
+    111 108 "MIDI Scale" "scale|scales|音阶",
+    112 108 "MIDI Drum" "drum|drums|kick|snare|clap|hat|hats|hh|808|perc|鼓",
+    110 108 "MIDI Chord" "chord|chords|progression|progressions|strum|strums|和弦",
+    109 108 "MIDI Loop" "loop|loops|lead|leads|melody|melodies|melodic|lick|licks|riff|riffs|bassline|song starter|旋律|循环",
     106 0 "Uncategorized" "未分类",
 }
 
@@ -82,46 +92,125 @@ pub struct Rule {
     pub pattern: String,
     pub category: i64,
     pub directory: bool,
+    #[serde(default)]
+    pub keywords: bool,
     pub enabled: bool,
 }
+struct Matcher {
+    re: Regex,
+    category: i64,
+    folder: bool,
+    keywords: bool,
+}
+
+fn keyword_text(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let mut normalized = String::with_capacity(text.len());
+    let mut split = false;
+    for ch in text.nfkc() {
+        if split && ch.is_ascii_uppercase() {
+            normalized.push(' ');
+        }
+        normalized.push(ch);
+        split = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+    }
+    normalize(&normalized)
+}
+fn keyword_pattern(text: &str, folder: bool) -> anyhow::Result<String> {
+    let parts = text
+        .split('|')
+        .map(keyword_text)
+        .filter_map(|term| {
+            let word = term.trim();
+            if word.is_empty() {
+                return None;
+            }
+            let body = regex::escape(word);
+            if word.chars().any(|c| ('\u{3400}'..='\u{9fff}').contains(&c)) {
+                return Some(body);
+            }
+            let suffix = if word.starts_with(|c: char| c.is_ascii_digit()) {
+                "s?(?:$|[^a-z0-9])"
+            } else if folder {
+                "[sz]?(?:$|[^a-z])"
+            } else {
+                "s?(?:$|[^a-z])"
+            };
+            Some(format!("(?:^|[^a-z0-9]){body}{suffix}"))
+        })
+        .collect::<Vec<_>>();
+    anyhow::ensure!(!parts.is_empty(), "请填写有效关键词");
+    Ok(parts.join("|"))
+}
 #[derive(Default)]
-pub struct Classifier(Vec<(Regex, i64, bool)>);
+pub struct Classifier(Vec<Matcher>);
 impl Classifier {
     pub fn compile(rules: &[Rule]) -> anyhow::Result<Self> {
-        let rules = rules
+        rules
             .iter()
             .filter(|r| r.enabled && !r.pattern.is_empty())
             .map(|r| {
-                Ok((
-                    regex::RegexBuilder::new(&r.pattern)
+                let pattern = if r.keywords {
+                    keyword_pattern(&r.pattern, r.directory)?
+                } else {
+                    r.pattern.clone()
+                };
+                Ok(Matcher {
+                    re: regex::RegexBuilder::new(&pattern)
                         .case_insensitive(true)
                         .size_limit(2_000_000)
                         .build()?,
-                    r.category,
-                    r.directory,
-                ))
+                    category: r.category,
+                    folder: r.directory,
+                    keywords: r.keywords,
+                })
             })
-            .collect::<anyhow::Result<_>>()?;
-        Ok(Self(rules))
+            .collect::<anyhow::Result<_>>()
+            .map(Self)
     }
     pub fn classify(&self, name: &str, folder: &str) -> i64 {
-        if let Some((_, id, _)) = self
-            .0
-            .iter()
-            .find(|(re, _, dir)| re.is_match(if *dir { folder } else { name }))
-        {
-            return *id;
+        let midi = name.rsplit_once('.').is_some_and(|(_, ext)| {
+            ext.eq_ignore_ascii_case("mid") || ext.eq_ignore_ascii_case("midi")
+        });
+        let mut title = None;
+        let mut dirs = None;
+        for rule in &self.0 {
+            if midi != (108..=112).contains(&rule.category) {
+                continue;
+            }
+            let matches = match (rule.keywords, rule.folder) {
+                (true, true) => dirs
+                    .get_or_insert_with(|| {
+                        folder
+                            .split(['/', '\\'])
+                            .map(keyword_text)
+                            .collect::<Vec<_>>()
+                    })
+                    .iter()
+                    .any(|d| rule.re.is_match(d)),
+                (true, false) => rule
+                    .re
+                    .is_match(title.get_or_insert_with(|| keyword_text(name))),
+                (false, true) => rule.re.is_match(folder),
+                (false, false) => rule.re.is_match(name),
+            };
+            if matches {
+                return rule.category;
+            }
         }
-        classify_one(name)
-            .or_else(|| classify_one(folder))
-            .unwrap_or(106)
+        classify_one(name, midi)
+            .or_else(|| classify_one(folder, midi))
+            .unwrap_or(if midi { 108 } else { 106 })
     }
 }
-fn classify_one(text: &str) -> Option<i64> {
+fn classify_one(text: &str, midi: bool) -> Option<i64> {
     let lowered = normalize(text);
     let mut found = None;
     let mut best = 0;
     for c in CATEGORIES {
+        if c.id == 108 || midi != (c.parent == 108) {
+            continue;
+        }
         for a in c.aliases.split('|') {
             if !lowered.contains(a) {
                 continue;
@@ -136,6 +225,9 @@ fn classify_one(text: &str) -> Option<i64> {
                 })
             {
                 continue;
+            }
+            if midi {
+                return Some(c.id);
             }
             let score = a.chars().count()
                 + if c.parent != 0 { 10 } else { 0 }
@@ -340,6 +432,19 @@ mod tests {
         assert_eq!(c.classify("hatchet.wav", ""), 106);
         assert_eq!(c.classify("033.aif", "/kit/民族鼓"), 7);
         assert_eq!(c.classify("Open Hat.wav", ""), 5);
+        assert_eq!(c.classify("Kick.mid", ""), 112);
+        assert_eq!(c.classify("001.MIDI", "/set/chords"), 110);
+        assert_eq!(c.classify("Untitled.midi", ""), 108);
+        assert_eq!(c.classify("midi_chord.wav", ""), 27);
+        assert_eq!(c.classify("Cave.ir.wav", ""), 114);
+        assert_eq!(c.classify("Downlifter_001.aif", ""), 113);
+        assert_eq!(category(43).parent, 105);
+        assert_eq!(category(33).parent, 101);
+        assert_eq!(category(114).parent, 107);
+        for c in CATEGORIES {
+            assert_eq!(category(c.id).name, c.name);
+            assert!(c.parent == 0 || category(c.parent).id == c.parent);
+        }
     }
     #[test]
     fn tempo_pitch() {

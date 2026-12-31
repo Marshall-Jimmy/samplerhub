@@ -276,6 +276,20 @@ impl Hub {
             l.t("sidebar.onlineSample"),
         );
         ui.add_space(4.);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("Splice 在线采样"));
+            if self.prefs.online_license == samplerhub::online::CONSENT {
+                ui.colored_label(c.green, tr("已启用"));
+                if ui.link(tr("关闭在线检索")).clicked() {
+                    self.revoke_splice();
+                }
+                if ui.link(tr("在线搜索")).clicked() {
+                    self.offer_splice();
+                }
+            } else if ui.link(tr("查看说明并启用")).clicked() {
+                self.offer_splice();
+            }
+        });
         section(ui, s, tr("工作模式"), "grid");
         ui.horizontal_wrapped(|ui| {
             for (i, (label, subtitle, ico)) in [
@@ -714,6 +728,8 @@ impl Hub {
                             .hint_text("kick|bd")
                             .desired_width(145.),
                     );
+                    ui.checkbox(&mut rule.keywords, tr("关键词"))
+                        .on_hover_text(tr("用 | 分隔关键词，关闭后使用正则表达式"));
                     ui.checkbox(&mut rule.directory, tr("匹配目录"));
                     ComboBox::from_id_salt("target")
                         .width(125.)
@@ -743,6 +759,7 @@ impl Hub {
                 pattern: String::new(),
                 category: 1,
                 directory: false,
+                keywords: false,
                 enabled: true,
             });
         }
@@ -753,7 +770,24 @@ impl Hub {
             &mut self.input,
             tr("输入文件名测试，例如 Kick_126_Fm.wav"),
         );
-        match Classifier::compile(&self.prefs.rules) {
+        // Editing a large migrated rule set should not compile every regex per frame.
+        type RuleCache = (Vec<Rule>, Result<Arc<Classifier>, String>);
+        let cache_id = ui.id().with("compiled_rules");
+        let cached = ui.data(|d| d.get_temp::<Arc<RuleCache>>(cache_id));
+        let entry = cached
+            .filter(|r| r.0 == self.prefs.rules)
+            .unwrap_or_else(|| {
+                let rules = &self.prefs.rules;
+                let entry = Arc::new((
+                    rules.clone(),
+                    Classifier::compile(rules)
+                        .map(Arc::new)
+                        .map_err(|e| e.to_string()),
+                ));
+                ui.data_mut(|d| d.insert_temp(cache_id, entry.clone()));
+                entry
+            });
+        match entry.1.clone() {
             Ok(classifier) => {
                 if !self.input.is_empty() {
                     let (path, name) = self

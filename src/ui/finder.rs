@@ -20,6 +20,15 @@ pub(super) struct Finder {
     offset: f32,
     first: bool,
 }
+impl Finder {
+    pub(super) fn revoke_splice(&mut self) {
+        if self.provider == Source::Splice {
+            self.rev += 1;
+            self.busy = false;
+            self.result = None;
+        }
+    }
+}
 impl Default for Finder {
     fn default() -> Self {
         Self {
@@ -47,6 +56,7 @@ impl Hub {
             Ok(result) => {
                 self.finder.offset = 0.;
                 self.finder.result = Some(result);
+                self.relink_splice();
             }
             Err(message) => self.notice(message),
         }
@@ -54,6 +64,13 @@ impl Hub {
     fn request_plan(&mut self) {
         if self.finder.prompt.trim().is_empty() {
             self.notice(tr("输入描述，或选择一个风格模板"));
+            return;
+        }
+        if self.finder.scope != 0
+            && self.finder.provider == Source::Splice
+            && self.prefs.online_license != samplerhub::online::CONSENT
+        {
+            self.offer_splice();
             return;
         }
         let f = &mut self.finder;
@@ -69,6 +86,7 @@ impl Hub {
             token: self.secrets.get("ai").cloned().unwrap_or_default(),
             freesound: self.secrets.get("freesound").cloned().unwrap_or_default(),
             harmonic: f.harmonic,
+            splice_consent: self.prefs.online_license.clone(),
         };
         let rev = f.rev;
         let all = self.data.all.clone();
@@ -306,7 +324,7 @@ impl Hub {
                 .width(144.)
                 .selected_text(self.finder.provider.name())
                 .show_ui(&mut choice, |ui| {
-                    for src in [Source::Lots, Source::Freesound] {
+                    for src in [Source::Splice, Source::Lots, Source::Freesound] {
                         ui.selectable_value(&mut self.finder.provider, src, src.name());
                     }
                 });
@@ -322,6 +340,8 @@ impl Hub {
             tr("描述发送至所选接口，曲库在本地匹配")
         } else if self.finder.scope == 0 {
             tr("本地匹配使用采样名、分类、标签、BPM 与调性")
+        } else if self.finder.provider == Source::Splice {
+            tr("在 Splice 官方页面试听，已同步的文件可直接加入 Stacks")
         } else {
             tr("仅向所选来源发送搜索词。可直接试听，或把结果加入 Stacks。")
         };

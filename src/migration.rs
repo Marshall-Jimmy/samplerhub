@@ -223,11 +223,8 @@ fn old_rules(old: &Connection) -> Result<Vec<crate::catalog::Rule>> {
                 continue;
             }
             let rule = Rule {
-                pattern: if mode == "regex" {
-                    pattern
-                } else {
-                    regex::escape(&pattern)
-                },
+                pattern,
+                keywords: mode != "regex",
                 category: get(r, "target_category_id"),
                 directory: mode == "folder",
                 enabled: get(r, "is_active"),
@@ -677,7 +674,7 @@ mod tests {
             CREATE TABLE tags(id,name,color);INSERT INTO tags VALUES(1,'wood','#010203');
             CREATE TABLE sample_tags(sample_id,tag_id);INSERT INTO sample_tags VALUES(8,1);
             CREATE TABLE classification_rules(id,rule_type,pattern,priority,target_category_id,is_active);
-            INSERT INTO classification_rules VALUES(1,'keyword','Drum.Kick',20,1,1);
+            INSERT INTO classification_rules VALUES(1,'keyword','Drum.Kick|bd|hat|铜锣',20,1,1);
             CREATE TABLE audio_segments(sample_id,label,display_label,start_time,end_time,peak_prob);
             INSERT INTO audio_segments VALUES(8,'Click','瞬态',0.1,0.3,0.73),(8,'Bad','无效',1,-2,1);
             CREATE TABLE game_metadata(sample_id,lufs_integrated,bit_depth,loop_begin_sample,loop_end_sample,is_loop);
@@ -719,7 +716,27 @@ mod tests {
             ),
             (2, 2, 1, 3, 1)
         );
-        assert_eq!(batch.rules[0].pattern, r"Drum\.Kick");
+        assert!(batch.rules[0].keywords);
+        let classifier = crate::catalog::Classifier::compile(&batch.rules)?;
+        for name in [
+            "Drum.Kick.wav",
+            "Drum_Kick01.aif",
+            "DrumKick.wav",
+            "bd_03.wav",
+            "Hats.wav",
+            "小铜锣.wav",
+        ] {
+            assert_eq!(classifier.classify(name, ""), 1, "{name}");
+        }
+        for name in [
+            "DrumXKick.wav",
+            "Thatch.wav",
+            "hatchet.wav",
+            "abduction.wav",
+            "hat.mid",
+        ] {
+            assert_ne!(classifier.classify(name, ""), 1, "{name}");
+        }
         assert_eq!(s.migrate_legacy(&input)?.lists, 0);
         assert_eq!(s.index.info.lists.len(), 4);
         let smart = s

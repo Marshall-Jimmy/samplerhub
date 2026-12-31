@@ -282,6 +282,36 @@ impl Language {
         self.data.get(key).map(String::as_str).unwrap_or(key)
     }
 }
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Theme {
+    pub name: String,
+    pub dark: bool,
+    pub accent: u32,
+}
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Module {
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    pub filter: crate::library::Filter,
+    #[serde(default)]
+    pub layout: Option<Layout>,
+    #[serde(default)]
+    pub rules: Vec<crate::catalog::Rule>,
+}
+impl Module {
+    pub fn read(path: &std::path::Path) -> anyhow::Result<Self> {
+        anyhow::ensure!(path.metadata()?.len() <= 1024 * 1024, "扩展文件过大");
+        let value: Self = serde_json::from_slice(&std::fs::read(path)?)?;
+        anyhow::ensure!(
+            !value.name.is_empty() && value.name.len() < 200 && value.rules.len() <= 512,
+            "扩展信息无效"
+        );
+        crate::catalog::Classifier::compile(&value.rules)?;
+        Ok(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,34 +338,5 @@ mod tests {
                 assert!(t.contains_key(k), "{id} missing {k}");
             }
         }
-    }
-}
-#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
-pub struct Theme {
-    pub name: String,
-    pub dark: bool,
-    pub accent: u32,
-}
-#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
-pub struct Module {
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    pub filter: crate::library::Filter,
-    #[serde(default)]
-    pub layout: Option<Layout>,
-    #[serde(default)]
-    pub rules: Vec<crate::catalog::Rule>,
-}
-impl Module {
-    pub fn read(path: &std::path::Path) -> anyhow::Result<Self> {
-        anyhow::ensure!(path.metadata()?.len() <= 1024 * 1024, "扩展文件过大");
-        let value: Self = serde_json::from_slice(&std::fs::read(path)?)?;
-        anyhow::ensure!(
-            !value.name.is_empty() && value.name.len() < 200 && value.rules.len() <= 100,
-            "扩展信息无效"
-        );
-        crate::catalog::Classifier::compile(&value.rules)?;
-        Ok(value)
     }
 }

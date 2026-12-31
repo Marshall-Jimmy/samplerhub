@@ -16,6 +16,8 @@
 | 操作 | 接收方与数据 |
 | --- | --- |
 | 在线采样、在线选样 | Lots of Sounds 或 Freesound 接收检索词、页码等参数。Freesound 使用本次会话的 API Key。试听、自动预览及保存会从相应服务下载音频。 |
+| 启用 Splice | 检索和联想会将搜索词、输入中的部分文字、标签、速度和调性筛选、排序和页码发送给 Splice。可见条目的封面和波形数据来自对应的图片与波形服务。采样关联在本机完成，曲库路径和文件不随检索上传。可在设置中关闭。 |
+| Splice 云端试听 | 用户点击后打开官方页面，站点会接收条目标识及网页请求。macOS 和 Windows 使用独立访客视图，登录和获取授权由系统浏览器处理。应用不保存 Splice 账号和密码。 |
 | 前往来源官网 | 系统浏览器打开所选站点，可能在网址中携带搜索词。浏览器使用自己的登录和隐私设置。 |
 | 安装离线模型 | 从 Hugging Face 及其文件分发服务获取固定版本的 MiniLM 词表和权重。加载前校验大小和 SHA-256。推理在本地执行。也可选择已下载的模型目录。 |
 | 开启模型辅助解析 | 将输入的提示词、模型名和解析指令发送给你配置的兼容接口。设置密钥时随请求发送。代码不会自动附加曲库、文件路径、音频或录音。可使用本机回环服务。 |
@@ -28,4 +30,4 @@ The native library, audio analysis, playback and project workflows work offline.
 
 Audio input starts on request. A similarity recording is limited to five seconds and discarded after local feature extraction. Studio recordings are files in `Recordings/`. Downloads, preview cache, models and audio require separate management. Removing an index entry leaves the audio intact.
 
-Online and mixed searches send query terms and pagination to the selected service. Previews and imports download files. Web links may include the query and open in your browser. Optional MiniLM installation downloads the pinned model from Hugging Face. Inference runs locally. An explicitly enabled model parser receives the prompt, model ID, instructions and configured credentials. No audio or library paths are automatically attached. Refer to [storage and migration](docs/native/migration.md) and [private reporting](SECURITY.md).
+Online and mixed searches send query terms and pagination to the selected service. Lots of Sounds and Freesound previews and imports download files. Splice is opt-in. Search and autocomplete send partial terms and active filters to Splice. Visible rows may request cover art and waveform data from its media services. Cloud previews open an official page in a guest view or browser. Sign-in and licensing use your browser. Folder and file matching run locally. Disable Splice in Settings to stop new catalog requests. Web links may include the query and open in your browser. Optional MiniLM installation downloads the pinned model from Hugging Face. Inference runs locally. An explicitly enabled model parser receives the prompt, model ID, instructions and configured credentials. No audio or library paths are automatically attached. Refer to [storage and migration](docs/native/migration.md) and [private reporting](SECURITY.md).

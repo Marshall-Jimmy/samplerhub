@@ -30,7 +30,7 @@ The default language is Simplified Chinese. To switch to English, use **设置 �
 | Make a kit or pattern | Play **QWE / ASD / ZXC**, send the kit to the sequencer, paint steps, set velocities, swing and track cycles, then export MIDI or send the audible tracks to Stacks. |
 | Build a stack | Lock layers, change BPM or key, mix and solo, record a take and export a stereo WAV, stems, original assets or a JSON recipe. |
 | Edit for picture or games | Place cues against a frame clock, group scenes and characters, measure loudness, classify assets and export folders for Unity, Unreal or Godot. |
-| Discover sounds | Search Lots of Sounds and Freesound with a session key where required. Splice, Pixabay and SND.dev open their own sites and can use folders you nominate for licensed downloads. |
+| Discover sounds | Search Splice, Lots of Sounds and Freesound. Use a session key for Freesound. Link local folders for authorized downloads from Splice, Pixabay or SND.dev. |
 | Reuse settings | [Workflow modules](docs/modding-guide.md) store filters, layout and classification rules as JSON. |
 
 <table>
@@ -38,9 +38,15 @@ The default language is Simplified Chinese. To switch to English, use **设置 �
   <tr><td><img src="screenshots/drum-pad.png" alt="Drum pad"></td><td><img src="screenshots/scene-editor.png" alt="Scene editor"></td></tr>
 </table>
 
+## Using Splice
+
+1. Choose **Online samples → Splice → Accept and enable**. Search, suggestions, tag filters, tempo, key, sorting and favorites are available in the app. The same catalog is available in AI Sample Finder and the Stacks sample browser.
+2. Click a cloud result to open the official preview page. Use the page's controls to play a sample. macOS uses WebKit and Windows uses the WebView2 runtime. Use **Get it on Splice** to sign in or acquire a license in your browser. Linux uses the browser directly.
+3. Connect the folder where Splice syncs your samples. A unique matching filename and compatible duration link a result to its local file. For ambiguous matches, choose the file yourself. Local files support direct playback, Stacks and DAW handoff. Turn catalog access off in **Settings → General** at any time.
+
 ## What changed
 
-The native release keeps a separate SQLite database and reads the Electron library in a read-only transaction. Existing CLAP vectors and event annotations can be imported. The old Python inference services, JavaScript mod host and experimental Splice direct channel are absent. Studio tools run in the main window. API keys last for the session. Review [compatibility notes](docs/native/migration.md) before switching.
+The native release keeps a separate SQLite database and reads the Electron library in a read-only transaction. Existing CLAP vectors and event annotations can be imported. The Python inference services and JavaScript mod host have been removed. Splice handles preview playback and licensing on its own pages. Studio tools run in the main window. API keys last for the session. Review [compatibility notes](docs/native/migration.md) before switching.
 
 On an Apple M5 with 25,000 synthetic records, the median time for **132 library calls** fell from **3,467.3 ms to 98.0 ms** across three paired runs. The six included operations returned matching counts and ordered IDs on all 396 calls. The measurement excludes painting, typing and audio playback. [Data, exclusions and commands](docs/native/performance.md) explain the scope of the 35.37× result and the separate 1.95× audio analysis result.
 

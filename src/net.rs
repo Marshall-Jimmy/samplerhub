@@ -63,7 +63,10 @@ fn fixed_service(target: &str) -> bool {
     };
     matches!(
         host,
-        "api.lotsofsounds.com"
+        "surfaces-graphql.splice.com"
+            | "spliceblob.splice.com"
+            | "splice-res.cloudinary.com"
+            | "api.lotsofsounds.com"
             | "files.lotsofsounds.com"
             | "www.lotsofsounds.com"
             | "freesound.org"
