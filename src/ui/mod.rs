@@ -23,6 +23,7 @@ mod studio_view;
 mod style;
 mod tools;
 #[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos"))]
 mod tray;
 use bus::*;
 use egui::*;
