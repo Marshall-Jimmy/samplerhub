@@ -438,6 +438,11 @@ fn batch(
         }
     }
     p.canceled |= cancel.load(Ordering::Relaxed);
+    if !p.canceled {
+        // Local listening layer: fill unclassified rows and derive auto tags
+        // from the freshly analysed features. Deterministic and offline.
+        crate::understanding::run(&db, prefs)?;
+    }
     Ok(p)
 }
 #[cfg(test)]

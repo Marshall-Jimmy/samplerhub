@@ -392,6 +392,47 @@ impl Hub {
                         }
                     });
                     field(ui, c, &mut d.tags, tr("标签，用逗号分隔"));
+                    if !row.auto_tags.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(tr("自动标签")).size(11.5).color(c.muted));
+                            for tag in row.auto_tags.split(", ").filter(|t| !t.is_empty()) {
+                                let conf = row.auto_confidence_for(tag).unwrap_or(0.0);
+                                let text = if conf > 0.0 {
+                                    format!("{tag} {:.0}%", conf * 100.0)
+                                } else {
+                                    tag.to_string()
+                                };
+                                if ui
+                                    .link(text)
+                                    .on_hover_text(tr("点击采纳为手动标签（保存后生效）"))
+                                    .clicked()
+                                {
+                                    let present = d
+                                        .tags
+                                        .split([',', ';', '、', '，', '|'])
+                                        .map(str::trim)
+                                        .any(|t| t.eq_ignore_ascii_case(tag));
+                                    if !present {
+                                        if !d.tags.trim().is_empty() {
+                                            d.tags.push_str(", ");
+                                        }
+                                        d.tags.push_str(tag);
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    if row.auto_category != 0 {
+                        muted(
+                            ui,
+                            c,
+                            format!(
+                                "{} · {:.0}%",
+                                tr("自动分类置信度"),
+                                row.auto_confidence * 100.0
+                            ),
+                        );
+                    }
                     ui.add(
                         TextEdit::multiline(&mut d.notes)
                             .desired_rows(2)

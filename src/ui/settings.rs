@@ -240,6 +240,14 @@ impl Hub {
                 ui.add_space(20.);
             });
     }
+    fn run_auto_tags(&mut self) {
+        let prefs = self.prefs.clone();
+        self.busy = tr("自动分类与标签").to_string();
+        self.backend.job(move |store| {
+            let stats = samplerhub::understanding::run(&store.db, &prefs)?;
+            Ok(Reply::AutoTags(stats))
+        });
+    }
     fn general(&mut self, ui: &mut Ui, s: Skin<'_>) {
         let c = s.c;
         let l = self.lang;
@@ -293,6 +301,18 @@ impl Hub {
                 "默认启用并记住同意：搜索词、标签与速度范围会发送至 Splice。关闭后仅云端条目不可用。",
             ),
         );
+        section(ui, s, tr("自动分类与标签"), "waveform");
+        muted(
+            ui,
+            c,
+            tr(
+                "本地听感分析：根据声学特征与同文件夹样本，为未分类文件自动填充分类并生成自动标签；不会覆盖手动修改。",
+            ),
+        );
+        ui.add_space(4.);
+        if secondary(ui, c, tr("立即运行自动分类与标签")).clicked() {
+            self.run_auto_tags();
+        }
         section(ui, s, tr("工作模式"), "grid");
         ui.horizontal_wrapped(|ui| {
             for (i, (label, subtitle, ico)) in [

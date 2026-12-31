@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 <!-- markdownlint-disable MD024 -->
 
+## [Unreleased]
+
+### Added
+
+- Local listening layer for auto classification and tags (no model download):
+  unclassified samples inherit a category from acoustic k-nearest seeds and
+  same-folder pack consensus, and every audio sample gains confidence-scored
+  attribute tags (`one-shot`, `loop`, `percussive`, `sustained`, `bright`,
+  `dark`, `noisy`, `bass-heavy`). Predictions are gated by calibrated
+  confidence and neighbour distance; manual categories (`custom&1`) and manual
+  tags are never overwritten. Provenance, per-tag confidence and engine version
+  live in the new additive `auto_media` table whose triggers invalidate text
+  vectors so MiniLM search re-indexes automatically. Auto tags join search,
+  tag filters and the embedding document.
+- Settings → **Auto classification & tags** runs the pass on demand; it also
+  runs at the end of every import/watch update. Detail shows auto tags as
+  confidence chips (click to adopt one as a manual tag) and the auto category
+  confidence.
+- `examples/autotag_eval.rs` blind evaluation (deterministic 20% holdout):
+  top-1 85.3% overall, 93.1% with pack context; auto-applied predictions reach
+  95.8% precision at 75.8% coverage on a 12,216-file real library.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

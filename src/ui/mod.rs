@@ -479,6 +479,17 @@ impl Hub {
                     }
                 }
                 Reply::Imported(msg) => self.imported(msg),
+                Reply::AutoTags(stats) => {
+                    self.busy.clear();
+                    self.notice(format!(
+                        "自动分类与标签完成：{} 个候选 · 新分类 {} · 自动标签 {} 行（{:.1} 秒）",
+                        stats.candidates,
+                        stats.assigned + stats.revised,
+                        stats.tagged,
+                        stats.elapsed_ms / 1000.0
+                    ));
+                    self.refresh(false);
+                }
                 Reply::Migrated(batch) => {
                     self.busy.clear();
                     let mut extra = 0;

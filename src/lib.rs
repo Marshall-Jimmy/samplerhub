@@ -22,4 +22,5 @@ pub mod scan;
 pub mod scene;
 pub mod store;
 pub mod studio;
+pub mod understanding;
 pub mod wav;

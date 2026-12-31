@@ -35,6 +35,17 @@ pub struct Sample {
     pub notes: String,
     pub missing: bool,
     pub hash: String,
+    /// Machine-generated tags (comma separated) kept apart from manual `tags`.
+    #[serde(default)]
+    pub auto_tags: String,
+    /// Category filled in by the auto classifier (0 = none), plus its confidence.
+    #[serde(default)]
+    pub auto_category: i64,
+    #[serde(default)]
+    pub auto_confidence: f32,
+    /// JSON map tag -> confidence for the auto tags.
+    #[serde(default)]
+    pub auto_scores: String,
     #[serde(skip)]
     pub(crate) search: String,
 }
@@ -51,11 +62,22 @@ impl Sample {
     pub fn labels(&self) -> impl Iterator<Item = &str> {
         self.tags
             .split([',', ';', '、', '，', '|'])
+            .chain(self.auto_tags.split([',', ';', '、', '，', '|']))
             .map(str::trim)
             .filter(|s| !s.is_empty())
     }
+    /// Confidence for an auto tag (0..1), parsed from the compact scores map.
+    pub fn auto_confidence_for(&self, tag: &str) -> Option<f32> {
+        let map: std::collections::BTreeMap<String, f32> =
+            serde_json::from_str(&self.auto_scores).ok()?;
+        map.get(tag).copied()
+    }
     pub fn prepare(&mut self) {
-        self.search = format!("{}\n{}\n{}", self.name, self.tags, self.notes).to_lowercase();
+        self.search = format!(
+            "{}\n{}\n{}\n{}",
+            self.name, self.tags, self.notes, self.auto_tags
+        )
+        .to_lowercase();
     }
     /// Matches the pre-folded name, tags or notes without allocating per row.
     pub fn matches_text(&self, lowercase: &str) -> bool {

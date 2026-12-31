@@ -34,6 +34,7 @@ pub enum Reply {
     Changed(Vec<PathBuf>),
     Scan(String, bool),
     Imported(String),
+    AutoTags(samplerhub::understanding::Stats),
     Migrated(Box<samplerhub::migration::Migration>),
     Data(u64, Snapshot),
     Waves(Waves),

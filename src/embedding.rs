@@ -509,7 +509,7 @@ impl MiniLm {
     }
 }
 pub fn document(row: &Sample) -> String {
-    [&row.name, &row.tags, row.category_name()]
+    [&row.name, &row.tags, &row.auto_tags, row.category_name()]
         .into_iter()
         .filter(|v| !v.is_empty())
         .collect::<Vec<_>>()

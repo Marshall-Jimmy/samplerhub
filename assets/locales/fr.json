@@ -1628,5 +1628,13 @@
     "sceneNamePlaceholder": "Nom de la scène, p. ex. ouverture, poursuite, climax",
     "scenes": "Scènes",
     "targetLoudness": "Sonie cible"
+  },
+  "autotag": {
+    "title": "Classification et étiquettes automatiques",
+    "hint": "Analyse d'écoute locale : classe les fichiers non catégorisés d'après leurs caractéristiques acoustiques et leurs voisins du même dossier, et ajoute des étiquettes automatiques ; les modifications manuelles ne sont jamais écrasées.",
+    "run": "Lancer la classification et l’étiquetage",
+    "autoTags": "Étiquettes automatiques",
+    "autoCategory": "Confiance de la catégorie automatique",
+    "acceptHint": "Cliquer pour accepter comme étiquette manuelle (enregistrer pour appliquer)"
   }
 }

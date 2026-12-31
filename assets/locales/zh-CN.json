@@ -1628,5 +1628,13 @@
     "sceneNamePlaceholder": "场次名称，如：开场、追逐、高潮",
     "scenes": "场次",
     "targetLoudness": "目标响度"
+  },
+  "autotag": {
+    "title": "自动分类与标签",
+    "hint": "本地听感分析：根据声学特征与同文件夹样本，为未分类文件自动填充分类并生成自动标签；不会覆盖手动修改。",
+    "run": "立即运行自动分类与标签",
+    "autoTags": "自动标签",
+    "autoCategory": "自动分类置信度",
+    "acceptHint": "点击采纳为手动标签（保存后生效）"
   }
 }

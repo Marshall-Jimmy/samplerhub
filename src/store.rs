@@ -60,6 +60,35 @@ fn validate_database(db: &Connection) -> Result<()> {
     ensure!(valid, "请选择一个新的配置目录；原版曲库应通过导入功能读取");
     Ok(())
 }
+/// Machine-generated classification and tags live beside the manual columns so
+/// provenance, confidence and engine version stay inspectable. The tables are
+/// additive (no schema version bump): existing v1 libraries get them on open.
+pub const AUTO_SCHEMA: &str = r#"
+    CREATE TABLE IF NOT EXISTS auto_media(
+        media INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
+        category INTEGER NOT NULL DEFAULT 0,
+        confidence REAL NOT NULL DEFAULT 0,
+        tags TEXT NOT NULL DEFAULT '',
+        scores TEXT NOT NULL DEFAULT '',
+        engine TEXT NOT NULL DEFAULT '',
+        updated INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS auto_media_category ON auto_media(category);
+    CREATE TRIGGER IF NOT EXISTS auto_text_dirty_insert AFTER INSERT ON auto_media
+        BEGIN DELETE FROM vectors WHERE model='text' AND id=NEW.media; END;
+    CREATE TRIGGER IF NOT EXISTS auto_text_dirty_update AFTER UPDATE ON auto_media
+        BEGIN DELETE FROM vectors WHERE model='text' AND id=NEW.media; END;
+    CREATE TRIGGER IF NOT EXISTS auto_text_dirty_delete AFTER DELETE ON auto_media
+        BEGIN DELETE FROM vectors WHERE model='text' AND id=OLD.media; END;
+"#;
+
+/// Idempotently create the auto-classification tables (used by import and the
+/// background auto-tag job even when the caller only holds a raw connection).
+pub fn ensure_auto_schema(db: &Connection) -> Result<()> {
+    db.execute_batch(AUTO_SCHEMA)?;
+    Ok(())
+}
+
 pub fn schema(db: &Connection) -> Result<()> {
     validate_database(db)?;
     db.execute_batch(&format!("BEGIN IMMEDIATE;
@@ -101,6 +130,7 @@ pub fn schema(db: &Connection) -> Result<()> {
         PRIMARY KEY(source,kind,original)
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY,title TEXT NOT NULL,kind TEXT NOT NULL,updated INTEGER NOT NULL,data TEXT NOT NULL);
+    {AUTO_SCHEMA}
     PRAGMA application_id={APPLICATION_ID}; PRAGMA user_version={VERSION}; COMMIT;"))?;
     Ok(())
 }
@@ -167,8 +197,10 @@ impl Store {
     }
     pub(crate) fn read_index(db: &Connection) -> Result<Index> {
         let mut info = Summary::default();
-        let mut q=db.prepare("SELECT id,path,name,size,modified,created,duration,rate,channels,bitrate,bpm,key,
-            category,tags,favorite,plays,played,midi,broken,rating,notes,missing,hash FROM media WHERE removed=0 ORDER BY name,id")?;
+        let mut q=db.prepare("SELECT m.id,m.path,m.name,m.size,m.modified,m.created,m.duration,m.rate,m.channels,m.bitrate,m.bpm,m.key,
+            m.category,m.tags,m.favorite,m.plays,m.played,m.midi,m.broken,m.rating,m.notes,m.missing,m.hash,
+            COALESCE(a.tags,''),COALESCE(a.category,0),COALESCE(a.confidence,0),COALESCE(a.scores,'')
+            FROM media m LEFT JOIN auto_media a ON a.media=m.id WHERE m.removed=0 ORDER BY m.name,m.id")?;
         let rows = q
             .query_map([], |r| {
                 let mut item = Sample {
@@ -195,6 +227,10 @@ impl Store {
                     notes: r.get(20)?,
                     missing: r.get(21)?,
                     hash: r.get(22)?,
+                    auto_tags: r.get(23)?,
+                    auto_category: r.get(24)?,
+                    auto_confidence: r.get(25)?,
+                    auto_scores: r.get(26)?,
                     search: String::new(),
                 };
                 item.prepare();

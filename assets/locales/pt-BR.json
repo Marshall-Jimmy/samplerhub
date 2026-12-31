@@ -1628,5 +1628,13 @@
     "sceneNamePlaceholder": "Nome da cena, ex.: abertura, perseguição, clímax",
     "scenes": "Cenas",
     "targetLoudness": "Loudness alvo"
+  },
+  "autotag": {
+    "title": "Classificação e tags automáticas",
+    "hint": "Análise de escuta local: preenche a categoria de arquivos não classificados a partir de características acústicas e vizinhos da mesma pasta, e adiciona tags automáticas; edições manuais nunca são sobrescritas.",
+    "run": "Executar classificação e tags agora",
+    "autoTags": "Tags automáticas",
+    "autoCategory": "Confiança da categoria automática",
+    "acceptHint": "Clique para aceitar como tag manual (salve para aplicar)"
   }
 }

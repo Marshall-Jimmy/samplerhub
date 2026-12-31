@@ -1628,5 +1628,13 @@
     "sceneNamePlaceholder": "Szenenname, z. B. Auftakt, Verfolgung, Höhepunkt",
     "scenes": "Szenen",
     "targetLoudness": "Ziel-Lautheit"
+  },
+  "autotag": {
+    "title": "Automatische Klassifizierung & Tags",
+    "hint": "Lokale Hör-Analyse: klassifiziert nicht kategorisierte Dateien anhand akustischer Merkmale und gleichordneriger Nachbarn und vergibt Auto-Tags; manuelle Änderungen werden nie überschrieben.",
+    "run": "Klassifizierung & Tagging jetzt ausführen",
+    "autoTags": "Auto-Tags",
+    "autoCategory": "Konfidenz der Auto-Kategorie",
+    "acceptHint": "Klicken, um als manuellen Tag zu übernehmen (Speichern nicht vergessen)"
   }
 }
