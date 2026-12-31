@@ -332,6 +332,12 @@ fn allowed(u: &Url, source: Source) -> bool {
             host,
             "files.lotsofsounds.com" | "api.lotsofsounds.com" | "www.lotsofsounds.com"
         ),
+        Source::Splice => {
+            // Signed preview/waveform assets under /audio_samples/ only. The
+            // catalogue endpoint itself has its own hard-coded host.
+            (host == "spliceblob.splice.com" || host.ends_with(".amazonaws.com"))
+                && u.path().starts_with("/audio_samples/")
+        }
         _ => false,
     }
 }
@@ -529,11 +535,11 @@ pub struct Ready {
     pub wave: Arc<[f32]>,
     pub hash: String,
 }
+/// Download a preview into the durable cache. Splice previews arrive as a
+/// scrambled container and are descrambled in memory before the MP3 is probed
+/// and persisted; every other source keeps the plain streaming path. Callers
+/// gate Splice on the catalogue consent (the UI checks it per action).
 fn fetch(item: &Item, folder: &Path) -> Result<PathBuf> {
-    ensure!(
-        item.source != Source::Splice,
-        "请在 Splice 试听并同步已授权的文件"
-    );
     let mut url = Url::parse(&item.preview).context("此条目未提供音频地址")?;
     std::fs::create_dir_all(folder)?;
     let path = item.cache(folder);
@@ -561,17 +567,24 @@ fn fetch(item: &Item, folder: &Path) -> Result<PathBuf> {
             continue;
         }
         ensure!(
-            ty.starts_with("audio/") || ty.starts_with("application/octet-stream"),
+            ty.starts_with("audio/")
+                || ty.starts_with("application/octet-stream")
+                || ty == "binary/octet-stream",
             "来源没有返回音频"
         );
+        let mut bytes = Vec::new();
+        res.into_reader().take(48_000_001).read_to_end(&mut bytes)?;
+        ensure!(
+            (64..=48_000_000).contains(&(bytes.len() as u64)),
+            "预听文件为空或超过 48 MB"
+        );
+        if item.source == Source::Splice {
+            bytes = splice::descramble_preview(&bytes)?;
+        }
         let mut tmp = tempfile::Builder::new()
             .suffix(".mp3")
             .tempfile_in(folder)?;
-        let size = std::io::copy(&mut res.into_reader().take(48_000_001), &mut tmp)?;
-        ensure!(
-            (64..=48_000_000).contains(&size),
-            "预听文件为空或超过 48 MB"
-        );
+        tmp.write_all(&bytes)?;
         tmp.flush()?;
         let probe = Clip::read(tmp.path(), 0.12)?;
         ensure!(!probe.is_empty(), "无法读取预听音频");

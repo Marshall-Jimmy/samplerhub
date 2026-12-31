@@ -24,7 +24,7 @@
 - **分析**。可读取原库中的特征、文本与 CLAP 向量、UCS 标签、游戏元数据、声音事件，以及数据库内波形和相邻 `waveforms/` 中可用的缓存。缺少的文件或未生成的分析结果不会凭空补齐。新文件可做原生声学分析，下载本地 MiniLM 后可建立文本索引。旧版的 CLAP 和 PANNs 推理进程未随应用分发。
 - **重复导入**。同一路径下的同一个旧库按原始列表 ID 识别，新成员追加到已导入列表。若变更原库所在路径会视作另一来源。原库后续的删除与修改不会覆盖新版记录。
 - **Stacks**。保留名称、描述、BPM、目标调性、小节、轨道、音量、声像、独奏、静音、移调和显式触发拍位。支持最多八层、十六小节、总时长六十秒。配方先在已索引的可用音频中按路径查找，再尝试唯一同名项。找不到或同名冲突时保留空轨，需手动选择。不会根据配方下载音频或直接打开任意路径。旧版未写入配方的运行状态、默认触发规则和撤销记录无法恢复。
-- **重新配置**。密钥、旧版浏览器本地存储、JavaScript 模组与旧在线协议不自动迁移。可用 [JSON 模组](../modding-guide.md) 重新保存筛选、布局和分类规则。在 **在线采样 → Splice** 重新确认使用说明，连接已有同步文件夹即可关联曲库。仅在官方页面试听云端条目。Pixabay 和 SND.dev 可连接本地下载目录。工作室工具整合在主窗口。
+- **重新配置**。密钥、旧版浏览器本地存储、JavaScript 模组与旧在线协议不自动迁移。可用 [JSON 模组](../modding-guide.md) 重新保存筛选、布局和分类规则。在 **在线采样 → Splice** 重新确认使用说明，连接已有同步文件夹即可关联曲库。云端条目可在应用内直接试听低分辨率预览（128 kbps，非无损），授权与完整音质仍依赖官方页面或本地授权文件。Pixabay 和 SND.dev 可连接本地下载目录。工作室工具整合在主窗口。
 
 ## 备份与恢复
 
@@ -42,6 +42,6 @@
 
 Repeating an import from the same location reuses list IDs and appends new members. An existing sample path keeps its native edits. Moving the source database changes its list identity. Deletions and later edits do not sync. Launch the old version with the old directory to return to it.
 
-Cached waveforms, acoustic features, text and CLAP vectors, UCS tags, game metadata and existing sound events can be read where available. New acoustic features and optional MiniLM text vectors are calculated locally. The former CLAP and PANNs sidecars are absent. Old browser storage, keys, JavaScript mods and provider agreements do not transfer. Use [workflow modules](../modding-guide.md) for reusable settings. Re-enable the Splice catalog under **Online samples → Splice** and reconnect the local sync directory. Use the official page for cloud previews and licensing.
+Cached waveforms, acoustic features, text and CLAP vectors, UCS tags, game metadata and existing sound events can be read where available. New acoustic features and optional MiniLM text vectors are calculated locally. The former CLAP and PANNs sidecars are absent. Old browser storage, keys, JavaScript mods and provider agreements do not transfer. Use [workflow modules](../modding-guide.md) for reusable settings. Re-enable the Splice catalog under **Online samples → Splice** and reconnect the local sync directory. Cloud results audition in the app as low-resolution previews (128 kbps, not lossless); licensing and full-quality playback stay on the official page and local licensed files.
 
 Native backups include records, preferences and native projects. Restore verifies the database, checks foreign keys and writes a separate `backups/pre-restore-*.db` before replacing the current library. Back up the audio, local models and `Recordings/` separately. Keep backups private because they contain local paths.

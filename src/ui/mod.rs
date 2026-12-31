@@ -16,7 +16,6 @@ mod scenes;
 mod semantic;
 mod settings;
 #[cfg(any(windows, target_os = "macos"))]
-mod splice;
 mod stacks;
 mod studio;
 mod studio_panel;
@@ -87,8 +86,6 @@ struct Transport {
 pub(crate) struct Hub {
     #[cfg(any(windows, target_os = "macos"))]
     tray: Option<tray::Tray>,
-    #[cfg(any(windows, target_os = "macos"))]
-    visitor: Option<splice::Visitor>,
     semantic: semantic::Semantic,
     discover: online::Discovery,
     finder: finder::Finder,
@@ -207,8 +204,6 @@ impl Hub {
         Self {
             #[cfg(any(windows, target_os = "macos"))]
             tray: None,
-            #[cfg(any(windows, target_os = "macos"))]
-            visitor: None,
             semantic: Default::default(),
             discover: online::Discovery::new(&backend, &launch),
             finder: Default::default(),
@@ -299,10 +294,6 @@ impl Hub {
         );
     }
     fn navigate(&mut self, page: Page) {
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            self.visitor = None;
-        }
         self.discover.cancel_play();
         self.studio.reset_panel();
         self.page = page;
@@ -686,13 +677,7 @@ impl Hub {
         self.watch(ctx);
         self.semantic_tick(ctx);
         self.audio_tick(ctx);
-        #[cfg(any(windows, target_os = "macos"))]
-        let visiting = self.visitor.is_some();
-        #[cfg(not(any(windows, target_os = "macos")))]
-        let visiting = false;
-        if !visiting {
-            self.keyboard(ctx);
-        }
+        self.keyboard(ctx);
         let dropped = ctx.input(|i| {
             i.raw
                 .dropped_files
@@ -700,7 +685,7 @@ impl Hub {
                 .filter_map(|s| s.path.clone())
                 .collect::<Vec<_>>()
         });
-        if !visiting && !dropped.is_empty() {
+        if !dropped.is_empty() {
             if self.dialog == Dialog::Similar {
                 self.external_similar(dropped[0].clone());
             } else if let Some(k) = self.page.kind()
@@ -735,11 +720,6 @@ impl Hub {
                 };
                 let body = rect(side, top, r.width() - side, r.height() - top - bottom);
                 self.topbar(ui, skin, rect(0., 0., r.width(), top));
-                #[cfg(any(windows, target_os = "macos"))]
-                if self.visitor.is_some() {
-                    self.visitor_bar(ui, skin, r);
-                    return;
-                }
                 if side > 0. {
                     self.sidebar(ui, skin, rect(0., top, side, body.height()));
                 }
@@ -793,8 +773,6 @@ impl Hub {
         self.studio_tick(ctx);
         self.requests();
         if let Some(frame) = frame {
-            #[cfg(any(windows, target_os = "macos"))]
-            self.attach_visitor(frame, ctx);
             self.native_drag(frame);
         } else {
             self.drag_paths.clear();
@@ -811,10 +789,6 @@ impl eframe::App for Hub {
         self.verify_input(raw);
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            self.visitor = None;
-        }
         if let Some(input) = self.sound_input.take() {
             input.cancel()
         }

@@ -457,20 +457,16 @@ impl Hub {
                 self.offer_splice();
                 return;
             }
-            match action {
-                Action::Play(_) => {
-                    #[cfg(any(windows, target_os = "macos"))]
-                    self.visit_splice(&item);
-                    #[cfg(not(any(windows, target_os = "macos")))]
-                    self.official_sample(&item);
-                }
-                Action::Import => self.official_sample(&item),
-                Action::Stack | Action::Track { .. } | Action::Drag => {
-                    self.choose_splice_file(item, action)
-                }
-                _ => {}
+            if action == Action::Import {
+                // Full-quality use needs a license: the official page handles
+                // sign-in and checkout, then the synced folder or a linked file
+                // brings the real audio into the library.
+                self.official_sample(&item);
+                return;
             }
-            return;
+            // Play / Stack / Track / Drag share the preview pipeline below. The
+            // first audition descrambles and caches the preview MP3, which then
+            // plays, stacks and drags like a cached preview of any other source.
         }
         if item.source == Source::Splice
             && item.index > 0
@@ -1303,10 +1299,6 @@ impl Hub {
         if self.discover.q.source == Source::Splice {
             self.select_source(Source::Splice);
         }
-        #[cfg(any(windows, target_os = "macos"))]
-        {
-            self.visitor = None;
-        }
         self.finder.revoke_splice();
     }
     fn splice_input(&mut self, ctx: &Context) {
@@ -1362,10 +1354,6 @@ impl Hub {
         }
     }
     fn choose_splice_file(&mut self, mut item: Item, action: Action) {
-        if action == Action::Drag {
-            self.notice(tr("请先连接同步目录或选择已授权的本地文件"));
-            return;
-        }
         if let Some(path) = offscreen::FileDialog::new()
             .set_title(&format!("{} · {}", tr("关联已授权的本地文件"), item.name))
             .add_filter(
@@ -1592,7 +1580,7 @@ impl Hub {
             color,
         );
         fit(&p, title, &item.name, strong(14.), c.text);
-        if play.on_hover_text(tr("在 Splice 官方页面试听")).clicked()
+        if play.on_hover_text(tr("点击试听预览")).clicked()
             || hit(ui, title, ("splice_title", &uid))
                 .on_hover_text(&item.name)
                 .clicked()
@@ -1611,7 +1599,7 @@ impl Hub {
         let jump = hit(ui, zone, ("visual_splice", &uid));
         let values = self.item_wave(item);
         super::style::wave(&p, zone, &values, 0., jump.hover_pos().map(|p| p.x), c);
-        if jump.on_hover_text(tr("在 Splice 官方页面试听")).clicked() {
+        if jump.on_hover_text(tr("点击试听预览")).clicked() {
             self.online_action(item.clone(), Action::Play(0.));
         }
         if item.bpm > 0. {
@@ -1693,7 +1681,7 @@ impl Hub {
             ui.add_space(7.);
             ui.label(tr("搜索和自动补全会将输入的关键词、标签、调性和速度范围发送至 Splice。不会发送曲库、账户凭据或本地文件。"));
             ui.add_space(7.);
-            muted(ui,c,tr("在 Splice 官方页面试听与获取授权。连接同步目录后，可播放本地文件、加入 Stacks 或拖入工作站。可在设置中随时关闭在线检索。"));
+            muted(ui,c,tr("点击结果即可直接试听低分辨率预览（仅供评估，非无损）。获取授权请用官网页或连接同步目录，本地文件可无损播放、加入 Stacks 或拖入工作站。可在设置中随时关闭在线检索。"));
             ui.add_space(12.);
             ui.horizontal_wrapped(|ui|{
                 if primary(ui,c,tr("同意并启用")).clicked(){
@@ -1849,7 +1837,7 @@ impl Hub {
             } else if src == Source::Splice {
                 (
                     tr("Splice 在线采样"),
-                    tr("输入关键词或选择标签，在官方页面试听"),
+                    tr("输入关键词或选择标签，点击直接试听"),
                 )
             } else if src == Source::Freesound {
                 (

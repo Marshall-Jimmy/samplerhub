@@ -75,6 +75,11 @@ fn fixed_service(target: &str) -> bool {
             | "huggingface.co"
     ) || host.ends_with(".huggingface.co")
         || host.ends_with(".hf.co")
+        // Signed Splice preview MP3s live on regional S3 buckets whose exact
+        // host can change. The catalogue only stores URLs validated to HTTPS,
+        // the `/audio_samples/` prefix and `.mp3` on such hosts, and every
+        // resolved address still has to be public (no rebind to internal nets).
+        || host.ends_with(".amazonaws.com")
 }
 pub fn resolve(target: &str) -> io::Result<Vec<SocketAddr>> {
     if !fixed_service(target) {
@@ -131,6 +136,7 @@ mod tests {
             "api.lotsofsounds.com:443",
             "huggingface.co:443",
             "cas-bridge.xethub.hf.co:443",
+            "spliceproduction.s3.us-west-1.amazonaws.com:443",
         ] {
             assert!(fixed_service(url));
         }
@@ -139,6 +145,7 @@ mod tests {
             "huggingface.co.example:443",
             "example.org:443",
             "localhost:443",
+            "sub.amazonaws.com.evil.invalid:443",
         ] {
             assert!(!fixed_service(url));
         }

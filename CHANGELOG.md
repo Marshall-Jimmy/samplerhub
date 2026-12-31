@@ -19,12 +19,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Splice cloud results audition directly in the app again: the catalogue's scrambled 128 kbps preview MP3 is descrambled in memory (Splicerr-compatible), cached under `Preview Cache` and played through the native engine. Licensing still happens on the official page; `Import` for a cloud result opens it there.
+- Dragging a cloud Splice result into the DAW or a studio page drags the cached preview file once it has been auditioned, matching the other online sources, instead of blocking the drag.
 - The application, tools and tests now build with Cargo. The separately deployed website is unchanged.
 - Studio tools share the main window. API keys are session-only. Workflow modules use [declarative JSON](docs/modding-guide.md). Online sources with web-only access use the provider site and user-selected download folders.
 
 ### Removed
 
 - The Electron/React desktop, Node build chain, Python inference services, JavaScript mods and the old Splice preview processing path. Previously stored CLAP vectors and event metadata remain importable.
+- The embedded official-page WebView visitor and the `wry` dependency; the official page opens in the system browser instead.
 
 ## [1.2.0] - 2026-12-30
 

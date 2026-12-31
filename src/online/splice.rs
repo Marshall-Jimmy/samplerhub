@@ -1,5 +1,6 @@
 //! Read-only catalogue integration. The returned IDs address official sample pages.
-//! Only cover art and low-resolution peak metadata survive the file-type filter.
+//! Cover art, low-resolution peak metadata and the scrambled preview MP3 survive
+//! the file-type filter; everything else stays on the official page.
 use super::{Browse, CONSENT, Item, Results, Source, client, read_json, string};
 use crate::catalog::{NOTES, key_info};
 use crate::library::{Row, in_folder};
@@ -63,6 +64,70 @@ pub fn official_page(s: &str) -> bool {
             && url.path().starts_with("/sounds/")
     })
 }
+/// Accept only the signed `preview_mp3` asset file Splice publishes next to the
+/// waveform JSON: HTTPS, no credentials or port, an S3 bucket host and the
+/// `/audio_samples/` prefix. Anything else is treated as "no preview".
+fn preview_url(files: &Value) -> Option<Url> {
+    let raw = files
+        .as_array()?
+        .iter()
+        .find(|v| v["asset_file_type_slug"] == "preview_mp3")?["url"]
+        .as_str()?;
+    if raw.len() > 4096 {
+        return None;
+    }
+    let url = Url::parse(raw).ok()?;
+    if url.scheme() != "https"
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port().is_some()
+    {
+        return None;
+    }
+    let host = url.host_str()?;
+    if !(host == "spliceblob.splice.com" || host.ends_with(".amazonaws.com"))
+        || !url.path().starts_with("/audio_samples/")
+        || !url.path().ends_with(".mp3")
+    {
+        return None;
+    }
+    Some(url)
+}
+
+/// Undo Splice's preview scrambling (port of Splicerr's `descrambler.ts`).
+/// The container is `"sp"` + little-endian u64 payload size + an 18-byte ASCII
+/// XOR key + payload. Two payload ranges are XOR-cycled with the key; the rest
+/// is stored plain. A payload that is already a plain MP3 passes through.
+pub fn descramble_preview(raw: &[u8]) -> Result<Vec<u8>> {
+    ensure!(raw.len() >= 28, "预听音频容器过小");
+    if raw[0] == 0xff && (raw[1] & 0xe0) == 0xe0 || raw.len() >= 3 && &raw[..3] == b"ID3" {
+        return Ok(raw.to_vec());
+    }
+    ensure!(raw[0] == b's' && raw[1] == b'p', "预听音频容器头无效");
+    let size = u64::from_le_bytes(raw[2..10].try_into().unwrap());
+    let key = &raw[10..28];
+    let audio = raw[28..].to_vec();
+    ensure!(
+        size > 0 && size <= (audio.len() as u64) * 4,
+        "预听音频容器长度字段异常"
+    );
+    let mut audio = audio;
+    let scramble = |audio: &mut [u8], start: usize, end: usize| {
+        let end = end.min(audio.len());
+        for (offset, byte) in audio[start..end].iter_mut().enumerate() {
+            *byte ^= key[offset % key.len()];
+        }
+    };
+    let size = size as usize;
+    scramble(&mut audio, 0, size);
+    scramble(&mut audio, size.saturating_mul(2), size.saturating_mul(3));
+    ensure!(
+        audio[0] == 0xff && (audio[1] & 0xe0) == 0xe0 || audio.starts_with(b"ID3"),
+        "预听音频去扰后不是有效 MP3"
+    );
+    Ok(audio)
+}
+
 fn request(document: &str, variables: Value, consent: &str) -> Result<Value> {
     ensure!(consent == CONSENT, "请先启用 Splice 在线采样并确认使用说明");
     // Both operations are read-only. Reuse connections across pages and give
@@ -320,6 +385,9 @@ fn parse(value: &Value) -> Result<Results> {
         items.push(Item {
             source: Source::Splice,
             link: sample_url(&id)?.into(),
+            preview: preview_url(&v["files"])
+                .map(|u| u.to_string())
+                .unwrap_or_default(),
             visuals: Visuals {
                 cover: Graphic::from_files(&pack["files"], &id, true)
                     .or_else(|| Graphic::from_files(&v["files"], &id, true)),
@@ -454,6 +522,68 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    fn splice_preview_urls_are_validated() {
+        let uuid = "d0b305deaaaa6274ee6963865ca1bdfbb2561d3833f4fdde9e513ea0000000000";
+        let good = format!(
+            "https://spliceproduction.s3.us-west-1.amazonaws.com/audio_samples/{uuid}-scrambled/{uuid}.mp3?X-Amz-Algorithm=AWS4-HMAC-SHA256"
+        );
+        let files = |u: &str| json!([{"asset_file_type_slug":"preview_mp3","url":u}]);
+        assert!(preview_url(&files(&good)).is_some());
+        for bad in [
+            "http://spliceproduction.s3.amazonaws.com/audio_samples/abc.mp3",
+            "https://evil.invalid/audio_samples/abc.mp3",
+            "https://user@spliceproduction.s3.amazonaws.com/audio_samples/abc.mp3",
+            "https://spliceproduction.s3.us-west-1.amazonaws.com/other/abc.mp3",
+            "https://spliceproduction.s3.us-west-1.amazonaws.com/audio_samples/abc.flac",
+            "https://spliceproduction.s3.us-west-1.amazonaws.com:8443/audio_samples/abc.mp3",
+        ] {
+            assert!(preview_url(&files(bad)).is_none(), "accepted {bad}");
+        }
+        assert!(preview_url(&json!([{"asset_file_type_slug":"waveform"}])).is_none());
+        // parse wires a valid preview into the item.
+        let raw = json!({"data":{"assetsSearch":{
+            "response_metadata":{"records":1},"pagination_metadata":{"currentPage":1,"totalPages":1},
+            "items":[{"uuid":"abc12345","name":"Lock.wav","duration":1100,
+                "files":[{"asset_file_type_slug":"preview_mp3","url":good}]}]
+        }}});
+        let r = parse(&raw).unwrap();
+        assert_eq!(r.items[0].preview, good);
+    }
+
+    #[test]
+    fn splice_preview_descramble_roundtrip() {
+        // A payload that is already a plain MP3 passes through untouched.
+        let mut plain = vec![0xffu8, 0xfb];
+        plain.extend((0..64u8).collect::<Vec<_>>());
+        assert_eq!(descramble_preview(&plain).unwrap(), plain);
+        // Build a scrambled container from plain audio: payload regions
+        // [0, size) and [2*size, 3*size) are XOR-cycled with the key.
+        let key: Vec<u8> = b"965e7143-0d74-af80".to_vec();
+        let size = 8usize;
+        let mut payload = plain.clone();
+        let scramble = |audio: &mut [u8], start: usize, end: usize| {
+            let end = end.min(audio.len());
+            for (offset, byte) in audio[start..end].iter_mut().enumerate() {
+                *byte ^= key[offset % key.len()];
+            }
+        };
+        scramble(&mut payload, 0, size);
+        scramble(&mut payload, size * 2, size * 3);
+        let mut raw = vec![b's', b'p'];
+        raw.extend_from_slice(&(size as u64).to_le_bytes());
+        raw.extend_from_slice(&key);
+        raw.extend_from_slice(&payload);
+        assert_eq!(descramble_preview(&raw).unwrap(), plain);
+        assert!(descramble_preview(&raw[..20]).is_err());
+        assert!(descramble_preview(b"xx..............................").is_err());
+        let mut oversized = vec![b's', b'p'];
+        oversized.extend_from_slice(&u64::MAX.to_le_bytes());
+        oversized.extend_from_slice(&key);
+        oversized.extend_from_slice(&[0u8; 64]);
+        assert!(descramble_preview(&oversized).is_err());
+    }
+
     #[test]
     fn local_favorite_to_stack_without_network_or_copy() -> Result<()> {
         use crate::{
