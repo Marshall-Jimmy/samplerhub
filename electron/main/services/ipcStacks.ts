@@ -5,6 +5,7 @@
  * - stacks:readRecording   仅从上述目录读取录音 WAV（严格目录沙箱）
  */
 import { app, dialog, ipcMain } from 'electron';
+import { tr } from '../utils/i18n';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +34,7 @@ function toBuffer(data: unknown): Buffer {
   if (Array.isArray(data)) {
     return Buffer.from(data as number[]);
   }
-  throw new Error('无效的二进制数据');
+  throw new Error(tr('无效的二进制数据', 'Invalid binary data'));
 }
 
 function sanitizeBaseName(raw: string): string {

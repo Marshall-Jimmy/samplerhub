@@ -4,6 +4,7 @@
  */
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { tr } from '../../i18n/uiLang';
 import { useMidiShape } from '../../services/midiShapeCache';
 import { drawMidiShape } from '../../utils/midiDraw';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -133,7 +134,7 @@ export const MidiShapeCanvas: React.FC<MidiShapeCanvasProps> = ({
         }}
         onMouseLeave={() => setHoverX(null)}
         role="img"
-        aria-label={ariaLabel || (shape ? `MIDI 音符序列，共 ${shape.noteCount} 个音符` : 'MIDI 音符序列')}
+        aria-label={ariaLabel || (shape ? tr('MIDI 音符序列，共 {{count}} 个音符', 'MIDI note sequence, {{count}} notes').replace('{{count}}', String(shape.noteCount)) : tr('MIDI 音符序列', 'MIDI note sequence'))}
        data-ui={uiClassTokens([s], (`${s.canvas} ${seekable || onActivate ? s.clickable : ''}`))}/>
       {loaded && shape && shape.notes.length === 0 && (
         <span className={s.emptyHint} data-ui={uiClassTokens([s], (s.emptyHint))}>MIDI</span>

@@ -699,7 +699,7 @@ const OnlineSampleBrowser: React.FC = () => {
         const ok = await stacksEngine.playSyncedPreview(sample);
         if (ok) return;
       } catch (err: any) {
-        feedback.toast.warning(`${err?.message || '同步试听失败'}，已改用普通试听`);
+        feedback.toast.warning(t('onlineBrowser.syncPreviewFallback', { message: err?.message || t('onlineBrowser.syncPreviewFailed') }));
       } finally {
         setLoadingPreviewId(null);
       }
@@ -886,7 +886,7 @@ const OnlineSampleBrowser: React.FC = () => {
         if (result.deduplicated) {
           feedback.toast.info(
             <div>
-              <div>已在本地曲库中（已自动去重）{catLabel ? ` · 已同步「${catLabel}」` : ''}</div>
+              <div>{t('onlineBrowser.dupInLibrary')}{catLabel ? t('onlineBrowser.dupSyncedCat', { name: catLabel }) : ''}</div>
               <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{savedName}</div>
             </div>,
           );
@@ -894,7 +894,7 @@ const OnlineSampleBrowser: React.FC = () => {
           feedback.toast.success(
             <div>
               <div>{t('onlineSample.downloadSuccess', { file: savedName })}{formatLabel}{catLabel ? ` → ${catLabel}` : ''}</div>
-              <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>保存到: {result.saveDir}</div>
+              <div className={sInline.c1} data-ui={uiClassTokens([s, sInline], (sInline.c1))}>{t('onlineBrowser.savedTo', { dir: result.saveDir })}</div>
             </div>,
           );
         }
@@ -915,23 +915,23 @@ const OnlineSampleBrowser: React.FC = () => {
   const handleSeedStackFromSample = useCallback(async (sample: OnlineSampleItem) => {
     if (seedingId) return;
     if (!isValidSeedLoop(sample as never)) {
-      feedback.toast.info('请选择时长完整的 Loop 作为 Stack 种子');
+      feedback.toast.info(t('onlineBrowser.seedNeedsLoop'));
       return;
     }
     setSeedingId(sample.id);
-    const toastId = feedback.toast.loading(`正在以「${sample.name}」为种子生成 Stack…`);
+    const toastId = feedback.toast.loading(t('onlineBrowser.seedingToast', { name: sample.name }));
     try {
       const gen = await generateStackFromSeed(sample as never, { channels: 'auto' });
       useStacksStore.getState().replaceGeneratedLayers(gen);
       stacksEngine.stop();
       stacksEngine.play();
-      feedback.toast.success(`已生成 ${gen.layers.length} 层 Stack · ${gen.bpm} BPM · ${gen.targetKey}`, {
+      feedback.toast.success(t('onlineBrowser.seededToast', { count: gen.layers.length, bpm: gen.bpm, key: gen.targetKey }), {
         id: toastId,
-        action: { label: '打开 Stacks', onClick: () => requestOpenStacksPage() },
+        action: { label: t('onlineBrowser.openStacks'), onClick: () => requestOpenStacksPage() },
       });
       requestOpenStacksPage();
     } catch (err: any) {
-      feedback.toast.error(err?.message || '生成 Stack 失败', { id: toastId });
+      feedback.toast.error(err?.message || t('onlineBrowser.seedFailed'), { id: toastId });
     } finally {
       setSeedingId(null);
     }
@@ -941,8 +941,8 @@ const OnlineSampleBrowser: React.FC = () => {
     const res = addOnlineSampleToStacks(sample as never);
     if (res.ok) {
       feedback.toast.success(
-        stacksEngineState.playing ? `已叠入 Stack（实时贴合播放中）` : `已加入 Stack（${sample.name}）`,
-        { action: { label: '查看 Stacks', onClick: () => requestOpenStacksPage() } },
+        stacksEngineState.playing ? t('onlineBrowser.stackedNow') : t('onlineBrowser.stackedAdded', { name: sample.name }),
+        { action: { label: t('onlineBrowser.viewStacks'), onClick: () => requestOpenStacksPage() } },
       );
     }
   }, [stacksEngineState.playing]);
@@ -952,9 +952,9 @@ const OnlineSampleBrowser: React.FC = () => {
   const handleSendSampleToDevice = useCallback(async (sample: OnlineSampleItem, menuKey: string) => {
     if (sendingToDeviceId) return;
     const isPad = menuKey.startsWith('pad:');
-    const targetLabel = isPad ? '鼓垫' : '步进音序器';
+    const targetLabel = isPad ? t('onlineBrowser.pad') : t('onlineBrowser.sequencer');
     setSendingToDeviceId(sample.id);
-    const toastId = feedback.toast.loading(`正在准备音色并发送到${targetLabel}…`, { description: sample.name });
+    const toastId = feedback.toast.loading(t('onlineBrowser.preparingTarget', { target: targetLabel }), { description: sample.name });
     try {
       // 预览音频持久化到本地应用音频目录（不依赖 20 分钟内存预览缓存）
       const filePath = await persistOnlineSampleAudio(sample);
@@ -972,12 +972,12 @@ const OnlineSampleBrowser: React.FC = () => {
       }
       const ok = await sendMusicBridge(isPad ? 'pad' : 'sequencer', 'assignSample', payload);
       if (ok) {
-        feedback.toast.success(`已发送到${targetLabel}`, { id: toastId, description: `${payload.sampleName} · 已载入并自动试听` });
+        feedback.toast.success(t('onlineBrowser.sentTarget', { target: targetLabel }), { id: toastId, description: t('onlineBrowser.sentTargetDesc', { name: payload.sampleName }) });
       } else {
-        feedback.toast.error(`发送到${targetLabel}失败`, { id: toastId });
+        feedback.toast.error(t('onlineBrowser.sendTargetFailed', { target: targetLabel }), { id: toastId });
       }
     } catch (err) {
-      feedback.toast.error('在线音色准备失败', { id: toastId, description: (err as Error)?.message?.slice(0, 100) || '网络或渠道受限' });
+      feedback.toast.error(t('onlineBrowser.prepSampleFailed'), { id: toastId, description: (err as Error)?.message?.slice(0, 100) || t('onlineBrowser.netOrChannelError') });
     } finally {
       setSendingToDeviceId(null);
     }
@@ -986,18 +986,18 @@ const OnlineSampleBrowser: React.FC = () => {
   const buildSendDeviceMenu = useCallback((): MenuProps['items'] => {
     const padSlots = getPersistedPadSlots();
     return [
-      { key: 'grp-pad', label: '发送到鼓垫（自动唤起鼓垫窗口）', type: 'group' },
-      { key: 'pad:auto', label: '自动分配到空闲鼓垫' },
+      { key: 'grp-pad', label: t('onlineBrowser.sendPadGroup'), type: 'group' },
+      { key: 'pad:auto', label: t('onlineBrowser.padAuto') },
       ...padSlots.map((slot, idx) => ({ key: `pad:${idx}`, label: slot.label })),
       { type: 'divider' },
-      { key: 'grp-seq', label: '发送到步进音序器轨道', type: 'group' },
-      { key: 'seq:auto', label: '自动匹配乐器轨道' },
-      { key: 'seq:role:kick', label: '轨道 · Kick 底鼓' },
-      { key: 'seq:role:snare', label: '轨道 · Snare 军鼓' },
-      { key: 'seq:role:hat', label: '轨道 · Hi-Hat 踩镲' },
-      { key: 'seq:role:perc', label: '轨道 · 打击乐 Perc' },
+      { key: 'grp-seq', label: t('onlineBrowser.sendSeqGroup'), type: 'group' },
+      { key: 'seq:auto', label: t('onlineBrowser.seqAuto') },
+      { key: 'seq:role:kick', label: t('onlineBrowser.seqKick') },
+      { key: 'seq:role:snare', label: t('onlineBrowser.seqSnare') },
+      { key: 'seq:role:hat', label: t('onlineBrowser.seqHat') },
+      { key: 'seq:role:perc', label: t('onlineBrowser.seqPerc') },
     ];
-  }, []);
+  }, [t]);
 
   const visibleFavorites = useMemo(() => {
     if (favSourceFilter === 'all') return favorites;
@@ -1007,7 +1007,7 @@ const OnlineSampleBrowser: React.FC = () => {
   const handleBatchImportFavorites = useCallback(async () => {
     const targets = visibleFavorites.filter(f => f.sample.downloadUrl && !importedMap[f.key]);
     if (targets.length === 0) {
-      feedback.toast.info('当前收藏均已入库或无可下载地址');
+      feedback.toast.info(t('onlineBrowser.favsAllImported'));
       return;
     }
     setBatchImporting(true);
@@ -1017,7 +1017,7 @@ const OnlineSampleBrowser: React.FC = () => {
       if (ok) okCount++;
     }
     setBatchImporting(false);
-    feedback.toast.success(`已完成批量入库：${okCount}/${targets.length} 条（已自动去重）`);
+    feedback.toast.success(t('onlineBrowser.batchImportDone', { ok: okCount, total: targets.length }));
   }, [visibleFavorites, importedMap, handleDownload]);
 
   const handleSaveCurrentPreset = useCallback(() => {
@@ -1025,7 +1025,7 @@ const OnlineSampleBrowser: React.FC = () => {
     const preset = saveFilterPreset(presetNameInput || buildFilterSummaryLabel(snap), snap);
     setSavingPreset(false);
     setPresetNameInput('');
-    feedback.toast.success(`已保存筛选预设「${preset.name}」`);
+    feedback.toast.success(t('onlineBrowser.presetSaved', { name: preset.name }));
   }, [buildCurrentFilterSnapshot, presetNameInput, saveFilterPreset]);
 
   const displaySamples = viewMode === 'favorites' ? visibleFavorites.map(f => f.sample) : samples;
@@ -1043,7 +1043,7 @@ const OnlineSampleBrowser: React.FC = () => {
       feedback.toast.success(t('onlineSample.agreementAccepted', '已同意协议，Splice 渠道已启用'));
       activateSource('splice');
     } catch (err: any) {
-      feedback.toast.error(err?.message || '启用失败');
+      feedback.toast.error(err?.message || t('onlineBrowser.enableFailed'));
     } finally {
       setAgreementBusy(false);
     }
@@ -1098,13 +1098,13 @@ const OnlineSampleBrowser: React.FC = () => {
               content={
                 <div className={s.importPopover}>
                   <div className={s.importPopoverField}>
-                    <span>默认入库分类</span>
+                    <span>{t('onlineBrowser.importCategoryLabel')}</span>
                     <NiceSelect
                       size="md"
                       value={importDefaults.categoryId ? String(importDefaults.categoryId) : ''}
                       onChange={(val) => setImportDefaults({ categoryId: val ? Number(val) : null })}
                       options={[
-                        { value: '', label: '自动识别（默认）' },
+                        { value: '', label: t('onlineBrowser.importCatAuto') },
                         ...localCategories.map(c => ({ value: String(c.id), label: c.name })),
                       ]}
                       aria-label="default import category"
@@ -1112,7 +1112,7 @@ const OnlineSampleBrowser: React.FC = () => {
                     />
                   </div>
                   <div className={s.importPopoverField}>
-                    <span>自动添加标签（逗号分隔）</span>
+                    <span>{t('onlineBrowser.importTagsLabel')}</span>
                     <Input
                       size="small"
                       value={customTagsInput}
@@ -1120,13 +1120,13 @@ const OnlineSampleBrowser: React.FC = () => {
                       onBlur={() => setImportDefaults({ tagNames: customTagsInput.split(/[,，]+/).map(x => x.trim()).filter(Boolean) })}
                       onPressEnter={() => {
                         setImportDefaults({ tagNames: customTagsInput.split(/[,，]+/).map(x => x.trim()).filter(Boolean) });
-                        feedback.toast.success('已更新默认入库标签');
+                        feedback.toast.success(t('onlineBrowser.importTagsUpdated'));
                       }}
-                      placeholder="例如: Splice, Tech House"
+                      placeholder={t('onlineBrowser.importTagsPlaceholder')}
                     />
                   </div>
                   <div className={s.importPopoverRow}>
-                    <span>入库时同步标记为本地收藏</span>
+                    <span>{t('onlineBrowser.importFavLabel')}</span>
                     <Switch
                       size="small"
                       checked={importDefaults.markFavorite}
@@ -1134,7 +1134,7 @@ const OnlineSampleBrowser: React.FC = () => {
                     />
                   </div>
                   <div className={s.importPopoverHint} data-ui={uiClassTokens([s, sInline], (s.importPopoverHint))}>
-                    一键入库会自动按路径、文件名和内容哈希与本地曲库去重。
+                    {t('onlineBrowser.importHint')}
                   </div>
                 </div>
               }
@@ -1142,13 +1142,13 @@ const OnlineSampleBrowser: React.FC = () => {
               <button
                 type="button"
                 className={`${s.importTargetBtn} ${(activeImportCatName || importDefaults.tagNames.length > 0 || importDefaults.markFavorite) ? s.importTargetBtnActive : ''}`}
-                title="设置一键入库的默认分类、标签和去重选项"
+                title={t('onlineBrowser.importBtnTitle')}
                 data-testid="online-import-target-btn"
                 data-ui={uiClassTokens([s, sInline], (`${s.importTargetBtn} ${(activeImportCatName || importDefaults.tagNames.length > 0 || importDefaults.markFavorite) ? s.importTargetBtnActive : ''}`))}
               >
                 <TagsOutlined />
                 <span>
-                  {activeImportCatName ? `入库: ${activeImportCatName}` : '入库目标'}
+                  {activeImportCatName ? t('onlineBrowser.importWithCat', { name: activeImportCatName }) : t('onlineBrowser.importTarget')}
                   {importDefaults.tagNames.length > 0 ? ` +${importDefaults.tagNames.length}` : ''}
                 </span>
               </button>
@@ -1156,9 +1156,9 @@ const OnlineSampleBrowser: React.FC = () => {
           )}
           {(!isSplice || isSpliceReady) && (
             <div className={s.downloadPathBar} data-ui={uiClassTokens([s, sInline], (s.downloadPathBar))}>
-              <span className={s.downloadPathLabel} data-ui={uiClassTokens([s, sInline], (s.downloadPathLabel))}><FolderOpenOutlined /> 下载目录</span>
-              <span className={s.downloadPathValue} title={onlineDownloadFolder || '默认（第一个监视文件夹）'} data-ui={uiClassTokens([s, sInline], (s.downloadPathValue))}>
-                {onlineDownloadFolder || '默认监视文件夹'}
+              <span className={s.downloadPathLabel} data-ui={uiClassTokens([s, sInline], (s.downloadPathLabel))}><FolderOpenOutlined /> {t('onlineBrowser.downloadDir')}</span>
+              <span className={s.downloadPathValue} title={onlineDownloadFolder || t('onlineBrowser.defaultWatchTitle')} data-ui={uiClassTokens([s, sInline], (s.downloadPathValue))}>
+                {onlineDownloadFolder || t('onlineBrowser.defaultWatchFolder')}
               </span>
               <button
                 type="button"
@@ -1167,15 +1167,15 @@ const OnlineSampleBrowser: React.FC = () => {
                   try {
                     const result = await ipcClient.selectOnlineDownloadFolder();
                     setOnlineDownloadFolder(result.folder);
-                    feedback.toast.success('下载目录已设置: ' + result.folder);
+                    feedback.toast.success(t('onlineBrowser.downloadDirSet', { folder: result.folder }));
                   } catch { /* user cancelled */ }
                 }}
                data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
-                更改
+                {t('onlineBrowser.change')}
               </button>
               {onlineDownloadFolder && (
-                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); feedback.toast.success('已恢复默认下载目录'); }} title="恢复默认" data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
-                  默认
+                <button type="button" className={s.downloadPathBtn} onClick={() => { setOnlineDownloadFolder(''); feedback.toast.success(t('onlineBrowser.downloadDirReset')); }} title={t('onlineBrowser.restoreDefault')} data-ui={uiClassTokens([s, sInline], (s.downloadPathBtn))}>
+                  {t('onlineBrowser.default')}
                 </button>
               )}
             </div>
@@ -1225,7 +1225,7 @@ const OnlineSampleBrowser: React.FC = () => {
           data-ui={uiClassTokens([s, sInline], (`${s.favoritesTabBtn} ${viewMode === 'favorites' ? s.favoritesTabBtnActive : ''}`))}
         >
           {viewMode === 'favorites' ? <HeartFilled /> : <HeartOutlined />}
-          <span>收藏夹</span>
+          <span>{t('onlineBrowser.favorites')}</span>
           <span className={s.favCountBadge}>{favorites.length}</span>
         </button>
       </div>
@@ -1241,7 +1241,7 @@ const OnlineSampleBrowser: React.FC = () => {
                 onClick={() => setFavSourceFilter('all')}
                 data-ui={uiClassTokens([s, sInline], (`${s.chip} ${favSourceFilter === 'all' ? s.chipActive : ''}`))}
               >
-                全部 ({favorites.length})
+                {t('onlineBrowser.allCount', { count: favorites.length })}
               </button>
               {SOURCE_CONFIG.map(src => {
                 const count = favorites.filter(f => f.sample.source === src.key).length;
@@ -1269,7 +1269,7 @@ const OnlineSampleBrowser: React.FC = () => {
             data-ui={uiClassTokens([s, sInline], (s.favoritesBatchBtn))}
           >
             {batchImporting ? <InlineLoader size="small" /> : <DownloadOutlined />}
-            <span>全部一键入库（自动去重）</span>
+            <span>{t('onlineBrowser.batchImportBtn')}</span>
           </button>
         </div>
       )}
@@ -1277,14 +1277,14 @@ const OnlineSampleBrowser: React.FC = () => {
       {/* Saved Filter Presets Strip */}
       {viewMode === 'browse' && (
         <div className={s.presetStrip} data-online-enter data-testid="online-preset-strip" data-ui={uiClassTokens([s, sInline], (s.presetStrip))}>
-          <span className={s.presetLabel} data-ui={uiClassTokens([s, sInline], (s.presetLabel))}>常用预设</span>
+          <span className={s.presetLabel} data-ui={uiClassTokens([s, sInline], (s.presetLabel))}>{t('onlineBrowser.commonPresets')}</span>
           {filterPresets.map(preset => (
             <span key={preset.id} className={s.presetChip} onClick={() => applyFilterSnapshot(preset.filters)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') applyFilterSnapshot(preset.filters); }} data-ui={uiClassTokens([s, sInline], (s.presetChip))}>
               <span>{preset.name}</span>
               <button
                 type="button"
                 className={s.presetChipDelete}
-                aria-label={`删除预设 ${preset.name}`}
+                aria-label={t('onlineBrowser.deletePresetAria', { name: preset.name })}
                 onClick={(e) => {
                   e.stopPropagation();
                   deleteFilterPreset(preset.id);
@@ -1307,8 +1307,8 @@ const OnlineSampleBrowser: React.FC = () => {
                 placeholder={buildFilterSummaryLabel(buildCurrentFilterSnapshot())}
                 autoFocus
               />
-              <button type="button" className={s.presetAddBtn} onClick={handleSaveCurrentPreset} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>保存</button>
-              <button type="button" className={s.presetAddBtn} onClick={() => { setSavingPreset(false); setPresetNameInput(''); }} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>取消</button>
+              <button type="button" className={s.presetAddBtn} onClick={handleSaveCurrentPreset} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>{t('onlineBrowser.save')}</button>
+              <button type="button" className={s.presetAddBtn} onClick={() => { setSavingPreset(false); setPresetNameInput(''); }} data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}>{t('onlineBrowser.cancel')}</button>
             </div>
           ) : (
             <button
@@ -1321,7 +1321,7 @@ const OnlineSampleBrowser: React.FC = () => {
               data-testid="online-save-preset-btn"
               data-ui={uiClassTokens([s, sInline], (s.presetAddBtn))}
             >
-              <PlusOutlined /> 保存当前筛选
+              <PlusOutlined /> {t('onlineBrowser.saveFilter')}
             </button>
           )}
         </div>
@@ -1368,9 +1368,9 @@ const OnlineSampleBrowser: React.FC = () => {
           {historyOpen && !query.trim() && searchHistory.length > 0 && (
             <div className={s.suggestDropdown} role="listbox" aria-label="search history" data-testid="online-search-history">
               <div className={s.suggestSectionHeader}>
-                <span>最近搜索</span>
+                <span>{t('onlineBrowser.recentSearch')}</span>
                 <button type="button" className={s.suggestClearBtn} onMouseDown={(e) => { e.preventDefault(); clearSearchHistory(); setHistoryOpen(false); }}>
-                  清空
+                  {t('onlineBrowser.clear')}
                 </button>
               </div>
               {searchHistory.slice(0, 8).map(item => (
@@ -1389,7 +1389,7 @@ const OnlineSampleBrowser: React.FC = () => {
                   <button
                     type="button"
                     className={s.suggestDelBtn}
-                    aria-label="删除历史"
+                    aria-label={t('onlineBrowser.deleteHistoryAria')}
                     onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); removeSearchHistory(item.id); }}
                   >
                     <CloseOutlined />
@@ -1564,8 +1564,8 @@ const OnlineSampleBrowser: React.FC = () => {
               <span className={s.stacksLiveDot} aria-hidden="true" data-ui={uiClassTokens([s, sInline], (s.stacksLiveDot))} />
               <span className={s.stacksLiveText} data-ui={uiClassTokens([s, sInline], (s.stacksLiveText))}>
                 {stacksEngineState.syncedPreview
-                  ? `正在按 ${Math.round(stacksEngineState.bpm)} BPM · ${stackTargetKey} 贴合试听：${stacksEngineState.syncedPreview.name}`
-                  : `Stacks 播放中 · ${Math.round(stacksEngineState.bpm)} BPM · ${stackTargetKey}（试听 Loop 自动对齐）`}
+                  ? t('onlineBrowser.liveSynced', { bpm: Math.round(stacksEngineState.bpm), key: stackTargetKey, name: stacksEngineState.syncedPreview.name })
+                  : t('onlineBrowser.livePlaying', { bpm: Math.round(stacksEngineState.bpm), key: stackTargetKey })}
               </span>
             </div>
             <div className={s.stacksLiveActions} data-ui={uiClassTokens([s, sInline], (s.stacksLiveActions))}>
@@ -1576,11 +1576,11 @@ const OnlineSampleBrowser: React.FC = () => {
                   onClick={() => handleAddSampleToStacks(stacksEngineState.syncedPreview!.sample as OnlineSampleItem)}
                   data-ui={uiClassTokens([s, sInline], (`${s.stacksLiveBtn} ${s.stacksLiveBtnPrimary}`))}
                 >
-                  + 保留进 Stack
+                  + {t('onlineBrowser.keepInStack')}
                 </button>
               )}
               <button type="button" className={s.stacksLiveBtn} onClick={() => requestOpenStacksPage()} data-ui={uiClassTokens([s, sInline], (s.stacksLiveBtn))}>
-                打开 Stacks →
+                {t('onlineBrowser.openStacksArrow')}
               </button>
             </div>
           </div>
@@ -1620,7 +1620,7 @@ const OnlineSampleBrowser: React.FC = () => {
         ) : displaySamples.length === 0 ? (
           <Empty
             description={viewMode === 'favorites'
-              ? '收藏夹还是空的，试听时点击红心即可跨源收藏'
+              ? t('onlineBrowser.favoritesEmpty')
               : isSplice && !isSpliceReady
                 ? t('onlineSample.agreementRequired', '需先同意协议才能使用 Splice 渠道')
                 : t('onlineSample.noResults', '暂无结果，试试搜索')}
@@ -1702,15 +1702,15 @@ const OnlineSampleBrowser: React.FC = () => {
                           <OnlineKeyPitchTrigger sample={sample} hasKeyBadge label={key} isCurrentOnlineTrack={isCurrentOnlineTrack} />
                         )}
                         {isImported && (
-                          <span className={`${s.pill} ${s.pillImported}`} title="已入库本地曲库" data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillImported}`))}>已入库</span>
+                          <span className={`${s.pill} ${s.pillImported}`} title={t('onlineBrowser.importedPillTitle')} data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillImported}`))}>{t('onlineBrowser.importedPill')}</span>
                         )}
                         {isInStack && (
-                          <span className={`${s.pill} ${s.pillInStack}`} title="已在当前 Stack 中" data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillInStack}`))}>已在 Stack</span>
+                          <span className={`${s.pill} ${s.pillInStack}`} title={t('onlineBrowser.inStackPillTitle')} data-ui={uiClassTokens([s, sInline], (`${s.pill} ${s.pillInStack}`))}>{t('onlineBrowser.inStackPill')}</span>
                         )}
                       </div>
 
                       {isSpliceItem && sample.extras?.waveformUrl ? (
-                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} className={sInline.c6} title={isCurrentOnlineTrack ? '点击波形跳转进度' : '点击试听'} data-ui={uiClassTokens([s, sInline], (sInline.c6))}>
+                        <div onClick={(e) => { if (isCurrentOnlineTrack) handleSeek(sample.id, e); else handlePreview(sample); }} className={sInline.c6} title={isCurrentOnlineTrack ? t('onlineBrowser.seekWaveformTitle') : t('onlineBrowser.previewTitle')} data-ui={uiClassTokens([s, sInline], (sInline.c6))}>
                           <MiniWaveform values={waveforms[sample.id]} active={playing || isCurrentOnlineTrack} progressPct={progressPct} />
                         </div>
                       ) : null}
@@ -1754,21 +1754,21 @@ const OnlineSampleBrowser: React.FC = () => {
                     </Tooltip>
 
                     {/* Cross-source Favorite */}
-                    <Tooltip title={isFav ? '取消跨源收藏' : '加入跨源收藏夹'}>
+                    <Tooltip title={isFav ? t('onlineBrowser.unfavTip') : t('onlineBrowser.favTip')}>
                       <button
                         type="button"
                         onClick={() => {
                           if (viewMode === 'favorites') {
                             removeFavorite(sampleKey);
-                            feedback.toast.info('已从收藏夹移除');
+                            feedback.toast.info(t('onlineBrowser.removedFromFav'));
                           } else {
                             const added = toggleFavorite(sample as never);
-                            feedback.toast.success(added ? '已加入跨源收藏夹' : '已从收藏夹移除');
+                            feedback.toast.success(added ? t('onlineBrowser.addedToFav') : t('onlineBrowser.removedFromFav'));
                           }
                         }}
                         className={`${s.rowActionBtn} ${isFav ? s.rowActionBtnFav : ''}`}
                         data-favorite-btn={sample.id}
-                        aria-label={isFav ? '取消收藏' : '收藏'}
+                        aria-label={isFav ? t('onlineBrowser.unfavAria') : t('onlineBrowser.favAria')}
                         data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isFav ? s.rowActionBtnFav : ''}`))}
                       >
                         {isFav ? <HeartFilled /> : <HeartOutlined />}
@@ -1777,14 +1777,14 @@ const OnlineSampleBrowser: React.FC = () => {
 
                     {/* Seed Stack */}
                     {canSeed && (
-                      <Tooltip title="以此 Loop 为种子自动生成一套 Stack">
+                      <Tooltip title={t('onlineBrowser.seedStackTip')}>
                         <button
                           type="button"
                           onClick={() => void handleSeedStackFromSample(sample)}
                           disabled={Boolean(seedingId)}
                           className={s.rowActionBtn}
                           data-seed-stacks-btn={sample.id}
-                          aria-label="以此开局 Stack"
+                          aria-label={t('onlineBrowser.seedStackAria')}
                           data-ui={uiClassTokens([s, sInline], (s.rowActionBtn))}
                         >
                           {seedingId === sample.id ? <LoadingOutlined spin /> : <ThunderboltOutlined />}
@@ -1797,12 +1797,12 @@ const OnlineSampleBrowser: React.FC = () => {
                       const compat = isCompatibleLoopForStack(sample as never, stacksEngineState.bpm);
                       const blockedByCompat = stacksEngineState.playing && !compat.ok && !isInStack;
                       const tip = isInStack
-                        ? '已在当前 Stacks 中'
+                        ? t('onlineBrowser.alreadyInStacksTip')
                         : blockedByCompat
-                          ? (compat.reason || '不兼容当前 Stack')
+                          ? (compat.reason || t('onlineBrowser.incompatibleStack'))
                           : stacksEngineState.playing
-                            ? '叠入当前 Stacks（实时对齐速度与调性）'
-                            : '加入 Stacks（可点提示直接跳转查看）';
+                            ? t('onlineBrowser.stackOverlayTip')
+                            : t('onlineBrowser.stackAddTip');
                       return (
                         <Tooltip title={tip}>
                           <button
@@ -1812,7 +1812,7 @@ const OnlineSampleBrowser: React.FC = () => {
                             className={`${s.rowActionBtn} ${isInStack ? s.rowActionBtnActive : ''}`}
                             data-add-stacks-btn={sample.id}
                             data-stacks-compat={compat.ok ? 'true' : 'false'}
-                            aria-label={isInStack ? '已在 Stacks' : '加入 Stacks'}
+                            aria-label={isInStack ? t('onlineBrowser.inStacksAria') : t('onlineBrowser.addToStacksAria')}
                             data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isInStack ? s.rowActionBtnActive : ''}`))}
                           >
                             {isInStack ? <CheckOutlined /> : <LineIcon name="plus" size={14} />}
@@ -1832,8 +1832,8 @@ const OnlineSampleBrowser: React.FC = () => {
                         className={s.rowActionBtn}
                         disabled={sendingToDeviceId === sample.id}
                         data-send-target-btn={sample.id}
-                        title="发送到鼓垫 / 步进音序器"
-                        aria-label="发送到鼓垫或步进音序器"
+                        title={t('onlineBrowser.sendToDeviceTitle')}
+                        aria-label={t('onlineBrowser.sendToDeviceAria')}
                         data-ui={uiClassTokens([s, sInline], (s.rowActionBtn))}
                       >
                         {sendingToDeviceId === sample.id ? <LoadingOutlined spin /> : <LineIcon name="swap" size={14} />}
@@ -1842,14 +1842,14 @@ const OnlineSampleBrowser: React.FC = () => {
 
                     {/* One-click Import / Download (auto-dedup + target category/tags) */}
                     <Tooltip title={isImported
-                      ? '已入库本地曲库（点击可重新检查去重/同步分类标签）'
-                      : `一键入库（自动去重${activeImportCatName ? ` → ${activeImportCatName}` : ''}）`}>
+                      ? t('onlineBrowser.importedRetryTip')
+                      : t('onlineBrowser.importOneClickTip', { cat: activeImportCatName ? ` → ${activeImportCatName}` : '' })}>
                       <button
                         onClick={() => void handleDownload(sample)}
                         data-download-btn={sample.id}
                         className={`${s.rowActionBtn} ${isImported ? s.rowActionBtnDone : ''}`}
                         disabled={!sample.downloadUrl || downloadingIds.has(sample.id)}
-                        aria-label={isImported ? '已入库' : t('onlineSample.download')}
+                        aria-label={isImported ? t('onlineBrowser.importedPill') : t('onlineSample.download')}
                         data-ui={uiClassTokens([s, sInline], (`${s.rowActionBtn} ${isImported ? s.rowActionBtnDone : ''}`))}
                       >
                         {downloadingIds.has(sample.id)
@@ -1896,6 +1896,7 @@ const OnlineKeyPitchTrigger: React.FC<{
   label: string | null;
   isCurrentOnlineTrack: boolean;
 }> = ({ sample, hasKeyBadge, label, isCurrentOnlineTrack }) => {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pitchSemis = usePitchStore(st => st.pitches['online:' + sample.id] || 0);
   const customKey = usePitchStore(st => st.customSourceKeys['online:' + sample.id]);
@@ -1912,7 +1913,7 @@ const OnlineKeyPitchTrigger: React.FC<{
     if (btn) btn.click();
   }, [sample.id]);
 
-  const displayBadge = transposedKey ? toCompactKey(transposedKey) : (hasKeyBadge && label ? label : '变调');
+  const displayBadge = transposedKey ? toCompactKey(transposedKey) : (hasKeyBadge && label ? label : t('onlineBrowser.transposeFallback'));
 
   const content = (
     <div className={sInline.c7} data-ui={uiClassTokens([s, sInline], (sInline.c7))}>
@@ -1953,7 +1954,7 @@ const OnlineKeyPitchTrigger: React.FC<{
         data-pitch-trigger={sample.id}
         className={`${hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag} ${sInline.p2}`}
         style={{ fontWeight: pitchSemis !== 0 ? 600 : 500, ...(pitchSemis !== 0 ? { color: 'var(--brand-primary)', background: 'var(--brand-soft)', boxShadow: 'inset 0 0 0 0.5px rgba(0,122,255,0.28)' } : {}) }}
-        title="点击变调（支持拖到 DAW 并自动改文件名调性）"
+        title={t('onlineBrowser.pitchTriggerTitle')}
         onClick={(e) => { e.stopPropagation(); }}
        data-ui={uiClassTokens([s, sInline], (`${hasKeyBadge ? s.pill + ' ' + s.pillKey : s.licenseTag} ${sInline.p2}`))}>
         {displayBadge}

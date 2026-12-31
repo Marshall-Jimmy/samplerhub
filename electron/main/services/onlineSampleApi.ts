@@ -9,6 +9,7 @@
  * - Pixabay: 通过网页爬取搜索音效（官方 API 不支持音效）
  */
 import { logger } from './logger';
+import { tr } from '../utils/i18n';
 
 import { net, protocol } from 'electron';
 import { createHash } from 'node:crypto';
@@ -22,13 +23,13 @@ async function readResponseWithCap(response: Response, maxBytes: number): Promis
   if (contentLength) {
     const parsedLength = Number(contentLength);
     if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
-      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+      throw new Error(tr(`响应体超过大小上限 (${maxBytes} bytes)`, `Response exceeds size limit (${maxBytes} bytes)`));
     }
   }
   if (!response.body) {
     const ab = await response.arrayBuffer();
     if (ab.byteLength > maxBytes) {
-      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+      throw new Error(tr(`响应体超过大小上限 (${maxBytes} bytes)`, `Response exceeds size limit (${maxBytes} bytes)`));
     }
     return Buffer.from(ab);
   }
@@ -42,7 +43,7 @@ async function readResponseWithCap(response: Response, maxBytes: number): Promis
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel().catch(() => {});
-      throw new Error(`响应体超过大小上限 (${maxBytes} bytes)`);
+      throw new Error(tr(`响应体超过大小上限 (${maxBytes} bytes)`, `Response exceeds size limit (${maxBytes} bytes)`));
     }
     chunks.push(value);
   }
@@ -170,7 +171,7 @@ export async function resolveOnlineMediaUrl(rawUrl: string, extraHeaders?: Recor
       losStreamUrlCache.set(fullUrl, { resolved: candidate, ts: Date.now() });
       return candidate;
     }
-    throw new Error('无法解析 LotsOfSounds 音频流地址');
+    throw new Error(tr('无法解析 LotsOfSounds 音频流地址', 'Cannot parse LotsOfSounds audio stream URL'));
   }
   await resolveSafeExternalUrl(fullUrl, { allowLoopback: false });
   return fullUrl;
@@ -249,7 +250,7 @@ export async function cachePreviewAudio(url: string): Promise<string> {
   const { buffer } = result;
   if (!isLikelyAudioBuffer(buffer)) {
     const head = buffer.subarray(0, 24).toString('utf-8').replace(/\s+/g, ' ');
-    throw new Error(`预览源未返回有效音频（大小 ${buffer.length}B，疑似失效链接或限流）: ${head.slice(0, 18)}`);
+    throw new Error(tr(`预览源未返回有效音频（大小 ${buffer.length}B，疑似失效链接或限流）: ${head.slice(0, 18)}`, `Preview source returned no valid audio (${buffer.length}B, likely expired link or rate-limited): ${head.slice(0, 18)}`));
   }
 
   let contentType = 'audio/mpeg';
@@ -438,16 +439,16 @@ const SNDDEV_BASE = 'https://cdn.snd.dev';
 
 // SND.dev 的音效分类
 const SNDDEV_CATEGORIES: Record<string, string> = {
-  'notification': '通知',
-  'alert': '提醒',
-  'success': '成功',
-  'error': '错误',
-  'warning': '警告',
-  'click': '点击',
-  'toggle': '切换',
-  'navigation': '导航',
-  'typing': '输入',
-  'message': '消息',
+  'notification': tr('通知', 'Notification'),
+  'alert': tr('提醒', 'Alert'),
+  'success': tr('成功', 'Success'),
+  'error': tr('错误', 'Error'),
+  'warning': tr('警告', 'Warning'),
+  'click': tr('点击', 'Click'),
+  'toggle': tr('切换', 'Toggle'),
+  'navigation': tr('导航', 'Navigation'),
+  'typing': tr('输入', 'Typing'),
+  'message': tr('消息', 'Message'),
 };
 
 export async function searchSnddev(category?: string): Promise<SearchResult> {
@@ -629,7 +630,7 @@ export async function searchPixabay(
     // 步骤 2：提取 bootstrap URL
     const bootstrapUrl = extractBootstrapUrl(html);
     if (!bootstrapUrl) {
-      throw new Error('无法提取 bootstrap URL，页面结构可能已变化');
+      throw new Error(tr('无法提取 bootstrap URL，页面结构可能已变化', 'Could not extract bootstrap URL — page structure may have changed'));
     }
 
     // 步骤 3：请求 bootstrap JSON

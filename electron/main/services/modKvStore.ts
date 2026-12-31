@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { tr } from '../utils/i18n';
 import path from 'node:path';
 
 export interface ModKvStoreOptions {
@@ -30,7 +31,7 @@ export class ModKvStore {
 
   private safeModId(raw: unknown): string {
     if (typeof raw !== 'string' || !SAFE_MOD_ID.test(raw) || raw.includes('..')) {
-      throw new Error('无效的模组 ID');
+      throw new Error(tr('无效的模组 ID', 'Invalid mod ID'));
     }
     return raw;
   }
@@ -42,19 +43,19 @@ export class ModKvStore {
   private requireRead(modId: string): void {
     const p = this.perms(modId);
     if (!p.has('storage:read') && !p.has('storage:write')) {
-      throw new Error('Permission denied: 模组需要权限 "storage:read"');
+      throw new Error(tr('Permission denied: 模组需要权限 "storage:read"', 'Permission denied: mod requires "storage:read"'));
     }
   }
 
   private requireWrite(modId: string): void {
     if (!this.perms(modId).has('storage:write')) {
-      throw new Error('Permission denied: 模组需要权限 "storage:write"');
+      throw new Error(tr('Permission denied: 模组需要权限 "storage:write"', 'Permission denied: mod requires "storage:write"'));
     }
   }
 
   private validateKey(raw: unknown): string {
     if (typeof raw !== 'string' || !raw.trim() || raw.length > MAX_KEY_LENGTH) {
-      throw new Error(`无效的存储键（需为非空字符串且不超过 ${MAX_KEY_LENGTH} 字符）`);
+      throw new Error(tr(`无效的存储键（需为非空字符串且不超过 ${MAX_KEY_LENGTH} 字符）`, `Invalid storage key (must be a non-empty string of at most ${MAX_KEY_LENGTH} characters)`));
     }
     return raw;
   }
@@ -63,7 +64,7 @@ export class ModKvStore {
     const root = path.resolve(this.opts.rootDir);
     const dir = path.resolve(root, modId);
     if (dir !== root && !dir.startsWith(root + path.sep)) {
-      throw new Error('拒绝访问：路径超出模组数据目录');
+      throw new Error(tr('拒绝访问：路径超出模组数据目录', 'Access denied: path is outside the mod data directory'));
     }
     return path.join(dir, 'kv.json');
   }
@@ -105,20 +106,20 @@ export class ModKvStore {
     try {
       serialized = JSON.stringify(value);
     } catch {
-      throw new Error('模组存储值必须是可 JSON 序列化的数据');
+      throw new Error(tr('模组存储值必须是可 JSON 序列化的数据', 'Mod storage value must be JSON-serializable'));
     }
     if (serialized === undefined) {
-      throw new Error('模组存储值必须是可 JSON 序列化的数据（不能是 undefined / 函数 / Symbol）');
+      throw new Error(tr('模组存储值必须是可 JSON 序列化的数据（不能是 undefined / 函数 / Symbol）', 'Mod storage value must be JSON-serializable (no undefined / functions / symbols)'));
     }
     const maxValueBytes = this.opts.maxValueBytes ?? DEFAULT_MAX_VALUE_BYTES;
     if (Buffer.byteLength(serialized, 'utf8') > maxValueBytes) {
-      throw new Error(`模组存储值超过大小限制（${maxValueBytes} 字节）`);
+      throw new Error(tr(`模组存储值超过大小限制（${maxValueBytes} 字节）`, `Mod storage value exceeds size limit (${maxValueBytes} bytes)`));
     }
     const current = this.load(modId);
     const next = { ...current, [key]: value };
     const maxTotalBytes = this.opts.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES;
     if (Buffer.byteLength(JSON.stringify(next), 'utf8') > maxTotalBytes) {
-      throw new Error(`模组存储总量超过限制（${maxTotalBytes} 字节）`);
+      throw new Error(tr(`模组存储总量超过限制（${maxTotalBytes} 字节）`, `Mod total storage exceeds limit (${maxTotalBytes} bytes)`));
     }
     this.persist(modId, next);
   }

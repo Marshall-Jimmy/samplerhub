@@ -8,6 +8,7 @@
  * - 同步试听：逛在线采样或 AI 选样时，点试听可自动对齐当前 Stack 的 BPM / 拍点 / 调性叠进来听
  */
 import { logger } from '../../utils/logger';
+import { tr } from '../../i18n/uiLang';
 import { getSharedAudioContext, resumeSharedAudio, connectToMasterRack } from '../audio/masterRack';
 import { fetchOnlineAudioBuffer, audioBufferToChannels } from './onlineStacksSource';
 import { getWarpedAudioBuffer } from './warpLoopAsync';
@@ -211,7 +212,7 @@ class StacksEngine {
         .catch((err) => {
           if (rt!.jobId !== jobId) return;
           rt!.loading = false;
-          this.loadErrors[layer.uid] = (err as Error)?.message || '音源拉取失败';
+          this.loadErrors[layer.uid] = (err as Error)?.message || tr('音源拉取失败', 'Failed to load audio source');
           logger.warn('[Stacks] layer prepare failed:', layer.sample.name, err);
           this.notify(true);
           // 后台自动重试一次（3 秒后，避开网络瞬时抖动；期间 jobId 未变才生效）

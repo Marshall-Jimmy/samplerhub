@@ -3,6 +3,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../i18n/uiLang';
 import { ipcClient } from '../services/ipcClient';
 import { useLibraryStore } from '../stores/libraryStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -319,7 +320,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           </span>
 
           {node.sampleCount !== undefined && (
-            <span className={s.nodeCount} title={`${node.name}: ${node.sampleCount} 个采样`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
+            <span className={s.nodeCount} title={`${node.name}: ${node.sampleCount} ${tr('个采样', 'samples')}`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
               {formatCountBadge(node.sampleCount)}
             </span>
           )}
@@ -393,7 +394,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
             {node.name}
           </span>
 
-          <span className={s.nodeCount} title={`${node.name}: ${(node.sampleCount ?? 0).toLocaleString()} 个采样（含子文件夹）`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
+          <span className={s.nodeCount} title={`${node.name}: ${(node.sampleCount ?? 0).toLocaleString()} ${tr('个采样（含子文件夹）', 'samples (including subfolders)')}`} data-ui={uiClassTokens([s, sInline], (s.nodeCount))}>
             {(node.sampleCount ?? 0).toLocaleString()}
           </span>
         </div>
@@ -416,7 +417,7 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
   };
 
   return (
-    <div className={s.tree} role="tree" aria-label="分类导航" ref={treeRef} onKeyDown={handleTreeKeyDown} data-ui={uiClassTokens([s, sInline], (s.tree))}>
+    <div className={s.tree} role="tree" aria-label={tr('分类导航', 'Category navigation')} ref={treeRef} onKeyDown={handleTreeKeyDown} data-ui={uiClassTokens([s, sInline], (s.tree))}>
       {/* 分类组 - 可折叠 */}
       <div
         className={s.groupHeader}
@@ -442,9 +443,9 @@ const CategoryTree: React.FC<CategoryTreeProps> = ({ activeSection, onSectionCha
           }}
           onKeyDown={(e) => e.stopPropagation()}
           style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-tertiary)', cursor: 'pointer', padding: '0 2px' }}
-          title={allExpanded ? '收起全部分类' : '展开全部分类'}
+          title={allExpanded ? tr('收起全部分类', 'Collapse all categories') : tr('展开全部分类', 'Expand all categories')}
         >
-          {allExpanded ? '收起' : '展开全部'}
+          {allExpanded ? tr('收起', 'Collapse') : tr('展开全部', 'Expand all')}
         </span>
       </div>
 

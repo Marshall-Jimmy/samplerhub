@@ -92,6 +92,7 @@ export class SequencerEngine {
 
   setTimeSignature(ts: TimeSignature): void {
     this.timeSignature = ts;
+    if (this.currentStep >= this.getTotalSteps()) this.currentStep = 0;
   }
 
   setMasterVolume(volume: number): void {

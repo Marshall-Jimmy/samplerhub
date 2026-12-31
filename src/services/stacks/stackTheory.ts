@@ -3,10 +3,11 @@
  * 不依赖浏览器 / AudioContext，可直接在 Vitest 中测试。
  */
 import { keyCompatibility, type AiMusicPlan, type GroupRole } from '../aiMusicAdvisor';
+import { tr } from '../../i18n/uiLang';
 import { computeSemitonesForTarget, parseMusicalKey, toCompactKey } from '@shared/audio/keyTheory';
 import {
   MAX_STACK_LAYERS,
-  STACK_ROLE_LABELS,
+  stackRoleLabel,
   type OnlineSampleItem,
   type StackCandidate,
   type StackLayer,
@@ -307,26 +308,26 @@ export function buildStackSlotPlan(plan: AiMusicPlan, count = 6): StackSlotPlan[
   };
 
   const slots: StackSlotPlan[] = [
-    { key: 'drums', title: '鼓组 Loop', role: 'perc', type: 'loop', pitchMatched: false,
+    { key: 'drums', title: tr('鼓组 Loop', 'Drum Loop'), role: 'perc', type: 'loop', pitchMatched: false,
       keywords: kw(`${genreWord} drum loop`, 'drum loop', 'drum groove') },
-    { key: 'hat', title: '踩镲 / Perc Loop', role: 'hat', type: 'loop', pitchMatched: false,
+    { key: 'hat', title: tr('踩镲 / Perc Loop', 'Hi-Hat / Perc Loop'), role: 'hat', type: 'loop', pitchMatched: false,
       keywords: kw('hi hat loop', 'hihat loop', 'perc loop') },
-    { key: 'bass', title: '贝斯 Loop', role: 'bass', type: 'loop', pitchMatched: true,
+    { key: 'bass', title: tr('贝斯 Loop', 'Bass Loop'), role: 'bass', type: 'loop', pitchMatched: true,
       keywords: kw(`${genreWord} bass loop`, 'bass loop', ...byRole(['bass']).slice(0, 1)) },
-    { key: 'melody', title: '旋律 Loop', role: 'melody', type: 'loop', pitchMatched: true,
+    { key: 'melody', title: tr('旋律 Loop', 'Melody Loop'), role: 'melody', type: 'loop', pitchMatched: true,
       keywords: kw(`${genreWord} melody loop`, 'melody loop', ...byRole(['melody']).slice(0, 1)) },
-    { key: 'keys', title: '和弦 / 键盘 Loop', role: 'pad', type: 'loop', pitchMatched: true,
+    { key: 'keys', title: tr('和弦 / 键盘 Loop', 'Chord / Keys Loop'), role: 'pad', type: 'loop', pitchMatched: true,
       keywords: kw('rhodes loop', 'electric piano loop', 'keys loop') },
-    { key: 'pad', title: '铺底 / 氛围 Loop', role: 'pad', type: 'loop', pitchMatched: true,
+    { key: 'pad', title: tr('铺底 / 氛围 Loop', 'Pad / Ambient Loop'), role: 'pad', type: 'loop', pitchMatched: true,
       keywords: kw('pad loop', 'ambient pad loop') },
-    { key: 'vocal', title: '人声 Chop Loop', role: 'vocal', type: 'loop', pitchMatched: false,
+    { key: 'vocal', title: tr('人声 Chop Loop', 'Vocal Chop Loop'), role: 'vocal', type: 'loop', pitchMatched: false,
       keywords: kw('vocal chop loop', 'vocal loop') },
-    { key: 'fx', title: '纹理 FX Loop', role: 'fx', type: 'loop', pitchMatched: false,
+    { key: 'fx', title: tr('纹理 FX Loop', 'Texture / FX Loop'), role: 'fx', type: 'loop', pitchMatched: false,
       keywords: kw('vinyl texture loop', 'texture loop') },
   ];
   return slots.slice(0, Math.max(1, Math.min(MAX_STACK_LAYERS, count))).map(s => ({
     key: s.key,
-    title: s.title || STACK_ROLE_LABELS[s.role],
+    title: s.title || stackRoleLabel(s.role),
     role: s.role,
     type: s.type,
     pitchMatched: s.pitchMatched,
@@ -467,16 +468,16 @@ export function isCompatibleLoopForStack(
   stackBpm: number,
 ): { ok: boolean; reason?: string } {
   if (sample.source === 'recording') return { ok: true };
-  if (sample.extras?.category === 'oneshot') return { ok: false, reason: 'Stacks 叠加的是 Loop；One-shot 单发音请用作鼓组触发或下载使用' };
+  if (sample.extras?.category === 'oneshot') return { ok: false, reason: tr('Stacks 叠加的是 Loop；One-shot 单发音请用作鼓组触发或下载使用', 'Stacks layers loops; use one-shots as drum triggers or download them') };
   const bpm = parseSampleBpm(sample);
   if (bpm && stackBpm > 0) {
     const candidates = [bpm, bpm * 2, bpm / 2];
     const best = Math.min(...candidates.map(c => Math.abs(c - stackBpm)));
     if (best / stackBpm > 0.2) {
-      return { ok: false, reason: `Loop 原速 ${bpm} BPM 超出当前 ${Math.round(stackBpm)} BPM 的 ±20% 兼容区间` };
+      return { ok: false, reason: tr('Loop 原速 {{bpm}} BPM 超出当前 {{target}} BPM 的 ±20% 兼容区间', 'Loop tempo {{bpm}} BPM is outside the ±20% compatible range of {{target}} BPM').replace('{{bpm}}', String(bpm)).replace('{{target}}', String(Math.round(stackBpm))) };
     }
   }
-  if (!isValidSeedLoop(sample) && (sample.duration || 0) > 30.5) return { ok: false, reason: '采样超过 30 秒，不适合作为 Loop 叠层' };
+  if (!isValidSeedLoop(sample) && (sample.duration || 0) > 30.5) return { ok: false, reason: tr('采样超过 30 秒，不适合作为 Loop 叠层', 'Sample is longer than 30 seconds and not suitable as a loop layer') };
   return { ok: true };
 }
 

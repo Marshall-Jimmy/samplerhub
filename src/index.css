@@ -338,21 +338,31 @@ html[data-theme] .ant-tabs-ink-bar { background: var(--brand-primary); }
 html[data-theme] .ant-tag { background: var(--bg-active); border-color: var(--border-subtle); color: var(--text-secondary); border-radius: 6px; }
 html[data-theme] .ant-empty-description { color: var(--text-tertiary); }
 
-/* Global native range input styling (consistent pro faders) */
+/* Global native range input styling (consistent pro faders)
+   轨道画在 ::-webkit-slider-runnable-track 上、圆钮用 margin-top 相对轨道精确垂直居中，
+   不依赖 UA 默认对齐（避免圆钮相对轨道偏上/偏下）；输入框高度留足 18px 更好点击。 */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
   background: var(--bg-active);
-  outline: none;
-  cursor: pointer;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+  box-sizing: border-box;
   width: 13px;
   height: 13px;
+  margin-top: -4.5px; /* (4px 轨道 - 13px 圆钮) / 2 */
   border-radius: 50%;
   background: var(--bg-surface);
   border: 2.5px solid var(--brand-primary);

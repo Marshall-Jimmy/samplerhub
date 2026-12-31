@@ -3,6 +3,7 @@
  * 仅保存可序列化的采样描述与混音参数；解码后的 AudioBuffer 由 onlineStacksSource / 引擎内存缓存管理。
  */
 import { create } from 'zustand';
+import { tr } from '../../i18n/uiLang';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { toCompactKey, transposeMusicalKey } from '@shared/audio/keyTheory';
 import {
@@ -99,7 +100,7 @@ function withUserPast(past: StackSnapshot[], proj: StackProject, kind: 'user' | 
   return [...past.slice(-29), snapshotOf(proj, 'user')];
 }
 
-export function createEmptyProject(name = '我的第一个 Stack'): StackProject {
+export function createEmptyProject(name = tr('我的第一个 Stack', 'My First Stack')): StackProject {
   const t = nowMs();
   return {
     id: `stack-${t.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
@@ -189,7 +190,7 @@ export function parseStackRecipeJson(text: string): { project: StackProject; ski
       skippedRecordings,
       project: {
         id: createEmptyProject().id,
-        name: String(p.name || '分享的 Stack').slice(0, 60),
+        name: String(p.name || tr('分享的 Stack', 'Shared Stack')).slice(0, 60),
         prompt: String(p.prompt || '').slice(0, 300),
         bpm,
         baseBpm: clamp(Number(p.baseBpm) || bpm, 40, 240),
@@ -374,7 +375,7 @@ export const useStacksStore = create<StacksStoreState>()(
           set(st => {
             const targetKey = st.activeProject.targetKey || 'Cmin';
             const proj: StackProject = {
-              ...createEmptyProject(name.slice(0, 60) || '自编节奏 Stack'),
+              ...createEmptyProject(name.slice(0, 60) || tr('自编节奏 Stack', 'Custom Rhythm Stack')),
               bpm: cleanBpm,
               baseBpm: cleanBpm,
               targetKey,
@@ -723,7 +724,7 @@ export const useStacksStore = create<StacksStoreState>()(
         const copy: StackProject = {
           ...src,
           id: createEmptyProject().id,
-          name: `${src.name} 副本`.slice(0, 60),
+          name: `${src.name} ${tr('副本', 'copy')}`.slice(0, 60),
           layers: cloneLayers(src.layers),
           createdAt: nowMs(),
           updatedAt: nowMs(),
@@ -758,7 +759,7 @@ export const useStacksStore = create<StacksStoreState>()(
 
       importRecipeJson: (text) => {
         const parsed = parseStackRecipeJson(text);
-        if (!parsed) return { ok: false, error: '不是有效的 Stacks 分享文件（缺少 samplerhub-stack 标识）' };
+        if (!parsed) return { ok: false, error: tr('不是有效的 Stacks 分享文件（缺少 samplerhub-stack 标识）', 'Not a valid Stacks share file (missing samplerhub-stack marker)') };
         get().applyProject(parsed.project);
         set({ dirty: true });
         return { ok: true, skippedRecordings: parsed.skippedRecordings };

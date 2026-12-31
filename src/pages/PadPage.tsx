@@ -297,6 +297,8 @@ const PadPage: React.FC = () => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      // 选样弹窗打开时不触发背后的鼓垫，键盘只服务弹窗
+      if (selectingPadId) return;
       if (isEditableElement(event.target) || isEditableElement(document.activeElement)) return;
       const key = event.key.toUpperCase();
       const pad = usePadStore.getState().pads.find((p) => p.key === key);
@@ -317,7 +319,7 @@ const PadPage: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [handleTrigger, releasePad]);
+  }, [handleTrigger, releasePad, selectingPadId]);
 
   const handleVolumeChange = useCallback(
     (id: string, volume: number) => {
@@ -449,9 +451,9 @@ const PadPage: React.FC = () => {
       })),
       tracks,
     });
-    if (ok) feedback.toast.success('已发送到步进音序器', { description: '音色与鼓点节奏已同步到步进音序器窗口' });
-    else feedback.toast.error('发送失败，请重试');
-  }, []);
+    if (ok) feedback.toast.success(t('pad.toSeqSent'), { description: t('pad.toSeqSentDesc') });
+    else feedback.toast.error(t('pad.sendFailed'));
+  }, [t]);
 
   const handleSendToStacks = useCallback(async (mode: 'new' | 'merge') => {
     const st = usePadStore.getState();
@@ -462,10 +464,10 @@ const PadPage: React.FC = () => {
       return p.filePath && Array.isArray(cells) && cells.some(c => c.active);
     });
     if (activePads.length === 0) {
-      feedback.toast.info('请先在鼓垫音序器中点亮几个格子并绑定音色', { description: '没有检测到可发送的节奏步进' });
+      feedback.toast.info(t('pad.toStacksNoSteps'), { description: t('pad.toStacksNoStepsDesc') });
       return;
     }
-    const toastId = feedback.toast.loading('正在把鼓垫节奏发送到 Stacks…');
+    const toastId = feedback.toast.loading(t('pad.toStacksSending'));
     try {
       const stepCount = pattern.steps || 16;
       const built = await Promise.all(activePads.slice(0, 8).map(async (p) => {
@@ -484,24 +486,24 @@ const PadPage: React.FC = () => {
         };
       }));
       const ok = await sendMusicBridge('main', 'importPatternToStacks', {
-        name: `鼓垫节奏 · ${pattern.name || 'Pattern'}`,
+        name: t('pad.toStacksStackName', { name: pattern.name || t('pad.patternDefault') }),
         bpm: pattern.bpm || 120,
-        sourceLabel: '鼓垫',
+        sourceLabel: t('pad.sourceLabel'),
         mode,
         tracks: built,
       });
       if (ok) {
-        feedback.toast.success(mode === 'new' ? '已发送到 Stacks（新建并播放）' : '已叠加到当前 Stacks', {
+        feedback.toast.success(mode === 'new' ? t('pad.toStacksSentNew') : t('pad.toStacksMerged'), {
           id: toastId,
-          description: '可在 Stacks 灵感叠层中继续调整层次与律动',
+          description: t('pad.toStacksSentDesc'),
         });
       } else {
-        feedback.toast.error('发送到 Stacks 失败', { id: toastId });
+        feedback.toast.error(t('pad.toStacksFailed'), { id: toastId });
       }
     } catch (err) {
-      feedback.toast.error('音色准备失败', { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('pad.samplePrepFailed'), { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!isInitialized) return;
@@ -527,9 +529,9 @@ const PadPage: React.FC = () => {
           engine.play(targetPad.id, { velocity: latest.volume || 0.85, pitch: latest.pitch, mode: 'oneshot' });
           usePadStore.getState().triggerPad(targetPad.key);
           window.setTimeout(() => usePadStore.getState().releasePad(targetPad.key), 220);
-          feedback.toast.success(`已载入鼓垫 ${targetPad.key}：${name}`);
+          feedback.toast.success(t('pad.assignedPadToast', { pad: targetPad.key, sample: name }));
         } catch (err) {
-          feedback.toast.error(`鼓垫音色加载失败：${(err as Error)?.message?.slice(0, 80) || ''}`);
+          feedback.toast.error(t('pad.loadSampleFailed'), { description: (err as Error)?.message?.slice(0, 80) || '' });
         }
         return;
       }
@@ -577,10 +579,10 @@ const PadPage: React.FC = () => {
             engine.setBuffer(pad.id, buf, pad.filePath);
           } catch { /* 单个文件缺失不影响其他 pad */ }
         }));
-        feedback.toast.success('已从步进音序器载入鼓垫音色与节奏', { description: '点击播放即可循环试听' });
+        feedback.toast.success(t('pad.loadedFromSeq'), { description: t('pad.loadedFromSeqDesc') });
       }
     });
-  }, [isInitialized]);
+  }, [isInitialized, t]);
 
   const getMixerLevels = useCallback(() => engineRef.current.getLevels(), []);
 
@@ -639,27 +641,27 @@ const PadPage: React.FC = () => {
             type="button"
             onClick={() => void handleSendToSequencer()}
             className={s.headerBtn}
-            title="将当前鼓垫音色与节奏发送到步进音序器"
+            title={t('pad.sendToSeqHint')}
             data-testid="pad-send-to-seq"
             data-ui={uiClassTokens([s, sInline], s.headerBtn)}
           >
             <LineIcon name="waveform" size={13} />
-            <span>到音序器</span>
+            <span>{t('pad.sendToSeq')}</span>
           </button>
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
             menu={{
               items: [
-                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: '新建 Stack 并播放（同步当前 BPM）' },
-                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: '叠加到当前 Stacks（贴合当前律动）' },
+                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: t('pad.toStacksNew') },
+                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: t('pad.toStacksMerge') },
               ],
               onClick: ({ key }) => { void handleSendToStacks(key === 'merge' ? 'merge' : 'new'); },
             }}
           >
-            <button type="button" className={s.headerBtn} title="把鼓垫自编鼓点节奏发送到 Stacks 灵感叠层" data-testid="pad-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
+            <button type="button" className={s.headerBtn} title={t('pad.sendToStacksHint')} data-testid="pad-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
               <LineIcon name="stack" size={13} />
-              <span>到 Stacks</span>
+              <span>{t('pad.sendToStacks')}</span>
             </button>
           </Dropdown>
           <button

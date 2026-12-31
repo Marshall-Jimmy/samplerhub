@@ -162,26 +162,7 @@
 
 .slider {
   width: 100px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--bg-active);
-  appearance: none;
-  cursor: pointer;
-  outline: none;
-}
-
-.slider::-webkit-slider-thumb {
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--primary);
-  cursor: pointer;
-  transition: transform 0.1s ease;
-}
-
-.slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
+  flex-shrink: 0;
 }
 
 .controlValue {
@@ -220,7 +201,7 @@
 
 .stepNumbersGrid {
   display: grid;
-  grid-template-columns: repeat(32, 18px);
+  grid-template-columns: repeat(var(--grid-cols, 32), 18px);
   gap: 2px;
 }
 
@@ -373,26 +354,12 @@
 
 .velocitySlider {
   width: 100%;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--bg-active);
-  appearance: none;
-  cursor: pointer;
-  outline: none;
-}
-
-.velocitySlider::-webkit-slider-thumb {
-  appearance: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--primary);
-  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .trackStepsGrid {
   display: grid;
-  grid-template-columns: repeat(32, 18px);
+  grid-template-columns: repeat(var(--grid-cols, 32), 18px);
   gap: 2px;
   align-items: center;
 }
@@ -682,7 +649,7 @@
 
 .stepNumbersGrid {
   flex: 1; width: 100%; display: grid;
-  grid-template-columns: repeat(32, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--grid-cols, 32), minmax(0, 1fr));
   gap: 3px; min-width: 640px;
 }
 .stepNumber {
@@ -715,7 +682,7 @@
 
 .trackStepsGrid {
   flex: 1; width: 100%; display: grid;
-  grid-template-columns: repeat(32, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--grid-cols, 32), minmax(0, 1fr));
   gap: 3px; align-items: center; min-width: 640px;
 }
 
@@ -878,3 +845,283 @@
   margin: -6px 0 12px 2px;
 }
 .paintHintDot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand-primary); }
+
+/* ── Pattern Library Popovers（本地「我的步进」库） ─────────────────── */
+.patternPopover {
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.patternPopoverTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.patternPopoverMeta {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.patternNameInput {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.patternNameInput:focus {
+  border-color: var(--brand-primary);
+  box-shadow: var(--ui-focus-ring);
+}
+
+.patternPopoverWarn {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ui-warning);
+}
+
+.patternPopoverActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.patternCancelBtn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.patternCancelBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.patternPrimaryBtn {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 7px;
+  border: none;
+  background: var(--brand-primary);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, opacity 0.12s ease;
+}
+
+.patternPrimaryBtn:hover:not(:disabled) {
+  background: var(--ui-brand-hover);
+}
+
+.patternPrimaryBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.patternLibrary {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.patternLibraryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.patternLibraryCount {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  background: var(--bg-active);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.patternEmpty {
+  padding: 16px 6px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.patternEmptyTitle {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.patternEmptyHint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.55;
+}
+
+.patternList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 252px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+
+.patternRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  transition: background 0.12s ease;
+}
+
+.patternRow:hover {
+  background: var(--bg-hover);
+}
+
+.patternLoadBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.patternRowName {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.patternRowMeta {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.patternDeleteBtn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.patternDeleteBtn:hover {
+  color: var(--ui-danger);
+  background: var(--ui-danger-soft);
+}
+
+.patternLibraryFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 7px;
+  margin-top: 2px;
+}
+
+.patternLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  padding: 3px 5px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.patternLinkBtn:hover {
+  color: var(--brand-primary);
+  background: var(--bg-hover);
+}
+
+/* 我的步进：行内重命名与副本按钮 */
+.patternRowEditing {
+  background: var(--bg-hover);
+}
+
+.patternRenameInput {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--brand-primary);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  box-shadow: var(--ui-focus-ring);
+}
+
+.patternIconBtn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.patternIconBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-active);
+}

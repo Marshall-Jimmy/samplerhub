@@ -16,6 +16,7 @@ import { initModLoader, modLoader } from './mods/modLoaderInstance';
 import { isInternalDragActive } from './utils/internalDragState';
 import { ipcClient } from './services/ipcClient';
 import { hydrateAiSecrets } from './services/aiSecrets';
+import { tr } from './i18n/uiLang';
 
 const PadPage = lazy(() => import('./pages/PadPage'));
 const SequencerPage = lazy(() => import('./pages/SequencerPage'));
@@ -253,13 +254,13 @@ const App: React.FC = () => {
           try {
             const mod = await modLoader.loadModFromFile(file);
             okCount++;
-            feedback.toast.success(`模组已安装并启用：${mod.manifest.name}`, {
+            feedback.toast.success(tr('模组已安装并启用：{{name}}', 'Mod installed and enabled: {{name}}').replace('{{name}}', mod.manifest.name), {
               description: `v${mod.manifest.version} · ${file.name}`,
             });
           } catch (err: any) {
             const msg = err?.message || String(err);
             errors.push(`${file.name}: ${msg}`);
-            feedback.toast.error(`模组安装失败：${file.name}`, { description: msg });
+            feedback.toast.error(tr('模组安装失败：{{name}}', 'Mod installation failed: {{name}}').replace('{{name}}', file.name), { description: msg });
           }
         }
         if (okCount > 0) {
@@ -305,7 +306,7 @@ const App: React.FC = () => {
       // Ctrl+F: 聚焦搜索
       if (e.ctrlKey && e.key === 'f') {
         e.preventDefault();
-        const searchInput = document.querySelector('input[placeholder*="搜索"]') as HTMLInputElement;
+        const searchInput = document.querySelector('input[placeholder*="搜索"], input[placeholder*="Search"]') as HTMLInputElement;
         if (searchInput) searchInput.focus();
         return;
       }

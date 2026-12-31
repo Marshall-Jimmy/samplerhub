@@ -143,18 +143,34 @@ html[data-theme^="glass-"]:root .ui-btn {
 }
 
 /* ── 5. Slider (input[type="range"], .ui-slider) ─────────────────
-   细轨道 + 白圆钮；圆钮 hover 用弹簧曲线放大（160ms spring-snappy）。 */
+   细轨道 + 白圆钮；圆钮 hover 用弹簧曲线放大（160ms spring-snappy）。
+   圆钮尺寸与轨道厚度用 CSS 变量联动，margin-top 由 (轨道 - 圆钮) / 2 推导，
+   保证任何尺寸下圆钮都严格居于轨道正中（不再受 UA 默认对齐影响）。 */
 html[data-theme^="glass-"]:root input[type="range"],
 html[data-theme^="glass-"]:root .ui-slider {
-  height: var(--ui-space-1);
+  --ui-slider-track-h: 4px;
+  --ui-slider-thumb-size: 14px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html[data-theme^="glass-"]:root input[type="range"]::-webkit-slider-runnable-track,
+html[data-theme^="glass-"]:root .ui-slider::-webkit-slider-runnable-track {
+  height: var(--ui-slider-track-h);
   border-radius: 999px;
   background: rgba(120, 120, 128, 0.2);
-  box-shadow: none;
 }
 html[data-theme^="glass-"]:root input[type="range"]::-webkit-slider-thumb,
 html[data-theme^="glass-"]:root .ui-slider::-webkit-slider-thumb {
-  width: 14px;
-  height: 14px;
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--ui-slider-thumb-size);
+  height: var(--ui-slider-thumb-size);
+  margin-top: calc((var(--ui-slider-track-h) - var(--ui-slider-thumb-size)) / 2);
   border-radius: 50%;
   background: var(--ui-thumb-bg);
   border: none;

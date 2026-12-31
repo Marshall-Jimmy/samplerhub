@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { Button, Checkbox, Dropdown, Input, Modal, Progress, Slider, Switch, Tag } from 'antd';
 import type { MenuProps } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +11,7 @@ import { NiceSelect } from '../components/common/NiceSelect';
 import StackRow from '../components/stacks/StackRow';
 import StacksBrowseDrawer from '../components/stacks/StacksBrowseDrawer';
 import ChannelAgreementModal from '../components/online/ChannelAgreementModal';
+import { SamplePickerModal, type PickedSample } from '../components/common/SamplePickerModal';
 import { SPLICE_AGREEMENT } from '@shared/constants/onlineChannels';
 import { encodeWavPcm16 } from '@shared/audio/pitchDsp';
 import { ipcClient } from '../services/ipcClient';
@@ -85,29 +88,28 @@ function cleanAudioTitle(name: string): string {
   return name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-async function prepareLocalAudioItem(file: File): Promise<OnlineSampleItem> {
-  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+async function prepareLocalAudioBytes(raw: ArrayBuffer, fileName: string): Promise<OnlineSampleItem> {
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
   if (!['wav', 'mp3', 'flac', 'ogg', 'm4a', 'aiff', 'aif'].includes(ext)) {
-    throw new Error('不支持该文件类型，请选择 WAV / MP3 / FLAC / OGG / M4A / AIFF');
+    throw new Error(i18n.t('stacksPage.unsupportedFileType'));
   }
-  const raw = await file.arrayBuffer();
-  const saved = await ipcClient.stacksImportLocalAudio({ data: new Uint8Array(raw), fileName: file.name });
+  const saved = await ipcClient.stacksImportLocalAudio({ data: new Uint8Array(raw), fileName });
   const ctx = getSharedAudioContext();
   const decoded = await new Promise<AudioBuffer>((resolve, reject) => {
-    ctx.decodeAudioData(raw.slice(0), resolve, () => reject(new Error('音频解码失败，文件可能损坏')));
+    ctx.decodeAudioData(raw.slice(0), resolve, () => reject(new Error(i18n.t('stacksPage.decodeFailed'))));
   });
   if (decoded.duration > 30.5) {
-    throw new Error(`这段音频 ${decoded.duration.toFixed(1)} 秒，太长了：请用 30 秒以内的 Loop（1/2/4/8 小节最佳）`);
+    throw new Error(i18n.t('stacksPage.tooLong', { sec: decoded.duration.toFixed(1) }));
   }
   if (decoded.duration < 0.35) {
-    throw new Error('这段音频太短（不足 0.35 秒），请拖入完整的 Loop');
+    throw new Error(i18n.t('stacksPage.tooShort'));
   }
   const { detectSimpleBpm } = await import('../services/stacks/stackTheory');
   const det = detectSimpleBpm(decoded.getChannelData(0), decoded.sampleRate, 24);
   const bpm = det && det.bpm >= 40 && det.bpm <= 300 ? Math.round(det.bpm) : null;
   return {
     id: `local-${saved.filePath}`,
-    name: cleanAudioTitle(file.name),
+    name: cleanAudioTitle(fileName),
     tags: ['loop'],
     duration: decoded.duration,
     previewUrl: '',
@@ -122,6 +124,7 @@ async function prepareLocalAudioItem(file: File): Promise<OnlineSampleItem> {
 }
 
 export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
+  const { t } = useTranslation();
   const project = useStacksStore(st => st.activeProject);
   const dirty = useStacksStore(st => st.dirty);
   const savedProjects = useStacksStore(st => st.savedProjects);
@@ -181,6 +184,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fileIntentRef = useRef<'seed' | 'layer'>('seed');
+  const [libPickerOpen, setLibPickerOpen] = useState(false);
+  const libIntentRef = useRef<'seed' | 'layer'>('seed');
+  const openLibraryPicker = (intent: 'seed' | 'layer') => {
+    libIntentRef.current = intent;
+    setLibPickerOpen(true);
+  };
   const recipeInputRef = useRef<HTMLInputElement | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const dragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -231,7 +240,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     });
     stacksEngine.stop();
     stacksEngine.play();
-    feedback.toast.success(toastText || `已配好 ${res.layers.length} 层 · ${res.bpm} BPM ${res.targetKey}`);
+    feedback.toast.success(toastText || t('stacksPage.configuredToast', { count: res.layers.length, bpm: res.bpm, key: res.targetKey }));
   };
 
   const handleGenerateStyle = async (override?: string) => {
@@ -247,7 +256,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       await applyGenerated(res);
       setPrompt('');
     } catch (err) {
-      feedback.toast.error(`生成失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.generationFailed', { message: (err as Error).message }));
     } finally {
       setAddBusy(false);
     }
@@ -258,7 +267,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
   const handleSeedFromOnline = async (sample: OnlineSampleItem) => {
     if (addBusy) return;
     if (!isValidSeedLoop(sample)) {
-      feedback.toast.warning('Stacks 只能以 Loop 作为种子（One-shot 不行）', { description: '正在为你找音色相近的 Loop…' });
+      feedback.toast.warning(t('stacksPage.seedNeedsLoop'), { description: t('stacksPage.seedFindingSimilar') });
       setAddBusy(true);
       try {
         const similar = await findSimilarLoopSeeds(sample, modeToChannelPref(channelMode));
@@ -267,7 +276,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           setAddTab('search');
           setAddOpen(true);
         } else {
-          feedback.toast.info('没找到相近 Loop，换个关键词试试');
+          feedback.toast.info(t('stacksPage.noSimilarLoop'));
         }
       } catch (err) {
         feedback.toast.error((err as Error).message);
@@ -280,11 +289,27 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     setAddOpen(false);
     try {
       const res = await generateStackFromSeed(sample, { channels: modeToChannelPref(channelMode) });
-      await applyGenerated(res, `已围绕种子配好 ${res.layers.length} 层（种子已锁定）`);
+      await applyGenerated(res, t('stacksPage.seedConfigured', { count: res.layers.length }));
     } catch (err) {
-      feedback.toast.error(`从种子生成失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.seedGenerationFailed', { message: (err as Error).message }));
     } finally {
       setAddBusy(false);
+    }
+  };
+
+  /** 把已解析好的本地/曲库音频按意图应用：seed 当种子生成整套，layer 直接加一层 */
+  const applyLocalAudioItem = async (item: OnlineSampleItem, intent: 'seed' | 'layer') => {
+    if (intent === 'seed') {
+      setAddOpen(false);
+      const res = await generateStackFromSeed(item, { channels: modeToChannelPref(channelMode) });
+      await applyGenerated(res, t('stacksPage.loopConfigured', { count: res.layers.length }));
+    } else {
+      const r = addOnlineSampleToStacks(item);
+      if (r.ok) {
+        feedback.toast.success(t('stacksPage.layerAdded'));
+        setAddOpen(false);
+      } else if (r.reason === 'full') feedback.toast.info(t('stacksPage.fullLayers'));
+      else if (r.reason === 'duplicate') feedback.toast.info(t('stacksPage.duplicateLayer'));
     }
   };
 
@@ -294,24 +319,35 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     const f = list[0];
     setAddBusy(true);
     try {
-      const item = await prepareLocalAudioItem(f);
-      if (intent === 'seed') {
-        setAddOpen(false);
-        const res = await generateStackFromSeed(item, { channels: modeToChannelPref(channelMode) });
-        await applyGenerated(res, `已围绕你的 Loop 配好 ${res.layers.length} 层`);
-      } else {
-        const r = addOnlineSampleToStacks(item);
-        if (r.ok) {
-          feedback.toast.success('已加入你的 Loop');
-          setAddOpen(false);
-        } else if (r.reason === 'full') feedback.toast.info('已经满 8 层了，先删掉一层再加');
-        else if (r.reason === 'duplicate') feedback.toast.info('这一层已经在 Stack 里了');
-      }
+      const item = await prepareLocalAudioBytes(await f.arrayBuffer(), f.name);
+      await applyLocalAudioItem(item, intent);
     } catch (err) {
-      feedback.toast.error((err as Error).message || '导入音频失败');
+      feedback.toast.error((err as Error).message || t('stacksPage.importAudioFailed'));
     } finally {
       setAddBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  /** 从本地曲库直接挑选一个音频当种子 / 加一层（无需先在资源管理器里找文件） */
+  const handlePickFromLibrary = async (sample: PickedSample) => {
+    const intent = libIntentRef.current;
+    setLibPickerOpen(false);
+    setAddOpen(false);
+    setAddBusy(true);
+    try {
+      const raw = await ipcClient.getAudioBuffer(sample.filePath);
+      if (!raw) throw new Error(t('stacksPage.cannotReadLibraryFile'));
+      const bytes = raw instanceof ArrayBuffer
+        ? raw
+        : new Uint8Array(raw).buffer.slice(0);
+      const fileName = sample.fileName || sample.filePath.split(/[\\/]/).pop() || 'loop.wav';
+      const item = await prepareLocalAudioBytes(bytes, fileName);
+      await applyLocalAudioItem(item, intent);
+    } catch (err) {
+      feedback.toast.error((err as Error).message || t('stacksPage.importAudioFailed'));
+    } finally {
+      setAddBusy(false);
     }
   };
 
@@ -325,17 +361,17 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         prompt: project.prompt,
         channels: modeToChannelPref(channelMode),
       });
-      if (!sample) feedback.toast.info('没找到合适的新 Loop，可在「加层 → 在线搜索」手动挑');
+      if (!sample) feedback.toast.info(t('stacksPage.noNewLoopHint'));
       else {
         const r = addOnlineSampleToStacks(sample);
         if (r.ok) {
-          feedback.toast.success(`已加上：${cleanAudioTitle(sample.name).slice(0, 28)}`);
+          feedback.toast.success(t('stacksPage.addedNamed', { name: cleanAudioTitle(sample.name).slice(0, 28) }));
           if (closeAfter) setAddOpen(false);
-        } else if (r.reason === 'full') feedback.toast.info('最多只能叠 8 层');
-        else if (r.reason === 'duplicate') feedback.toast.info('抽到已有的一层了，再点一次换一条');
+        } else if (r.reason === 'full') feedback.toast.info(t('stacksPage.maxLayers'));
+        else if (r.reason === 'duplicate') feedback.toast.info(t('stacksPage.duplicateDrawn'));
       }
     } catch (err) {
-      feedback.toast.error(`补层失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.addLayerFailed', { message: (err as Error).message }));
     } finally {
       setKindBusy(null);
     }
@@ -350,17 +386,17 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         targetKey: project.targetKey,
         channels: modeToChannelPref(channelMode),
       });
-      if (!sample) feedback.toast.info(`暂时没找到合适的${stackTargetLabel(kind)}`);
+      if (!sample) feedback.toast.info(t('stacksPage.noKindFound', { kind: stackTargetLabel(kind) }));
       else {
         const r = addOnlineSampleToStacks(sample);
         if (r.ok) {
-          feedback.toast.success(`已加上 ${stackTargetLabel(kind)}`);
+          feedback.toast.success(t('stacksPage.addedKind', { kind: stackTargetLabel(kind) }));
           if (closeAfter) setAddOpen(false);
-        } else if (r.reason === 'full') feedback.toast.info('最多只能叠 8 层');
-        else if (r.reason === 'duplicate') feedback.toast.info('抽到已有的一层了，再试一次');
+        } else if (r.reason === 'full') feedback.toast.info(t('stacksPage.maxLayers'));
+        else if (r.reason === 'duplicate') feedback.toast.info(t('stacksPage.duplicateDrawnRetry'));
       }
     } catch (err) {
-      feedback.toast.error(`补层失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.addLayerFailed', { message: (err as Error).message }));
     } finally {
       setKindBusy(null);
     }
@@ -371,7 +407,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     const layer = project.layers.find(l => l.uid === uid);
     if (!layer) return;
     if (isStackLayerLocked(project, layer)) {
-      feedback.toast.info('该层已锁定：先点行尾锁图标解锁');
+      feedback.toast.info(t('stacksPage.layerLocked'));
       return;
     }
     setSwappingUid(uid);
@@ -383,9 +419,9 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         harmonicMode: true,
       });
       if (next) useStacksStore.getState().swapLayerSample(uid, next);
-      else feedback.toast.info('没找到新的同类 Loop');
+      else feedback.toast.info(t('stacksPage.noSameKindLoop'));
     } catch (err) {
-      feedback.toast.error(`换层失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.swapFailed', { message: (err as Error).message }));
     } finally {
       setSwappingUid(null);
     }
@@ -395,7 +431,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     if (spinning || !project.layers.length) return;
     const unlockedCount = project.layers.filter(l => !isStackLayerLocked(project, l)).length;
     if (unlockedCount === 0) {
-      feedback.toast.info('所有层都已锁定，请先解锁至少一层再重抽');
+      feedback.toast.info(t('stacksPage.allLocked'));
       return;
     }
     setSpinning(true);
@@ -406,12 +442,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       });
       if (replacements.length > 0) {
         useStacksStore.getState().replaceUnlockedLayers(replacements);
-        feedback.toast.success(`已重抽 ${replacements.length} 个未锁定层（Ctrl+Z 可撤销）`);
+        feedback.toast.success(t('stacksPage.spunToast', { count: replacements.length }));
       } else {
-        feedback.toast.info('暂时没找到可替换的新 Loop，可稍后重试或切到 Splice 渠道');
+        feedback.toast.info(t('stacksPage.noReplaceLoop'));
       }
     } catch (err) {
-      feedback.toast.error(`重抽失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.spinFailed', { message: (err as Error).message }));
     } finally {
       setSpinning(false);
     }
@@ -419,12 +455,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
   const handleImportLayerToLibrary = async (sample: OnlineSampleItem) => {
     if (sample.source === 'recording' || sample.extras?.localFile === '1') {
-      feedback.toast.info('该采样已在本地磁盘');
+      feedback.toast.info(t('stacksPage.sampleOnDisk'));
       return;
     }
     const url = sample.downloadUrl || sample.previewUrl;
     if (!url) {
-      feedback.toast.error('缺少可下载的音频地址');
+      feedback.toast.error(t('stacksPage.missingDownloadUrl'));
       return;
     }
     try {
@@ -450,10 +486,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
       void queryClient.invalidateQueries({ queryKey: ['tags'] });
       void queryClient.invalidateQueries({ queryKey: ['folderTree'] });
-      if (res.deduplicated) feedback.toast.info('已在本地曲库中（已自动去重）');
-      else feedback.toast.success('已一键入库到本地曲库');
+      if (res.deduplicated) feedback.toast.info(t('stacksPage.alreadyInLibrary'));
+      else feedback.toast.success(t('stacksPage.importedToLibrary'));
     } catch (err) {
-      feedback.toast.error(`入库失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.importFailed', { message: (err as Error).message }));
     }
   };
 
@@ -483,7 +519,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     }
     if (layer.sample.source === 'recording' || layer.sample.extras?.localFile === '1') {
       e.preventDefault();
-      feedback.toast.info('该层为本机音频，可通过右上角「导出」生成分轨后拖入 DAW');
+      feedback.toast.info(t('stacksPage.localLayerDragged'));
       return;
     }
     e.preventDefault();
@@ -494,7 +530,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       downloadUrl: layer.sample.downloadUrl,
       source: layer.sample.source,
     }).then((readyToken) => {
-      if (readyToken) feedback.toast.info('音频已就绪，请再拖一次进 DAW');
+      if (readyToken) feedback.toast.info(t('stacksPage.audioReadyDragAgain'));
     });
   };
 
@@ -520,7 +556,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       );
       setSearchResults(match.pool.map(c => c.sample).slice(0, 30));
     } catch (err) {
-      feedback.toast.error(`在线搜索失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.onlineSearchFailed', { message: (err as Error).message }));
     } finally {
       setSearching(false);
     }
@@ -549,9 +585,9 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       src.connect(ctx.destination);
       src.start();
       setTimeout(() => { try { src.stop(); } catch { /* noop */ } }, 6000);
-      feedback.toast.success(`试听：${cleanAudioTitle(sample.name).slice(0, 24)}（6 秒）`);
+      feedback.toast.success(t('stacksPage.previewToast', { name: cleanAudioTitle(sample.name).slice(0, 24) }));
     } catch (err) {
-      feedback.toast.error(`试听失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.previewFailed', { message: (err as Error).message }));
     }
   };
 
@@ -567,7 +603,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       return;
     }
     if (project.layers.length >= MAX_STACK_LAYERS) {
-      feedback.toast.info('已经满 8 层了，先删掉一层再录');
+      feedback.toast.info(t('stacksPage.fullBeforeRecord'));
       return;
     }
     try {
@@ -584,7 +620,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           const arr = await blob.arrayBuffer();
           const ctx = getSharedAudioContext();
           const audioBuf = await new Promise<AudioBuffer>((resolve, reject) => {
-            ctx.decodeAudioData(arr, resolve, () => reject(new Error('录音解码失败')));
+            ctx.decodeAudioData(arr, resolve, () => reject(new Error(t('stacksPage.recordDecodeFailed'))));
           });
           const chs: Float32Array[] = [];
           for (let c = 0; c < Math.min(2, audioBuf.numberOfChannels); c++) chs.push(new Float32Array(audioBuf.getChannelData(c)));
@@ -593,7 +629,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           const id = `rec_${Date.now().toString(36)}`;
           const saved = await ipcClient.stacksSaveRecording({ data: wav, recordingId: id });
           const item: OnlineSampleItem = {
-            id, name: `我的录音 ${bars}小节`, tags: ['loop', 'recording'], duration: audioBuf.duration,
+            id, name: t('stacksPage.recordingName', { bars }), tags: ['loop', 'recording'], duration: audioBuf.duration,
             previewUrl: '', source: 'recording',
             extras: { filePath: saved.filePath, category: 'loop', bpm: String(project.bpm) },
           };
@@ -609,11 +645,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   : l),
               },
             });
-            feedback.toast.success('录音已叠为新的一层');
+            feedback.toast.success(t('stacksPage.recordingAdded'));
             setAddOpen(false);
           }
         } catch (err) {
-          feedback.toast.error(`录音保存失败：${(err as Error).message}`);
+          feedback.toast.error(t('stacksPage.recordingSaveFailed', { message: (err as Error).message }));
         }
       };
       mediaRecorderRef.current = rec;
@@ -631,7 +667,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         } else setRecRemain(Math.ceil(left));
       }, 150);
     } catch (err) {
-      feedback.toast.error(`无法访问麦克风：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.micAccessFailed', { message: (err as Error).message }));
     }
   };
 
@@ -658,7 +694,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         if (idx >= 0) {
           const before = layersNow.length;
           st.removeLayer(layersNow[idx].uid);
-          if (useStacksStore.getState().activeProject.layers.length < before) done.push(`已删 ${stackTargetLabel(kind)}`);
+          if (useStacksStore.getState().activeProject.layers.length < before) done.push(t('stacksPage.removedKind', { kind: stackTargetLabel(kind) }));
         }
       }
       for (const kind of parsed.swapTargets) {
@@ -673,7 +709,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         if (idx < 0) {
           if (layersNow.length < MAX_STACK_LAYERS) {
             const sample = await suggestLayerForKind(layersNow, kind, { bpm: project.bpm, targetKey: project.targetKey, channels: modeToChannelPref(channelMode) });
-            if (sample) { st.addSampleLayer(sample); done.push(`补上 ${stackTargetLabel(kind)}`); }
+            if (sample) { st.addSampleLayer(sample); done.push(t('stacksPage.addedBackKind', { kind: stackTargetLabel(kind) })); }
           }
           continue;
         }
@@ -684,13 +720,13 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         });
         if (next) {
           st.swapLayerSample(target.uid, next);
-          done.push(`已换 ${stackTargetLabel(kind)}`);
+          done.push(t('stacksPage.swappedKind', { kind: stackTargetLabel(kind) }));
         }
       }
       if (done.length) { setNlCmd(''); setNlOpen(false); feedback.toast.success(done.join(' · ')); }
-      else feedback.toast.info('没识别出要改的项，试试示例指令');
+      else feedback.toast.info(t('stacksPage.noChangeIntent'));
     } catch (err) {
-      feedback.toast.error(`修改失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.modifyFailed', { message: (err as Error).message }));
     } finally { setNlBusy(false); }
   };
 
@@ -700,16 +736,16 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     try {
       const res = await flipStackStyle({ layers: project.layers, bpm: project.bpm, targetKey: project.targetKey, channels: modeToChannelPref(channelMode) }, flipStyle);
       setNlOpen(false);
-      await applyGenerated(res, `已保留种子翻成 ${flipStyle}`);
+      await applyGenerated(res, t('stacksPage.flipped', { style: flipStyle }));
     } catch (err) {
-      feedback.toast.error(`翻风格失败：${(err as Error).message}`);
+      feedback.toast.error(t('stacksPage.flipFailed', { message: (err as Error).message }));
     } finally { setFlipBusy(false); }
   };
 
   const handleSave = (nameOverride?: string) => {
     useStacksStore.getState().saveCurrent(nameOverride || saveName || undefined);
     setSaveName('');
-    feedback.toast.success('已保存到「我的 Stacks」');
+    feedback.toast.success(t('stacksPage.savedToast'));
   };
 
   const handleExportRecipe = async () => {
@@ -717,12 +753,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const text = serializeStackRecipeJson(useStacksStore.getState().activeProject);
       const res = await ipcClient.stacksSaveExport({
         data: new TextEncoder().encode(text),
-        fileName: `${project.name}_配方`,
+        fileName: t('stacksPage.recipeFileName', { name: project.name }),
         extension: 'json',
-        filterName: 'Stacks 分享配方 (JSON)',
+        filterName: t('stacksPage.recipeDialogTitle'),
       });
-      if (res.saved) feedback.toast.success('分享配方已导出');
-    } catch (err) { feedback.toast.error(`导出配方失败：${(err as Error).message}`); }
+      if (res.saved) feedback.toast.success(t('stacksPage.recipeExported'));
+    } catch (err) { feedback.toast.error(t('stacksPage.recipeExportFailed', { message: (err as Error).message })); }
   };
 
   const handleImportRecipeFile = async (file: File) => {
@@ -731,16 +767,18 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const res = useStacksStore.getState().importRecipeJson(text);
       if (res.ok) {
         stacksEngine.stop();
-        feedback.toast.success(`已导入配方${res.skippedRecordings ? `（跳过 ${res.skippedRecordings} 条仅本机录音）` : ''}，点 ▶ 播放试听`);
-      } else feedback.toast.error(res.error || '配方文件格式不正确');
-    } catch (err) { feedback.toast.error(`导入失败：${(err as Error).message}`); }
+        feedback.toast.success(res.skippedRecordings
+          ? t('stacksPage.recipeImportedSkipped', { count: res.skippedRecordings })
+          : t('stacksPage.recipeImported'));
+      } else feedback.toast.error(res.error || t('stacksPage.recipeInvalid'));
+    } catch (err) { feedback.toast.error(t('stacksPage.recipeImportFailed', { message: (err as Error).message })); }
     finally { if (recipeInputRef.current) recipeInputRef.current.value = ''; }
   };
 
   const runExport = async (kind: 'stems' | 'original' | 'mix') => {
     if (exportBusy) return;
     if ((kind === 'stems' || kind === 'mix') && project.bpm < 60) {
-      feedback.toast.warning('低于 60 BPM 无法导出分轨/混音（官方规则），请改导原始采样');
+      feedback.toast.warning(t('stacksPage.lowBpmExport'));
       return;
     }
     setExportBusy(true);
@@ -751,11 +789,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       const res = await exportStack(kind, (p, label) => { setExportProgress(p); setExportLabel(label); });
       if (res.saved && res.filePath) {
         setLastExportPath(res.filePath);
-        feedback.toast.success('导出成功', { description: res.filePath });
-      } else setExportLabel('已取消保存');
+        feedback.toast.success(t('stacksPage.exportSuccess'), { description: res.filePath });
+      } else setExportLabel(t('stacksPage.saveCanceled'));
     } catch (err) {
-      setExportLabel(`导出失败：${(err as Error).message}`);
-      feedback.toast.error(`导出失败：${(err as Error).message}`);
+      setExportLabel(t('stacksPage.exportFailed', { message: (err as Error).message }));
+      feedback.toast.error(t('stacksPage.exportFailed', { message: (err as Error).message }));
     } finally { setExportBusy(false); }
   };
 
@@ -764,7 +802,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
     st.snapshotForUndo('user');
     stacksEngine.stop();
     useStacksStore.setState({ activeProject: { ...st.activeProject, layers: [], seedId: undefined, seedLocked: false }, dirty: true });
-    feedback.toast.info('已清空当前 Stack（可按 Ctrl+Z 撤销）');
+    feedback.toast.info(t('stacksPage.cleared'));
   };
 
   const handleToggleAllPitch = (next: boolean) => {
@@ -810,6 +848,14 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
         onChange={(e) => { if (e.target.files?.length) void handleLocalFiles(e.target.files, fileIntentRef.current); }} />
       <input ref={recipeInputRef} type="file" accept=".json,application/json" className={s.hiddenInput}
         onChange={(e) => { if (e.target.files?.[0]) void handleImportRecipeFile(e.target.files[0]); }} />
+      <SamplePickerModal
+        open={libPickerOpen}
+        title={t('stacksPage.pickerTitle')}
+        targetLabel="Loop"
+        trackType="loop"
+        onClose={() => setLibPickerOpen(false)}
+        onSelect={handlePickFromLibrary}
+      />
       <ChannelAgreementModal
         open={agreementOpen}
         agreement={SPLICE_AGREEMENT}
@@ -820,7 +866,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
             await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
             setAvail(await getOnlineChannelAvailability());
             setAgreementOpen(false);
-            feedback.toast.success('Splice 渠道已启用');
+            feedback.toast.success(t('stacksPage.spliceEnabled'));
           } catch (err) { feedback.toast.error((err as Error).message); }
           finally { setAgreementBusy(false); }
         }}
@@ -847,12 +893,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               }}
               data-ui={u(s.emptyInner)}
             >
-              <h1 className={s.emptyTitle} data-ui={u(s.emptyTitle)}>Stacks 灵感叠层</h1>
+              <h1 className={s.emptyTitle} data-ui={u(s.emptyTitle)}>{t('stacksPage.heroTitle')}</h1>
               <p className={s.emptySub} data-ui={u(s.emptySub)}>
-                选一个曲风起手卡、写一句描述，或打开右侧 Splice 抽屉边听边手动拼装，自动对齐速度与调性，最多叠 8 层。
+                {t('stacksPage.heroSub')}
               </p>
 
-              <div className={`${s.genreTabs} ui-tabs`} role="tablist" aria-label="曲风选择" data-ui={uiClassTokens([s], `${s.genreTabs} ui-tabs`)}>
+              <div className={`${s.genreTabs} ui-tabs`} role="tablist" aria-label={t('stacksPage.genreAria')} data-ui={uiClassTokens([s], `${s.genreTabs} ui-tabs`)}>
                 {GENRES.map(g => {
                   const on = selectedGenre === g;
                   return (
@@ -875,36 +921,36 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') void handleGenerateStyle(); }}
-                  placeholder={`${selectedGenre} · 也可写一句描述，如：温暖 Rhodes、86 BPM…`}
+                  placeholder={t('stacksPage.promptPlaceholder', { genre: selectedGenre })}
                   allowClear
                   data-testid="stacks-prompt-input"
                   data-input-ref="true"
                   data-ui={uiClassTokens([s], `${s.promptInput} ui-search-field`)}
                 />
                 <Button type="primary" className={s.primaryGenBtn} onClick={() => void handleGenerateStyle()} loading={addBusy} data-testid="stacks-generate-btn" data-ui={u(s.primaryGenBtn)}>
-                  生成 Stack
+                  {t('stacksPage.generateBtn')}
                 </Button>
               </div>
 
               <div className={s.metaLinksRow} data-ui={u(s.metaLinksRow)}>
                 <Button type="link" size="small" className={s.metaLinkBtn} onClick={() => setAdvOpen(v => !v)}>
-                  {advOpen ? '收起高级选项' : '渠道与层数设置'}
+                  {advOpen ? t('stacksPage.hideAdvanced') : t('stacksPage.channelLayerSettings')}
                 </Button>
                 <Button type="link" size="small" className={s.metaLinkBtn} onClick={() => { setSwapTargetUid(null); setDrawerOpen(v => !v); }}>
-                  {drawerOpen ? '收起 Splice 抽屉' : '打开 Splice 抽屉手动拼装 →'}
+                  {drawerOpen ? t('stacksPage.hideSpliceDrawer') : t('stacksPage.openSpliceDrawer')}
                 </Button>
               </div>
 
               {advOpen && (
                 <div className={s.advRow} data-ui={u(s.advRow)}>
                   <div className={s.advItem} data-ui={u(s.advItem)}>
-                    <span>在线渠道</span>
+                    <span>{t('stacksPage.onlineChannel')}</span>
                     <div className={s.chSelect} data-ui={u(s.chSelect)}>
                       <NiceSelect size="md" className={s.select32} value={channelMode}
                         options={[
-                          { value: 'auto', label: '自动（优先可用渠道）' },
-                          { value: 'splice', label: `Splice${avail?.spliceAccepted ? '' : (avail && !avail.spliceDirectEnabled ? '（实验性 · 需在设置开启）' : '（需同意协议）')}` },
-                          { value: 'lotsofsounds', label: 'LotsOfSounds（免费）' },
+                          { value: 'auto', label: t('stacksPage.channelAuto') },
+                          { value: 'splice', label: t('stacksPage.spliceOption', { suffix: avail?.spliceAccepted ? '' : (avail && !avail.spliceDirectEnabled ? t('stacksPage.spliceExperimentalSuffix') : t('stacksPage.spliceAgreementSuffix')) }) },
+                          { value: 'lotsofsounds', label: t('stacksPage.channelLotsofsounds') },
                           { value: 'freesound', label: 'Freesound', disabled: !avail?.freesoundConfigured },
                           { value: 'pixabay', label: 'Pixabay', disabled: !avail?.pixabayConfigured },
                         ]}
@@ -912,8 +958,8 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                           const next = v as 'auto' | OnlineChannelId;
                           if (next === 'splice' && avail && !avail.spliceAccepted) {
                             if (!avail.spliceDirectEnabled) {
-                              feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启', {
-                                description: '仅限个人学习与试听评估，可能违反第三方服务条款',
+                              feedback.toast.info(t('stacksPage.spliceDisabledToast'), {
+                                description: t('stacksPage.spliceDisabledDesc'),
                               });
                               return;
                             }
@@ -921,22 +967,22 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                           }
                           setChannelMode(next);
                         }}
-                        aria-label="Stacks 在线渠道"
+                        aria-label={t('stacksPage.onlineChannelAria')}
                       />
                     </div>
                   </div>
                   <div className={s.advItem} data-ui={u(s.advItem)}>
-                    <span>层数</span>
+                    <span>{t('stacksPage.layerCount')}</span>
                     <div className={s.countSelect} data-ui={u(s.countSelect)}>
-                      <NiceSelect size="md" className={s.select32} value={layerCount} options={['4', '6', '8'].map(n => ({ value: n, label: `${n} 层` }))} onChange={setLayerCount} aria-label="生成层数" />
+                      <NiceSelect size="md" className={s.select32} value={layerCount} options={['4', '6', '8'].map(n => ({ value: n, label: t('stacksPage.layersN', { count: n }) }))} onChange={setLayerCount} aria-label={t('stacksPage.layerCountAria')} />
                     </div>
                   </div>
-                  <Checkbox checked={harmonicMode} onChange={(e) => setHarmonicMode(e.target.checked)}>调性优先</Checkbox>
+                  <Checkbox checked={harmonicMode} onChange={(e) => setHarmonicMode(e.target.checked)}>{t('stacksPage.harmonicPriority')}</Checkbox>
                 </div>
               )}
 
               <div className={s.starterSection} data-ui={u(s.starterSection)}>
-                <div className={s.sectionLabel} data-ui={u(s.sectionLabel)}>一键曲风起手</div>
+                <div className={s.sectionLabel} data-ui={u(s.sectionLabel)}>{t('stacksPage.starterSection')}</div>
                 <div className={s.starterGrid} data-ui={u(s.starterGrid)}>
                   {STARTER_CARDS.map(card => (
                     <button
@@ -956,7 +1002,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
               {savedProjects.length > 0 && (
                 <div className={s.savedSection} data-ui={u(s.savedSection)}>
-                  <div className={s.sectionLabel} data-ui={u(s.sectionLabel)}>最近保存的 Stacks</div>
+                  <div className={s.sectionLabel} data-ui={u(s.sectionLabel)}>{t('stacksPage.recentSaved')}</div>
                   <div className={s.savedGrid} data-ui={u(s.savedGrid)}>
                     {savedProjects.slice(0, 4).map(sp => (
                       <button
@@ -966,14 +1012,14 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                         onClick={() => {
                           if (useStacksStore.getState().loadSaved(sp.id)) {
                             stacksEngine.stop();
-                            feedback.toast.success(`已载入「${sp.name}」`);
+                            feedback.toast.success(t('stacksPage.loadedSaved', { name: sp.name }));
                           }
                         }}
                         data-ui={u(s.savedCard)}
                       >
                         <div className={s.savedCardInfo} data-ui={u(s.savedCardInfo)}>
                           <div className={s.savedCardName} data-ui={u(s.savedCardName)}>{sp.name}</div>
-                          <div className={s.savedCardMeta} data-ui={u(s.savedCardMeta)}>{Math.round(sp.bpm)} BPM · {sp.targetKey} · {sp.layers.length} 层</div>
+                          <div className={s.savedCardMeta} data-ui={u(s.savedCardMeta)}>{Math.round(sp.bpm)} BPM · {sp.targetKey} · {t('stacksPage.layersN', { count: sp.layers.length })}</div>
                         </div>
                         <LineIcon name="play" size={12} />
                       </button>
@@ -986,12 +1032,21 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 <div className={s.dropLeft} data-ui={u(s.dropLeft)}>
                   <LineIcon name="folderPlus" size={20} />
                   <div>
-                    <div className={s.dropTitle} data-ui={u(s.dropTitle)}>把自己的 Loop 拖进来当种子</div>
-                    <div className={s.dropSub} data-ui={u(s.dropSub)}>WAV / MP3 / FLAC / OGG · 30 秒以内 · 点击也可选择文件</div>
+                    <div className={s.dropTitle} data-ui={u(s.dropTitle)}>{t('stacksPage.seedDropTitle')}</div>
+                    <div className={s.dropSub} data-ui={u(s.dropSub)}>{t('stacksPage.seedDropSub')}</div>
                   </div>
                 </div>
-                <Button>选择文件</Button>
+                <Button>{t('stacksPage.chooseFile')}</Button>
               </div>
+              <button
+                type="button"
+                className={s.libPickLink}
+                onClick={() => openLibraryPicker('seed')}
+                data-testid="stacks-pick-library-seed"
+                data-ui={u(s.libPickLink)}
+              >
+                <LineIcon name="music" size={13} /> {t('stacksPage.pickSeedLibrary')}
+              </button>
             </div>
           </div>
 
@@ -1016,15 +1071,15 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
   }
 
   const moreMenu: MenuProps['items'] = [
-    { key: 'save', label: `保存 / 我的 Stacks（${savedProjects.length}）`, icon: <LineIcon name="heart" size={14} />, onClick: () => setLibraryOpen(true) },
-    { key: 'shuffle', label: '整套换一批（同风格重抽）', icon: <LineIcon name="refresh" size={14} />, onClick: () => void handleGenerateStyle(project.prompt || selectedGenre) },
-    { key: 'nl', label: '一句话改栈 / 翻风格…', icon: <LineIcon name="sparkles" size={14} />, onClick: () => setNlOpen(true) },
+    { key: 'save', label: t('stacksPage.menuSave', { count: savedProjects.length }), icon: <LineIcon name="heart" size={14} />, onClick: () => setLibraryOpen(true) },
+    { key: 'shuffle', label: t('stacksPage.menuShuffle'), icon: <LineIcon name="refresh" size={14} />, onClick: () => void handleGenerateStyle(project.prompt || selectedGenre) },
+    { key: 'nl', label: t('stacksPage.menuNl'), icon: <LineIcon name="sparkles" size={14} />, onClick: () => setNlOpen(true) },
     { type: 'divider' },
-    { key: 'exportRecipe', label: '导出分享配方 (.json)', onClick: () => void handleExportRecipe() },
-    { key: 'importRecipe', label: '导入分享配方 (.json)', onClick: () => recipeInputRef.current?.click() },
-    ...(onOpenOnline ? [{ key: 'browseOnline', label: '边放边逛在线库 →', onClick: () => onOpenOnline() }] : []),
+    { key: 'exportRecipe', label: t('stacksPage.menuExportRecipe'), onClick: () => void handleExportRecipe() },
+    { key: 'importRecipe', label: t('stacksPage.menuImportRecipe'), onClick: () => recipeInputRef.current?.click() },
+    ...(onOpenOnline ? [{ key: 'browseOnline', label: t('stacksPage.menuBrowseOnline'), onClick: () => onOpenOnline() }] : []),
     { type: 'divider' },
-    { key: 'clear', label: '清空并重新开始', danger: true, onClick: handleClearAll },
+    { key: 'clear', label: t('stacksPage.menuClear'), danger: true, onClick: handleClearAll },
   ];
 
   // ══════════════ 编辑态 ══════════════
@@ -1057,18 +1112,18 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               className={s.transportBtn}
               onClick={() => stacksEngine.toggle()}
               icon={<LineIcon name={engine.playing ? 'pause' : 'play'} size={14} />}
-              title={engine.playing ? '暂停 (空格)' : '播放 (空格)'}
-              aria-label={engine.playing ? '暂停' : '播放'}
+              title={engine.playing ? t('stacksPage.pauseSpace') : t('stacksPage.playSpace')}
+              aria-label={engine.playing ? t('stacksPage.pause') : t('stacksPage.play')}
               data-playing={engine.playing ? 'true' : 'false'}
               data-testid="stacks-play-btn"
             />
-            <Button className={s.transportBtn} icon={<LineIcon name="stop" size={13} />} onClick={() => stacksEngine.stop()} title="停止并回到开头" aria-label="停止" data-testid="stacks-stop-btn" />
+            <Button className={s.transportBtn} icon={<LineIcon name="stop" size={13} />} onClick={() => stacksEngine.stop()} title={t('stacksPage.stopTitle')} aria-label={t('stacksPage.stop')} data-testid="stacks-stop-btn" />
           </div>
 
           <Input className={`${s.nameInput} ui-search-field`} value={project.name}
             onChange={(e) => useStacksStore.getState().setProjectName(e.target.value)}
             onBlur={() => { if (dirty) useStacksStore.getState().saveCurrent(); }}
-            aria-label="Stack 名称" data-ui={u(s.nameInput, 'ui-search-field')} />
+            aria-label={t('stacksPage.stackNameAria')} data-ui={u(s.nameInput, 'ui-search-field')} />
 
           <div className={s.actionsRow} data-ui={u(s.actionsRow)}>
             <Dropdown
@@ -1081,10 +1136,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   <div className={s.bpmStepRow} data-ui={u(s.bpmStepRow)}>
                     <span className={`${s.panelTitle} ${s.mb0}`} data-ui={u(s.panelTitle)}>{Math.round(project.bpm * 10) / 10} BPM</span>
                     <div className={s.bpmStepBtns} data-ui={u(s.bpmStepBtns)}>
-                      <Button size="small" onClick={() => useStacksStore.getState().setBpm(Math.max(bpmMin, Math.round(project.bpm) - 1))} aria-label="BPM 减 1">−1</Button>
-                      <Button size="small" onClick={() => useStacksStore.getState().setBpm(Math.min(bpmMax, Math.round(project.bpm) + 1))} aria-label="BPM 加 1">+1</Button>
+                      <Button size="small" onClick={() => useStacksStore.getState().setBpm(Math.max(bpmMin, Math.round(project.bpm) - 1))} aria-label={t('stacksPage.bpmMinus')}>−1</Button>
+                      <Button size="small" onClick={() => useStacksStore.getState().setBpm(Math.min(bpmMax, Math.round(project.bpm) + 1))} aria-label={t('stacksPage.bpmPlus')}>+1</Button>
                       {Math.round(project.bpm) !== project.baseBpm && (
-                        <Button size="small" onClick={() => useStacksStore.getState().resetBpm()}>重置</Button>
+                        <Button size="small" onClick={() => useStacksStore.getState().resetBpm()}>{t('stacksPage.reset')}</Button>
                       )}
                     </div>
                   </div>
@@ -1103,7 +1158,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                   />
                   <div className={s.statusLine} data-ui={u(s.statusLine)}>
                     <span>{bpmMin}</span>
-                    <span>基准 {project.baseBpm} · ±20%</span>
+                    <span>{t('stacksPage.bpmBase', { base: project.baseBpm })}</span>
                     <span>{bpmMax}</span>
                   </div>
                 </div>
@@ -1119,17 +1174,17 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               onOpenChange={(o) => setOpenPop(o ? 'key' : null)}
               dropdownRender={() => (
                 <div className={s.panelBox} data-ui={u(s.panelBox)}>
-                  <div className={s.panelTitle} data-ui={u(s.panelTitle)}>整套移调（不影响速度）</div>
+                  <div className={s.panelTitle} data-ui={u(s.panelTitle)}>{t('stacksPage.transposeTitle')}</div>
                   <div className={s.keyStepRow} data-ui={u(s.keyStepRow)}>
-                    <Button size="small" onClick={() => useStacksStore.getState().transposeKey(-1)} aria-label="降半音">−</Button>
+                    <Button size="small" onClick={() => useStacksStore.getState().transposeKey(-1)} aria-label={t('stacksPage.semitoneDown')}>−</Button>
                     <span className={s.keyOffset} data-ui={u(s.keyOffset)}>{(project.keyTranspose || 0) > 0 ? '+' : ''}{project.keyTranspose || 0}</span>
-                    <Button size="small" onClick={() => useStacksStore.getState().transposeKey(1)} aria-label="升半音" data-testid="stacks-key-up">+</Button>
+                    <Button size="small" onClick={() => useStacksStore.getState().transposeKey(1)} aria-label={t('stacksPage.semitoneUp')} data-testid="stacks-key-up">+</Button>
                   </div>
                   <Button size="small" block disabled={(project.keyTranspose || 0) === 0} onClick={() => useStacksStore.getState().resetKey()} data-testid="stacks-key-reset">
-                    恢复原始调 {project.baseTargetKey || project.targetKey}
+                    {t('stacksPage.resetKey', { key: project.baseTargetKey || project.targetKey })}
                   </Button>
                   <div className={s.keyGridSection} data-ui={u(s.keyGridSection)}>
-                    <span className={s.keyGridLabel} data-ui={u(s.keyGridLabel)}>小调 Minor</span>
+                    <span className={s.keyGridLabel} data-ui={u(s.keyGridLabel)}>{t('stacksPage.keyMinor')}</span>
                     <div className={s.keyGrid} data-ui={u(s.keyGrid)}>
                       {KEY_ROOTS.map(root => {
                         const k = `${root}min`;
@@ -1141,7 +1196,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                         );
                       })}
                     </div>
-                    <span className={s.keyGridLabel} data-ui={u(s.keyGridLabel)}>大调 Major</span>
+                    <span className={s.keyGridLabel} data-ui={u(s.keyGridLabel)}>{t('stacksPage.keyMajor')}</span>
                     <div className={s.keyGrid} data-ui={u(s.keyGrid)}>
                       {KEY_ROOTS.map(root => {
                         const k = `${root}maj`;
@@ -1155,7 +1210,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                     </div>
                   </div>
                   <div className={s.panelRow} data-ui={u(s.panelRow)}>
-                    <span className={s.subLabel} data-ui={u(s.subLabel)}>旋律 / 贝斯自动跟调</span>
+                    <span className={s.subLabel} data-ui={u(s.subLabel)}>{t('stacksPage.autoPitchFollow')}</span>
                     <Switch size="small" checked={autoPitchAll} onChange={handleToggleAllPitch} />
                   </div>
                 </div>
@@ -1166,22 +1221,24 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
               </Button>
             </Dropdown>
 
-            <button type="button" className="ui-icon-btn" disabled={!canUndo} onClick={() => useStacksStore.getState().undo()} title="撤销 (Ctrl+Z)" aria-label="撤销" data-testid="stacks-undo-btn">
+            <button type="button" className="ui-icon-btn" disabled={!canUndo} onClick={() => useStacksStore.getState().undo()} title={t('stacksPage.undoTitle')} aria-label={t('stacksPage.undo')} data-testid="stacks-undo-btn">
               <LineIcon name="undo" size={14} />
             </button>
-            <button type="button" className="ui-icon-btn" disabled={!canRedo} onClick={() => useStacksStore.getState().redo()} title="重做 (Ctrl+Shift+Z)" aria-label="重做" data-testid="stacks-redo-btn">
+            <button type="button" className="ui-icon-btn" disabled={!canRedo} onClick={() => useStacksStore.getState().redo()} title={t('stacksPage.redoTitle')} aria-label={t('stacksPage.redo')} data-testid="stacks-redo-btn">
               <LineIcon name="redo" size={14} />
             </button>
 
-            <Button icon={<LineIcon name="refresh" size={13} />} loading={spinning} onClick={() => void handleSpinUnlocked()} title="保留已锁定层，重抽其余层" data-testid="stacks-spin-btn">
-              重抽未锁定层
+            <Button icon={<LineIcon name="refresh" size={13} />} loading={spinning} onClick={() => void handleSpinUnlocked()} title={t('stacksPage.spinTitle')} data-testid="stacks-spin-btn">
+
+              {t('stacksPage.spinBtn')}
+
             </Button>
             <Button type={drawerOpen ? 'primary' : 'default'} icon={<LineIcon name="plus" size={13} />} onClick={() => { setSwapTargetUid(null); setDrawerOpen(v => !v); }} data-testid="stacks-open-add">
-              {drawerOpen ? '收起抽屉' : '挑层抽屉'}
+              {drawerOpen ? t('stacksPage.hideDrawer') : t('stacksPage.layerDrawer')}
             </Button>
-            <Button type="primary" icon={<LineIcon name="download" size={13} />} onClick={() => setExportOpen(true)} data-testid="stacks-open-export">导出</Button>
+            <Button type="primary" icon={<LineIcon name="download" size={13} />} onClick={() => setExportOpen(true)} data-testid="stacks-open-export">{t('stacksPage.export')}</Button>
             <Dropdown menu={{ items: moreMenu }} trigger={['click']} placement="bottomRight">
-              <button type="button" className="ui-icon-btn" title="更多" aria-label="更多操作" data-testid="stacks-more-btn">
+              <button type="button" className="ui-icon-btn" title={t('stacksPage.more')} aria-label={t('stacksPage.moreActions')} data-testid="stacks-more-btn">
                 <LineIcon name="more" size={16} />
               </button>
             </Dropdown>
@@ -1190,12 +1247,12 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
         <div className={s.subBar} data-ui={u(s.subBar)}>
           <span className={s.subLeft} data-ui={u(s.subLeft)}>
-            {dirty ? '未保存更改（失焦自动保存）' : '已自动保存'} · {project.layers.length}/{MAX_STACK_LAYERS} 层 · {totalBars} 小节循环
+            {dirty ? t('stacksPage.unsavedHint') : t('stacksPage.autoSaved')} · {t('stacksPage.layersOfMax', { count: project.layers.length, max: MAX_STACK_LAYERS })} · {t('stacksPage.barsLoop', { count: totalBars })}
           </span>
           <div className={s.subRight} data-ui={u(s.subRight)}>
             {engine.syncedPreview && (
               <Tag className={s.m0Tag} color="blue" closable onClose={() => { stacksEngine.stopSyncedPreview(); }}>
-                叠听：{cleanAudioTitle(engine.syncedPreview.name).slice(0, 16)}
+                {t('stacksPage.syncedPreview', { name: cleanAudioTitle(engine.syncedPreview.name).slice(0, 16) })}
               </Tag>
             )}
             <span className={s.masterVolWrap} data-ui={u(s.masterVolWrap)}>
@@ -1207,12 +1264,14 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 step={0.01}
                 value={masterVolume}
                 onChange={(v) => stacksEngine.setMasterVolume(Number(v))}
-                tooltip={{ formatter: (v) => `主音量 ${Math.round((v ?? 0) * 100)}%` }}
-                aria-label="主音量"
+                tooltip={{ formatter: (v) => t('stacksPage.masterVolumePercent', { pct: Math.round((v ?? 0) * 100) }) }}
+                aria-label={t('stacksPage.masterVolume')}
               />
             </span>
             <span className={s.switchLine} data-ui={u(s.switchLine)}>
-              同步试听
+
+              {t('stacksPage.syncPreview')}
+
               <Switch size="small" checked={getStacksSyncedPreviewEnabled()} onChange={(v) => { setStacksSyncedPreviewEnabled(v); stacksEngine.stopSyncedPreview(); }} />
             </span>
           </div>
@@ -1221,7 +1280,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
       <div className={s.workspaceSplit} data-ui={u(s.workspaceSplit)}>
         <div className={s.mixerColumn} data-ui={u(s.mixerColumn)}>
-          <div className={s.timelineRuler} aria-label="小节时间轴（点击跳转）" data-ui={u(s.timelineRuler)}>
+          <div className={s.timelineRuler} aria-label={t('stacksPage.timelineAria')} data-ui={u(s.timelineRuler)}>
             <div className={s.barTrack} data-ui={u(s.barTrack)}>
               {Array.from({ length: totalBars }, (_, barIdx) => {
                 const isActive = barIdx === activeBarIdx;
@@ -1232,7 +1291,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                     type="button"
                     className={`${s.barSegment}${isActive ? ` ${s.barSegmentActive}` : ''}`}
                     onClick={() => stacksEngine.seekToBeat(barIdx * 4)}
-                    title={`跳转到第 ${barIdx + 1} 小节`}
+                    title={t('stacksPage.jumpToBar', { bar: barIdx + 1 })}
                     data-ui={u(s.barSegment, isActive && s.barSegmentActive)}
                   >
                     {isActive && <span className={s.barPlayhead} style={{ width: `${fillPct}%` }} />}
@@ -1246,10 +1305,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
           <div className={s.listArea} role="list" data-ui={u(s.listArea)}>
             <div className={`${s.listHead} ${s.listGrid}`} data-ui={u(s.listHead, s.listGrid)}>
-              <span>角色</span>
-              <span>采样</span>
-              <span>波形</span>
-              <span className={s.headCtrlText}>锁 · 音量 · M/S · 调音</span>
+              <span>{t('stacksPage.colRole')}</span>
+              <span>{t('stacksPage.colSample')}</span>
+              <span>{t('stacksPage.colWaveform')}</span>
+              <span className={s.headCtrlText}>{t('stacksPage.colControls')}</span>
             </div>
 
             {project.layers.map((layer, layerIndex) => {
@@ -1303,19 +1362,19 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
             {project.layers.length < MAX_STACK_LAYERS && (
               <div className={s.addLine} data-ui={u(s.addLine)}>
                 <Button icon={<LineIcon name="sparkles" size={13} />} onClick={() => void handleQuickAddAuto(false)} loading={kindBusy === 'auto'} disabled={Boolean(kindBusy) || project.layers.length >= MAX_STACK_LAYERS} data-testid="stacks-quick-add">
-                  {kindBusy === 'auto' ? '正在挑 Loop…' : 'AI 推荐加一层'}
+                  {kindBusy === 'auto' ? t('stacksPage.pickingLoop') : t('stacksPage.aiAddLayer')}
                 </Button>
                 <div className={s.kindBox} data-ui={u(s.kindBox)}>
-                  <NiceSelect size="md" className={s.select32} value="" placeholder={kindBusy && kindBusy !== 'auto' ? '加层中…' : '按乐器加一层…'}
+                  <NiceSelect size="md" className={s.select32} value="" placeholder={kindBusy && kindBusy !== 'auto' ? t('stacksPage.addingLayer') : t('stacksPage.addByInstrumentPlaceholder')}
                     options={STACK_KINDS.map(k => ({ value: k, label: stackTargetLabel(k) }))}
                     onChange={(v) => { if (v) void handleAddKind(v as StackTargetKind, false); }}
-                    aria-label="按乐器加层" />
+                    aria-label={t('stacksPage.addByInstrumentAria')} />
                 </div>
               </div>
             )}
 
             <div className={s.shortcutLine} data-ui={u(s.shortcutLine)}>
-              空格 播放/暂停 · 点击顶部小节跳转 · Ctrl+Z 撤销 · 悬停层按 M / S 静音独奏 · 拖动左侧把手直接丢进 DAW
+              {t('stacksPage.shortcutLine')}
             </div>
           </div>
         </div>
@@ -1337,10 +1396,10 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       </div>
 
       {/* 加层 Modal */}
-      <Modal open={addOpen} onCancel={() => { if (!recording) setAddOpen(false); }} footer={null} width={560} centered title="加一层">
+      <Modal open={addOpen} onCancel={() => { if (!recording) setAddOpen(false); }} footer={null} width={560} centered title={t('stacksPage.addLayerTitle')}>
         <div className={s.modalBody} data-ui={u(s.modalBody)}>
           <div className={`${s.modalTabs} ui-tabs`} role="tablist" data-ui={uiClassTokens([s], `${s.modalTabs} ui-tabs`)}>
-            {([['recommend', '智能推荐'], ['search', '在线搜索'], ['local', '本地与录音']] as const).map(([k, label]) => (
+            {([['recommend', t('stacksPage.tabRecommend')], ['search', t('stacksPage.tabSearch')], ['local', t('stacksPage.tabLocal')]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={addTab === k}
                 className={`ui-tabs__item${addTab === k ? ' ui-tabs__item--active' : ''}`}
                 onClick={() => setAddTab(k)}
@@ -1352,7 +1411,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
 
           {addTab === 'recommend' && (
             <>
-              <p className={s.hintText} data-ui={u(s.hintText)}>按当前 Stack 的 {Math.round(project.bpm)} BPM 和调性自动挑兼容 Loop，点一个乐器直接加：</p>
+              <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.recommendHint', { bpm: Math.round(project.bpm) })}</p>
               <div className={s.kindBtnGrid} data-ui={u(s.kindBtnGrid)}>
                 {STACK_KINDS.map(k => (
                   <Button key={k} disabled={Boolean(kindBusy) || project.layers.length >= MAX_STACK_LAYERS} loading={kindBusy === k} onClick={() => void handleAddKind(k, true)}>
@@ -1361,7 +1420,7 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 ))}
               </div>
               <Button type="primary" block icon={<LineIcon name="sparkles" size={14} />} disabled={Boolean(kindBusy) || project.layers.length >= MAX_STACK_LAYERS} loading={kindBusy === 'auto'} onClick={() => void handleQuickAddAuto(true)}>
-                {kindBusy === 'auto' ? '正在找最搭的一层…' : '不挑类型，AI 帮我配一层'}
+                {kindBusy === 'auto' ? t('stacksPage.findingBestLayer') : t('stacksPage.aiAutoLayer')}
               </Button>
             </>
           )}
@@ -1369,11 +1428,11 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
           {addTab === 'search' && (
             <>
               <div className={s.fieldRow} data-ui={u(s.fieldRow)}>
-                <Input className={`${s.flexInput} ui-search-field`} prefix={<LineIcon name="search" size={14} />} value={searchQ} onChange={(e) => setSearchQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void runOnlineSearch(); }} placeholder="搜在线 Loop，如：dark bass loop…" allowClear data-ui={uiClassTokens([s], `${s.flexInput} ui-search-field`)} />
+                <Input className={`${s.flexInput} ui-search-field`} prefix={<LineIcon name="search" size={14} />} value={searchQ} onChange={(e) => setSearchQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void runOnlineSearch(); }} placeholder={t('stacksPage.searchOnlinePlaceholder')} allowClear data-ui={uiClassTokens([s], `${s.flexInput} ui-search-field`)} />
                 <div className={s.chSmallBox} data-ui={u(s.chSmallBox)}>
-                  <NiceSelect size="md" className={s.select32} value={searchCh} options={[{ value: 'auto', label: '自动渠道' }, { value: 'splice', label: 'Splice' }, { value: 'lotsofsounds', label: 'LotsOfSounds' }, { value: 'freesound', label: 'Freesound' }]} onChange={(v) => setSearchCh(v as 'auto' | OnlineChannelId)} aria-label="搜索渠道" />
+                  <NiceSelect size="md" className={s.select32} value={searchCh} options={[{ value: 'auto', label: t('stacksPage.searchChannelAuto') }, { value: 'splice', label: 'Splice' }, { value: 'lotsofsounds', label: 'LotsOfSounds' }, { value: 'freesound', label: 'Freesound' }]} onChange={(v) => setSearchCh(v as 'auto' | OnlineChannelId)} aria-label={t('stacksPage.searchChannelAria')} />
                 </div>
-                <Button type="primary" onClick={() => void runOnlineSearch()} loading={searching}>搜索</Button>
+                <Button type="primary" onClick={() => void runOnlineSearch()} loading={searching}>{t('stacksPage.searchBtn')}</Button>
               </div>
               <div className={s.resultList} data-ui={u(s.resultList)}>
                 {searchResults.map(smp => (
@@ -1385,18 +1444,18 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                       </div>
                     </div>
                     <div className={s.resultActions} data-ui={u(s.resultActions)}>
-                      <Button size="small" icon={<LineIcon name="play" size={11} />} onClick={() => void handlePreviewSample(smp)} aria-label="试听" />
-                      <Button size="small" onClick={() => void handleSeedFromOnline(smp)} title="以这个 Loop 为种子生成整套（可撤销）">以此开局</Button>
+                      <Button size="small" icon={<LineIcon name="play" size={11} />} onClick={() => void handlePreviewSample(smp)} aria-label={t('stacksPage.previewAria')} />
+                      <Button size="small" onClick={() => void handleSeedFromOnline(smp)} title={t('stacksPage.seedThisLoopTitle')}>{t('stacksPage.seedThisLoop')}</Button>
                       <Button size="small" type="primary" onClick={() => {
                         const r = addOnlineSampleToStacks(smp);
-                        if (r.ok) { feedback.toast.success('已加入当前 Stack'); setAddOpen(false); }
-                        else if (r.reason === 'full') feedback.toast.info('已满 8 层，先删一层');
-                        else if (r.reason === 'duplicate') feedback.toast.info('这层已经在 Stack 里了');
-                      }}>+ 加入</Button>
+                        if (r.ok) { feedback.toast.success(t('stacksPage.addedCurrentStack')); setAddOpen(false); }
+                        else if (r.reason === 'full') feedback.toast.info(t('stacksPage.fullRemoveOne'));
+                        else if (r.reason === 'duplicate') feedback.toast.info(t('stacksPage.duplicateLayer'));
+                      }}>+ {t('stacksPage.addBtn')}</Button>
                     </div>
                   </div>
                 ))}
-                {!searchResults.length && !searching && <p className={s.hintText} data-ui={u(s.hintText)}>输入关键词点搜索，挑一段 Loop 加入或作为种子开局。</p>}
+                {!searchResults.length && !searching && <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.searchEmptyHint')}</p>}
               </div>
             </>
           )}
@@ -1407,19 +1466,28 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
                 <div className={s.dropLeft} data-ui={u(s.dropLeft)}>
                   <LineIcon name="folderPlus" size={20} />
                   <div>
-                    <div className={s.dropTitle} data-ui={u(s.dropTitle)}>导入本地音频 Loop 到当前 Stack</div>
-                    <div className={s.dropSub} data-ui={u(s.dropSub)}>点击选择或直接把音频文件拖到这一页</div>
+                    <div className={s.dropTitle} data-ui={u(s.dropTitle)}>{t('stacksPage.importToStackTitle')}</div>
+                    <div className={s.dropSub} data-ui={u(s.dropSub)}>{t('stacksPage.importToStackSub')}</div>
                   </div>
                 </div>
-                <Button size="small">选择文件</Button>
+                <Button size="small">{t('stacksPage.chooseFile')}</Button>
               </div>
+              <button
+                type="button"
+                className={s.libPickLink}
+                onClick={() => openLibraryPicker('layer')}
+                data-testid="stacks-pick-library-layer"
+                data-ui={u(s.libPickLink)}
+              >
+                <LineIcon name="music" size={13} /> {t('stacksPage.pickLibraryLayer')}
+              </button>
               <div className={`${s.fieldRow} ${s.mt16mb0}`} data-ui={u(s.fieldRow)}>
-                <span className={s.flexBold} data-ui={u(s.flexBold)}>麦克风录音叠一层</span>
+                <span className={s.flexBold} data-ui={u(s.flexBold)}>{t('stacksPage.recordLayerTitle')}</span>
                 <div className={s.countSelect} data-ui={u(s.countSelect)}>
-                  <NiceSelect size="md" className={s.select32} value={recBars} options={['1', '2', '4'].map(n => ({ value: n, label: `${n} 小节` }))} onChange={setRecBars} aria-label="录音小节数" />
+                  <NiceSelect size="md" className={s.select32} value={recBars} options={['1', '2', '4'].map(n => ({ value: n, label: t('stacksPage.barsN', { count: n }) }))} onChange={setRecBars} aria-label={t('stacksPage.recordBarsAria')} />
                 </div>
                 <Button danger={recording} type={recording ? 'primary' : 'default'} icon={<LineIcon name="mic" size={13} />} onClick={() => void handleToggleRecording()}>
-                  {recording ? `停止（${recRemain}s）` : '开始录音'}
+                  {recording ? t('stacksPage.stopRecording', { sec: recRemain }) : t('stacksPage.startRecording')}
                 </Button>
               </div>
             </>
@@ -1428,88 +1496,88 @@ export const StacksPage: React.FC<StacksPageProps> = ({ onOpenOnline }) => {
       </Modal>
 
       {/* 导出 Modal */}
-      <Modal open={exportOpen} onCancel={() => { if (!exportBusy) setExportOpen(false); }} footer={null} width={470} centered title="导出 Stack">
+      <Modal open={exportOpen} onCancel={() => { if (!exportBusy) setExportOpen(false); }} footer={null} width={470} centered title={t('stacksPage.exportModalTitle')}>
         <div className={s.modalBody} data-testid="stacks-export-panel" data-ui={u(s.modalBody)}>
-          <p className={s.hintText} data-ui={u(s.hintText)}>本地离线渲染 · 16-bit / 48 kHz · 导出前自动保存到本地 Stacks</p>
+          <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.exportHint')}</p>
           <div className={s.exportCard} data-ui={u(s.exportCard)}>
             <div>
-              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>Stems 分轨 WAV（推荐）</div>
-              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>每轨已变速转调、等长对齐，ZIP 打包直接拖进任何 DAW</div>
+              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>{t('stacksPage.exportStemsTitle')}</div>
+              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>{t('stacksPage.exportStemsDesc')}</div>
             </div>
-            <Button size="small" type="primary" disabled={exportBusy || project.bpm < 60} onClick={() => void runExport('stems')} data-testid="stacks-export-stems">导出 ZIP</Button>
+            <Button size="small" type="primary" disabled={exportBusy || project.bpm < 60} onClick={() => void runExport('stems')} data-testid="stacks-export-stems">{t('stacksPage.exportZip')}</Button>
           </div>
           <div className={s.exportCard} data-ui={u(s.exportCard)}>
             <div>
-              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>Stereo Mix 立体声混音</div>
-              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>按当前音量与静音独奏状态混成一条 WAV</div>
+              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>{t('stacksPage.exportMixTitle')}</div>
+              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>{t('stacksPage.exportMixDesc')}</div>
             </div>
-            <Button size="small" type="primary" disabled={exportBusy || project.bpm < 60} onClick={() => void runExport('mix')} data-testid="stacks-export-mix">导出 WAV</Button>
+            <Button size="small" type="primary" disabled={exportBusy || project.bpm < 60} onClick={() => void runExport('mix')} data-testid="stacks-export-mix">{t('stacksPage.exportWav')}</Button>
           </div>
           <div className={s.exportCard} data-ui={u(s.exportCard)}>
             <div>
-              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>Original 原始采样</div>
-              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>未变速/未转调的原始 WAV，附手动对速参数说明</div>
+              <div className={s.exportTitle} data-ui={u(s.exportTitle)}>{t('stacksPage.exportOriginalTitle')}</div>
+              <div className={s.exportDesc} data-ui={u(s.exportDesc)}>{t('stacksPage.exportOriginalDesc')}</div>
             </div>
-            <Button size="small" type="primary" disabled={exportBusy} onClick={() => void runExport('original')} data-testid="stacks-export-original">导出 ZIP</Button>
+            <Button size="small" type="primary" disabled={exportBusy} onClick={() => void runExport('original')} data-testid="stacks-export-original">{t('stacksPage.exportZip')}</Button>
           </div>
           <Progress percent={exportProgress} size="small" showInfo={exportBusy} />
           <div className={s.statusLine} data-ui={u(s.statusLine)}>
-            <span role="status">{exportBusy || exportLabel ? exportLabel : '选择需要的格式即可导出'}</span>
-            {lastExportPath && <Button type="link" size="small" onClick={() => ipcClient.showItemInFolder(lastExportPath)}>打开文件夹</Button>}
+            <span role="status">{exportBusy || exportLabel ? exportLabel : t('stacksPage.exportChooseFormat')}</span>
+            {lastExportPath && <Button type="link" size="small" onClick={() => ipcClient.showItemInFolder(lastExportPath)}>{t('stacksPage.openFolder')}</Button>}
           </div>
         </div>
       </Modal>
 
       {/* 保存 / 我的 Stacks Modal */}
-      <Modal open={libraryOpen} onCancel={() => setLibraryOpen(false)} footer={null} width={480} centered title="保存与我的 Stacks">
+      <Modal open={libraryOpen} onCancel={() => setLibraryOpen(false)} footer={null} width={480} centered title={t('stacksPage.libraryTitle')}>
         <div className={s.modalBody} data-ui={u(s.modalBody)}>
           <div className={s.fieldRow} data-ui={u(s.fieldRow)}>
-            <Input className={s.flexInput} value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={project.name || '给这个 Stack 起个名字'} onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }} data-ui={u(s.flexInput)} />
-            <Button type="primary" onClick={() => handleSave()}>保存当前</Button>
+            <Input className={s.flexInput} value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder={project.name || t('stacksPage.saveNamePlaceholder')} onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }} data-ui={u(s.flexInput)} />
+            <Button type="primary" onClick={() => handleSave()}>{t('stacksPage.saveCurrent')}</Button>
           </div>
           <div className={s.resultList} data-ui={u(s.resultList)}>
             {savedProjects.map(sp => (
               <div key={sp.id} className={s.resultRow} data-ui={u(s.resultRow)}>
                 <div className={s.resultInfo} data-ui={u(s.resultInfo)}>
                   <div className={s.resultName} data-ui={u(s.resultName)}>{sp.name}</div>
-                  <div className={s.resultMeta} data-ui={u(s.resultMeta)}>{sp.bpm} BPM · {sp.targetKey} · {sp.layers.length} 层</div>
+                  <div className={s.resultMeta} data-ui={u(s.resultMeta)}>{sp.bpm} BPM · {sp.targetKey} · {t('stacksPage.layersN', { count: sp.layers.length })}</div>
                 </div>
                 <div className={s.resultActions} data-ui={u(s.resultActions)}>
                   <Button size="small" type="primary" onClick={() => {
-                    if (useStacksStore.getState().loadSaved(sp.id)) { stacksEngine.stop(); setLibraryOpen(false); feedback.toast.success(`已载入「${sp.name}」`); }
-                  }}>载入</Button>
+                    if (useStacksStore.getState().loadSaved(sp.id)) { stacksEngine.stop(); setLibraryOpen(false); feedback.toast.success(t('stacksPage.loadedSaved', { name: sp.name })); }
+                  }}>{t('stacksPage.load')}</Button>
                   <Button size="small" onClick={() => {
-                    useStacksStore.getState().applyProject({ ...sp, id: `stack-${Date.now().toString(36)}`, name: `${sp.name} 副本` });
+                    useStacksStore.getState().applyProject({ ...sp, id: `stack-${Date.now().toString(36)}`, name: t('stacksPage.copyName', { name: sp.name }) });
                     stacksEngine.stop(); setLibraryOpen(false);
-                  }}>副本</Button>
-                  <Button size="small" danger icon={<LineIcon name="trash" size={12} />} onClick={() => useStacksStore.getState().deleteSaved(sp.id)} aria-label="删除保存项" />
+                  }}>{t('stacksPage.duplicate')}</Button>
+                  <Button size="small" danger icon={<LineIcon name="trash" size={12} />} onClick={() => useStacksStore.getState().deleteSaved(sp.id)} aria-label={t('stacksPage.deleteSavedAria')} />
                 </div>
               </div>
             ))}
-            {!savedProjects.length && <p className={s.hintText} data-ui={u(s.hintText)}>还没有保存过的 Stacks，点上方「保存当前」即可收进本地库。</p>}
+            {!savedProjects.length && <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.libraryEmpty')}</p>}
           </div>
         </div>
       </Modal>
 
       {/* 智能改栈 Modal */}
-      <Modal open={nlOpen} onCancel={() => setNlOpen(false)} footer={null} width={490} centered title="改栈与翻风格">
+      <Modal open={nlOpen} onCancel={() => setNlOpen(false)} footer={null} width={490} centered title={t('stacksPage.nlTitle')}>
         <div className={s.modalBody} data-ui={u(s.modalBody)}>
-          <p className={s.hintText} data-ui={u(s.hintText)}>用一句自然语言调整当前 Stack：</p>
+          <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.nlHint')}</p>
           <div className={s.fieldRow} data-ui={u(s.fieldRow)}>
-            <Input className={s.flexInput} value={nlCmd} onChange={(e) => setNlCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void handleNlCommand(); }} placeholder="例如：把鼓换得更有冲击力，BPM 调到 95" data-testid="stacks-nl-input" data-ui={u(s.flexInput)} />
-            <Button type="primary" loading={nlBusy} onClick={() => void handleNlCommand()} data-testid="stacks-nl-btn">执行</Button>
+            <Input className={s.flexInput} value={nlCmd} onChange={(e) => setNlCmd(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void handleNlCommand(); }} placeholder={t('stacksPage.nlPlaceholder')} data-testid="stacks-nl-input" data-ui={u(s.flexInput)} />
+            <Button type="primary" loading={nlBusy} onClick={() => void handleNlCommand()} data-testid="stacks-nl-btn">{t('stacksPage.execute')}</Button>
           </div>
           <div className={s.tagGroup} data-ui={u(s.tagGroup)}>
-            {['BPM 调到 95', '把鼓换得更有冲击力', '换个暖一点的贝斯', '删了人声'].map(ex => (
+            {[t('stacksPage.nlExample1'), t('stacksPage.nlExample2'), t('stacksPage.nlExample3'), t('stacksPage.nlExample4')].map(ex => (
               <Tag key={ex} className={s.clickTag} onClick={() => { if (!nlBusy) void handleNlCommand(ex); }}>{ex}</Tag>
             ))}
           </div>
-          <p className={s.hintText} data-ui={u(s.hintText)}>保留种子 Loop，把其余层翻成另一种风格：</p>
+          <p className={s.hintText} data-ui={u(s.hintText)}>{t('stacksPage.flipHint')}</p>
           <div className={`${s.fieldRow} ${s.mb0}`} data-ui={u(s.fieldRow)}>
             <div className={s.chSelect} data-ui={u(s.chSelect)}>
-              <NiceSelect value={flipStyle} options={['House', 'Lofi', 'Trap', 'Techno', 'Drill', 'Drum & Bass', 'R&B', 'Afrobeat', 'Phonk', 'Ambient'].map(g => ({ value: g, label: g }))} onChange={setFlipStyle} aria-label="翻成目标风格" />
+              <NiceSelect value={flipStyle} options={['House', 'Lofi', 'Trap', 'Techno', 'Drill', 'Drum & Bass', 'R&B', 'Afrobeat', 'Phonk', 'Ambient'].map(g => ({ value: g, label: g }))} onChange={setFlipStyle} aria-label={t('stacksPage.flipTargetAria')} />
             </div>
-            <Button type="primary" loading={flipBusy} onClick={() => void handleFlipStyle()} data-testid="stacks-flip-btn">保留种子翻风格</Button>
+            <Button type="primary" loading={flipBusy} onClick={() => void handleFlipStyle()} data-testid="stacks-flip-btn">{t('stacksPage.flipBtn')}</Button>
           </div>
         </div>
       </Modal>

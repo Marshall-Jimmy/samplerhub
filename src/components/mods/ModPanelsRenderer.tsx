@@ -15,6 +15,7 @@ import { modUIRegistry, type ModPanel } from '../../mods/modUIRegistry';
 import { ModIcon } from './ModIcon';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { clampOverlayToViewport } from '../../hooks/useOverlayPosition';
+import { tr } from '../../i18n/uiLang';
 
 class ModPanelErrorBoundary extends Component<{ title: string; children: React.ReactNode }, { error: string | null }> {
   state: { error: string | null } = { error: null };
@@ -25,7 +26,7 @@ class ModPanelErrorBoundary extends Component<{ title: string; children: React.R
     if (this.state.error) {
       return (
         <div style={{ padding: 20, fontSize: 12, color: 'var(--text-secondary)' }}>
-          <div style={{ color: '#EF4444', fontWeight: 600, marginBottom: 6 }}>模组面板「{this.props.title}」渲染出错</div>
+          <div style={{ color: '#EF4444', fontWeight: 600, marginBottom: 6 }}>{tr('模组面板「{{title}}」渲染出错', 'Mod panel “{{title}}” failed to render').replace('{{title}}', this.props.title)}</div>
           <div style={{ fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-word' }}>{this.state.error}</div>
         </div>
       );
@@ -72,7 +73,7 @@ function ModPanelHeader({ panel, onClose, dragHandlers }: { panel: ModPanel; onC
       <button
         type="button"
         onClick={onClose}
-        aria-label="关闭模组面板"
+        aria-label={tr('关闭模组面板', 'Close mod panel')}
         style={{
           width: 24, height: 24, borderRadius: 7, border: 'none', background: 'transparent',
           color: 'var(--text-tertiary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

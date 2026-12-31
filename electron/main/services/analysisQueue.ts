@@ -7,6 +7,7 @@
  * Essentia 走主进程 WebAudio/WASM 分析；任何启用的引擎不可用或分析失败都会把该队列项标记为 failed。
  */
 import { logger } from './logger';
+import { tr } from '../utils/i18n';
 
 import { getDatabase, getSqlite } from './database';
 import { samples, analysisSessions, analysisQueue, audioSegments } from '../../../drizzle/schema';
@@ -178,7 +179,7 @@ export class AnalysisQueueManager {
 
     // 防止重复启动
     if (this.isRunning) {
-      throw new Error('已有分析任务正在运行，请先暂停或取消当前任务');
+      throw new Error(tr('已有分析任务正在运行，请先暂停或取消当前任务', 'An analysis job is already running — pause or cancel it first'));
     }
 
     // 1. 设置 session 状态为 running
@@ -250,7 +251,7 @@ export class AnalysisQueueManager {
 
     // 防止覆盖另一个正在运行的会话
     if (this.isRunning && !resumingCurrentSession) {
-      throw new Error('已有分析任务正在运行，请先暂停或取消当前任务');
+      throw new Error(tr('已有分析任务正在运行，请先暂停或取消当前任务', 'An analysis job is already running — pause or cancel it first'));
     }
 
     // 验证会话存在且为 paused 状态
@@ -261,10 +262,10 @@ export class AnalysisQueueManager {
       .limit(1);
 
     if (!session) {
-      throw new Error(`分析会话 ${sessionId} 不存在`);
+      throw new Error(tr(`分析会话 ${sessionId} 不存在`, `Analysis session ${sessionId} does not exist`));
     }
     if (session.status !== 'paused') {
-      throw new Error(`会话状态为 ${session.status}，无法恢复`);
+      throw new Error(tr(`会话状态为 ${session.status}，无法恢复`, `Session status is ${session.status} and cannot be resumed`));
     }
 
     // 更新 session 状态为 running
@@ -362,7 +363,7 @@ export class AnalysisQueueManager {
       .limit(1);
 
     if (!session) {
-      throw new Error(`分析会话 ${sessionId} 不存在`);
+      throw new Error(tr(`分析会话 ${sessionId} 不存在`, `Analysis session ${sessionId} does not exist`));
     }
 
     // 查找当前正在处理的队列项（获取文件名）
@@ -519,7 +520,7 @@ export class AnalysisQueueManager {
       .where(eq(analysisSessions.id, sessionId))
       .limit(1);
 
-    if (!session) throw new Error(`分析会话 ${sessionId} 不存在`);
+    if (!session) throw new Error(tr(`分析会话 ${sessionId} 不存在`, `Analysis session ${sessionId} does not exist`));
 
     const config = parseStoredAnalysisConfig(session.config);
     const concurrency = Math.min(Math.max(config.concurrency, 1), 4);
@@ -724,11 +725,11 @@ export class AnalysisQueueManager {
           await analyzerSidecar.start();
         }
         if (!analyzerSidecar.isReady) {
-          throw new Error('CLAP 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖');
+          throw new Error(tr('CLAP 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖', 'CLAP analysis engine (Python sidecar) is unavailable — check your Python environment and dependencies'));
         }
         const result = await analyzerSidecar.analyzeClap(sample.filePath);
         if (!result.success || !result.embedding_b64) {
-          throw new Error(`CLAP 分析失败: ${result.error || '未返回 embedding'}`);
+          throw new Error(tr(`CLAP 分析失败: ${result.error || '未返回 embedding'}`, `CLAP analysis failed: ${result.error || 'no embedding returned'}`));
         }
         // 将 CLAP embedding 写入 samples 表
         await db
@@ -743,7 +744,7 @@ export class AnalysisQueueManager {
           await analyzerSidecar.start();
         }
         if (!analyzerSidecar.isReady) {
-          throw new Error('PANNs 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖');
+          throw new Error(tr('PANNs 分析引擎（Python sidecar）不可用，请检查 Python 环境与依赖', 'PANNs analysis engine (Python sidecar) is unavailable — check your Python environment and dependencies'));
         }
 
         const pannsResult = await analyzerSidecar.analyzePanns(sample.filePath, {
@@ -752,7 +753,7 @@ export class AnalysisQueueManager {
           maxSegments: 20,
         });
         if (!pannsResult.success) {
-          throw new Error(`PANNs 分析失败: ${pannsResult.error || '未知错误'}`);
+          throw new Error(tr(`PANNs 分析失败: ${pannsResult.error || '未知错误'}`, `PANNs analysis failed: ${pannsResult.error || 'unknown error'}`));
         }
         if (pannsResult.segments && pannsResult.segments.length > 0) {
           // 删除旧的事件段

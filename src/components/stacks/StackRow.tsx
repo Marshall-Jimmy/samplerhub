@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { uiClassTokens } from '../../utils/uiClassTokens';
 import { Button, Slider, Switch, Tag, Tooltip } from 'antd';
 import { LineIcon } from '../common/LineIcon';
@@ -11,16 +12,19 @@ import s from '../../styles/components/stack-row.module.css';
 
 const u = (...cls: Array<string | false | undefined>) => uiClassTokens([s], cls.filter(Boolean).join(' '));
 
-const ROLE_LABEL: Record<GroupRole, string> = {
-  perc: '鼓组',
-  kick: '底鼓',
-  snare: '军鼓',
-  hat: '踩镲',
-  bass: '贝斯',
-  melody: '旋律',
-  pad: '键盘',
-  vocal: '人声',
-  fx: '纹理',
+/** 层角色 → stackRow 命名空间键（slotLabel 关键词归一到角色码后再翻译） */
+const ROLE_KEY: Record<GroupRole | 'chord' | 'bed', string> = {
+  perc: 'rolePerc',
+  kick: 'roleKick',
+  snare: 'roleSnare',
+  hat: 'roleHat',
+  bass: 'roleBass',
+  melody: 'roleMelody',
+  pad: 'rolePad',
+  vocal: 'roleVocal',
+  fx: 'roleFx',
+  chord: 'roleChord',
+  bed: 'roleBed',
 };
 
 /** 高分辨率原始峰值桶数，交给曲库同款 drawWaveformToCanvas 内部按像素宽度平滑重采样 */
@@ -111,6 +115,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
   onDragStartToDaw,
   onHover,
 }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<number[]>(PLACEHOLDER_PEAKS);
   const [peaksReady, setPeaksReady] = useState(false);
@@ -125,15 +130,16 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
 
   const displayRole = useMemo(() => {
     const lbl = layer.slotLabel || '';
-    if (lbl.includes('和弦')) return '和弦';
-    if (lbl.includes('鼓组')) return '鼓组';
-    if (lbl.includes('贝斯')) return '贝斯';
-    if (lbl.includes('踩镲')) return '踩镲';
-    if (lbl.includes('旋律')) return '旋律';
-    if (lbl.includes('铺底')) return '铺底';
-    if (lbl.includes('人声')) return '人声';
-    return ROLE_LABEL[layer.role] || ROLE_LABEL.melody;
-  }, [layer.slotLabel, layer.role]);
+    if (lbl.includes('和弦')) return t('stackRow.roleChord');
+    if (lbl.includes('鼓组')) return t('stackRow.rolePerc');
+    if (lbl.includes('贝斯')) return t('stackRow.roleBass');
+    if (lbl.includes('踩镲')) return t('stackRow.roleHat');
+    if (lbl.includes('旋律')) return t('stackRow.roleMelody');
+    if (lbl.includes('铺底')) return t('stackRow.roleBed');
+    if (lbl.includes('人声')) return t('stackRow.roleVocal');
+    const key = ROLE_KEY[layer.role as keyof typeof ROLE_KEY] ?? ROLE_KEY.melody;
+    return t(`stackRow.${key}`);
+  }, [layer.slotLabel, layer.role, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,7 +198,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
   }, [draw]);
 
   const metaText = loadError
-    ? '音源暂未加载成功'
+    ? t('stackRow.loadErrorMeta')
     : [(layer.sample.extras?.originLabel || sourceBadgeLabel(layer.sample.source)), srcBpm ? `${srcBpm} BPM` : ''].filter(Boolean).join(' · ');
 
   const meterPct = playing && audible ? Math.min(100, Math.round(level * 145)) : 0;
@@ -221,13 +227,13 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
       >
         <div className={s.roleCell} data-ui={u(s.roleCell)}>
           {onDragStartToDaw && layer.sample.source !== 'recording' && (
-            <Tooltip title="拖入 DAW">
+            <Tooltip title={t('stackRow.dragToDaw')}>
               <span
                 className={s.dragGripBtn}
                 draggable
                 onPointerDown={() => onPrepareDrag?.()}
                 onDragStart={onDragStartToDaw}
-                aria-label="拖入 DAW"
+                aria-label={t('stackRow.dragToDaw')}
               >
                 <LineIcon name="grip" size={14} />
               </span>
@@ -242,8 +248,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           </span>
           <div className={s.metaRow} data-ui={u(s.metaRow)}>
             {semis !== 0 && (layer.autoPitch || layer.pitchOffset !== 0) ? `${metaText} · ${semis > 0 ? '+' : ''}${semis}st` : metaText}
-            {layer.stepBeats && layer.stepBeats.length > 0 ? ' · 自编节奏' : (layer.numBars ? ` · ${layer.numBars}B` : '')}
-            {(loading || swapping) ? ' · 准备中…' : ''}
+            {layer.stepBeats && layer.stepBeats.length > 0 ? ` · ${t('stackRow.customRhythm')}` : (layer.numBars ? ` · ${layer.numBars}B` : '')}
+            {(loading || swapping) ? ` · ${t('stackRow.preparing')}` : ''}
           </div>
         </div>
 
@@ -253,8 +259,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
             <div className={s.meterFill} style={{ width: `${meterPct}%`, background: layerColor }} />
           </div>
           {loadError && (
-            <button type="button" className={s.retryChip} onClick={onRetryLoad} title="重新拉取这一层的音源" data-retry-load data-ui={u(s.retryChip)}>
-              重试加载
+            <button type="button" className={s.retryChip} onClick={onRetryLoad} title={t('stackRow.retryTitle')} data-retry-load data-ui={u(s.retryChip)}>
+              {t('stackRow.retry')}
             </button>
           )}
         </div>
@@ -265,8 +271,10 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
               type="button"
               className={`${s.iconBtn} ui-icon-btn ${locked ? s.lockBtnActive : ''}`}
               onClick={onToggleLock ?? onToggleSeedLock}
-              title={locked ? '已锁定（重抽未锁定层时保留此层），点击解锁' : '点击锁定此层（重抽时保留）'}
-              aria-label={locked ? (isSeed ? '解锁种子层' : '解锁层') : (isSeed ? '锁定种子层' : '锁定层')}
+              title={locked ? t('stackRow.lockTitleLocked') : t('stackRow.lockTitleUnlocked')}
+              aria-label={locked
+                ? t(isSeed ? 'stackRow.unlockSeedAria' : 'stackRow.unlockLayerAria')
+                : t(isSeed ? 'stackRow.lockSeedAria' : 'stackRow.lockLayerAria')}
               data-lock-btn
               {...(isSeed ? { 'data-seed-lock-btn': true } : {})}
               data-ui={u(s.iconBtn)}
@@ -288,7 +296,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
                 rail: { background: `color-mix(in srgb, ${layerColor} 22%, transparent)` },
               }}
               tooltip={{ formatter: (v) => `${v ?? 0}%` }}
-              ariaLabelForHandle={`${displayRole} 音量`}
+              ariaLabelForHandle={t('stackRow.volumeAria', { role: displayRole })}
             />
             <span className={s.volNum} aria-hidden="true" data-ui={u(s.volNum)}>{Math.round(layer.volume * 100)}</span>
           </div>
@@ -298,8 +306,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
             className={`${s.msBtn} ui-icon-btn ${layer.muted ? 'ui-icon-btn--active' : ''}`}
             onClick={onToggleMute}
             disabled={anySolo && !layer.solo}
-            title={anySolo && !layer.solo ? '已有独奏层，取消独奏后可静音' : (layer.muted ? '取消静音 (M)' : '静音 (M)')}
-            aria-label="静音"
+            title={anySolo && !layer.solo ? t('stackRow.muteDisabledTitle') : t(layer.muted ? 'stackRow.unmuteTitle' : 'stackRow.muteTitle')}
+            aria-label={t('stackRow.muteAria')}
             aria-pressed={layer.muted}
             data-mute-btn
             data-mute-toggle
@@ -312,8 +320,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
             type="button"
             className={`${s.msBtn} ui-icon-btn ${layer.solo ? 'ui-icon-btn--active' : ''}`}
             onClick={onToggleSolo}
-            title={layer.solo ? '取消独奏 (S)' : '独奏这一层 (S)'}
-            aria-label="独奏"
+            title={layer.solo ? t('stackRow.soloOffTitle') : t('stackRow.soloOnTitle')}
+            aria-label={t('stackRow.soloAria')}
             aria-pressed={layer.solo}
             data-solo-btn
             data-ui={u(s.msBtn)}
@@ -322,12 +330,12 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           </button>
 
           {(onToggleAutoPitch || onAdjustPitch || onPanChange || onBarsChange) && (
-            <Tooltip title="展开单层调音（变调 / 自动定调 / 声像 / 循环小节）">
+            <Tooltip title={t('stackRow.mixerToggleTip')}>
               <button
                 type="button"
                 className={`${s.iconBtn} ui-icon-btn ${expanded ? 'ui-icon-btn--active' : ''}`}
                 onClick={() => setExpanded(prev => !prev)}
-                aria-label="调音"
+                aria-label={t('stackRow.mixerToggleAria')}
                 aria-expanded={expanded}
                 data-mixer-toggle-btn
               >
@@ -337,12 +345,12 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           )}
 
           {onToggleFavorite && layer.sample.source !== 'recording' && (
-            <Tooltip title={isFavorited ? '取消收藏' : '加入跨源收藏夹'}>
+            <Tooltip title={isFavorited ? t('stackRow.favRemoveTip') : t('stackRow.favAddTip')}>
               <button
                 type="button"
                 className={`${s.iconBtn} ui-icon-btn ${isFavorited ? s.favBtnActive : ''}`}
                 onClick={onToggleFavorite}
-                aria-label={isFavorited ? '取消收藏' : '收藏'}
+                aria-label={isFavorited ? t('stackRow.favRemoveTip') : t('stackRow.favAria')}
               >
                 {isFavorited ? <LineIcon name="heartFilled" size={14} /> : <LineIcon name="heart" size={14} />}
               </button>
@@ -350,12 +358,12 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
           )}
 
           {onImportToLibrary && layer.sample.source !== 'recording' && (
-            <Tooltip title={isImported ? '已入库本地曲库' : '一键入库本地曲库（自动去重）'}>
+            <Tooltip title={isImported ? t('stackRow.importedTip') : t('stackRow.importTip')}>
               <button
                 type="button"
                 className={`${s.iconBtn} ui-icon-btn ${isImported ? s.doneBtnActive : ''}`}
                 onClick={onImportToLibrary}
-                aria-label={isImported ? '已入库' : '入库'}
+                aria-label={isImported ? t('stackRow.importedAria') : t('stackRow.importAria')}
               >
                 {isImported ? <LineIcon name="checkmark" size={14} /> : <LineIcon name="download" size={14} />}
               </button>
@@ -367,8 +375,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
             className={`${s.iconBtn} ui-icon-btn`}
             onClick={onSwap}
             disabled={locked || swapping}
-            title={locked ? '已锁定，先点左侧锁图标解锁' : '换同类型 Loop'}
-            aria-label="换同类型"
+            title={locked ? t('stackRow.swapLockedTitle') : t('stackRow.swapTitle')}
+            aria-label={t('stackRow.swapAria')}
             data-swap-btn
             data-ui={u(s.iconBtn)}
           >
@@ -379,8 +387,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
             className={`${s.iconBtn} ui-icon-btn`}
             onClick={onRemove}
             disabled={locked}
-            title={locked ? '已锁定，先解锁' : '删除这一层'}
-            aria-label="删除层"
+            title={locked ? t('stackRow.removeLockedTitle') : t('stackRow.removeTitle')}
+            aria-label={t('stackRow.removeAria')}
             data-remove-btn
             data-ui={u(s.iconBtn)}
           >
@@ -393,18 +401,18 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
         <div className={s.mixerPanel} data-testid="stack-layer-mixer">
           {onToggleAutoPitch && (
             <div className={s.mixerGroup}>
-              <span className={s.mixerLabel}>自动跟调</span>
+              <span className={s.mixerLabel}>{t('stackRow.autoPitch')}</span>
               <Switch size="small" checked={layer.autoPitch} onChange={onToggleAutoPitch} />
             </div>
           )}
 
           {onAdjustPitch && (
             <div className={s.mixerGroup}>
-              <span className={s.mixerLabel}>变调</span>
+              <span className={s.mixerLabel}>{t('stackRow.pitch')}</span>
               <Button size="small" onClick={() => onAdjustPitch(-1)} disabled={layer.pitchOffset <= -12}>−</Button>
               <span
                 className={s.mixerVal}
-                title="点击归零"
+                title={t('stackRow.resetZeroTip')}
                 onClick={() => { if (layer.pitchOffset !== 0) onAdjustPitch(-layer.pitchOffset); }}
               >
                 {layer.pitchOffset > 0 ? `+${layer.pitchOffset}` : layer.pitchOffset}st
@@ -415,8 +423,8 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
 
           {onPanChange && (
             <div className={s.mixerGroup}>
-              <span className={s.mixerLabel}>声像</span>
-              <div className={s.panSliderWrap} onDoubleClick={() => onPanChange(0)} title="双击居中">
+              <span className={s.mixerLabel}>{t('stackRow.pan')}</span>
+              <div className={s.panSliderWrap} onDoubleClick={() => onPanChange(0)} title={t('stackRow.panDoubleClickTip')}>
                 <Slider
                   min={-100}
                   max={100}
@@ -427,13 +435,13 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
                   className={s.panSlider}
                 />
               </div>
-              <span className={s.mixerVal} onClick={() => onPanChange(0)} title="点击居中">{panLabel}</span>
+              <span className={s.mixerVal} onClick={() => onPanChange(0)} title={t('stackRow.panClickCenterTip')}>{panLabel}</span>
             </div>
           )}
 
           {onBarsChange && (
             <div className={s.mixerGroup}>
-              <span className={s.mixerLabel}>小节</span>
+              <span className={s.mixerLabel}>{t('stackRow.bars')}</span>
               <div className={s.barsGroup}>
                 {[1, 2, 4, 8].map(b => (
                   <button
@@ -456,7 +464,7 @@ export const StackRow: React.FC<StackRowProps> = React.memo(({
               disabled={locked}
               onClick={onOpenDrawerSwap}
             >
-              从右侧抽屉挑替换
+              {t('stackRow.drawerSwap')}
             </button>
           )}
         </div>

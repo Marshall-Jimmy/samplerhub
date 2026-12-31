@@ -4,6 +4,7 @@
  * 所有导出均为本地离线渲染，不涉及订阅 / credits 门槛。
  */
 import type { GroupRole } from '../aiMusicAdvisor';
+import { tr } from '../../i18n/uiLang';
 
 export type OnlineChannelId = 'splice' | 'lotsofsounds' | 'freesound' | 'snddev' | 'pixabay';
 
@@ -123,6 +124,16 @@ export const STACK_ROLE_LABELS: Record<GroupRole, string> = {
   fx: '氛围 FX',
 };
 
+const STACK_ROLE_LABELS_EN: Record<GroupRole, string> = {
+  kick: 'Kick', snare: 'Snare / Clap', hat: 'Hi-Hat', perc: 'Percussion',
+  bass: 'Bass', melody: 'Melody / Keys / Lead', pad: 'Pad', vocal: 'Vocal', fx: 'Atmosphere / FX',
+};
+
+/** 按当前界面语言读取层角色标签 */
+export function stackRoleLabel(role: GroupRole): string {
+  return tr(STACK_ROLE_LABELS[role], STACK_ROLE_LABELS_EN[role]);
+}
+
 export const STACK_ROLE_SHORT_LABELS: Record<GroupRole, string> = {
   kick: 'Kick',
   snare: 'Snare',
@@ -137,31 +148,31 @@ export const STACK_ROLE_SHORT_LABELS: Record<GroupRole, string> = {
 
 export const STACK_CHANNEL_META: Record<OnlineChannelId, { label: string; shortLabel: string; needsKey?: string; description: string }> = {
   splice: {
-    label: 'Splice 在线目录',
+    label: tr('Splice 在线目录', 'Splice online catalog'),
     shortLabel: 'Splice',
-    description: '直连公共目录，自带 BPM / 调性 / Loop 元数据，适合无缝叠层（需先同意渠道使用协议）',
+    description: tr('直连公共目录，自带 BPM / 调性 / Loop 元数据，适合无缝叠层（需先同意渠道使用协议）', 'Direct public catalog with BPM, key and loop metadata for seamless layering (requires accepting the channel agreement)'),
   },
   lotsofsounds: {
     label: 'LotsOfSounds',
     shortLabel: 'LOS',
-    description: '免费免登录音效与采样搜索',
+    description: tr('免费免登录音效与采样搜索', 'Free sound and sample search with no login'),
   },
   freesound: {
     label: 'Freesound',
     shortLabel: 'Freesound',
     needsKey: 'freesoundApiKey',
-    description: '需在设置中填写 Freesound API Key；注意各采样的 CC 授权条款',
+    description: tr('需在设置中填写 Freesound API Key；注意各采样的 CC 授权条款', 'Enter a Freesound API key in Settings; respect each sample’s CC license'),
   },
   pixabay: {
-    label: 'Pixabay 音效',
+    label: tr('Pixabay 音效', 'Pixabay Audio'),
     shortLabel: 'Pixabay',
     needsKey: 'pixabayApiKey',
-    description: '需在设置中填写 Pixabay API Key',
+    description: tr('需在设置中填写 Pixabay API Key', 'Enter a Pixabay API key in Settings'),
   },
   snddev: {
     label: 'SND.dev',
     shortLabel: 'SND.dev',
-    description: '按分类浏览的免费音效库',
+    description: tr('按分类浏览的免费音效库', 'Free sound library browsable by category'),
   },
 };
 
@@ -171,6 +182,6 @@ export function sourceBadgeLabel(source: string): string {
   if (source === 'freesound') return 'Freesound';
   if (source === 'pixabay') return 'Pixabay';
   if (source === 'snddev') return 'SND.dev';
-  if (source === 'recording') return '录音';
+  if (source === 'recording') return tr('录音', 'Recording');
   return source;
 }

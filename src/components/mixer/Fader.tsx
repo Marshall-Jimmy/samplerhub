@@ -1,5 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import s from './Fader.module.css';
 
 export interface FaderProps {
@@ -27,6 +28,7 @@ export const Fader: React.FC<FaderProps> = ({
   ariaLabel,
   meterRef,
 }) => {
+  const { t } = useTranslation();
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef(false);
 
@@ -71,7 +73,7 @@ export const Fader: React.FC<FaderProps> = ({
   return (
     <div
       className={s.c1}
-      title={`${ariaLabel}：拖动调节，Shift+滚轮精调，双击复位`}
+      title={t('mixer.faderTitle', { label: ariaLabel })}
      data-ui={uiClassTokens([s], (s.c1))}>
       {/* Fader track + cap */}
       <div

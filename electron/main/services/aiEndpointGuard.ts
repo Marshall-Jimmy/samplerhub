@@ -1,4 +1,5 @@
 import dns from 'node:dns';
+import { tr } from '../utils/i18n';
 import {
   classifyAiEndpointHost,
   resolveChatCompletionsUrl,
@@ -56,16 +57,16 @@ export async function resolveSafeExternalUrl(
   try {
     url = new URL(String(rawUrl ?? '').trim());
   } catch {
-    throw new Error('无效的请求 URL');
+    throw new Error(tr('无效的请求 URL', 'Invalid request URL'));
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('仅允许 http:// 或 https:// 协议请求');
+    throw new Error(tr('仅允许 http:// 或 https:// 协议请求', 'Only http:// or https:// requests are allowed'));
   }
 
   const hostKind = classifyAiEndpointHost(url.hostname);
   const allowLoopback = opts.allowLoopback === true;
   if (hostKind !== 'public' && !(allowLoopback && hostKind === 'loopback')) {
-    throw new Error('目标地址不允许指向内网、链路本地或本机地址');
+    throw new Error(tr('目标地址不允许指向内网、链路本地或本机地址', 'Target address must not be private, link-local or loopback'));
   }
 
   const lookupHost = stripIpv6Brackets(url.hostname);
@@ -73,10 +74,10 @@ export async function resolveSafeExternalUrl(
   try {
     records = await dns.promises.lookup(lookupHost, { all: true, verbatim: true });
   } catch (err) {
-    throw new Error(`无法解析目标域名 ${lookupHost}: ${(err as Error).message}`);
+    throw new Error(tr(`无法解析目标域名 ${lookupHost}: ${(err as Error).message}`, `Cannot resolve target host ${lookupHost}: ${(err as Error).message}`));
   }
   if (!records || records.length === 0) {
-    throw new Error(`目标域名 ${lookupHost} 没有可用的 DNS 记录`);
+    throw new Error(tr(`目标域名 ${lookupHost} 没有可用的 DNS 记录`, `Target host ${lookupHost} has no usable DNS records`));
   }
 
   const allowedKind = hostKind === 'loopback' ? 'loopback' : 'public';
@@ -108,7 +109,7 @@ export async function resolveSafeAiEndpoint(rawBase: string): Promise<SafeAiEndp
   const url = new URL(endpoint);
   const hostKind = classifyAiEndpointHost(url.hostname);
   if (hostKind !== 'public' && hostKind !== 'loopback') {
-    throw new Error('AI 接口地址不允许指向内网或链路本地地址');
+    throw new Error(tr('AI 接口地址不允许指向内网或链路本地地址', 'AI endpoint must not be a private or link-local address'));
   }
 
   const lookupHost = stripIpv6Brackets(url.hostname);
@@ -116,10 +117,10 @@ export async function resolveSafeAiEndpoint(rawBase: string): Promise<SafeAiEndp
   try {
     records = await dns.promises.lookup(lookupHost, { all: true, verbatim: true });
   } catch (err) {
-    throw new Error(`无法解析 AI 接口域名 ${lookupHost}: ${(err as Error).message}`);
+    throw new Error(tr(`无法解析 AI 接口域名 ${lookupHost}: ${(err as Error).message}`, `Cannot resolve AI endpoint host ${lookupHost}: ${(err as Error).message}`));
   }
   if (!records || records.length === 0) {
-    throw new Error(`AI 接口域名 ${lookupHost} 没有可用的 DNS 记录`);
+    throw new Error(tr(`AI 接口域名 ${lookupHost} 没有可用的 DNS 记录`, `AI endpoint host ${lookupHost} has no usable DNS records`));
   }
 
   const allowedKind = hostKind === 'loopback' ? 'loopback' : 'public';

@@ -19,6 +19,7 @@
  *    `let/const` 与默认导出对象都是全新实例，互不残留状态。
  */
 import React from 'react';
+import { tr } from '../i18n/uiLang';
 import { logger } from '../utils/logger';
 
 export interface ModTimerApi {
@@ -166,7 +167,7 @@ function assertBalancedSyntax(body: string): void {
         continue;
       }
       if (!top || pairs[top] !== ch) {
-        throw new SyntaxError(`模组代码语法不平衡（疑似越界闭合 "${ch}"），已拒绝加载`);
+        throw new SyntaxError(tr('模组代码语法不平衡（疑似越界闭合 "{{ch}}"），已拒绝加载', 'Mod code has unbalanced syntax (possible out-of-bounds closing "{{ch}}") — loading refused').replace('{{ch}}', ch));
       }
       i++;
       continue;
@@ -174,7 +175,7 @@ function assertBalancedSyntax(body: string): void {
     i++;
   }
   if (stack.length > 0) {
-    throw new SyntaxError('模组代码括号未闭合，已拒绝加载');
+    throw new SyntaxError(tr('模组代码括号未闭合，已拒绝加载', 'Mod code has unclosed brackets — loading refused'));
   }
 }
 
@@ -222,7 +223,7 @@ export function loadModFactory(code: string): Promise<ModModuleFactory> {
     pending = importModModule(buildModModuleSource(code)).catch((err: unknown) => {
       factoryCache.delete(code);
       const msg = err instanceof Error ? err.message : String(err);
-      throw new Error(`模组代码加载失败: ${msg}`);
+      throw new Error(tr('模组代码加载失败: {{msg}}', 'Mod code failed to load: {{msg}}').replace('{{msg}}', msg));
     });
     factoryCache.set(code, pending);
   }
@@ -238,7 +239,7 @@ export function clearModFactoryCache(): void {
 function blockedCall(label: string, hint: string): (...args: unknown[]) => never {
   // 普通函数（非箭头函数），既能被直接调用也能被 `new` 调用（如 new XMLHttpRequest()）
   return function blocked(): never {
-    throw new Error(`${label} 不可用：${hint}`);
+    throw new Error(tr('{{label}} 不可用：{{hint}}', '{{label}} unavailable: {{hint}}').replace('{{label}}', label).replace('{{hint}}', hint));
   } as (...args: unknown[]) => never;
 }
 
@@ -246,19 +247,19 @@ function blockedStorage(name: string): any {
   return new Proxy(Object.create(null), {
     get(_target, prop) {
       if (typeof prop === 'symbol') return undefined;
-      throw new Error(`${name} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）`);
+      throw new Error(tr('{{name}} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）', '{{name}} unavailable: mods must use api.storage (requires storage:read / storage:write permission)').replace('{{name}}', name));
     },
     set() {
-      throw new Error(`${name} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）`);
+      throw new Error(tr('{{name}} 不可用：模组请使用 api.storage（需要 storage:read / storage:write 权限）', '{{name}} unavailable: mods must use api.storage (requires storage:read / storage:write permission)').replace('{{name}}', name));
     },
   });
 }
 
 function readonlyObject<T extends object>(obj: T, name: string): T {
   return new Proxy(obj, {
-    set() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
-    defineProperty() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
-    deleteProperty() { throw new Error(`${name} 是共享只读对象，模组不能修改它`); },
+    set() { throw new Error(tr('{{name}} 是共享只读对象，模组不能修改它', '{{name}} is a shared read-only object and cannot be modified by mods').replace('{{name}}', name)); },
+    defineProperty() { throw new Error(tr('{{name}} 是共享只读对象，模组不能修改它', '{{name}} is a shared read-only object and cannot be modified by mods').replace('{{name}}', name)); },
+    deleteProperty() { throw new Error(tr('{{name}} 是共享只读对象，模组不能修改它', '{{name}} is a shared read-only object and cannot be modified by mods').replace('{{name}}', name)); },
   });
 }
 
@@ -269,15 +270,15 @@ const HOOK_NAMES = [
 
 const WINDOW_SELF_KEYS = new Set(['window', 'self', 'globalThis', 'top', 'parent', 'frames']);
 const WINDOW_BLOCKED: Record<string, string> = {
-  electronAPI: '模组沙箱禁止访问主进程桥接 electronAPI，请使用 api.ipc / api.network / api.storage 等受权限控制的 API',
-  ipcRenderer: '模组沙箱禁止访问主进程桥接 ipcRenderer',
-  require: '模组沙箱禁止访问 require()',
-  module: '模组沙箱禁止访问 module 对象',
-  exports: '模组沙箱禁止访问 exports 对象',
-  process: '模组沙箱禁止访问 process',
-  Buffer: '模组沙箱禁止访问 Buffer',
-  global: '模组沙箱禁止访问 global',
-  __modImport: '请直接使用受控 import(\'sonner\' | \'react\' | \'tone\')',
+  electronAPI: tr('模组沙箱禁止访问主进程桥接 electronAPI，请使用 api.ipc / api.network / api.storage 等受权限控制的 API', 'Mod sandbox blocks electronAPI — use permission-gated api.ipc / api.network / api.storage instead'),
+  ipcRenderer: tr('模组沙箱禁止访问主进程桥接 ipcRenderer', 'Mod sandbox blocks ipcRenderer'),
+  require: tr('模组沙箱禁止访问 require()', 'Mod sandbox blocks require()'),
+  module: tr('模组沙箱禁止访问 module 对象', 'Mod sandbox blocks the module object'),
+  exports: tr('模组沙箱禁止访问 exports 对象', 'Mod sandbox blocks the exports object'),
+  process: tr('模组沙箱禁止访问 process', 'Mod sandbox blocks process'),
+  Buffer: tr('模组沙箱禁止访问 Buffer', 'Mod sandbox blocks Buffer'),
+  global: tr('模组沙箱禁止访问 global', 'Mod sandbox blocks global'),
+  __modImport: tr('请直接使用受控 import(\'sonner\' | \'react\' | \'tone\')', 'Use controlled import(\'sonner\' | \'react\' | \'tone\') instead'),
 };
 const WINDOW_RESERVED_WRITE = new Set([
   ...Object.keys(WINDOW_BLOCKED), ...WINDOW_SELF_KEYS, 'React', 'Tone', 'document', 'navigator', 'location',
@@ -379,9 +380,9 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     }
     if (specifier === 'tone') {
       if (toneFacade) return Promise.resolve({ ...(toneFacade as any), default: toneFacade });
-      return Promise.reject(new Error('Tone.js 尚未加载完成，请稍后再试'));
+      return Promise.reject(new Error(tr('Tone.js 尚未加载完成，请稍后再试', 'Tone.js has not finished loading — try again shortly')));
     }
-    return Promise.reject(new Error(`模组沙箱不允许动态导入模块: "${specifier}"（支持 sonner / react / tone）`));
+    return Promise.reject(new Error(tr('模组沙箱不允许动态导入模块: "{{spec}}"（支持 sonner / react / tone）', 'Mod sandbox disallows dynamic import of "{{spec}}" (supported: sonner / react / tone)').replace('{{spec}}', specifier)));
   };
 
   const consoleFacade = Object.freeze({
@@ -399,7 +400,7 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
         return Object.freeze({
           writeText: async (text: unknown) => {
             if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-              throw new Error('当前环境不支持剪贴板写入');
+              throw new Error(tr('当前环境不支持剪贴板写入', 'Clipboard writing is not supported in this environment'));
             }
             await navigator.clipboard.writeText(String(text ?? ''));
           },
@@ -408,9 +409,9 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
       if (prop === 'userAgent' || prop === 'language' || prop === 'languages' || prop === 'platform') {
         return typeof navigator !== 'undefined' ? (navigator as any)[prop] : undefined;
       }
-      throw new Error(`navigator.${String(prop)} 不可用：模组沙箱仅开放 clipboard.writeText 与基础只读信息`);
+      throw new Error(tr('navigator.{{prop}} 不可用：模组沙箱仅开放 clipboard.writeText 与基础只读信息', 'navigator.{{prop}} unavailable: mod sandbox only exposes clipboard.writeText and basic read-only info').replace('{{prop}}', String(prop)));
     },
-    set() { throw new Error('navigator 是只读对象'); },
+    set() { throw new Error(tr('navigator 是只读对象', 'navigator is read-only')); },
   });
 
   const documentFacade = new Proxy(Object.create(null), {
@@ -422,16 +423,16 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
       }
       if (prop === 'readyState') return document.readyState;
       if (prop === 'visibilityState') return document.visibilityState;
-      throw new Error(`document.${String(prop)} 不可用：模组沙箱只允许只读查询（如 querySelector），界面请使用 api.ui 注册`);
+      throw new Error(tr('document.{{prop}} 不可用：模组沙箱只允许只读查询（如 querySelector），界面请使用 api.ui 注册', 'document.{{prop}} unavailable: mod sandbox allows read-only queries (e.g. querySelector); register UI via api.ui').replace('{{prop}}', String(prop)));
     },
-    set() { throw new Error('document 是只读对象，界面请使用 api.ui 注册'); },
+    set() { throw new Error(tr('document 是只读对象，界面请使用 api.ui 注册', 'document is read-only; register UI via api.ui')); },
   });
 
   // 原始 listener → 已包装 listener（停用/模组自行移除时一并解绑）
   const listenerWrappers = new Map<any, Map<string, Set<Function>>>();
   const addEventListenerFacade = (type: string, listener: any, options?: any) => {
     if (typeof listener !== 'function' && typeof listener !== 'object') {
-      throw new TypeError('addEventListener 的 listener 必须是函数或对象');
+      throw new TypeError(tr('addEventListener 的 listener 必须是函数或对象', 'addEventListener listener must be a function or object'));
     }
     const eventType = String(type);
     const wrapped = (...args: any[]) => {
@@ -480,7 +481,7 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
   })();
 
   const blockedAudioContext = function (): never {
-    throw new Error('直接创建 AudioContext 不可用：请使用 api.audio.getContext()（需要 audio:engine 权限）');
+    throw new Error(tr('直接创建 AudioContext 不可用：请使用 api.audio.getContext()（需要 audio:engine 权限）', 'Direct AudioContext creation is blocked — use api.audio.getContext() (requires audio:engine permission)'));
   };
 
   const expando: Record<string, any> = Object.create(null);
@@ -497,10 +498,10 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
         case 'localStorage': return blockedStorage('localStorage');
         case 'sessionStorage': return blockedStorage('sessionStorage');
         case 'indexedDB': return blockedStorage('indexedDB');
-        case 'fetch': return blockedCall('fetch', '请使用 api.network（需要 network 权限）');
-        case 'XMLHttpRequest': return blockedCall('XMLHttpRequest', '请使用 api.network（需要 network 权限）');
-        case 'WebSocket': return blockedCall('WebSocket', '请使用 api.network（需要 network 权限）');
-        case 'EventSource': return blockedCall('EventSource', '请使用 api.network（需要 network 权限）');
+        case 'fetch': return blockedCall('fetch', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)'));
+        case 'XMLHttpRequest': return blockedCall('XMLHttpRequest', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)'));
+        case 'WebSocket': return blockedCall('WebSocket', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)'));
+        case 'EventSource': return blockedCall('EventSource', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)'));
         case 'AudioContext': case 'webkitAudioContext': case 'OfflineAudioContext':
           return blockedAudioContext;
         case 'addEventListener': return addEventListenerFacade;
@@ -523,7 +524,7 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     set(target, prop, value) {
       if (typeof prop === 'symbol') return false;
       if (WINDOW_RESERVED_WRITE.has(prop) || prop in WINDOW_BLOCKED) {
-        throw new Error(`window.${prop} 是受保护属性，模组不能修改`);
+        throw new Error(tr('window.{{prop}} 是受保护属性，模组不能修改', 'window.{{prop}} is protected and cannot be modified by mods').replace('{{prop}}', prop));
       }
       target[prop] = value;
       return true;
@@ -531,7 +532,7 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     deleteProperty(target, prop) {
       if (typeof prop === 'symbol') return true;
       if (WINDOW_RESERVED_WRITE.has(prop) || prop in WINDOW_BLOCKED) {
-        throw new Error(`window.${prop} 是受保护属性，模组不能删除`);
+        throw new Error(tr('window.{{prop}} 是受保护属性，模组不能删除', 'window.{{prop}} is protected and cannot be deleted by mods').replace('{{prop}}', prop));
       }
       delete target[prop];
       return true;
@@ -548,8 +549,8 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
     } as unknown as typeof URL;
     Object.defineProperties(SafeURL, {
       canParse: { value: typeof (URL as any).canParse === 'function' ? (URL as any).canParse.bind(URL) : undefined },
-      createObjectURL: { value: blockedCall('URL.createObjectURL', '模组沙箱禁止创建 Blob URL') },
-      revokeObjectURL: { value: blockedCall('URL.revokeObjectURL', '模组沙箱禁止操作 Blob URL') },
+      createObjectURL: { value: blockedCall('URL.createObjectURL', tr('模组沙箱禁止创建 Blob URL', 'Mod sandbox blocks creating Blob URLs')) },
+      revokeObjectURL: { value: blockedCall('URL.revokeObjectURL', tr('模组沙箱禁止操作 Blob URL', 'Mod sandbox blocks manipulating Blob URLs')) },
     });
     return Object.freeze(SafeURL);
   })();
@@ -557,18 +558,18 @@ export function createModRuntimeArgs(hooks: ModRuntimeHooks): ModRuntimeArgs {
   const args: unknown[] = [
     moduleObj, exportsObj,
     windowFacade, windowFacade, windowFacade, windowFacade, windowFacade, windowFacade, documentFacade, navigatorFacade, consoleFacade,
-    blockedCall('fetch', '请使用 api.network（需要 network 权限）'),
-    blockedCall('XMLHttpRequest', '请使用 api.network（需要 network 权限）'),
-    blockedCall('WebSocket', '请使用 api.network（需要 network 权限）'),
-    blockedCall('EventSource', '请使用 api.network（需要 network 权限）'),
+    blockedCall('fetch', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)')),
+    blockedCall('XMLHttpRequest', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)')),
+    blockedCall('WebSocket', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)')),
+    blockedCall('EventSource', tr('请使用 api.network（需要 network 权限）', 'Use api.network (requires network permission)')),
     blockedStorage('localStorage'), blockedStorage('sessionStorage'), blockedStorage('indexedDB'),
-    blockedCall('Function', '模组沙箱禁止动态代码生成（Function / eval）'),
-    blockedCall('Worker', '模组沙箱禁止创建 Worker'),
-    blockedCall('SharedWorker', '模组沙箱禁止创建 SharedWorker'),
-    blockedCall('importScripts', '模组沙箱禁止 importScripts'),
-    blockedCall('Blob', '模组沙箱禁止直接构造 Blob'),
+    blockedCall('Function', tr('模组沙箱禁止动态代码生成（Function / eval）', 'Mod sandbox blocks dynamic code generation (Function / eval)')),
+    blockedCall('Worker', tr('模组沙箱禁止创建 Worker', 'Mod sandbox blocks creating Worker')),
+    blockedCall('SharedWorker', tr('模组沙箱禁止创建 SharedWorker', 'Mod sandbox blocks creating SharedWorker')),
+    blockedCall('importScripts', tr('模组沙箱禁止 importScripts', 'Mod sandbox blocks importScripts')),
+    blockedCall('Blob', tr('模组沙箱禁止直接构造 Blob', 'Mod sandbox blocks direct Blob construction')),
     safeUrlFacade,
-    blockedCall('require', '模组不支持 CommonJS require()，请使用受控 import() 或 api.*'),
+    blockedCall('require', tr('模组不支持 CommonJS require()，请使用受控 import() 或 api.*', 'Mods do not support CommonJS require(); use controlled import() or api.*')),
     undefined, undefined, undefined,
     blockedAudioContext, blockedAudioContext, blockedAudioContext,
     timers.setTimeout, timers.clearTimeout, timers.setInterval, timers.clearInterval,

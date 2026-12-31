@@ -5,6 +5,7 @@ import { Input, Button, Switch, Select, Empty } from 'antd';
 import { feedback } from '../../utils/feedback';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../../utils/ipcError';
+import { tr } from '../../i18n/uiLang';
 import {
   PlusOutlined,
   DeleteOutlined,
@@ -167,15 +168,15 @@ const ClassificationRuleEditor: React.FC = () => {
 
   const handleResetDefaults = useCallback(() => {
     feedback.dialog.confirm({
-      title: '恢复默认内置分类规则？',
-      content: '将恢复为软件内置的优化规则（不影响你自建的自定义规则）。恢复后点击“重新分类”即可应用。',
-      okText: '恢复默认',
-      cancelText: '取消',
+      title: tr('恢复默认内置分类规则？', 'Restore default built-in classification rules?'),
+      content: tr('将恢复为软件内置的优化规则（不影响你自建的自定义规则）。恢复后点击“重新分类”即可应用。', 'This restores the built-in optimized rules (your custom rules are untouched). Click “Reclassify” afterwards to apply.'),
+      okText: tr('恢复默认', 'Restore defaults'),
+      cancelText: tr('取消', 'Cancel'),
       onOk: async () => {
         try {
           await ipcClient.resetClassificationRules();
           queryClient.invalidateQueries({ queryKey: ['classification-rules'] });
-          feedback.toast.success('已恢复默认内置规则');
+          feedback.toast.success(tr('已恢复默认内置规则', 'Default built-in rules restored'));
         } catch (err) {
           handleIpcError(err, t('rules.updateFailed'));
         }

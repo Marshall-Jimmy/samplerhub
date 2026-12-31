@@ -11,6 +11,7 @@
  * can fire synchronously inside the user gesture.
  */
 import { logger } from '../utils/logger';
+import { tr } from '../i18n/uiLang';
 import { ipcClient } from './ipcClient';
 import { AudioContextManager } from './audioContextManager';
 import { pitchShiftMultiChannel, encodeWavPcm16 } from '@shared/audio/pitchDsp';
@@ -59,7 +60,7 @@ export function getDecodedAudioBuffer(cacheKey: string, fetchBytes: () => Promis
       // Slice to guarantee a non-shared ArrayBuffer for decodeAudioData
       const copy = ab.slice(0);
       return new Promise<AudioBuffer>((resolve, reject) => {
-        ctx.decodeAudioData(copy, resolve, (err) => reject(err || new Error('音频解码失败')));
+        ctx.decodeAudioData(copy, resolve, (err) => reject(err || new Error(tr('音频解码失败', 'Audio decoding failed'))));
       });
     })
     .then(buf => {

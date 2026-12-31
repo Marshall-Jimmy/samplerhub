@@ -4,7 +4,7 @@ import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { feedback } from '../../utils/feedback';
 import { KeyOutlined, ExportOutlined, ImportOutlined } from '@ant-design/icons';
-import { SHORTCUT_LABELS, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
+import { SHORTCUT_LABELS, shortcutLabel, formatShortcut, shortcutFromEvent, DEFAULT_SHORTCUTS } from '../../stores/shortcutStore';
 import s from './ShortcutsTab.module.css';
 
 const ShortcutsPanel: React.FC<{
@@ -89,13 +89,13 @@ const ShortcutsPanel: React.FC<{
       </div>
 
       <div className={`${s.c7} shortcuts-list`} data-ui={uiClassTokens([s], (`${s.c7} shortcuts-list`))}>
-        {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key, label]) => (
+        {(Object.entries(SHORTCUT_LABELS) as [keyof typeof SHORTCUT_LABELS, string][]).map(([key]) => (
           <div
             key={key}
             className={`${s.p1} shortcut-row${recordingKey === key ? ' shortcut-row--recording' : ''}`}
             onClick={() => setRecordingKey(recordingKey === key ? null : key)}
            data-ui={uiClassTokens([s], (`${s.p1} shortcut-row${recordingKey === key ? ' shortcut-row--recording' : ''}`))}>
-            <span className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>{label}</span>
+            <span className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>{shortcutLabel(key)}</span>
             <span className={s.p2} style={{ color: recordingKey === key ? 'var(--brand-primary)' : 'var(--text-primary)' }} data-ui={uiClassTokens([s], (s.p2))}>
               {recordingKey === key ? t('settings.pressKey') : formatShortcut(shortcuts[key])}
             </span>

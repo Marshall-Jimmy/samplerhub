@@ -839,8 +839,11 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         return 48;
       }
 
-      // 计算 step 时长：基于 16 分音符
-      const stepDuration = 60 / data.bpm / 4; // 16th note duration in seconds
+      // 与音序器引擎保持同一套时间网格：以 32 分音符为最小格，每小节 4/4 = 32 格、3/4 与 6/8 = 24 格。
+      // 轨道第 k 步在全局第 ceil(k * barTotalSteps / stepCount) 格触发，MIDI 时间必须按此换算，
+      // 否则 3/4、6/8 拍号下导出的音符会被错误拉伸成 4/4 的小节长度。
+      const barTotalSteps = timeSignature === '3/4' || timeSignature === '6/8' ? 24 : 32;
+      const globalStepDuration = 60 / data.bpm / 8; // 32nd note duration in seconds
 
       data.tracks.forEach((track) => {
         // 跳过 loop 轨道（loop 是音频片段，不是 MIDI 音符）
@@ -850,20 +853,19 @@ export function registerImportExportHandlers(ctx: IpcContext): void {
         midiTrack.name = track.name;
         const midiNote = getMidiNoteForTrack(track.name);
 
-        // 根据轨道的 stepCount 计算实际的 step 时长
         const trackStepCount = track.stepCount || 16;
-        const trackStepDuration = stepDuration * (16 / trackStepCount);
+        const stepStartCol = (k: number) => Math.ceil((k * barTotalSteps) / trackStepCount);
 
         track.steps.forEach((active, stepIndex) => {
-          if (active) {
-            const time = stepIndex * trackStepDuration;
-            midiTrack.addNote({
-              midi: midiNote,
-              time: time,
-              duration: trackStepDuration * 0.9,
-              velocity: track.velocity,
-            });
-          }
+          if (!active) return;
+          const startCol = stepStartCol(stepIndex);
+          const spanCols = Math.max(1, stepStartCol(stepIndex + 1) - startCol);
+          midiTrack.addNote({
+            midi: midiNote,
+            time: startCol * globalStepDuration,
+            duration: spanCols * globalStepDuration * 0.9,
+            velocity: track.velocity,
+          });
         });
       });
 

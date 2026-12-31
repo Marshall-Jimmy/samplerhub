@@ -52,7 +52,8 @@ const DrumPad: React.FC<DrumPadProps> = ({
 
   const handleFileChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file && file.type.startsWith('audio/')) onFileUpload(pad.id, file);
+    // 与拖放一致：部分 Windows 音频（如 .m4a/.aiff）File.type 为空，需按扩展名兜底
+    if (file && (file.type.startsWith('audio/') || /\.(wav|mp3|flac|aiff?|ogg|m4a)$/i.test(file.name))) onFileUpload(pad.id, file);
     event.target.value = '';
   }, [pad.id, onFileUpload]);
 
@@ -172,7 +173,7 @@ const DrumPad: React.FC<DrumPadProps> = ({
         <div className={s.padActions} data-ui={uiClassTokens([s], (s.padActions))}>
           <button type="button" onClick={() => setExpanded(!expanded)} className={`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`} title="Pitch / Delay / Reverb" data-ui={uiClassTokens([s], (`${s.actionBtn} ${expanded ? s.actionBtnActive : ''}`))}>
             {expanded ? <UpOutlined /> : <DownOutlined />}
-            <span>{expanded ? '收起' : '精调'}</span>
+            <span>{expanded ? t('pad.collapse') : t('pad.fineTune')}</span>
           </button>
           <button type="button" onClick={() => fileInputRef.current?.click()} className={s.actionBtn} title={t('pad.loadAudio')} data-ui={uiClassTokens([s], (s.actionBtn))}>
             <UploadOutlined />
@@ -184,7 +185,7 @@ const DrumPad: React.FC<DrumPadProps> = ({
           )}
         </div>
       </div>
-      <input ref={fileInputRef} type="file" accept="audio/*" onChange={handleFileChange} className={s.hiddenInput}  data-ui={uiClassTokens([s], (s.hiddenInput))}/>
+      <input ref={fileInputRef} type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.aiff,.aif,.m4a" onChange={handleFileChange} className={s.hiddenInput}  data-ui={uiClassTokens([s], (s.hiddenInput))}/>
     </div>
   );
 };

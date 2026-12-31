@@ -3,6 +3,7 @@
  * Never closes after adding or swapping so users can audition and layer rapidly.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Input, Switch, Tooltip } from 'antd';
 import { LineIcon } from '../common/LineIcon';
 import { feedback } from '../../utils/feedback';
@@ -23,17 +24,18 @@ import s from '../../styles/components/stacks-browse-drawer.module.css';
 
 const u = (...cls: Array<string | false | undefined>) => uiClassTokens([s], cls.filter(Boolean).join(' '));
 
-const ROLE_OPTIONS: Array<{ value: GroupRole | 'all'; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'perc', label: '鼓组' },
-  { value: 'kick', label: '底鼓' },
-  { value: 'snare', label: '军鼓' },
-  { value: 'hat', label: '踩镲' },
-  { value: 'bass', label: '贝斯' },
-  { value: 'melody', label: '旋律' },
-  { value: 'pad', label: '键盘/Pad' },
-  { value: 'vocal', label: '人声' },
-  { value: 'fx', label: '纹理' },
+/** 角色筛选项：all 用本抽屉键，其余复用 StackRow 的层角色标签，保证同一工作区用词一致 */
+const ROLE_OPTIONS: Array<{ value: GroupRole | 'all'; labelKey: string }> = [
+  { value: 'all', labelKey: 'stacksDrawer.roleAll' },
+  { value: 'perc', labelKey: 'stackRow.rolePerc' },
+  { value: 'kick', labelKey: 'stackRow.roleKick' },
+  { value: 'snare', labelKey: 'stackRow.roleSnare' },
+  { value: 'hat', labelKey: 'stackRow.roleHat' },
+  { value: 'bass', labelKey: 'stackRow.roleBass' },
+  { value: 'melody', labelKey: 'stackRow.roleMelody' },
+  { value: 'pad', labelKey: 'stackRow.rolePad' },
+  { value: 'vocal', labelKey: 'stackRow.roleVocal' },
+  { value: 'fx', labelKey: 'stackRow.roleFx' },
 ];
 
 export interface StacksBrowseDrawerProps {
@@ -65,6 +67,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
   onOpenLocalImport,
   onSeedFromSample,
 }) => {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<'online' | 'favorites'>('online');
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<GroupRole | 'all'>('all');
@@ -107,11 +110,11 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
       });
       setResults(items);
     } catch (err) {
-      feedback.toast.error((err as Error)?.message || '检索在线采样失败');
+      feedback.toast.error((err as Error)?.message || t('stacksDrawer.searchFailed'));
     } finally {
       setLoading(false);
     }
-  }, [query, role, type, bpm, targetKey, matchStack, channels]);
+  }, [query, role, type, bpm, targetKey, matchStack, channels, t]);
 
   // Initial load on open or when role/type/matchStack changes
   useEffect(() => {
@@ -136,18 +139,19 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
       }
       await previewOnlineSampleStandard(sample);
     } catch (err) {
-      feedback.toast.warning(`${(err as Error)?.message || '同步试听失败'}，改用普通试听`);
+      const message = (err as Error)?.message || t('stacksDrawer.syncPreviewFailed');
+      feedback.toast.warning(t('stacksDrawer.fallbackPreviewToast', { message }));
       try { await previewOnlineSampleStandard(sample); } catch { /* noop */ }
     } finally {
       setPreviewBusyId(null);
     }
-  }, [previewBusyId, stackLayers.length, enginePlaying, syncedPreviewId]);
+  }, [previewBusyId, stackLayers.length, enginePlaying, syncedPreviewId, t]);
 
   const handleAddOrSwap = useCallback((sample: OnlineSampleItem) => {
     if (swapTargetLayer) {
       useStacksStore.getState().swapLayerSample(swapTargetLayer.uid, sample);
       stacksEngine.stopSyncedPreview();
-      feedback.toast.success(`已替换「${swapTargetLayer.sample.name.slice(0, 18)}」`);
+      feedback.toast.success(t('stacksDrawer.replacedToast', { name: swapTargetLayer.sample.name.slice(0, 18) }));
       return;
     }
     if (stackLayers.length === 0) {
@@ -156,9 +160,9 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
     }
     const res = addOnlineSampleToStacks(sample, role === 'all' ? undefined : role);
     if (res.ok) {
-      feedback.toast.success(`已叠入：${sample.name.replace(/\.[a-z0-9]+$/i, '')}`);
+      feedback.toast.success(t('stacksDrawer.addedToast', { name: sample.name.replace(/\.[a-z0-9]+$/i, '') }));
     }
-  }, [swapTargetLayer, stackLayers.length, onSeedFromSample, role]);
+  }, [swapTargetLayer, stackLayers.length, onSeedFromSample, role, t]);
 
   const displayList = useMemo(() => {
     if (tab === 'favorites') {
@@ -175,23 +179,25 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
   const isStackFull = stackLayers.length >= MAX_STACK_LAYERS;
 
   return (
-    <aside className={s.drawer} data-testid="stacks-browse-drawer" aria-label="实时挑层抽屉" data-ui={u(s.drawer)}>
+    <aside className={s.drawer} data-testid="stacks-browse-drawer" aria-label={t('stacksDrawer.drawerAria')} data-ui={u(s.drawer)}>
       <div className={s.header} data-ui={u(s.header)}>
         <div className={s.titleWrap} data-ui={u(s.titleWrap)}>
           <div className={s.title} data-ui={u(s.title)}>
-            {swapTargetLayer ? `替换层：${swapTargetLayer.sample.name.replace(/\.[a-z0-9]+$/i, '')}` : 'Splice 实时挑层'}
+            {swapTargetLayer
+              ? t('stacksDrawer.swapTitle', { name: swapTargetLayer.sample.name.replace(/\.[a-z0-9]+$/i, '') })
+              : t('stacksDrawer.title')}
           </div>
           <div className={s.subtitle} data-ui={u(s.subtitle)}>
             <span>{Math.round(bpm)} BPM · {targetKey}</span>
             {swapTargetLayer && (
               <button type="button" className={s.cancelSwapBtn} onClick={onCancelSwapTarget} data-ui={u(s.cancelSwapBtn)}>
-                取消替换
+                {t('stacksDrawer.cancelSwap')}
               </button>
             )}
           </div>
         </div>
         <div className={s.headerActions} data-ui={u(s.headerActions)}>
-          <button type="button" className="ui-icon-btn" onClick={onClose} aria-label="关闭挑层抽屉" data-ui="iconBtn">
+          <button type="button" className="ui-icon-btn" onClick={onClose} aria-label={t('stacksDrawer.closeAria')} data-ui="iconBtn">
             <LineIcon name="xmark" size={14} />
           </button>
         </div>
@@ -206,7 +212,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
           onClick={() => setTab('online')}
           data-ui={u(s.tabBtn, tab === 'online' && s.tabBtnActive)}
         >
-          在线挑层
+          {t('stacksDrawer.tabOnline')}
         </button>
         <button
           type="button"
@@ -216,7 +222,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
           onClick={() => setTab('favorites')}
           data-ui={u(s.tabBtn, tab === 'favorites' && s.tabBtnActive)}
         >
-          收藏夹 ({favorites.length})
+          {t('stacksDrawer.tabFavorites', { count: favorites.length })}
         </button>
       </div>
 
@@ -228,13 +234,13 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onPressEnter={() => { if (tab === 'online') void runSearch(); }}
-            placeholder={tab === 'favorites' ? '筛选收藏采样…' : '搜 Splice / 在线采样…'}
+            placeholder={tab === 'favorites' ? t('stacksDrawer.searchFavoritesPlaceholder') : t('stacksDrawer.searchPlaceholder')}
             prefix={<LineIcon name="search" size={13} />}
             allowClear
           />
           {tab === 'online' && (
             <Button size="small" type="primary" loading={loading} onClick={() => void runSearch()}>
-              搜索
+              {t('stacksDrawer.search')}
             </Button>
           )}
         </div>
@@ -246,7 +252,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                 {([
                   ['loop', 'Loop'],
                   ['oneshot', 'One-shot'],
-                  ['all', '全部'],
+                  ['all', t('stacksDrawer.roleAll')],
                 ] as const).map(([v, label]) => (
                   <button
                     key={v}
@@ -260,7 +266,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                 ))}
               </div>
               <label className={s.matchToggle} data-ui={u(s.matchToggle)}>
-                <span>贴合速度/调</span>
+                <span>{t('stacksDrawer.matchStack')}</span>
                 <Switch size="small" checked={matchStack} onChange={setMatchStack} />
               </label>
             </div>
@@ -274,7 +280,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                   onClick={() => setRole(opt.value)}
                   data-ui={u(s.roleChip, role === opt.value && s.roleChipActive)}
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </button>
               ))}
             </div>
@@ -286,11 +292,11 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
         {loading && tab === 'online' && displayList.length === 0 ? (
           <div className={s.emptyWrap} data-ui={u(s.emptyWrap)}>
             <LineIcon name="refresh" size={16} className={s.spinIcon} />
-            <span>正在匹配兼容采样…</span>
+            <span>{t('stacksDrawer.matching')}</span>
           </div>
         ) : displayList.length === 0 ? (
           <div className={s.emptyWrap} data-ui={u(s.emptyWrap)}>
-            <span>{tab === 'favorites' ? '收藏夹暂无采样，在在线采样页点击红心即可同步到这里' : '暂无匹配结果，试试关闭「贴合速度/调」或换个关键词'}</span>
+            <span>{tab === 'favorites' ? t('stacksDrawer.emptyFavorites') : t('stacksDrawer.emptyResults')}</span>
           </div>
         ) : (
           displayList.map(sample => {
@@ -313,8 +319,8 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                   type="button"
                   className={`${s.playBtn} ui-icon-btn`}
                   onClick={() => void handleAudition(sample)}
-                  aria-label={isPlaying ? '停止试听' : '同步试听'}
-                  title={stackLayers.length > 0 ? '随当前 Stack 实时对齐试听' : '试听采样'}
+                  aria-label={isPlaying ? t('stacksDrawer.stopAudition') : t('stacksDrawer.syncedAudition')}
+                  title={stackLayers.length > 0 ? t('stacksDrawer.auditionSyncedTip') : t('stacksDrawer.auditionTip')}
                   data-ui={u(s.playBtn)}
                 >
                   {previewBusyId === sample.id
@@ -332,12 +338,12 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                 </div>
 
                 <div className={s.itemActions} data-ui={u(s.itemActions)}>
-                  <Tooltip title={isFav ? '取消收藏' : '加入收藏夹'}>
+                  <Tooltip title={isFav ? t('stackRow.favRemoveTip') : t('stacksDrawer.favAddTip')}>
                     <button
                       type="button"
                       className={`${s.favBtn} ui-icon-btn ${isFav ? s.favBtnActive : ''}`}
                       onClick={() => toggleFavorite(sample)}
-                      aria-label={isFav ? '取消收藏' : '收藏'}
+                      aria-label={isFav ? t('stackRow.favRemoveTip') : t('stackRow.favAria')}
                       data-ui={u(s.favBtn, isFav && s.favBtnActive)}
                     >
                       {isFav ? <LineIcon name="heartFilled" size={13} /> : <LineIcon name="heart" size={13} />}
@@ -350,7 +356,13 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
                     disabled={!swapTargetLayer && (isInStack || (isStackFull && stackLayers.length > 0))}
                     onClick={() => handleAddOrSwap(sample)}
                   >
-                    {swapTargetLayer ? '替换' : stackLayers.length === 0 ? '开局' : isInStack ? '已在栈' : '+ 叠入'}
+                    {swapTargetLayer
+                      ? t('stacksDrawer.actionSwap')
+                      : stackLayers.length === 0
+                        ? t('stacksDrawer.actionSeed')
+                        : isInStack
+                          ? t('stacksDrawer.actionInStack')
+                          : t('stacksDrawer.actionAdd')}
                   </Button>
                 </div>
               </div>
@@ -361,7 +373,7 @@ export const StacksBrowseDrawer: React.FC<StacksBrowseDrawerProps> = ({
 
       <div className={s.footer} data-ui={u(s.footer)}>
         <Button size="small" block onClick={onOpenLocalImport}>
-          <LineIcon name="folderPlus" size={13} /> 本地音频 / 麦克风录音叠层
+          <LineIcon name="folderPlus" size={13} /> {t('stacksDrawer.localImport')}
         </Button>
       </div>
     </aside>

@@ -1,5 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState } from 'react';
+import { tr } from '../../i18n/uiLang';
 import TrafficLights from './TrafficLights';
 import { LineIcon } from './LineIcon';
 import s from '../../styles/components/window-title-strip.module.css';
@@ -31,8 +32,8 @@ export const WindowTitleStrip: React.FC<{ title: string }> = ({ title }) => {
           type="button"
           className={`${s.iconBtn} ${pinned ? s.iconBtnActive : ''}`}
           onClick={togglePin}
-          aria-label="窗口置顶"
-          title={pinned ? '取消置顶' : '窗口置顶'}
+          aria-label={tr('窗口置顶', 'Keep window on top')}
+          title={pinned ? tr('取消置顶', 'Unpin window') : tr('窗口置顶', 'Keep window on top')}
          data-ui={uiClassTokens([s], (`${s.iconBtn} ${pinned ? s.iconBtnActive : ''}`))}>
           <LineIcon name="pin" size={14} />
         </button>

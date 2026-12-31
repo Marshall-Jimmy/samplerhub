@@ -2,6 +2,7 @@
  * Warp 调度封装：优先用 Web Worker 后台计算并做 LRU 缓存；Worker 不可用时回退主线程。
  */
 import { logger } from '../../utils/logger';
+import { tr } from '../../i18n/uiLang';
 import WarpWorkerInline from './warpWorker?worker&inline';
 import { computeWarpedLoopChannels, type WarpLoopOptions } from './warpDsp';
 import { audioBufferToChannels, channelsToAudioBuffer } from './onlineStacksSource';
@@ -95,7 +96,7 @@ export function warpChannelsAsync(
       for (const [pid, job] of pending.entries()) {
         clearTimeout(job.timer);
         pending.delete(pid);
-        job.reject(new Error('音频变速超时，已终止后台任务（可点击「换同类型」换一条 Loop）'));
+        job.reject(new Error(tr('音频变速超时，已终止后台任务（可点击「换同类型」换一条 Loop）', 'Audio time-stretch timed out and the background job was stopped (use “Swap same type” to pick another loop)')));
       }
     }, WARP_JOB_TIMEOUT_MS);
     pending.set(id, { resolve, reject, timer });

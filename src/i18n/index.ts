@@ -12,8 +12,9 @@ import ptBR from './locales/pt-BR.json';
 import ru from './locales/ru.json';
 import it from './locales/it.json';
 import ug from './locales/ug.json';
+import { setUiLang } from './uiLang';
 
-i18n
+const i18nReady = i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
@@ -43,5 +44,9 @@ i18n
       caches: ['localStorage'],
     },
   });
+
+// 同步当前语言给服务层（aiMusicAdvisor 内置曲风库等内容数据按语言选择文案）
+i18n.on('languageChanged', (lng: string) => setUiLang(lng));
+void i18nReady.then(() => setUiLang(i18n.language));
 
 export default i18n;

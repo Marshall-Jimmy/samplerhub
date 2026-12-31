@@ -150,7 +150,7 @@ html[data-theme^="glass-"]:root .ui-pad-page [data-ui~="padModeChip"] {
   font-family: var(--font-sans);
   letter-spacing: 0;
 }
-html[data-theme^="glass-"]:root .ui-pad-page input[data-ui~="slider"] { background: rgba(120, 120, 128, 0.2); }
+html[data-theme^="glass-"]:root .ui-pad-page input[data-ui~="slider"]::-webkit-slider-runnable-track { background: rgba(120, 120, 128, 0.2); }
 html[data-theme^="glass-"]:root .ui-pad-page input[data-ui~="slider"]::-webkit-slider-thumb {
   background: var(--glass-thumb-bg);
   box-shadow: var(--glass-thumb-shadow);

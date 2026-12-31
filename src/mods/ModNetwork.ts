@@ -6,6 +6,7 @@
  * 兼容多种调用习惯：get(url, options)、get(url, params, options)、get(url, paramsObj)。
  */
 import type { ModNetwork, ModRequestOptions, ModResponse } from './types';
+import { tr } from '../i18n/uiLang';
 import { IPC_CHANNELS } from '../../shared/types/ipc.types';
 
 function buildUrl(url: string, params?: Record<string, string>): string {
@@ -100,7 +101,7 @@ export function createModNetwork(modId?: string, invokeMain?: (channel: string, 
   }
 
   async function jsonp(_url: string, _callbackParam: string = 'callback', _timeout: number = 30000): Promise<any> {
-    throw new Error('api.network.jsonp 已被安全策略禁用（防止向宿主页面注入脚本），请改用 api.network.get');
+    throw new Error(tr('api.network.jsonp 已被安全策略禁用（防止向宿主页面注入脚本），请改用 api.network.get', 'api.network.jsonp is disabled by security policy (prevents script injection); use api.network.get instead'));
   }
 
   return {

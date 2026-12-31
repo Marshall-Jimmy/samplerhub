@@ -3,6 +3,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../../i18n/uiLang';
 import { CloseOutlined, UndoOutlined, CheckOutlined, DragOutlined } from '@ant-design/icons';
 import { useSettingsStore, DEFAULT_LAYOUT_PREFS, type LayoutPrefs } from '../../stores/settingsStore';
 import { useModalPresence } from '../../hooks/useModalPresence';
@@ -28,10 +29,10 @@ interface DragState {
 }
 
 const PRESETS: Array<{ key: string; labelKey: string; defaultLabel: string; prefs: LayoutPrefs }> = [
-  { key: 'default', labelKey: 'layoutCustomizer.presetDefault', defaultLabel: '标准默认', prefs: DEFAULT_LAYOUT_PREFS },
-  { key: 'compact', labelKey: 'layoutCustomizer.presetCompact', defaultLabel: '紧凑高效', prefs: { uiScale: 0.95, sidebarWidth: 208, detailPanelWidth: 280, listRowHeight: 42, playerBarHeight: 60, uiRadius: 6 } },
-  { key: 'comfort', labelKey: 'layoutCustomizer.presetComfort', defaultLabel: '舒适宽屏', prefs: { uiScale: 1.05, sidebarWidth: 280, detailPanelWidth: 380, listRowHeight: 60, playerBarHeight: 80, uiRadius: 14 } },
-  { key: 'large', labelKey: 'layoutCustomizer.presetLarge', defaultLabel: '大屏高可读', prefs: { uiScale: 1.15, sidebarWidth: 300, detailPanelWidth: 420, listRowHeight: 68, playerBarHeight: 86, uiRadius: 12 } },
+  { key: 'default', labelKey: 'layoutCustomizer.presetDefault', defaultLabel: tr('标准默认', 'Standard'), prefs: DEFAULT_LAYOUT_PREFS },
+  { key: 'compact', labelKey: 'layoutCustomizer.presetCompact', defaultLabel: tr('紧凑高效', 'Compact'), prefs: { uiScale: 0.95, sidebarWidth: 208, detailPanelWidth: 280, listRowHeight: 42, playerBarHeight: 60, uiRadius: 6 } },
+  { key: 'comfort', labelKey: 'layoutCustomizer.presetComfort', defaultLabel: tr('舒适宽屏', 'Comfort'), prefs: { uiScale: 1.05, sidebarWidth: 280, detailPanelWidth: 380, listRowHeight: 60, playerBarHeight: 80, uiRadius: 14 } },
+  { key: 'large', labelKey: 'layoutCustomizer.presetLarge', defaultLabel: tr('大屏高可读', 'Large'), prefs: { uiScale: 1.15, sidebarWidth: 300, detailPanelWidth: 420, listRowHeight: 68, playerBarHeight: 86, uiRadius: 12 } },
 ];
 
 const WAVE_HEIGHTS = [35, 62, 88, 50, 72, 95, 44, 68, 82, 38, 56, 74, 48, 66, 90, 40, 60, 78, 52, 70, 86, 45, 64, 58];

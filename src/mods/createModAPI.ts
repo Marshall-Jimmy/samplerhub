@@ -10,6 +10,7 @@
  * 4. 签名兼容：UI/通知/网络 API 同时兼容对象参数与 (id, config) 双参数写法。
  */
 import { logger } from '../utils/logger';
+import { tr } from '../i18n/uiLang';
 
 import { modUIRegistry, type ModPanelPosition } from './modUIRegistry';
 import { createModNetwork } from './ModNetwork';
@@ -220,7 +221,7 @@ function createModStorage(
 ): ModStorage {
   const canRead = () => perms.includes('storage:read') || perms.includes('storage:write');
   const canWrite = () => perms.includes('storage:write');
-  const deny = (need: string): never => { throw new Error(`Permission denied: 模组需要权限 "${need}"`); };
+  const deny = (need: string): never => { throw new Error(tr('Permission denied: 模组需要权限 "{{need}}"', 'Permission denied: mod requires "{{need}}"').replace('{{need}}', need)); };
   const MAX_KEY_LENGTH = 256;
   const legacyPrefix = `mod:data:${modId}:`;
   let migrationPromise: Promise<void> | null = null;
@@ -254,7 +255,7 @@ function createModStorage(
   };
   const validKey = (key: unknown): string => {
     if (typeof key !== 'string' || !key.trim() || key.length > MAX_KEY_LENGTH) {
-      throw new Error(`无效的存储键（需为非空字符串且不超过 ${MAX_KEY_LENGTH} 字符）`);
+      throw new Error(tr('无效的存储键（需为非空字符串且不超过 {{n}} 字符）', 'Invalid storage key (must be a non-empty string of at most {{n}} characters)').replace('{{n}}', String(MAX_KEY_LENGTH)));
     }
     return key;
   };
@@ -296,11 +297,11 @@ function createModStorage(
 /** 通过主进程 mod:* 通道调用并解包 { success, data } */
 async function invokeMainMod<T = any>(channel: string, payload: any): Promise<T> {
   if (typeof window === 'undefined' || !(window as any).electronAPI?.invoke) {
-    throw new Error('当前环境不支持模组 IPC（需在 Electron 应用中运行）');
+    throw new Error(tr('当前环境不支持模组 IPC（需在 Electron 应用中运行）', 'Mod IPC is unavailable in this environment (run inside the Electron app)'));
   }
   const res = await (window as any).electronAPI.invoke(channel, payload);
   if (res && typeof res === 'object' && 'success' in res) {
-    if (!res.success) throw new Error(res.error || `IPC ${channel} 调用失败`);
+    if (!res.success) throw new Error(res.error || tr('IPC {{ch}} 调用失败', 'IPC {{ch}} call failed').replace('{{ch}}', channel));
     return res.data as T;
   }
   return res as T;
@@ -322,7 +323,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
 
   const hasPerm = (p: string) => permissions.includes(p);
   const requirePerm = (p: string) => {
-    if (!hasPerm(p)) throw new Error(`Permission denied: 模组 "${modId}" 需要权限 "${p}"`);
+    if (!hasPerm(p)) throw new Error(tr('Permission denied: 模组 "{{mod}}" 需要权限 "{{p}}"', 'Permission denied: mod "{{mod}}" requires "{{p}}"').replace('{{mod}}', modId).replace('{{p}}', p));
   };
 
   const trackableUnsub = (unsub: () => void) => {
@@ -394,14 +395,14 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
   function panelRegisterCompat(configOrId: any, maybeConfig?: any): string {
     requirePerm('ui:inject');
     const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
-    if (!cfg.id) throw new Error('panel.register 需要 id');
+    if (!cfg.id) throw new Error(tr('panel.register 需要 id', 'panel.register requires id'));
     const id = String(cfg.id);
     let component = cfg.component;
     if (!component && typeof cfg.render === 'function') {
       const renderFn = cfg.render;
       component = function ModRenderComponent() { return renderFn(); };
     }
-    if (typeof component !== 'function') throw new Error('panel.register 需要 component 组件或 render 函数');
+    if (typeof component !== 'function') throw new Error(tr('panel.register 需要 component 组件或 render 函数', 'panel.register requires a component or render function'));
     modUIRegistry.registerPanel({
       id,
       title: String(cfg.title || id),
@@ -455,7 +456,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
         addButton: (configOrId: any, maybeConfig?: any): string => {
           requirePerm('ui:inject');
           const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
-          if (!cfg.id) throw new Error('toolbar.addButton 需要 id');
+          if (!cfg.id) throw new Error(tr('toolbar.addButton 需要 id', 'toolbar.addButton requires id'));
           const id = String(cfg.id);
           modUIRegistry.addButton({
             id,
@@ -484,7 +485,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
             const renderFn = cfg.render;
             component = function ModSettingsRenderComponent() { return renderFn(); };
           }
-          if (!cfg.id || typeof component !== 'function') throw new Error('settings.addTab 需要 id 和 component（或 render 函数）');
+          if (!cfg.id || typeof component !== 'function') throw new Error(tr('settings.addTab 需要 id 和 component（或 render 函数）', 'settings.addTab requires id and component (or render function)'));
           const id = String(cfg.id);
           modUIRegistry.addSettingsTab({ id, title: String(cfg.title || id), icon: cfg.icon, component });
           track(() => modUIRegistry.removeSettingsTab(id));
@@ -509,7 +510,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
         addKnob: (configOrId: any, maybeConfig?: any) => {
           requirePerm('ui:inject');
           const cfg = typeof configOrId === 'string' ? { ...(maybeConfig || {}), id: configOrId } : { ...(configOrId || {}) };
-          if (!cfg.id) throw new Error('mixer.addKnob 需要 id');
+          if (!cfg.id) throw new Error(tr('mixer.addKnob 需要 id', 'mixer.addKnob requires id'));
           const id = String(cfg.id);
           modUIRegistry.addKnob({
             id,
@@ -565,19 +566,19 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
       },
       midi: {
         play: (filePath: string) => {
-          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) return Promise.reject(new Error('Permission denied: 模组需要权限 "audio:midi"'));
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) return Promise.reject(new Error(tr('Permission denied: 模组需要权限 "audio:midi"', 'Permission denied: mod requires "audio:midi"')));
           return midiPlay(filePath);
         },
         stop: () => {
-          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error(tr('Permission denied: 模组需要权限 "audio:midi"', 'Permission denied: mod requires "audio:midi"'));
           midiStop();
         },
         isPlaying: (filePath: string) => {
-          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error(tr('Permission denied: 模组需要权限 "audio:midi"', 'Permission denied: mod requires "audio:midi"'));
           return midiIsPlaying(filePath);
         },
         onStateChange: (callback) => {
-          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error('Permission denied: 模组需要权限 "audio:midi"');
+          if (!hasPerm('audio:midi') && !hasPerm('audio:engine')) throw new Error(tr('Permission denied: 模组需要权限 "audio:midi"', 'Permission denied: mod requires "audio:midi"'));
           const unsub = usePlayerStore.subscribe((state) => {
             const fp = state.currentSamplePath || '';
             const isMidi = /\.(mid|midi)$/i.test(fp);
@@ -599,7 +600,7 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
     hooks: {
       register: (name: string, callback: (...args: any[]) => any) => {
         if (typeof name !== 'string' || !name || typeof callback !== 'function') {
-          throw new Error('hooks.register 需要 (name: string, callback: Function)');
+          throw new Error(tr('hooks.register 需要 (name: string, callback: Function)', 'hooks.register requires (name: string, callback: Function)'));
         }
         return trackableUnsub(onGlobalEvent(name, callback));
       },
@@ -629,13 +630,13 @@ export function createModAPI(modId: string, opts?: CreateModApiOptions): ModAPI 
 
     ipc: {
       handle: (_channel: string, _handler: (...args: any[]) => any) => {
-        throw new Error('api.ipc.handle 仅在主进程模组入口（zip 包内 main.js / entry.main）中可用；渲染进程请用 api.ipc.invoke 调用');
+        throw new Error(tr('api.ipc.handle 仅在主进程模组入口（zip 包内 main.js / entry.main）中可用；渲染进程请用 api.ipc.invoke 调用', 'api.ipc.handle is only available in the main-process mod entry (main.js / entry.main); use api.ipc.invoke in the renderer'));
       },
       invoke: async (channel: string, ...args: any[]) => {
         const required = APP_CHANNEL_PERMISSIONS[channel];
         if (required) {
           const ok = required.some(p => permissions.includes(p));
-          if (!ok) throw new Error(`Permission denied: 调用 ${channel} 需要权限 ${required.join(' 或 ')}`);
+          if (!ok) throw new Error(tr('Permission denied: 调用 {{ch}} 需要权限 {{req}}', 'Permission denied: calling {{ch}} requires {{req}}').replace('{{ch}}', channel).replace('{{req}}', required.join(' / ')));
         } else if (!permissions.includes('ipc:invoke')) {
           // 非内置 App 通道视为模组自定义主进程 RPC（调用自身 main.js 注册的 handler 无需额外权限；
           // 若模组未声明 ipc:invoke 且通道不存在，主进程也会给出明确白名单拒绝错误）

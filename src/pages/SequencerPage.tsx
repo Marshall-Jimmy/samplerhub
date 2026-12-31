@@ -2,14 +2,14 @@ import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Select, Dropdown } from 'antd';
-import { CaretRightOutlined, BorderOutlined, RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, CustomerServiceOutlined, DownloadOutlined, ShakeOutlined, PlusOutlined, CloseOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
+import { Select, Dropdown, Popover } from 'antd';
+import { CaretRightOutlined, BorderOutlined, RedoOutlined, SoundOutlined, PushpinOutlined, PushpinFilled, CustomerServiceOutlined, DownloadOutlined, ShakeOutlined, PlusOutlined, CloseOutlined, SaveOutlined, UploadOutlined, FolderOpenOutlined, DeleteOutlined, CopyOutlined, EditOutlined } from '@ant-design/icons';
 import { feedback } from '../utils/feedback';
 import { useShallow } from 'zustand/react/shallow';
 import { SequencerEngine } from '../components/sequencer/SequencerEngine';
 import { Mixer } from '../components/mixer/Mixer';
 import { SamplePickerModal, type PickedSample } from '../components/common/SamplePickerModal';
-import { useSequencerStore, TrackType, StepCount, TimeSignature, Track } from '../stores/sequencerStore';
+import { useSequencerStore, totalStepsForTimeSignature, TrackType, StepCount, TimeSignature, Track } from '../stores/sequencerStore';
 import { ipcClient } from '../services/ipcClient';
 import { loadSampleAudioBuffer } from '../services/audio/sampleAudioCache';
 import { WindowTitleStrip } from '../components/common/WindowTitleStrip';
@@ -140,38 +140,36 @@ const TrackLabelCell = React.memo(function TrackLabelCell(props: {
   sampleName?: string;
   type: TrackType;
   stepCount: StepCount;
+  allowedStepCounts: readonly StepCount[];
   stepCountTitle: string;
   removeTitle: string;
   onSelect: (trackId: string) => void;
   onStepCountChange: (trackId: string, count: StepCount) => void;
   onRemove: (trackId: string) => void;
 }) {
-  const { trackId, name, sampleName, type, stepCount, stepCountTitle, removeTitle, onSelect, onStepCountChange, onRemove } = props;
+  const { trackId, name, sampleName, type, stepCount, allowedStepCounts, stepCountTitle, removeTitle, onSelect, onStepCountChange, onRemove } = props;
+  const { t } = useTranslation();
   return (
     <div className={s.trackInfo} data-ui={uiClassTokens([s], (s.trackInfo))}>
       <button
         type="button"
         className={`${s.trackNameBtn} track-sel-btn`}
         onClick={() => onSelect(trackId)}
-        title={`${sampleName || '点击选择音色'} · 点击更换音色`}
+        title={`${sampleName || t('sequencer.clickToSelect')} · ${t('sequencer.changeSampleHint')}`}
        data-ui={uiClassTokens([s], (`${s.trackNameBtn} track-sel-btn`))}>
         <span className="track-sel-title">
           <CustomerServiceOutlined className="track-sel-icon" />
           <span className="track-sel-name">{name}</span>
         </span>
         <span className={`track-sel-sub ${sampleName ? '' : 'track-sel-sub--empty'}`} data-ui={uiClassTokens([s], (`track-sel-sub ${sampleName ? '' : 'track-sel-sub--empty'}`))}>
-          {sampleName || '点击选音色'}
+          {sampleName || t('sequencer.clickToSelect')}
         </span>
       </button>
       {type !== 'loop' ? (
         <Select
           value={stepCount}
           onChange={(v) => onStepCountChange(trackId, v as StepCount)}
-          options={[
-            { value: 8, label: '8' },
-            { value: 16, label: '16' },
-            { value: 32, label: '32' },
-          ]}
+          options={allowedStepCounts.map((count) => ({ value: count, label: String(count) }))}
           size="small"
           className={s.trackStepSelect}
           data-ui="trackStepSelect"
@@ -193,11 +191,17 @@ const TrackLabelCell = React.memo(function TrackLabelCell(props: {
 });
 
 const MemoMixer = React.memo(Mixer);
-const BASE_GRID_COLS = 32;
+const STEP_COUNT_OPTIONS: readonly StepCount[] = [8, 16, 32];
 
-// 16 分音符位置高亮映射（与引擎 totalSteps 对应）
-function getTotalStepsForTimeSig(ts: TimeSignature): number {
-  return ts === '3/4' || ts === '6/8' ? 24 : 32;
+/** 本地保存时间展示：MM-DD HH:mm */
+function formatSavedAt(ts: number): string {
+  if (!Number.isFinite(ts) || ts <= 0) return '';
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}-${dd} ${hh}:${mi}`;
 }
 
 const SequencerPage: React.FC = () => {
@@ -211,6 +215,7 @@ const SequencerPage: React.FC = () => {
     setTrackDelaySend, setTrackReverbSend, setTrackStepCount, setTimeSignature,
     addTrack, removeTrack, setBpm, setSwing, setMasterVolume, setIsPlaying, setCurrentStep,
     resetPattern, randomizePattern, exportPattern, importPattern,
+    savedPatterns, savePatternToLibrary, loadSavedPattern, deleteSavedPattern, renameSavedPattern, duplicateSavedPattern,
     mixerVisible, setMixerVisible, delayTime, delayFeedback, delayMix, reverbMix,
     setDelayTime, setDelayFeedback, setDelayMix, setReverbMix,
     setTrackMuted, setTrackSolo,
@@ -243,6 +248,12 @@ const SequencerPage: React.FC = () => {
     randomizePattern: st.randomizePattern,
     exportPattern: st.exportPattern,
     importPattern: st.importPattern,
+    savedPatterns: st.savedPatterns,
+    savePatternToLibrary: st.savePatternToLibrary,
+    loadSavedPattern: st.loadSavedPattern,
+    deleteSavedPattern: st.deleteSavedPattern,
+    renameSavedPattern: st.renameSavedPattern,
+    duplicateSavedPattern: st.duplicateSavedPattern,
     mixerVisible: st.mixerVisible,
     setMixerVisible: st.setMixerVisible,
     delayTime: st.delayTime,
@@ -265,6 +276,13 @@ const SequencerPage: React.FC = () => {
   const [newTrackType, setNewTrackType] = useState<TrackType>('drum');
   const [bpmDraft, setBpmDraft] = useState(String(bpm));
   useEffect(() => { setBpmDraft(String(bpm)); }, [bpm]);
+  const [savePopoverOpen, setSavePopoverOpen] = useState(false);
+  const [saveNameDraft, setSaveNameDraft] = useState('');
+  const [libraryPopoverOpen, setLibraryPopoverOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  // 与 renamingId 同步的 ref：Enter / Esc / blur 可能在同一帧连发，用 ref 防止重复提交
+  const renamingRef = useRef<string | null>(null);
 
   // 初始化音频引擎（只挂载一次）
   useEffect(() => {
@@ -339,13 +357,6 @@ const SequencerPage: React.FC = () => {
     );
   }, [tracks, masterVolume, delayTime, delayFeedback, delayMix, reverbMix]);
 
-  // 移除已删除轨道的 buffer / loop
-  useEffect(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    // Engine cleans up missing tracks lazily via syncLoops; drum one-shots end naturally.
-  }, [tracks]);
-
   const stopPlayback = useCallback(() => {
     engineRef.current?.stop();
     setIsPlaying(false);
@@ -360,6 +371,25 @@ const SequencerPage: React.FC = () => {
       setIsPlaying(true);
     }
   }, [isPlaying, tracks, setIsPlaying, stopPlayback]);
+
+  // 键盘：空格 播放 / 停止（输入框、下拉、按钮聚焦或弹层打开时不拦截，避免抢占表单输入与按钮激活）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const isInteractive = (el: HTMLElement | null): boolean => {
+        if (!el) return false;
+        const tag = el.tagName;
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A' || el.isContentEditable || el.getAttribute('role') === 'button';
+      };
+      if (isInteractive(e.target as HTMLElement | null) || isInteractive(document.activeElement as HTMLElement | null)) return;
+      if (document.querySelector('.ant-popover:not(.ant-popover-hidden), .ant-modal-wrap, [role="dialog"]')) return;
+      e.preventDefault();
+      handlePlay();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handlePlay]);
 
   // Drag painting: idempotent setStep using target value (never toggles matching cells).
   const paintStrokeRef = useRef<{ active: boolean; value: boolean; seen: Set<string> }>({ active: false, value: false, seen: new Set() });
@@ -416,9 +446,9 @@ const SequencerPage: React.FC = () => {
       engine.loadBuffer(trackId, audioBuffer, filePath);
       engine.syncLoops(useSequencerStore.getState().tracks);
     } catch (err) {
-      feedback.toast.error('无法加载拖入的音频', { description: `${fileName}: ${(err as Error)?.message?.slice(0, 80) ?? ''}` });
+      feedback.toast.error(t('sequencer.dropLoadFailed'), { description: `${fileName}: ${(err as Error)?.message?.slice(0, 80) ?? ''}` });
     }
-  }, [setTrackSample]);
+  }, [setTrackSample, t]);
 
   const handlePickerSelect = useCallback(async (sample: PickedSample) => {
     if (!selectingTrackId) return false;
@@ -437,41 +467,150 @@ const SequencerPage: React.FC = () => {
       if (latest.type !== 'loop') engine.previewTrack(latest);
       return true;
     } catch (err) {
-      feedback.toast.error('加载音色失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('sequencer.loadSampleFailed'), { description: (err as Error)?.message?.slice(0, 120) });
       return false;
     }
-  }, [selectingTrackId, setTrackSample]);
+  }, [selectingTrackId, setTrackSample, t]);
 
   const handleExportMidi = useCallback(async () => {
     try {
       const result = await ipcClient.exportSequencerMidi(tracks, bpm, timeSignature);
-      if (result?.filePath) feedback.toast.success(`MIDI 已导出：${result.filePath}`);
-      else feedback.toast.info('已取消导出');
+      if (result?.filePath) feedback.toast.success(t('sequencer.midiExported', { path: result.filePath }));
+      else feedback.toast.info(t('sequencer.exportCanceled'));
     } catch (err) {
-      feedback.toast.error('导出 MIDI 失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('sequencer.midiExportFailed'), { description: (err as Error)?.message?.slice(0, 120) });
     }
-  }, [tracks, bpm, timeSignature]);
+  }, [tracks, bpm, timeSignature, t]);
 
-  const handleSavePattern = useCallback(async () => {
-    try {
-      await ipcClient.saveSequencerPattern(exportPattern());
-      feedback.toast.success('Pattern 已保存');
-    } catch (err) {
-      feedback.toast.error('保存失败', { description: (err as Error)?.message?.slice(0, 120) });
+  const handleSavePatternToLibrary = useCallback(() => {
+    const name = saveNameDraft.trim();
+    if (!name) return;
+    const res = savePatternToLibrary(name);
+    if (!res) {
+      feedback.toast.error(t('sequencer.patternSaveFailed'));
+      return;
     }
-  }, [exportPattern]);
+    setSavePopoverOpen(false);
+    feedback.toast.success(res.updated ? t('sequencer.patternUpdated', { name: res.name }) : t('sequencer.patternSaved'), {
+      description: t('sequencer.patternSavedHint'),
+    });
+  }, [saveNameDraft, savePatternToLibrary, t]);
 
-  const handleLoadPattern = useCallback(async () => {
+  const handleLoadSaved = useCallback((id: string) => {
+    const entry = useSequencerStore.getState().savedPatterns.find((p) => p.id === id);
+    if (!entry) return;
+    const prevSnapshot = exportPattern();
+    const ok = loadSavedPattern(id);
+    if (!ok) {
+      feedback.toast.error(t('sequencer.patternImportInvalid'));
+      return;
+    }
+    setLibraryPopoverOpen(false);
+    feedback.toast.success(t('sequencer.patternLoaded', { name: entry.name }), {
+      action: { label: t('sequencer.patternUndo'), onClick: () => { importPattern(prevSnapshot); } },
+    });
+  }, [exportPattern, importPattern, loadSavedPattern, t]);
+
+  const handleDeleteSaved = useCallback((id: string) => {
+    const entry = useSequencerStore.getState().savedPatterns.find((p) => p.id === id);
+    if (!entry) return;
+    feedback.dialog.confirm({
+      title: t('sequencer.patternDeleteTitle'),
+      content: t('sequencer.patternDeleteDesc', { name: entry.name }),
+      okText: t('sequencer.patternDeleteOk'),
+      cancelText: t('common.cancel'),
+      okButtonProps: { danger: true },
+      onOk: () => {
+        deleteSavedPattern(id);
+        feedback.toast.success(t('sequencer.patternDeleted', { name: entry.name }));
+      },
+    });
+  }, [deleteSavedPattern, t]);
+
+  const handleStartRename = useCallback((entry: { id: string; name: string }) => {
+    renamingRef.current = entry.id;
+    setRenamingId(entry.id);
+    setRenameDraft(entry.name);
+  }, []);
+
+  const handleCancelRename = useCallback(() => {
+    renamingRef.current = null;
+    setRenamingId(null);
+  }, []);
+
+  const handleCommitRename = useCallback((id: string) => {
+    if (renamingRef.current !== id) return;
+    renamingRef.current = null;
+    const next = renameDraft.trim();
+    const entry = useSequencerStore.getState().savedPatterns.find((p) => p.id === id);
+    setRenamingId(null);
+    if (!entry || !next || next === entry.name) return;
+    const ok = renameSavedPattern(id, next);
+    if (ok) feedback.toast.success(t('sequencer.patternRenamed', { name: next }));
+    else feedback.toast.error(t('sequencer.patternRenameConflict', { name: next }));
+  }, [renameDraft, renameSavedPattern, t]);
+
+  const handleDuplicateSaved = useCallback((entry: { id: string; name: string }) => {
+    const res = duplicateSavedPattern(entry.id, t('sequencer.patternCopyName', { name: entry.name }));
+    if (res) feedback.toast.success(t('sequencer.patternDuplicated', { name: res.name }));
+    else feedback.toast.error(t('sequencer.patternCopyFailed'));
+  }, [duplicateSavedPattern, t]);
+
+  const handleImportPatternFile = useCallback(async () => {
     try {
       const result = await ipcClient.loadSequencerPattern();
       if (!result?.patternJson) return;
       const ok = importPattern(result.patternJson);
-      if (ok) feedback.toast.success('Pattern 已加载');
-      else feedback.toast.error('Pattern 文件格式无效');
+      if (ok) {
+        setLibraryPopoverOpen(false);
+        feedback.toast.success(t('sequencer.patternImported'));
+      } else feedback.toast.error(t('sequencer.patternImportInvalid'));
     } catch (err) {
-      feedback.toast.error('加载失败', { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('sequencer.patternImportFailed'), { description: (err as Error)?.message?.slice(0, 120) });
     }
-  }, [importPattern]);
+  }, [importPattern, t]);
+
+  const handleExportPatternFile = useCallback(async () => {
+    try {
+      const result = await ipcClient.saveSequencerPattern(exportPattern());
+      if (result?.filePath) feedback.toast.success(t('sequencer.patternExported'), { description: result.filePath });
+      else feedback.toast.info(t('sequencer.patternExportCanceled'));
+    } catch (err) {
+      feedback.toast.error(t('sequencer.patternExportFailed'), { description: (err as Error)?.message?.slice(0, 120) });
+    }
+  }, [exportPattern, t]);
+
+  const handleResetWithUndo = useCallback(() => {
+    const prevSnapshot = exportPattern();
+    const hadSteps = useSequencerStore.getState().tracks.some((tr) => tr.steps.some(Boolean));
+    resetPattern();
+    if (hadSteps) {
+      feedback.toast.info(t('sequencer.resetDone'), {
+        action: { label: t('sequencer.patternUndo'), onClick: () => { importPattern(prevSnapshot); } },
+      });
+    }
+  }, [exportPattern, importPattern, resetPattern, t]);
+
+  const handleRandomizeWithUndo = useCallback(() => {
+    const prevSnapshot = exportPattern();
+    randomizePattern();
+    feedback.toast.info(t('sequencer.randomized'), {
+      action: { label: t('sequencer.patternUndo'), onClick: () => { importPattern(prevSnapshot); } },
+    });
+  }, [exportPattern, importPattern, randomizePattern, t]);
+
+  // ── 本地「我的步进」库建议名称：步进 1、步进 2… 避开已保存的重名 ──
+  const suggestPatternName = useCallback(() => {
+    const list = useSequencerStore.getState().savedPatterns;
+    const names = new Set(list.map((p) => p.name));
+    let n = list.length + 1;
+    let candidate = t('sequencer.patternNameDefault', { n });
+    while (names.has(candidate) && n < 999) {
+      n += 1;
+      candidate = t('sequencer.patternNameDefault', { n });
+    }
+    return candidate;
+  }, [t]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -502,7 +641,16 @@ const SequencerPage: React.FC = () => {
 
   const handleSelectTrack = useCallback((trackId: string) => setSelectingTrackId(trackId), []);
   const handleStepCountChange = useCallback((trackId: string, count: StepCount) => setTrackStepCount(trackId, count), [setTrackStepCount]);
-  const handleRemoveTrackById = useCallback((trackId: string) => removeTrack(trackId), [removeTrack]);
+  const handleRemoveTrackById = useCallback((trackId: string) => {
+    const prevTracks = useSequencerStore.getState().tracks;
+    const removed = prevTracks.find((tr) => tr.id === trackId);
+    removeTrack(trackId);
+    if (removed) {
+      feedback.toast.info(t('sequencer.trackRemoved', { name: removed.name }), {
+        action: { label: t('sequencer.patternUndo'), onClick: () => { useSequencerStore.getState().setTracks(prevTracks); } },
+      });
+    }
+  }, [removeTrack, t]);
 
   // ── 四方联动：步进音序器 → 鼓垫 / Stacks，接收来自其他模块的音色与节奏 ──────────
 
@@ -510,7 +658,7 @@ const SequencerPage: React.FC = () => {
     const st = useSequencerStore.getState();
     const drumTracks = st.tracks.filter(t => t.type === 'drum').slice(0, 9);
     if (drumTracks.length === 0) {
-      feedback.toast.info('当前没有鼓组轨道可发送到鼓垫');
+      feedback.toast.info(t('sequencer.toPadNoTracks'));
       return;
     }
     const ok = await sendMusicBridge('pad', 'loadSeqPatternToPad', {
@@ -528,18 +676,18 @@ const SequencerPage: React.FC = () => {
         stepCount: t.stepCount,
       })),
     });
-    if (ok) feedback.toast.success('已发送到鼓垫', { description: '前 9 条鼓轨的音色与节奏已同步到鼓垫窗口' });
-    else feedback.toast.error('发送失败，请重试');
-  }, []);
+    if (ok) feedback.toast.success(t('sequencer.toPadSent'), { description: t('sequencer.toPadSentDesc') });
+    else feedback.toast.error(t('sequencer.sendFailed'));
+  }, [t]);
 
   const handleSendToStacks = useCallback(async (mode: 'new' | 'merge') => {
     const st = useSequencerStore.getState();
     const candidates = st.tracks.filter(t => t.type === 'drum' && t.filePath && !t.muted && t.steps.some(Boolean)).slice(0, 8);
     if (candidates.length === 0) {
-      feedback.toast.info('请先在鼓轨道上绑定音色并点亮几个步进格', { description: '没有检测到可发送的节奏步进' });
+      feedback.toast.info(t('sequencer.toStacksNoSteps'), { description: t('sequencer.toStacksNoStepsDesc') });
       return;
     }
-    const toastId = feedback.toast.loading('正在把音序器节奏发送到 Stacks…');
+    const toastId = feedback.toast.loading(t('sequencer.toStacksSending'));
     try {
       const results = await Promise.all(candidates.map(async (t) => {
         try {
@@ -560,26 +708,26 @@ const SequencerPage: React.FC = () => {
         }
       }));
       const built = results.filter((r): r is NonNullable<typeof r> => r !== null);
-      if (built.length === 0) throw new Error('轨道音频读取失败，请检查采样文件是否存在');
+      if (built.length === 0) throw new Error(t('sequencer.toStacksReadFailed'));
       const ok = await sendMusicBridge('main', 'importPatternToStacks', {
-        name: `音序器节奏 · ${st.bpm} BPM`,
+        name: t('sequencer.toStacksStackName', { bpm: st.bpm }),
         bpm: st.bpm,
-        sourceLabel: '步进音序器',
+        sourceLabel: t('sequencer.sourceLabel'),
         mode,
         tracks: built,
       });
       if (ok) {
-        feedback.toast.success(mode === 'new' ? '已发送到 Stacks（新建并播放）' : '已叠加到当前 Stacks', {
+        feedback.toast.success(mode === 'new' ? t('sequencer.toStacksSentNew') : t('sequencer.toStacksMerged'), {
           id: toastId,
-          description: '可在 Stacks 灵感叠层中继续编鼓、叠 Loop',
+          description: t('sequencer.toStacksSentDesc'),
         });
       } else {
-        feedback.toast.error('发送到 Stacks 失败', { id: toastId });
+        feedback.toast.error(t('sequencer.toStacksFailed'), { id: toastId });
       }
     } catch (err) {
-      feedback.toast.error('发送到 Stacks 失败', { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('sequencer.toStacksFailed'), { id: toastId, description: (err as Error)?.message?.slice(0, 120) });
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     return registerMusicBridgeHandler('sequencer', async (action, payload) => {
@@ -610,9 +758,9 @@ const SequencerPage: React.FC = () => {
           if (!latest || latest.filePath !== p.filePath) return;
           engine.loadBuffer(target.id, buf, p.filePath);
           engine.previewTrack(latest);
-          feedback.toast.success(`已载入轨道 ${latest.name}：${name}`);
+          feedback.toast.success(t('sequencer.assignedTrackToast', { track: latest.name, sample: name }));
         } catch (err) {
-          feedback.toast.error(`音色加载失败：${(err as Error)?.message?.slice(0, 80) || ''}`);
+          feedback.toast.error(t('sequencer.loadSampleFailed'), { description: (err as Error)?.message?.slice(0, 80) || '' });
         }
         return;
       }
@@ -621,7 +769,9 @@ const SequencerPage: React.FC = () => {
         const p = payload as PadToSequencerPayload;
         if (!p || !Array.isArray(p.pads)) return;
         const rawSteps = p.steps || 16;
-        const stepCount: StepCount = rawSteps === 8 || rawSteps === 32 ? rawSteps : 16;
+        // 当前拍号只支持 24 格时（3/4、6/8）不允许 32 步
+        const maxSteps = totalStepsForTimeSignature(useSequencerStore.getState().timeSignature);
+        const stepCount: StepCount = (rawSteps === 8 || rawSteps === 32) && rawSteps <= maxSteps ? rawSteps : 16;
         const nextTracks: Track[] = p.pads.slice(0, 10).map((pad, idx) => {
           const srcArr = p.tracks?.[pad.id] || [];
           return {
@@ -642,18 +792,28 @@ const SequencerPage: React.FC = () => {
         });
         useSequencerStore.getState().setBpm(Math.min(250, Math.max(40, Math.round(p.bpm || 120))));
         useSequencerStore.getState().setTracks(nextTracks);
-        feedback.toast.success('已从鼓垫载入音色与节奏', { description: '点击播放即可试听' });
+        feedback.toast.success(t('sequencer.loadedFromPad'), { description: t('sequencer.loadedFromPadDesc') });
       }
     });
-  }, [setTrackSample]);
+  }, [setTrackSample, t]);
 
   const selectingTrack = useMemo(
     () => tracks.find((t) => t.id === selectingTrackId) ?? null,
     [tracks, selectingTrackId],
   );
 
-  const totalSteps = getTotalStepsForTimeSig(timeSignature);
+  const activeStepCount = useMemo(
+    () => tracks.reduce((sum, tr) => sum + (tr.type === 'drum' ? tr.steps.filter(Boolean).length : 0), 0),
+    [tracks],
+  );
+
+  const totalSteps = totalStepsForTimeSignature(timeSignature);
   const groupSize = Math.max(1, Math.round(totalSteps / (Number(timeSignature.split('/')[0]) || 4)));
+  // 网格列数随拍号变化（4/4 = 32 格，3/4 与 6/8 = 24 格），与引擎 totalSteps 完全一致
+  const allowedStepCounts = useMemo(() => STEP_COUNT_OPTIONS.filter((n) => n <= totalSteps), [totalSteps]);
+  const gridColsStyle = useMemo(() => ({ '--grid-cols': totalSteps } as React.CSSProperties), [totalSteps]);
+  // 表头数字按 16 分音符编号：每个数字占 2 个 32 分格（4/4 共 16 个数字，3/4 与 6/8 共 12 个）
+  const stepNumberCount = Math.max(1, Math.round(totalSteps / 2));
 
   const mixerChannels = useMemo(() => tracks.map((track) => ({
     id: track.id,
@@ -705,23 +865,177 @@ const SequencerPage: React.FC = () => {
           <p className={s.subtitle} data-ui={uiClassTokens([s, sInline], (s.subtitle))}>{t('sequencer.subtitle')}</p>
         </div>
         <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
-          <button onClick={handleSavePattern} className={s.headerBtn} title={t('sequencer.savePattern')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
-            <SaveOutlined />
-            <span>{t('sequencer.savePattern')}</span>
-          </button>
-          <button onClick={handleLoadPattern} className={s.headerBtn} title={t('sequencer.loadPattern')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
-            <UploadOutlined />
-            <span>{t('sequencer.loadPattern')}</span>
-          </button>
+          {/* 保存步进 → 写入本地「我的步进」库（localStorage），不再弹系统文件夹选择框 */}
+          <Popover
+            open={savePopoverOpen}
+            onOpenChange={(open) => {
+              setSavePopoverOpen(open);
+              if (open) setSaveNameDraft(suggestPatternName());
+            }}
+            trigger="click"
+            placement="bottomRight"
+            arrow={false}
+            content={(
+              <div className={s.patternPopover} data-testid="seq-save-popover" data-ui={uiClassTokens([s], s.patternPopover)}>
+                <div className={s.patternPopoverTitle} data-ui={uiClassTokens([s], s.patternPopoverTitle)}>{t('sequencer.savePatternTitle')}</div>
+                <div className={s.patternPopoverMeta} data-ui={uiClassTokens([s], s.patternPopoverMeta)}>
+                  {t('sequencer.patternSummary', { bpm: Math.round(bpm), ts: timeSignature, tracks: tracks.length, steps: activeStepCount })}
+                </div>
+                <input
+                  type="text"
+                  className={s.patternNameInput}
+                  value={saveNameDraft}
+                  maxLength={60}
+                  autoFocus
+                  spellCheck={false}
+                  placeholder={t('sequencer.patternNamePlaceholder')}
+                  onChange={(e) => setSaveNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); handleSavePatternToLibrary(); }
+                    if (e.key === 'Escape') { e.preventDefault(); setSavePopoverOpen(false); }
+                  }}
+                  data-testid="seq-save-name-input"
+                  data-ui={uiClassTokens([s], s.patternNameInput)}
+                />
+                {saveNameDraft.trim() && savedPatterns.some((p) => p.name === saveNameDraft.trim()) && (
+                  <div className={s.patternPopoverWarn} data-ui={uiClassTokens([s], s.patternPopoverWarn)}>
+                    {t('sequencer.patternOverwriteHint', { name: saveNameDraft.trim() })}
+                  </div>
+                )}
+                <div className={s.patternPopoverActions} data-ui={uiClassTokens([s], s.patternPopoverActions)}>
+                  <button type="button" className={s.patternCancelBtn} onClick={() => setSavePopoverOpen(false)} data-ui={uiClassTokens([s], s.patternCancelBtn)}>{t('common.cancel')}</button>
+                  <button type="button" className={s.patternPrimaryBtn} disabled={!saveNameDraft.trim()} onClick={handleSavePatternToLibrary} data-testid="seq-save-confirm" data-ui={uiClassTokens([s], s.patternPrimaryBtn)}>{t('common.save')}</button>
+                </div>
+              </div>
+            )}
+          >
+            <button type="button" className={s.headerBtn} title={t('sequencer.savePattern')} data-testid="seq-save-pattern" data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
+              <SaveOutlined />
+              <span>{t('sequencer.savePattern')}</span>
+            </button>
+          </Popover>
+
+          {/* 我的步进：从本地库一键载入 / 删除；文件导入导出降级为底部次要入口 */}
+          <Popover
+            open={libraryPopoverOpen}
+            onOpenChange={setLibraryPopoverOpen}
+            trigger="click"
+            placement="bottomRight"
+            arrow={false}
+            content={(
+              <div className={s.patternLibrary} data-testid="seq-pattern-library" data-ui={uiClassTokens([s], s.patternLibrary)}>
+                <div className={s.patternLibraryHeader} data-ui={uiClassTokens([s], s.patternLibraryHeader)}>
+                  <span className={s.patternPopoverTitle} data-ui={uiClassTokens([s], s.patternPopoverTitle)}>{t('sequencer.loadPattern')}</span>
+                  <span className={s.patternLibraryCount} data-ui={uiClassTokens([s], s.patternLibraryCount)}>{savedPatterns.length}</span>
+                </div>
+                {savedPatterns.length === 0 ? (
+                  <div className={s.patternEmpty} data-testid="seq-pattern-empty" data-ui={uiClassTokens([s], s.patternEmpty)}>
+                    <div className={s.patternEmptyTitle} data-ui={uiClassTokens([s], s.patternEmptyTitle)}>{t('sequencer.patternEmpty')}</div>
+                    <div className={s.patternEmptyHint} data-ui={uiClassTokens([s], s.patternEmptyHint)}>{t('sequencer.patternEmptyHint')}</div>
+                  </div>
+                ) : (
+                  <div className={s.patternList} role="list" data-ui={uiClassTokens([s], s.patternList)}>
+                    {savedPatterns.map((p) => {
+                      const isRenaming = renamingId === p.id;
+                      return (
+                        <div key={p.id} className={`${s.patternRow} ${isRenaming ? s.patternRowEditing : ''}`} role="listitem" data-pattern-row={p.id} data-ui={uiClassTokens([s], (`${s.patternRow} ${isRenaming ? s.patternRowEditing : ''}`))}>
+                          {isRenaming ? (
+                            <input
+                              type="text"
+                              className={s.patternRenameInput}
+                              value={renameDraft}
+                              maxLength={60}
+                              autoFocus
+                              spellCheck={false}
+                              aria-label={t('sequencer.patternRenameAria')}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') { e.preventDefault(); handleCommitRename(p.id); }
+                                if (e.key === 'Escape') { e.preventDefault(); handleCancelRename(); }
+                              }}
+                              onBlur={() => handleCommitRename(p.id)}
+                              data-testid={`seq-pattern-rename-input-${p.id}`}
+                              data-ui={uiClassTokens([s], s.patternRenameInput)}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className={s.patternLoadBtn}
+                              onClick={() => handleLoadSaved(p.id)}
+                              title={t('sequencer.patternLoaded', { name: p.name })}
+                              data-testid={`seq-pattern-load-${p.id}`}
+                              data-ui={uiClassTokens([s], s.patternLoadBtn)}
+                            >
+                              <span className={s.patternRowName} data-ui={uiClassTokens([s], s.patternRowName)}>{p.name}</span>
+                              <span className={s.patternRowMeta} data-ui={uiClassTokens([s], s.patternRowMeta)}>
+                                {t('sequencer.patternSummary', { bpm: p.bpm, ts: p.timeSignature, tracks: p.trackCount, steps: p.activeSteps })} · {formatSavedAt(p.savedAt)}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={s.patternIconBtn}
+                            onClick={() => handleStartRename(p)}
+                            title={t('sequencer.patternRenameAria')}
+                            aria-label={`${t('sequencer.patternRenameAria')} ${p.name}`}
+                            data-testid={`seq-pattern-rename-${p.id}`}
+                            data-ui={uiClassTokens([s], s.patternIconBtn)}
+                          >
+                            <EditOutlined />
+                          </button>
+                          <button
+                            type="button"
+                            className={s.patternIconBtn}
+                            onClick={() => handleDuplicateSaved(p)}
+                            title={t('sequencer.patternDuplicateAria')}
+                            aria-label={`${t('sequencer.patternDuplicateAria')} ${p.name}`}
+                            data-testid={`seq-pattern-duplicate-${p.id}`}
+                            data-ui={uiClassTokens([s], s.patternIconBtn)}
+                          >
+                            <CopyOutlined />
+                          </button>
+                          <button
+                            type="button"
+                            className={s.patternDeleteBtn}
+                            onClick={() => handleDeleteSaved(p.id)}
+                            title={t('sequencer.patternDeleteAria')}
+                            aria-label={`${t('sequencer.patternDeleteAria')} ${p.name}`}
+                            data-testid={`seq-pattern-delete-${p.id}`}
+                            data-ui={uiClassTokens([s], s.patternDeleteBtn)}
+                          >
+                            <DeleteOutlined />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className={s.patternLibraryFooter} data-ui={uiClassTokens([s], s.patternLibraryFooter)}>
+                  <button type="button" className={s.patternLinkBtn} onClick={() => void handleImportPatternFile()} data-testid="seq-pattern-import-file" data-ui={uiClassTokens([s], s.patternLinkBtn)}>
+                    <UploadOutlined /> {t('sequencer.patternImportFile')}
+                  </button>
+                  <button type="button" className={s.patternLinkBtn} onClick={() => void handleExportPatternFile()} data-testid="seq-pattern-export-file" data-ui={uiClassTokens([s], s.patternLinkBtn)}>
+                    <DownloadOutlined /> {t('sequencer.patternExportFile')}
+                  </button>
+                </div>
+              </div>
+            )}
+          >
+            <button type="button" className={s.headerBtn} title={t('sequencer.loadPattern')} data-testid="seq-pattern-library-btn" data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
+              <FolderOpenOutlined />
+              <span>{t('sequencer.loadPattern')}{savedPatterns.length > 0 ? ` (${savedPatterns.length})` : ''}</span>
+            </button>
+          </Popover>
           <button onClick={handleExportMidi} className={s.headerBtn} title={t('sequencer.exportMidi')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <DownloadOutlined />
             <span>{t('sequencer.exportMidi')}</span>
           </button>
-          <button onClick={randomizePattern} className={s.headerBtn} title={t('sequencer.randomize')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
+          <button onClick={handleRandomizeWithUndo} className={s.headerBtn} title={t('sequencer.randomize')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <ShakeOutlined />
             <span>{t('sequencer.randomize')}</span>
           </button>
-          <button onClick={resetPattern} className={s.headerBtn} title={t('sequencer.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
+          <button onClick={handleResetWithUndo} className={s.headerBtn} title={t('sequencer.reset')} data-ui={uiClassTokens([s, sInline], (s.headerBtn))}>
             <RedoOutlined />
             <span>{t('sequencer.reset')}</span>
           </button>
@@ -729,27 +1043,27 @@ const SequencerPage: React.FC = () => {
             type="button"
             onClick={() => void handleSendToPad()}
             className={s.headerBtn}
-            title="将鼓轨音色与节奏发送到鼓垫"
+            title={t('sequencer.sendToPadHint')}
             data-testid="seq-send-to-pad"
             data-ui={uiClassTokens([s, sInline], s.headerBtn)}
           >
             <LineIcon name="grid" size={13} />
-            <span>到鼓垫</span>
+            <span>{t('sequencer.sendToPad')}</span>
           </button>
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
             menu={{
               items: [
-                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: '新建 Stack 并播放（同步当前 BPM）' },
-                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: '叠加到当前 Stacks（贴合当前律动）' },
+                { key: 'new', icon: <LineIcon name="sparkles" size={13} />, label: t('sequencer.toStacksNew') },
+                { key: 'merge', icon: <LineIcon name="plus" size={13} />, label: t('sequencer.toStacksMerge') },
               ],
               onClick: ({ key }) => { void handleSendToStacks(key === 'merge' ? 'merge' : 'new'); },
             }}
           >
-            <button type="button" className={s.headerBtn} title="把步进音序器自编鼓点节奏发送到 Stacks 灵感叠层" data-testid="seq-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
+            <button type="button" className={s.headerBtn} title={t('sequencer.sendToStacksHint')} data-testid="seq-send-to-stacks" data-ui={uiClassTokens([s, sInline], s.headerBtn)}>
               <LineIcon name="stack" size={13} />
-              <span>到 Stacks</span>
+              <span>{t('sequencer.sendToStacks')}</span>
             </button>
           </Dropdown>
           <button
@@ -849,23 +1163,26 @@ const SequencerPage: React.FC = () => {
 
       <div className={s.paintHintBar} data-ui={uiClassTokens([s, sInline], (s.paintHintBar))}>
         <span className={s.paintHintDot}  data-ui={uiClassTokens([s, sInline], (s.paintHintDot))}/>
-        拖动格子可连续刷入 / 擦除步进（按亮格拖动为擦除，按空格拖动为刷入，点亮时自动试听）
+        {t('sequencer.paintHint')}
       </div>
 
       {/* Step Grid */}
-      <div className={s.gridContainer} data-ui={uiClassTokens([s, sInline], (s.gridContainer))}>
+      <div className={s.gridContainer} style={gridColsStyle} data-time-signature={timeSignature} data-grid-cols={totalSteps} data-ui={uiClassTokens([s, sInline], (s.gridContainer))}>
         <div className={`${s.scanLine} ${isPlaying && currentStep >= 0 ? s.scanLineVisible : ''}`}  data-ui={uiClassTokens([s, sInline], (`${s.scanLine} ${isPlaying && currentStep >= 0 ? s.scanLineVisible : ''}`))}/>
 
         <div className={s.gridHeader} data-ui={uiClassTokens([s, sInline], (s.gridHeader))}>
           <div className={s.trackLabelCell}  data-ui={uiClassTokens([s, sInline], (s.trackLabelCell))}/>
           <div className={s.stepNumbersGrid} data-ui={uiClassTokens([s, sInline], (s.stepNumbersGrid))}>
-            {Array.from({ length: 16 }, (_, i) => {
-              const gridCol = Math.round(i * BASE_GRID_COLS / 16);
+            {Array.from({ length: stepNumberCount }, (_, i) => {
+              const gridCol = i * 2;
+              const isBeatNumber = gridCol % groupSize === 0;
+              // 每个数字覆盖 2 个 32 分格；currentStep 落在任一分格内都持续高亮
+              const isActiveNumber = currentStep >= gridCol && currentStep < gridCol + 2;
               return (
                 <div
                   key={i}
-                  className={`${s.stepNumber} ${gridCol % groupSize === 0 ? s.stepNumberBeat : ''} ${currentStep === gridCol ? s.stepNumberActive : ''}`}
-                 data-ui={uiClassTokens([s, sInline], (`${s.stepNumber} ${gridCol % groupSize === 0 ? s.stepNumberBeat : ''} ${currentStep === gridCol ? s.stepNumberActive : ''}`))}>
+                  className={`${s.stepNumber} ${isBeatNumber ? s.stepNumberBeat : ''} ${isActiveNumber ? s.stepNumberActive : ''}`}
+                 data-ui={uiClassTokens([s, sInline], (`${s.stepNumber} ${isBeatNumber ? s.stepNumberBeat : ''} ${isActiveNumber ? s.stepNumberActive : ''}`))}>
                   {i + 1}
                 </div>
               );
@@ -887,6 +1204,7 @@ const SequencerPage: React.FC = () => {
               sampleName={track.sampleName}
               type={track.type}
               stepCount={track.stepCount}
+              allowedStepCounts={allowedStepCounts}
               stepCountTitle={t('sequencer.stepCount')}
               removeTitle={t('sequencer.removeTrack')}
               onSelect={handleSelectTrack}
@@ -894,7 +1212,7 @@ const SequencerPage: React.FC = () => {
               onRemove={handleRemoveTrackById}
             />
             {track.type === 'loop' ? (
-              <div className={s.loopWaveformContainer} onClick={() => setSelectingTrackId(track.id)} style={{ cursor: 'pointer' }} title="点击更换 Loop 采样" data-ui={uiClassTokens([s, sInline], (s.loopWaveformContainer))}>
+              <div className={s.loopWaveformContainer} onClick={() => setSelectingTrackId(track.id)} style={{ cursor: 'pointer' }} title={t('sequencer.changeLoopHint')} data-ui={uiClassTokens([s, sInline], (s.loopWaveformContainer))}>
                 {track.filePath ? (
                   <LoopWaveform
                     trackId={track.id}
@@ -913,10 +1231,13 @@ const SequencerPage: React.FC = () => {
             ) : (
               <div className={s.trackStepsGrid} data-ui={uiClassTokens([s, sInline], (s.trackStepsGrid))}>
                 {track.steps.map((isActive, stepIndex) => {
-                  const span = BASE_GRID_COLS / track.stepCount;
-                  const globalIndex = Math.round(stepIndex * span);
-                  const beatParity = Math.floor(globalIndex / groupSize) % 2 === 1;
-                  const isBeatStart = globalIndex % groupSize === 0;
+                  // 与引擎 SequencerEngine.scheduleNote 完全一致的比例映射：
+                  // 第 k 步在全局第 ceil(k * totalSteps / stepCount) 格触发，因此格子宽度就是相邻触发点之差
+                  const startCol = Math.ceil((stepIndex * totalSteps) / track.stepCount);
+                  const endCol = Math.ceil(((stepIndex + 1) * totalSteps) / track.stepCount);
+                  const span = Math.max(1, endCol - startCol);
+                  const isBeatStart = startCol % groupSize === 0;
+                  const beatParity = Math.floor(startCol / groupSize) % 2 === 1;
                   return (
                     <StepCell
                       key={stepIndex}
@@ -925,7 +1246,7 @@ const SequencerPage: React.FC = () => {
                       trackName={track.name}
                       span={span}
                       isActive={isActive}
-                      isCurrent={currentStep === globalIndex}
+                      isCurrent={currentStep === startCol}
                       isBeatStart={isBeatStart}
                       beatParity={beatParity}
                       onPaintDown={handlePaintDown}
@@ -946,7 +1267,7 @@ const SequencerPage: React.FC = () => {
               className={s.addTrackBtn}
               onClick={() => setShowAddTrack(true)}
               disabled={tracks.length >= 10}
-              title={tracks.length >= 10 ? '最多10个轨道' : t('sequencer.addTrack')}
+              title={tracks.length >= 10 ? t('sequencer.maxTracks') : t('sequencer.addTrack')}
              data-ui={uiClassTokens([s, sInline], (s.addTrackBtn))}>
               <PlusOutlined />
               <span>{t('sequencer.addTrack')} ({tracks.length}/10)</span>

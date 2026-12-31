@@ -1,6 +1,7 @@
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../i18n/uiLang';
 import { Modal, Input, Popconfirm, Select, Tooltip } from 'antd';
 import {
   PlusOutlined,
@@ -63,56 +64,56 @@ const AUDIO_CATEGORIES: AudioCategoryConfig[] = [
     key: 'Dialogue',
     label: 'Dialogue',
     labelKey: 'post.audioCategory.dialogue',
-    fallback: '对话',
+    fallback: tr('对话', 'Dialogue'),
     color: '#6366F1', // 内容色板：音频类别强调色（非主题令牌）
     icon: <CustomerServiceOutlined />,
     description: 'Dialogue / ADR / Voice-over',
     descriptionKey: 'post.audioCategoryDesc.dialogue',
-    descriptionFallback: '对白、自动对白替换、旁白',
+    descriptionFallback: tr('对白、自动对白替换、旁白', 'Dialogue, ADR, voice-over'),
   },
   {
     key: 'BG',
     label: 'BG',
     labelKey: 'post.audioCategory.bg',
-    fallback: '背景',
+    fallback: tr('背景', 'Background'),
     color: '#10B981',
     icon: <SoundOutlined />,
     description: 'Background Music / Ambience',
     descriptionKey: 'post.audioCategoryDesc.bg',
-    descriptionFallback: '背景音乐、环境声',
+    descriptionFallback: tr('背景音乐、环境声', 'Background music, ambience'),
   },
   {
     key: 'SFX',
     label: 'SFX',
     labelKey: 'post.audioCategory.sfx',
-    fallback: '音效',
+    fallback: tr('音效', 'SFX'),
     color: '#F59E0B',
     icon: <ThunderboltOutlined />,
     description: 'Sound Effects / Design',
     descriptionKey: 'post.audioCategoryDesc.sfx',
-    descriptionFallback: '音效、声音设计',
+    descriptionFallback: tr('音效、声音设计', 'Sound effects, sound design'),
   },
   {
     key: 'Foley',
     label: 'Foley',
     labelKey: 'post.audioCategory.foley',
-    fallback: '拟音',
+    fallback: tr('拟音', 'Foley'),
     color: '#EC4899',
     icon: <AudioOutlined />,
     description: 'Foley / Footsteps / Props',
     descriptionKey: 'post.audioCategoryDesc.foley',
-    descriptionFallback: '拟音、脚步声、道具声',
+    descriptionFallback: tr('拟音、脚步声、道具声', 'Foley, footsteps, props'),
   },
   {
     key: 'MX Stem',
     label: 'MX Stem',
     labelKey: 'post.audioCategory.mxStem',
-    fallback: '混音分轨',
+    fallback: tr('混音分轨', 'Mix Stems'),
     color: '#8B5CF6',
     icon: <BranchesOutlined />,
     description: 'Mix Stems / Stems for delivery',
     descriptionKey: 'post.audioCategoryDesc.mxStem',
-    descriptionFallback: '混音分轨、交付用分轨',
+    descriptionFallback: tr('混音分轨、交付用分轨', 'Mix stems, delivery stems'),
   },
 ];
 
@@ -162,9 +163,9 @@ const PostSceneEditor: React.FC = () => {
     try {
       const saved = localStorage.getItem('post-scenes');
       return saved ? JSON.parse(saved) : [
-        { id: 'scene-1', name: '开场', color: DEFAULT_SCENE_COLORS[0] },
-        { id: 'scene-2', name: '追逐', color: '#EF4444' },
-        { id: 'scene-3', name: '对白', color: '#10B981' },
+        { id: 'scene-1', name: tr('开场', 'Opening'), color: DEFAULT_SCENE_COLORS[0] },
+        { id: 'scene-2', name: tr('追逐', 'Chase'), color: '#EF4444' },
+        { id: 'scene-3', name: tr('对白', 'Dialogue'), color: '#10B981' },
       ];
     } catch { return []; }
   });
@@ -174,8 +175,8 @@ const PostSceneEditor: React.FC = () => {
     try {
       const saved = localStorage.getItem('post-characters');
       return saved ? JSON.parse(saved) : [
-        { id: 'char-1', name: '主角', color: '#F97316' },
-        { id: 'char-2', name: '反派', color: '#A855F7' },
+        { id: 'char-1', name: tr('主角', 'Protagonist'), color: '#F97316' },
+        { id: 'char-2', name: tr('反派', 'Antagonist'), color: '#A855F7' },
       ];
     } catch { return []; }
   });
@@ -485,7 +486,7 @@ const PostSceneEditor: React.FC = () => {
             size="small"
             value={projectInfo.loudnessStandard}
             onChange={val => updateProjectInfo('loudnessStandard', val)}
-            options={LOUDNESS_OPTIONS}
+            options={LOUDNESS_OPTIONS.map(o => o.value === 'custom' ? { ...o, label: tr('自定义', 'Custom') } : o)}
             style={{ width: '100%', fontSize: 12 }}
             popupMatchSelectWidth={false}
           />

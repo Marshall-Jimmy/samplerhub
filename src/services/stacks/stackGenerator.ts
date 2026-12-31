@@ -12,6 +12,10 @@ import { getOnlineChannelAvailability, sanitizeChannelsForRun, searchCompatibleL
 import { buildStackSlotPlan, inferRoleFromSample, isStackLayerLocked, isValidSeedLoop, keywordsForTargetKind, kindToRole, makeStackLayer, parseSampleBpm, parseSampleKey, selectStackComposition, stackTargetLabel, detectSimpleBpm, type StackSlotPlan, type StackTargetKind } from './stackTheory';
 import { fetchOnlineAudioBuffer } from './onlineStacksSource';
 import { MAX_STACK_LAYERS, type OnlineChannelId, type OnlineGroupMatch, type OnlineSampleItem, type StackCandidate, type StackLayer, type StackProject } from './stackTypes';
+import { getUiLang, isNonZhUi } from '../../i18n/uiLang';
+
+/** 服务层提示语的轻量双语：中文界面用中文，其他语言界面用英文 */
+const msg = (zh: string, en: string): string => (isNonZhUi(getUiLang()) ? en : zh);
 
 /** 各分层的默认起始音量，让刚生成的 Stack 不用手动压 pad / fx */
 export function defaultVolumeForRole(role: GroupRole): number {
@@ -104,9 +108,9 @@ export async function generateStackFromPrompt(
 
   const warnings: string[] = [];
   if (resolved.warning) warnings.push(resolved.warning);
-  if (spliceBlocked) warnings.push('Splice 渠道尚未同意使用协议，本次已自动改用其它在线渠道；同意协议后可解锁带精确 BPM/调性的 Splice Loop。');
+  if (spliceBlocked) warnings.push(msg('Splice 渠道尚未同意使用协议，本次已自动改用其它在线渠道；同意协议后可解锁带精确 BPM/调性的 Splice Loop。', 'Splice agreement has not been accepted — other online channels were used instead; accept it to unlock Splice loops with exact BPM/key metadata.'));
   if (layers.length === 0) {
-    warnings.push('当前所选在线渠道未返回结果，请检查网络，或勾选更多渠道 / 换更宽泛的关键词重试。');
+    warnings.push(msg('当前所选在线渠道未返回结果，请检查网络，或勾选更多渠道 / 换更宽泛的关键词重试。', 'The selected online channels returned no results — check your connection, pick more channels or try broader keywords.'));
   }
 
   return {
@@ -116,7 +120,9 @@ export async function generateStackFromPrompt(
     targetKey,
     layers,
     genreLabel: plan.genreZh ? `${plan.genre} · ${plan.genreZh}` : plan.genre,
-    sourceLabel: resolved.source === 'ai' ? `AI 定制${resolved.model ? ` (${resolved.model})` : ''}` : resolved.source === 'builtin' ? '曲风知识库' : '关键词方案',
+    sourceLabel: resolved.source === 'ai'
+      ? `${msg('AI 定制', 'AI custom')}${resolved.model ? ` (${resolved.model})` : ''}`
+      : resolved.source === 'builtin' ? msg('曲风知识库', 'Genre knowledge') : msg('关键词方案', 'Keyword plan'),
     warnings,
     sourcesUsed: Array.from(new Set(matches.flatMap(m => m.sourcesUsed))),
   };
@@ -128,7 +134,7 @@ export async function generateStackFromSeed(
   opts: { channels?: OnlineChannelId[] | 'auto' } = {},
 ): Promise<GeneratedStackResult> {
   if (!isValidSeedLoop(seed)) {
-    throw new Error('ONE_SHOT_SEED: Stacks 只能以可循环的 Loop 作为种子，One-shot 单发音无法作为叠层种子');
+    throw new Error(`ONE_SHOT_SEED: ${msg('Stacks 只能以可循环的 Loop 作为种子，One-shot 单发音无法作为叠层种子', 'Stacks can only use a loopable Loop as the seed — a single one-shot cannot seed a stack')}`);
   }
   const { channels, spliceBlocked } = await resolveRunChannels(opts.channels || 'auto');
   let bpm = parseSampleBpm(seed);
@@ -152,11 +158,11 @@ export async function generateStackFromSeed(
   }
   if (!bpm) {
     bpm = 120;
-    warnings.push('未能识别这个种子的 BPM，先按 120 BPM 起步；所有 Loop 仍会统一变速到当前 BPM。');
+    warnings.push(msg('未能识别这个种子的 BPM，先按 120 BPM 起步；所有 Loop 仍会统一变速到当前 BPM。', 'Could not detect the seed BPM — starting at 120 BPM; all loops will still be matched to the current BPM.'));
   }
   if (!key) {
     key = 'Cmin';
-    warnings.push('这个种子没有调性标签，目标调先设为 Cmin，旋律层会自动向它靠调。');
+    warnings.push(msg('这个种子没有调性标签，目标调先设为 Cmin，旋律层会自动向它靠调。', 'This seed has no key tag — target key defaults to Cmin and melodic layers will auto-pitch to it.'));
   }
   key = toCompactKey(key) || 'Cmin';
 
@@ -180,16 +186,16 @@ export async function generateStackFromSeed(
     return l;
   });
   const layers = [seedLayer, ...otherLayers].slice(0, MAX_STACK_LAYERS);
-  if (spliceBlocked) warnings.push('Splice 渠道未同意协议，本次仅使用其它在线渠道补层。');
+  if (spliceBlocked) warnings.push(msg('Splice 渠道未同意协议，本次仅使用其它在线渠道补层。', 'Splice agreement not accepted — other online channels were used to fill layers.'));
 
   return {
     name: `${seed.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 20)} Stack`,
-    prompt: `围绕种子 Loop：${seed.name}`,
+    prompt: msg(`围绕种子 Loop：${seed.name}`, `Around seed loop: ${seed.name}`),
     bpm,
     targetKey: key,
     layers,
-    genreLabel: '种子 Loop 扩展',
-    sourceLabel: '种子对齐',
+    genreLabel: msg('种子 Loop 扩展', 'Seed Loop Expansion'),
+    sourceLabel: msg('种子对齐', 'Seed-aligned'),
     warnings,
     sourcesUsed: Array.from(new Set([seed.source, ...layers.map(l => l.sample.source)])),
   
@@ -344,7 +350,7 @@ export async function findSimilarLoopSeeds(
   const styleWord = (oneShot.tags || []).find(t => t.length >= 3 && !/loop|wav|mp3/i.test(t));
   const kws = [...(kindMap[role] || ['loop']), ...(styleWord ? [`${styleWord} loop`] : [])].slice(0, 5);
   const match = await searchOnlineGroup({
-    title: '相似 Loop', role, type: 'loop', keywords: kws, pitchMatched: false,
+    title: msg('相似 Loop', 'Similar Loop'), role, type: 'loop', keywords: kws, pitchMatched: false,
   }, {
     genre: '', genreZh: '', summary: '', grooveTips: [], bpm: parseSampleBpm(oneShot) || 120,
     bpmMin: 70, bpmMax: 170, keys: [parseSampleKey(oneShot) || 'Cmin'], groups: [],

@@ -9,6 +9,7 @@
  * 4. 权威权限校验：所有 mod:* 数据/文件/网络/IPC 请求均在主进程依据磁盘 manifest.permissions 校验权限。
  */
 import { logger } from './logger';
+import { tr } from '../utils/i18n';
 
 import { app, dialog, ipcMain, net, Notification } from 'electron';
 import crypto from 'node:crypto';
@@ -73,7 +74,7 @@ function mintCapabilityToken(modId: string): string {
 function requireCapability(payload: Partial<ModCapabilityPayload> | null | undefined, modId: string): void {
   const expected = modCapabilityTokens.get(modId);
   if (!expected || typeof payload?.capabilityToken !== 'string' || payload.capabilityToken !== expected) {
-    throw new Error('Invalid mod capability token: 模组未激活或调用来源不受信任');
+    throw new Error(tr('Invalid mod capability token: 模组未激活或调用来源不受信任', 'Invalid mod capability token: mod is not active or caller is untrusted'));
   }
 }
 
@@ -96,7 +97,7 @@ function getModDataRoot(modId: string): string {
 
 function safeModId(id: unknown): string {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id) || id.includes('..')) {
-    throw new Error('无效的模组 ID（仅允许字母、数字、点、下划线、连字符）');
+    throw new Error(tr('无效的模组 ID（仅允许字母、数字、点、下划线、连字符）', 'Invalid mod ID (letters, digits, dot, underscore, hyphen only)'));
   }
   return id;
 }
@@ -139,7 +140,7 @@ function getPerms(modId: string): Set<string> {
 function requirePerm(modId: string, perm: string): void {
   const perms = getPerms(modId);
   if (!perms.has(perm)) {
-    throw new Error(`Permission denied: 模组需要权限 "${perm}"`);
+    throw new Error(tr(`Permission denied: 模组需要权限 "${perm}"`, `Permission denied: mod requires "${perm}"`));
   }
 }
 
@@ -149,7 +150,7 @@ function resolveSandboxPath(modId: string, relPath: unknown): string {
   const rel = typeof relPath === 'string' && relPath.trim() ? relPath : '.';
   const target = path.resolve(base, rel);
   if (target !== base && !target.startsWith(base + path.sep)) {
-    throw new Error('拒绝访问：路径超出模组沙箱目录');
+    throw new Error(tr('拒绝访问：路径超出模组沙箱目录', 'Access denied: path is outside the mod sandbox directory'));
   }
   return target;
 }
@@ -157,10 +158,10 @@ function resolveSandboxPath(modId: string, relPath: unknown): string {
 // ── 数据库访问（参数化 + 只读校验 + 表/列白名单） ──
 function dbQuery(modId: string, sqlText: unknown, params?: unknown): any[] {
   requirePerm(modId, 'library:read');
-  if (!ctxRef?.sqlite || typeof sqlText !== 'string' || !sqlText.trim()) throw new Error('无效的 SQL 查询');
+  if (!ctxRef?.sqlite || typeof sqlText !== 'string' || !sqlText.trim()) throw new Error(tr('无效的 SQL 查询', 'Invalid SQL query'));
   const sqlite = ctxRef.sqlite;
   const stmt = sqlite.prepare(sqlText);
-  if (!stmt.readonly) throw new Error('db.query 仅允许只读 SELECT 查询（写入请使用 db.insert）');
+  if (!stmt.readonly) throw new Error(tr('db.query 仅允许只读 SELECT 查询（写入请使用 db.insert）', 'db.query only allows read-only SELECT queries (use db.insert for writes)'));
   if (Array.isArray(params)) return stmt.all(...params);
   if (params && typeof params === 'object') return stmt.all(params as Record<string, unknown>);
   if (params !== undefined) return stmt.all(params);
@@ -169,21 +170,21 @@ function dbQuery(modId: string, sqlText: unknown, params?: unknown): any[] {
 
 function dbInsert(modId: string, table: unknown, data: unknown): { changes: number; lastInsertRowid: number } {
   requirePerm(modId, 'library:write');
-  if (!ctxRef?.sqlite) throw new Error('数据库未初始化');
+  if (!ctxRef?.sqlite) throw new Error(tr('数据库未初始化', 'Database is not initialized'));
   if (typeof table !== 'string' || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table) || table.startsWith('sqlite_')) {
-    throw new Error('非法的表名');
+    throw new Error(tr('非法的表名', 'Invalid table name'));
   }
   if (table === 'samples' || table === 'migrations') {
-    throw new Error('出于数据完整性保护，不允许直接插入该核心表');
+    throw new Error(tr('出于数据完整性保护，不允许直接插入该核心表', 'Direct insertion into this core table is blocked to protect data integrity'));
   }
   const sqlite = ctxRef.sqlite;
   const exists = sqlite.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name = ?').get('table', table);
-  if (!exists) throw new Error(`表不存在: ${table}`);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('data 必须是对象');
+  if (!exists) throw new Error(tr(`表不存在: ${table}`, `Table does not exist: ${table}`));
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(tr('data 必须是对象', 'data must be an object'));
 
   const cols = (sqlite.prepare(`PRAGMA table_info("${table}")`).all() as Array<{ name: string }>).map(c => c.name);
   const entries = Object.entries(data).filter(([k]) => cols.includes(k));
-  if (entries.length === 0) throw new Error('没有可写入的有效字段');
+  if (entries.length === 0) throw new Error(tr('没有可写入的有效字段', 'No valid fields to write'));
 
   const colSql = entries.map(([k]) => `"${k}"`).join(', ');
   const placeholders = entries.map(() => '?').join(', ');
@@ -206,7 +207,7 @@ function getKvStore(): ModKvStore {
 
 // ── 通用 App IPC 代理（显式白名单 + 权限 + 参数校验） ──
 async function invokeAppInternal(modId: string, channel: string, args: any[]): Promise<any> {
-  if (!ctxRef?.sqlite) throw new Error('数据库未初始化');
+  if (!ctxRef?.sqlite) throw new Error(tr('数据库未初始化', 'Database is not initialized'));
   const sqlite = ctxRef.sqlite;
   const a0: any = args[0];
 
@@ -345,7 +346,7 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
     case 'samples:updateRatingNotes': {
       requirePerm(modId, 'library:write');
       const sid = Math.trunc(Number(a0?.sampleId ?? a0?.id));
-      if (!Number.isFinite(sid) || sid <= 0) throw new Error('无效的 sampleId');
+      if (!Number.isFinite(sid) || sid <= 0) throw new Error(tr('无效的 sampleId', 'Invalid sampleId'));
       if (a0?.rating !== undefined) sqlite.prepare('UPDATE samples SET rating = ? WHERE id = ?').run(Number(a0.rating), sid);
       if (a0?.notes !== undefined) sqlite.prepare('UPDATE samples SET notes = ? WHERE id = ?').run(String(a0.notes), sid);
       return { success: true, updated: true };
@@ -353,7 +354,7 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
     case 'samples:getAudioSegments':
     case 'getAudioSegments': {
       if (!getPerms(modId).has('audio:engine') && !getPerms(modId).has('library:read')) {
-        throw new Error('Permission denied: 需要权限 "audio:engine" 或 "library:read"');
+        throw new Error(tr('Permission denied: 需要权限 "audio:engine" 或 "library:read"', 'Permission denied: requires "audio:engine" or "library:read"'));
       }
       const sid = Math.trunc(Number(a0?.sampleId ?? a0));
       if (!Number.isFinite(sid) || sid <= 0) return [];
@@ -373,7 +374,7 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
     }
     case 'samples:semanticSearch': {
       if (!getPerms(modId).has('library:read') && !getPerms(modId).has('audio:engine')) {
-        throw new Error('Permission denied: 需要权限 "library:read"');
+        throw new Error(tr('Permission denied: 需要权限 "library:read"', 'Permission denied: requires "library:read"'));
       }
       const kws: string[] = Array.isArray(a0?.keywords) ? a0.keywords : (a0?.query ? [String(a0.query)] : []);
       const limit = Math.max(1, Math.min(200, Number(a0?.limit || 20)));
@@ -398,14 +399,14 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
     case 'favorites:toggle': {
       requirePerm(modId, 'library:write');
       const id = Math.trunc(Number(a0?.sampleId ?? a0?.id ?? a0));
-      if (!Number.isFinite(id) || id <= 0) throw new Error('无效的 sampleId');
+      if (!Number.isFinite(id) || id <= 0) throw new Error(tr('无效的 sampleId', 'Invalid sampleId'));
       sqlite.prepare('UPDATE samples SET is_favorite = 1 - is_favorite WHERE id = ?').run(id);
       return !!(sqlite.prepare('SELECT is_favorite FROM samples WHERE id = ?').pluck().get(id));
     }
     case 'tags:create': {
       requirePerm(modId, 'library:write');
       const name = String(typeof a0 === 'string' ? a0 : a0?.name || '').trim();
-      if (!name) throw new Error('标签名称不能为空');
+      if (!name) throw new Error(tr('标签名称不能为空', 'Tag name cannot be empty'));
       const color = String(a0?.color || '#007AFF');
       const info = sqlite.prepare('INSERT INTO tags (name, color, created_at) VALUES (?, ?, ?)').run(name, color, Math.floor(Date.now() / 1000));
       return { id: Number(info.lastInsertRowid), name, color };
@@ -435,11 +436,11 @@ async function invokeAppInternal(modId: string, channel: string, args: any[]): P
 async function readResponseWithLimit(res: Response, maxBytes: number): Promise<Buffer> {
   const cl = res.headers.get('content-length');
   if (cl && Number.isFinite(Number(cl)) && Number(cl) > maxBytes) {
-    throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+    throw new Error(tr(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`, `Response exceeds ${Math.round(maxBytes / (1024 * 1024))}MB limit`));
   }
   if (!res.body) {
     const ab = await res.arrayBuffer();
-    if (ab.byteLength > maxBytes) throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+    if (ab.byteLength > maxBytes) throw new Error(tr(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`, `Response exceeds ${Math.round(maxBytes / (1024 * 1024))}MB limit`));
     return Buffer.from(ab);
   }
   const reader = res.body.getReader();
@@ -452,7 +453,7 @@ async function readResponseWithLimit(res: Response, maxBytes: number): Promise<B
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`);
+        throw new Error(tr(`响应体超过 ${Math.round(maxBytes / (1024 * 1024))}MB 限制`, `Response exceeds ${Math.round(maxBytes / (1024 * 1024))}MB limit`));
       }
       chunks.push(value);
     }
@@ -465,7 +466,7 @@ async function httpProxy(modId: string, payload: Partial<ModHttpPayload> | null 
   requirePerm(modId, 'network');
   const { url, method = 'GET', headers = {}, body, params, timeout = 20000, responseType = 'json' } = payload || {};
   let currentUrl = new URL(String(url || ''));
-  if (currentUrl.protocol !== 'http:' && currentUrl.protocol !== 'https:') throw new Error('仅允许 http/https 网络请求');
+  if (currentUrl.protocol !== 'http:' && currentUrl.protocol !== 'https:') throw new Error(tr('仅允许 http/https 网络请求', 'Only http/https network requests are allowed'));
   if (params && typeof params === 'object') {
     for (const [k, v] of Object.entries(params)) currentUrl.searchParams.set(k, String(v));
   }
@@ -488,13 +489,13 @@ async function httpProxy(modId: string, payload: Partial<ModHttpPayload> | null 
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get('location');
         if (!location) break;
-        if (hop === MAX_MOD_HTTP_REDIRECTS) throw new Error('重定向次数过多');
+        if (hop === MAX_MOD_HTTP_REDIRECTS) throw new Error(tr('重定向次数过多', 'Too many redirects'));
         currentUrl = new URL(location, currentUrl);
         continue;
       }
       break;
     }
-    if (!res) throw new Error('网络请求未返回响应');
+    if (!res) throw new Error(tr('网络请求未返回响应', 'Network request returned no response'));
     const respHeaders: Record<string, string> = {};
     res.headers.forEach((v, k) => { respHeaders[k] = v; });
     const buf = await readResponseWithLimit(res, MAX_MOD_HTTP_BYTES);
@@ -550,8 +551,8 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
     },
     ipc: {
       handle: (channel: string, handler: (...args: any[]) => any) => {
-        if (typeof channel !== 'string' || !channel || channel.length > 120) throw new Error('非法的 IPC channel 名称');
-        if (typeof handler !== 'function') throw new Error('handler 必须是函数');
+        if (typeof channel !== 'string' || !channel || channel.length > 120) throw new Error(tr('非法的 IPC channel 名称', 'Invalid IPC channel name'));
+        if (typeof handler !== 'function') throw new Error(tr('handler 必须是函数', 'handler must be a function'));
         if (!mainRpcHandlers.has(modId)) mainRpcHandlers.set(modId, new Map());
         mainRpcHandlers.get(modId)!.set(channel, handler);
         const dispose = () => { mainRpcHandlers.get(modId)?.delete(channel); };
@@ -576,7 +577,7 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
       },
       writeFile: async (relPath: string, content: string) => {
         const p = resolveSandboxPath(modId, relPath);
-        if (Buffer.byteLength(String(content), 'utf8') > 10 * 1024 * 1024) throw new Error('文件超过 10MB 限制');
+        if (Buffer.byteLength(String(content), 'utf8') > 10 * 1024 * 1024) throw new Error(tr('文件超过 10MB 限制', 'File exceeds 10MB limit'));
         await fsp.mkdir(path.dirname(p), { recursive: true });
         await fsp.writeFile(p, String(content), 'utf8');
         return true;
@@ -596,7 +597,7 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
     classifier: {
       registerRule: (rule: any) => {
         requirePerm(modId, 'library:write');
-        if (!ctxRef?.sqlite) throw new Error('数据库未初始化');
+        if (!ctxRef?.sqlite) throw new Error(tr('数据库未初始化', 'Database is not initialized'));
         const sqlite = ctxRef.sqlite;
         let targetId = Number(rule?.targetCategoryId || 0);
         if (!targetId && rule?.category) {
@@ -605,7 +606,7 @@ function buildMainApi(modId: string, state: MainModuleRuntime): any {
         }
         if (!targetId) targetId = (sqlite.prepare('SELECT id FROM categories ORDER BY sort_order ASC LIMIT 1').get() as any)?.id || 1;
         const pattern = String(rule?.pattern || (rule?.match?.toString().match(/includes\(['"](.+?)['"]\)/)?.[1] || ''));
-        if (!pattern) throw new Error('classifier.registerRule 需要 pattern 关键字');
+        if (!pattern) throw new Error(tr('classifier.registerRule 需要 pattern 关键字', 'classifier.registerRule requires a pattern'));
         const info = sqlite.prepare('INSERT INTO classification_rules (name, pattern, rule_type, target_category_id, priority, is_active) VALUES (?, ?, ?, ?, ?, 1)')
           .run(String(rule.name || `${modId}-rule`), pattern, String(rule.ruleType || rule.type || 'keyword'), targetId, Number(rule.priority ?? 100));
         const id = Number(info.lastInsertRowid);
@@ -725,7 +726,7 @@ async function activateMainModule(modId: string): Promise<void> {
     if (activateFn) {
       await Promise.race([
         Promise.resolve(activateFn.call(modObj, hardenedApi)),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('主进程模组 activate 超时(8s)')), 8000)),
+        new Promise((_, rej) => setTimeout(() => rej(new Error(tr('主进程模组 activate 超时(8s)', 'Main-process mod activate timed out (8s)'))), 8000)),
       ]);
     }
     logger.info(`[ModHost] 主进程模组已激活: ${modId}`);
@@ -763,7 +764,7 @@ async function deactivateMainModule(modId: string): Promise<void> {
 // ── 磁盘包操作 ──
 function assertModSourceSize(field: string, value: unknown): void {
   if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > MAX_MOD_SOURCE_BYTES) {
-    throw new Error(`模组 ${field} 超过 ${Math.round(MAX_MOD_SOURCE_BYTES / (1024 * 1024))}MB 大小限制`);
+    throw new Error(tr(`模组 ${field} 超过 ${Math.round(MAX_MOD_SOURCE_BYTES / (1024 * 1024))}MB 大小限制`, `Mod ${field} exceeds ${Math.round(MAX_MOD_SOURCE_BYTES / (1024 * 1024))}MB size limit`));
   }
 }
 
@@ -786,7 +787,7 @@ async function savePackage(payload: ModInstallPayload | null | undefined): Promi
     const choice = await dialog.showMessageBox({
       type: 'warning',
       title: '确认安装含主进程脚本的模组',
-      message: `模组「${modName}」包含主进程脚本（main.js）。`,
+      message: tr(`模组「${modName}」包含主进程脚本（main.js）。`, `Mod “${modName}” contains a main-process script (main.js).`),
       detail: '主进程模组可申请访问数据库、网络和沙箱目录。请仅安装您完全信任来源的模组。',
       buttons: ['取消', '信任并安装'],
       defaultId: 0,
@@ -794,7 +795,7 @@ async function savePackage(payload: ModInstallPayload | null | undefined): Promi
       noLink: true,
     });
     if (choice.response !== 1) {
-      throw new Error('用户取消安装含主进程脚本的模组');
+      throw new Error(tr('用户取消安装含主进程脚本的模组', 'User canceled installation of a mod containing a main-process script'));
     }
   }
 
@@ -967,7 +968,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
       requirePerm(modId, 'storage:write');
       const p = resolveSandboxPath(modId, payload?.path);
       const content = String(payload?.content ?? '');
-      if (Buffer.byteLength(content, 'utf8') > 10 * 1024 * 1024) throw new Error('文件超过 10MB 限制');
+      if (Buffer.byteLength(content, 'utf8') > 10 * 1024 * 1024) throw new Error(tr('文件超过 10MB 限制', 'File exceeds 10MB limit'));
       await fsp.mkdir(path.dirname(p), { recursive: true });
       await fsp.writeFile(p, content, 'utf8');
       return { success: true, data: true };

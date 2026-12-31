@@ -1,4 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
+import { tr } from '../../i18n/uiLang';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   CaretRightOutlined,
@@ -204,7 +205,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
               bpm={bpm}
               onActivate={() => onPlay?.(id)}
               drumHint={(category || '').toLowerCase().includes('drum') || (category || '').toLowerCase().includes('percussion')}
-              ariaLabel={`${displayName} MIDI 音符序列`}
+              ariaLabel={`${displayName} ${tr('MIDI 音符序列', 'MIDI note sequence')}`}
             />
           ) : null
         ) : (

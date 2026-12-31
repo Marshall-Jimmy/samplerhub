@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Input, Button, Dropdown } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { handleIpcError } from '../utils/ipcError';
+import { tr } from '../i18n/uiLang';
 import { feedback } from '../utils/feedback';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import {
@@ -52,6 +53,7 @@ import { getNativeDragSampleIds } from '../utils/nativeDrag';
 import { isInternalDragActive, subscribeInternalDrag } from '../utils/internalDragState';
 import { LineIcon } from '../components/common/LineIcon';
 import { startSmartLocalDrag } from '../utils/pitchedDrag';
+import { persistLocalFileToStacksAudio, sendMusicBridge } from '../services/musicBridge';
 import s from '../styles/components/library-page.module.css';
 import sInline from './LibraryPage.module.css';
 
@@ -795,6 +797,27 @@ const LibraryPage: React.FC = () => {
     }
   }, [displaySamples, focusedIndex, handlePlay, toggleSelect, isMultiSelectMode, clearSelection, selectAll, handleBatchDelete]);
 
+  // 曲库采样 → 直接发送到 Stacks 叠层（音频先落盘到 Stacks 沙箱，跨窗口联动在主窗口接收）
+  const handleSendToStacks = useCallback(async (sample: Sample) => {
+    if (sample.fileType !== 'audio') return;
+    const displayName = sample.fileName.replace(/\.[^.]+$/, '');
+    const toastId = feedback.toast.loading(tr('正在把「{{name}}」发送到 Stacks…', 'Sending “{{name}}” to Stacks…').replace('{{name}}', displayName));
+    try {
+      const savedFilePath = await persistLocalFileToStacksAudio(sample.filePath, sample.fileName);
+      const ok = await sendMusicBridge('main', 'addSampleToStacks', {
+        savedFilePath,
+        displayName,
+        duration: sample.duration || undefined,
+        originLabel: tr('曲库', 'Library'),
+      });
+      feedback.toast.dismiss(toastId);
+      if (!ok) feedback.toast.error(tr('发送到 Stacks 失败', 'Failed to send to Stacks'));
+    } catch (err) {
+      feedback.toast.dismiss(toastId);
+      feedback.toast.error(tr('发送到 Stacks 失败', 'Failed to send to Stacks'), { description: (err as Error)?.message?.slice(0, 120) });
+    }
+  }, []);
+
   const handleSampleContextMenu = useCallback((e: React.MouseEvent, sample: Sample) => {
     const items: ContextMenuItem[] = [
       { key: 'play', label: t('contextMenu.play'), icon: <PlayCircleOutlined />, shortcut: 'Enter', onClick: () => handlePlay(sample.id) },
@@ -809,13 +832,14 @@ const LibraryPage: React.FC = () => {
           usePlaylistStore.getState().createPlaylist(t('sidebar.defaultPlaylist')).then(p => { usePlaylistStore.getState().addToPlaylist(p.id, [sample.id]); });
         } else { usePlaylistStore.getState().addToPlaylist(playlists[0].id, [sample.id]); }
       }},
+      { key: 'send-stacks', label: tr('发送到 Stacks', 'Send to Stacks'), icon: <LineIcon name="stack" size={14} />, onClick: () => { void handleSendToStacks(sample); } },
       { key: 'select', label: selectedIds.has(sample.id) ? t('contextMenu.deselect') : t('contextMenu.select'), icon: <SelectOutlined />, onClick: () => toggleSelect(sample.id) },
       { key: 'info', label: t('contextMenu.viewDetail'), icon: <InfoCircleOutlined />, onClick: () => { setDetailSample(sample); } },
       { key: 'divider3', label: '', divider: true, onClick: () => {} },
       { key: 'delete', label: t('contextMenu.delete'), icon: <DeleteOutlined />, danger: true, onClick: () => { handleBatchDelete([sample.id]); } },
     ];
     showMenu(e, items);
-  }, [handlePlay, handleFavorite, handleBatchDelete, selectedIds, toggleSelect, showMenu]);
+  }, [handlePlay, handleFavorite, handleBatchDelete, handleSendToStacks, selectedIds, toggleSelect, showMenu]);
 
   const handleBatchExport = useCallback(async () => {
     const ids = Array.from(selectedIds);
@@ -1504,7 +1528,7 @@ const LibraryPage: React.FC = () => {
       {/* Detail panel */}
       {detailSample && (
         <React.Suspense fallback={null}>
-          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} onFindSimilar={(smp) => { setSimilarSeedId(smp.id); setSimilarModalOpen(true); }} onInternalSampleDrag={internalSampleDragHandler} />
+          <SampleDetailPanel sample={detailSample} onClose={() => setDetailSample(null)} onFavorite={handleFavorite} onFindSimilar={(smp) => { setSimilarSeedId(smp.id); setSimilarModalOpen(true); }} onSendToStacks={(smp) => { void handleSendToStacks(smp); }} onInternalSampleDrag={internalSampleDragHandler} />
         </React.Suspense>
       )}
       <SimilarSoundModal

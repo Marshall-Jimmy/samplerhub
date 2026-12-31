@@ -3,6 +3,7 @@ import { CloseCircleFilled, WarningFilled, InfoCircleFilled } from '@ant-design/
 import React, { useState } from 'react';
 import { feedback } from '../../utils/feedback';
 import { ipcClient } from '../../services/ipcClient';
+import { tr } from '../../i18n/uiLang';
 import s from './DeliveryQAPanel.module.css';
 
 interface QAIssue {
@@ -22,9 +23,9 @@ const DeliveryQAPanel: React.FC = () => {
     try {
       const result = await ipcClient.runDeliveryQA([]);
       setIssues(result.issues || []);
-      feedback.toast.success(`质检完成: ${result.summary.total} 个问题`);
+      feedback.toast.success(tr('质检完成: {{count}} 个问题', 'QA complete: {{count}} issues').replace('{{count}}', String(result.summary.total)));
     } catch (err: any) {
-      feedback.toast.error(err.message || '质检失败');
+      feedback.toast.error(err.message || tr('质检失败', 'QA check failed'));
     } finally {
       setRunning(false);
     }
@@ -43,13 +44,13 @@ const DeliveryQAPanel: React.FC = () => {
   return (
     <div className={s.c1} data-ui={uiClassTokens([s], (s.c1))}>
       <div className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
-        <h3 className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>交付质检</h3>
+        <h3 className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>{tr('交付质检', 'Delivery QA')}</h3>
         <button
           onClick={runCheck}
           disabled={running}
           className={s.p1} style={{ background: running ? 'var(--bg-active)' : 'var(--brand-primary)', color: running ? 'var(--text-tertiary)' : '#fff', cursor: running ? 'not-allowed' : 'pointer' }}
          data-ui={uiClassTokens([s], (s.p1))}>
-          {running ? '检查中...' : '运行质检'}
+          {running ? tr('检查中...', 'Checking...') : tr('运行质检', 'Run QA')}
         </button>
       </div>
 
@@ -60,7 +61,7 @@ const DeliveryQAPanel: React.FC = () => {
             <span className={s.c6} data-ui={uiClassTokens([s], (s.c6))}><WarningFilled /> {warnings.length}</span>
             <span className={s.c7} data-ui={uiClassTokens([s], (s.c7))}><InfoCircleFilled /> {infos.length}</span>
             <span className={s.c8} data-ui={uiClassTokens([s], (s.c8))}>
-              共 {issues.length} 项 / 8 规则
+              {tr('共 {{count}} 项 / 8 规则', '{{count}} items / 8 rules').replace('{{count}}', String(issues.length))}
             </span>
           </div>
 
@@ -85,7 +86,7 @@ const DeliveryQAPanel: React.FC = () => {
 
       {!running && issues.length === 0 && (
         <div className={s.c13} data-ui={uiClassTokens([s], (s.c13))}>
-          点击"运行质检"检查选中采样的交付规范
+          {tr('点击"运行质检"检查选中采样的交付规范', 'Click “Run QA” to check delivery rules for the selected samples')}
         </div>
       )}
     </div>

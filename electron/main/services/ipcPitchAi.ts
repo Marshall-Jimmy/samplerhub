@@ -1,4 +1,5 @@
 import { app, ipcMain, dialog, BrowserWindow } from 'electron';
+import { tr } from '../utils/i18n';
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
@@ -58,7 +59,7 @@ function fetchPinned(
         res.on('data', (chunk: Buffer) => {
           size += chunk.length;
           if (size > MAX_AI_RESPONSE_BYTES) {
-            req.destroy(new Error('AI 接口响应过大（超过 4 MB）'));
+            req.destroy(new Error(tr('AI 接口响应过大（超过 4 MB）', 'AI response too large (over 4 MB)')));
             return;
           }
           chunks.push(chunk);
@@ -73,7 +74,7 @@ function fetchPinned(
         res.on('error', reject);
       },
     );
-    req.on('timeout', () => req.destroy(new Error('AI 接口请求超时')));
+    req.on('timeout', () => req.destroy(new Error(tr('AI 接口请求超时', 'AI request timed out'))));
     req.on('error', reject);
     req.write(body);
     req.end();
@@ -109,7 +110,7 @@ async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: bo
   const text = response.text;
 
   if (response.status >= 300 && response.status < 400) {
-    throw new Error(`AI 接口返回 HTTP ${response.status} 重定向，出于安全考虑不跟随（请直接填写最终接口地址）`);
+    throw new Error(tr(`AI 接口返回 HTTP ${response.status} 重定向，出于安全考虑不跟随（请直接填写最终接口地址）`, `AI endpoint returned HTTP ${response.status} redirect; not followed for security (enter the final URL directly)`));
   }
 
   if (!response.ok) {
@@ -118,7 +119,7 @@ async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: bo
       const parsed = JSON.parse(text);
       detail = parsed?.error?.message || parsed?.message || detail;
     } catch { /* keep raw text */ }
-    const err = new Error(`AI 接口返回 HTTP ${response.status}：${detail}`) as Error & { status?: number; rawDetail?: string };
+    const err = new Error(tr(`AI 接口返回 HTTP ${response.status}：${detail}`, `AI endpoint returned HTTP ${response.status}: ${detail}`)) as Error & { status?: number; rawDetail?: string };
     err.status = response.status;
     err.rawDetail = text;
     throw err;
@@ -128,12 +129,12 @@ async function callOpenAiCompatible(req: ChatCompletionRequest, withJsonMode: bo
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('AI 接口返回了非 JSON 格式的响应');
+    throw new Error(tr('AI 接口返回了非 JSON 格式的响应', 'AI endpoint returned a non-JSON response'));
   }
 
   const content: string = data?.choices?.[0]?.message?.content ?? data?.output_text ?? '';
   if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('AI 接口未返回有效文本内容（请检查模型名称是否正确）');
+    throw new Error(tr('AI 接口未返回有效文本内容（请检查模型名称是否正确）', 'AI endpoint returned no valid text content (check the model name)'));
   }
 
   return { content, model: data?.model || req.model, latencyMs };
@@ -145,7 +146,7 @@ function validateChatRequest(payload: unknown): ChatCompletionRequest {
   if (typeof p.baseUrl !== 'string' || p.baseUrl.length > 400) throw new Error('Invalid baseUrl');
   resolveChatCompletionsUrl(p.baseUrl);
   if (p.apiKey != null && (typeof p.apiKey !== 'string' || p.apiKey.length > 512)) throw new Error('Invalid apiKey');
-  if (typeof p.model !== 'string' || !p.model.trim() || p.model.length > 200) throw new Error('请填写模型名称（Model）');
+  if (typeof p.model !== 'string' || !p.model.trim() || p.model.length > 200) throw new Error(tr('请填写模型名称（Model）', 'Enter a model name'));
   if (!Array.isArray(p.messages) || p.messages.length === 0 || p.messages.length > 30) throw new Error('Invalid messages');
   let totalChars = 0;
   const messages: ChatMessage[] = p.messages.map((m: any) => {
@@ -155,7 +156,7 @@ function validateChatRequest(payload: unknown): ChatCompletionRequest {
     totalChars += m.content.length;
     return { role: m.role, content: m.content };
   });
-  if (totalChars > 120000) throw new Error('消息内容过长，请精简后重试');
+  if (totalChars > 120000) throw new Error(tr('消息内容过长，请精简后重试', 'Message is too long — shorten it and retry'));
 
   return {
     baseUrl: p.baseUrl,
@@ -238,7 +239,7 @@ export function registerPitchAiHandlers(): void {
       const e = err as Error & { code?: string; name?: string };
       const msg = e.name === 'TimeoutError' || e.name === 'AbortError'
         ? 'AI 请求超时，请检查网络连接、接口地址或稍后重试'
-        : e.message || 'AI 请求失败';
+        : e.message || tr('AI 请求失败', 'AI request failed');
       return { success: false, error: msg };
     }
   });

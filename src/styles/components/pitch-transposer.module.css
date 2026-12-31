@@ -253,7 +253,6 @@ html[data-theme^="glass-"] .stepBtn {
 .pitchSlider {
   flex: 1;
   min-width: 0;
-  height: 22px;
   cursor: pointer;
 }
 

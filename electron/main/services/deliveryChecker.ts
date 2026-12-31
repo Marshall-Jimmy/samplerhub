@@ -1,3 +1,4 @@
+import { tr } from '../utils/i18n';
 export interface QARule {
   id: string;
   label: string;
@@ -25,7 +26,7 @@ export const QA_RULES: QARule[] = [
       if (sample.sample_rate && sample.sample_rate !== 48000 && sample.file_type === 'audio') {
         return {
           ruleId: 'sample-rate-48k', severity: 'warning',
-          message: `采样率 ${sample.sample_rate}Hz → 建议转换为 48kHz`,
+          message: tr(`采样率 ${sample.sample_rate}Hz → 建议转换为 48kHz`, `Sample rate ${sample.sample_rate}Hz → convert to 48kHz`),
           sampleId: sample.id, fileName: sample.file_name,
         };
       }
@@ -41,7 +42,7 @@ export const QA_RULES: QARule[] = [
       if (meta?.bit_depth && meta.bit_depth < 24 && meta.bit_depth > 0) {
         return {
           ruleId: 'bit-depth-24', severity: 'warning',
-          message: `位深 ${meta.bit_depth}bit → 建议使用 24bit`,
+          message: tr(`位深 ${meta.bit_depth}bit → 建议使用 24bit`, `Bit depth ${meta.bit_depth}bit → use 24bit`),
           sampleId: meta.sample_id, fileName: '',
         };
       }
@@ -57,7 +58,7 @@ export const QA_RULES: QARule[] = [
       if (sample.channels > 1 && sample.duration > 0 && sample.duration < 1.2 && sample.file_type === 'audio') {
         return {
           ruleId: 'stereo-short', severity: 'warning',
-          message: `立体声但时长仅 ${sample.duration.toFixed(1)}s → 建议转换为 Mono`,
+          message: tr(`立体声但时长仅 ${sample.duration.toFixed(1)}s → 建议转换为 Mono`, `Stereo but only ${sample.duration.toFixed(1)}s → convert to Mono`),
           sampleId: sample.id, fileName: sample.file_name,
         };
       }
@@ -73,7 +74,7 @@ export const QA_RULES: QARule[] = [
       if (meta?.dc_offset != null && meta.dc_offset > 0.01) {
         return {
           ruleId: 'dc-offset', severity: 'error',
-          message: `检测到 DC offset = ${meta.dc_offset.toFixed(4)} → 需移除直流偏移`,
+          message: tr(`检测到 DC offset = ${meta.dc_offset.toFixed(4)} → 需移除直流偏移`, `DC offset = ${meta.dc_offset.toFixed(4)} detected → remove DC offset`),
           sampleId: meta.sample_id, fileName: '',
         };
       }
@@ -89,7 +90,7 @@ export const QA_RULES: QARule[] = [
       if (meta?.trailing_silence_sec != null && meta.trailing_silence_sec > 0.5) {
         return {
           ruleId: 'tail-silence', severity: 'info',
-          message: `尾部静音 ${meta.trailing_silence_sec.toFixed(1)}s → 建议裁剪`,
+          message: tr(`尾部静音 ${meta.trailing_silence_sec.toFixed(1)}s → 建议裁剪`, `Trailing silence ${meta.trailing_silence_sec.toFixed(1)}s → trim it`),
           sampleId: meta.sample_id, fileName: '',
         };
       }
@@ -105,7 +106,7 @@ export const QA_RULES: QARule[] = [
       if (meta?.leading_silence_sec != null && meta.leading_silence_sec > 0.1) {
         return {
           ruleId: 'leading-silence', severity: 'info',
-          message: `前导静音 ${meta.leading_silence_sec.toFixed(1)}s → 建议裁剪`,
+          message: tr(`前导静音 ${meta.leading_silence_sec.toFixed(1)}s → 建议裁剪`, `Leading silence ${meta.leading_silence_sec.toFixed(1)}s → trim it`),
           sampleId: meta.sample_id, fileName: '',
         };
       }
@@ -121,7 +122,7 @@ export const QA_RULES: QARule[] = [
       if (sample.file_name && /FINAL|final/i.test(sample.file_name)) {
         return {
           ruleId: 'naming-final', severity: 'info',
-          message: `文件名含 "FINAL" → 建议使用版本号代替`,
+          message: tr(`文件名含 "FINAL" → 建议使用版本号代替`, `Filename contains "FINAL" → use a version number instead`),
           sampleId: sample.id, fileName: sample.file_name,
         };
       }
@@ -139,7 +140,7 @@ export const QA_RULES: QARule[] = [
         if (deviation > 6) {
           return {
             ruleId: 'lufs-consistency', severity: 'info',
-            message: `LUFS = ${meta.lufs_integrated.toFixed(1)} (偏离-18dB 约 ${deviation.toFixed(1)}dB) → 建议响度归一化`,
+            message: tr(`LUFS = ${meta.lufs_integrated.toFixed(1)} (偏离-18dB 约 ${deviation.toFixed(1)}dB) → 建议响度归一化`, `LUFS = ${meta.lufs_integrated.toFixed(1)} (about ${deviation.toFixed(1)}dB from -18dB) → loudness-normalize`),
             sampleId: meta.sample_id, fileName: '',
           };
         }

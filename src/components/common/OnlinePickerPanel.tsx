@@ -6,6 +6,7 @@
  * 再交由父组件完成轨道 / 打击垫绑定。
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FixedSizeList as List } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
@@ -41,6 +42,7 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
   onAssignOnline,
   onOpenSettings,
 }) => {
+  const { t } = useTranslation();
   const [channel, setChannel] = useState<OnlineChannelChoice>('lotsofsounds');
   const [channelInit, setChannelInit] = useState(false);
   const [avail, setAvail] = useState<OnlineChannelAvailability | null>(null);
@@ -97,7 +99,7 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
       pageRef.current = page;
     } catch (err) {
       if (mySeq !== reqSeqRef.current) return;
-      setErrorMsg((err as Error)?.message || '在线搜索失败');
+      setErrorMsg((err as Error)?.message || t('onlinePicker.searchFailed'));
       if (!append) setItems([]);
     } finally {
       if (append) {
@@ -140,7 +142,7 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
             onAssignOnline(item);
           }
         }}
-        title={`${item.name}\n单击试听，双击直接选用`}
+        title={t('onlinePicker.itemTitle', { name: item.name })}
         data-online-row={item.id}
         data-ui={uiClassTokens([s], `${s.row} ${isSelected ? s.rowSelected : ''}`)}
       >
@@ -149,7 +151,7 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
           tabIndex={-1}
           className={`${s.playBtn} ${isPlaying ? s.playBtnPlaying : ''}`}
           onClick={(e) => { e.stopPropagation(); onSelectOnlineKey(key, item); onPreviewOnline(item); }}
-          aria-label="试听"
+          aria-label={t('onlinePicker.previewAria')}
           data-ui={uiClassTokens([s], `${s.playBtn} ${isPlaying ? s.playBtnPlaying : ''}`)}
         >
           {isPlaying ? <PauseOutlined /> : <CaretRightOutlined />}
@@ -166,20 +168,20 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
           onClick={(e) => { e.stopPropagation(); onSelectOnlineKey(key, item); onAssignOnline(item); }}
           data-ui={uiClassTokens([s], s.assignBtn)}
         >
-          选用
+          {t('onlinePicker.useBtn')}
         </button>
       </div>
     );
   };
 
   if (!channelInit) {
-    return <div className={s.body}><div className={s.loading}>正在检查在线渠道…</div></div>;
+    return <div className={s.body}><div className={s.loading}>{t('onlinePicker.checkingChannels')}</div></div>;
   }
 
   return (
     <>
       <div className={`${s.hintLine} ${s.channelRow}`} data-ui={uiClassTokens([s], `${s.hintLine} ${s.channelRow}`)}>
-        <span>来源渠道</span>
+        <span>{t('onlinePicker.sourceChannel')}</span>
         <button
           type="button"
           className={`${s.tab} ${channel === 'splice' ? s.tabActive : ''}`}
@@ -187,7 +189,7 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
           data-online-channel="splice"
           data-ui={uiClassTokens([s], `${s.tab} ${channel === 'splice' ? s.tabActive : ''}`)}
         >
-          Splice {avail?.spliceAccepted ? '' : '· 实验性未开启'}
+          Splice {avail?.spliceAccepted ? '' : t('onlinePicker.spliceExperimentalOff')}
         </button>
         <button
           type="button"
@@ -196,24 +198,24 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
           data-online-channel="lotsofsounds"
           data-ui={uiClassTokens([s], `${s.tab} ${channel === 'lotsofsounds' ? s.tabActive : ''}`)}
         >
-          LotsOfSounds（免登录）
+          {t('onlinePicker.channelLotsOfSounds')}
         </button>
-        <span className={s.channelCount} data-ui={uiClassTokens([s], s.channelCount)}>{total > 0 && !spliceBlocked ? `${total.toLocaleString()} 个结果` : ''}</span>
+        <span className={s.channelCount} data-ui={uiClassTokens([s], s.channelCount)}>{total > 0 && !spliceBlocked ? t('onlinePicker.resultCount', { count: total.toLocaleString() }) : ''}</span>
       </div>
 
       {spliceBlocked ? (
         <div className={s.body}>
           <div className={`${s.empty} ${s.emptyCard}`} data-ui={uiClassTokens([s], `${s.empty} ${s.emptyCard}`)}>
-            <div className={s.emptyTitle} data-ui={uiClassTokens([s], s.emptyTitle)}>Splice 直连默认关闭（实验性功能）</div>
+            <div className={s.emptyTitle} data-ui={uiClassTokens([s], s.emptyTitle)}>{t('onlinePicker.spliceLockTitle')}</div>
             <div className={s.emptyDesc} data-ui={uiClassTokens([s], s.emptyDesc)}>
-              为保护账号安全，Splice 渠道需先在「设置 → 通用」中开启实验性直连并同意使用协议。你也可以立即切换到免登录、无需协议的 LotsOfSounds 渠道挑选音色。
+              {t('onlinePicker.spliceLockDesc')}
             </div>
             <div className={s.emptyActions} data-ui={uiClassTokens([s], s.emptyActions)}>
               <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setChannel('lotsofsounds')} data-ui={uiClassTokens([s], `${s.btn} ${s.btnPrimary}`)}>
-                使用免登录渠道选样
+                {t('onlinePicker.useFreeChannel')}
               </button>
               <button type="button" className={s.btn} onClick={onOpenSettings} data-ui={uiClassTokens([s], s.btn)}>
-                去主窗口开启 Splice
+                {t('onlinePicker.openSpliceSettings')}
               </button>
             </div>
           </div>
@@ -221,14 +223,14 @@ export const OnlinePickerPanel: React.FC<OnlinePickerPanelProps> = ({
       ) : (
         <div className={s.body}>
           {loading ? (
-            <div className={s.loading}>正在搜索在线音色…</div>
+            <div className={s.loading}>{t('onlinePicker.searchingOnline')}</div>
           ) : errorMsg ? (
             <div className={s.empty}>
-              <span>在线搜索失败：{errorMsg.slice(0, 100)}</span>
-              <button type="button" className={s.btn} onClick={() => void runSearch(1, false)}>重试</button>
+              <span>{t('onlinePicker.searchError', { message: errorMsg.slice(0, 100) })}</span>
+              <button type="button" className={s.btn} onClick={() => void runSearch(1, false)}>{t('onlinePicker.retry')}</button>
             </div>
           ) : items.length === 0 ? (
-            <div className={s.empty}>没有找到匹配的在线音色，试试更短的关键词（如 kick / snare / hat）</div>
+            <div className={s.empty}>{t('onlinePicker.emptyOnline')}</div>
           ) : (
             <AutoSizer disableWidth>
               {({ height }) => (

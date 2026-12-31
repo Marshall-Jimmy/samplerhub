@@ -14,6 +14,7 @@
  * 4. 分类型音色：按分类、鼓件线索、显式 GM 乐器号匹配 12 种分层合成音色与完整鼓组。
  */
 import { logger } from '../../utils/logger';
+import { tr } from '../../i18n/uiLang';
 
 import { parseMidiFileData, type ParsedMidiSong } from './midiFileParser';
 import {
@@ -1044,7 +1045,7 @@ export class MidiPlaybackEngine {
     let song = this.songCache.get(filePath);
     if (!song) {
       const ab = await ipcClient.getAudioBuffer(filePath);
-      if (!ab || (ab.byteLength || 0) < 14) throw new Error('MIDI 文件读取为空');
+      if (!ab || (ab.byteLength || 0) < 14) throw new Error(tr('MIDI 文件读取为空', 'MIDI file is empty'));
       song = parseMidiFileData(ab);
       if (this.songCache.size >= 32) {
         const oldest = this.songCache.keys().next().value;

@@ -199,7 +199,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
 
         {/* Mod Buttons：统一 SVG 图标胶囊组（禁止 emoji），超出容量自动收纳 */}
         {modButtons.length > 0 && (
-          <div className={s.modGroup} role="group" aria-label="模组快捷方式" data-testid="mod-toolbar-group" data-ui={uiClassTokens([s, sInline], (s.modGroup))}>
+          <div className={s.modGroup} role="group" aria-label={t('mods.groupAria')} data-testid="mod-toolbar-group" data-ui={uiClassTokens([s, sInline], (s.modGroup))}>
             {visibleModButtons.map(btn => (
               <button
                 key={btn.id}
@@ -224,8 +224,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
                   type="button"
                   className={`${s.modMoreBtn} ${modMoreOpen ? s.modBtnActive : ''}`}
                   onClick={() => setModMoreOpen(v => !v)}
-                  title={`更多模组按钮（还有 ${overflowModButtons.length} 个）`}
-                  aria-label={`更多模组按钮（还有 ${overflowModButtons.length} 个）`}
+                  title={t('mods.moreButtons', { count: overflowModButtons.length })}
+                  aria-label={t('mods.moreButtons', { count: overflowModButtons.length })}
                   aria-expanded={modMoreOpen}
                   aria-haspopup="menu"
                   data-mod-more-button
@@ -238,7 +238,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 </button>
                 {modMoreOpen && (
                   <div className={s.modMenu} role="menu" data-testid="mod-overflow-menu" data-ui={uiClassTokens([s, sInline], (s.modMenu))}>
-                    <div className={s.modMenuHeader} data-ui={uiClassTokens([s, sInline], (s.modMenuHeader))}>更多模组 · {overflowModButtons.length}</div>
+                    <div className={s.modMenuHeader} data-ui={uiClassTokens([s, sInline], (s.modMenuHeader))}>{t('mods.moreHeader', { count: overflowModButtons.length })}</div>
                     {overflowModButtons.map(btn => (
                       <button
                         key={btn.id}

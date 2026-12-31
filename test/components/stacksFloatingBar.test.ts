@@ -35,6 +35,21 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock('react', () => ({ default: {}, useState: h.useState, useEffect: h.useEffect }));
+vi.mock('react-i18next', () => {
+  const zh: Record<string, string> = {
+    'stacksBar.closeAria': '关闭 Stacks 悬浮条',
+    'stacksBar.playing': 'Stacks 播放中',
+    'stacksBar.ready': 'Stacks 已就绪',
+    'stacksBar.layersCount': '{{count}}/8 层',
+    'stacksBar.subHint': '{{bpm}} BPM · 点在线采样的 ▶ 随 Stack 同步试听',
+  };
+  const t = (key: string, opts?: Record<string, unknown>) => {
+    let s = zh[key] ?? key;
+    if (opts) for (const [k, v] of Object.entries(opts)) s = s.replace(`{{${k}}}`, String(v));
+    return s;
+  };
+  return { useTranslation: () => ({ t }) };
+});
 vi.mock('../../src/hooks/useStacksEngine', () => ({ useStacksEngineState: () => ({ playing: false, syncedPreview: null }) }));
 vi.mock('../../src/services/stacks/stacksStore', () => ({
   useStacksStore: (sel: (s: any) => any) => sel({ activeProject: { layers: [1, 2], bpm: 120 } }),

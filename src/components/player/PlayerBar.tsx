@@ -18,21 +18,21 @@ import MidiShapeCanvas from '../midi/MidiShapeCanvas';
 import { TIMBRE_OPTIONS, type TimbreChoice } from '../../services/midi/midiTimbres';
 import { midiSetInstrumentOverride } from '../../hooks/useMidiPreview';
 
-const SHORT_TIMBRE_LABELS: Record<string, string> = {
-  auto: '智能音色',
-  tonalhat: '音调镲',
-  piano: '钢琴',
-  epiano: '电钢琴',
-  bass: '贝斯',
-  strings: '弦乐',
-  lead: 'Lead',
-  pad: 'Pad',
-  pluck: '拨弦',
-  mallet: '马林巴',
-  organ: '风琴',
-  brass: '铜管',
-  flute: '长笛',
-  drums: '鼓组',
+const TIMBRE_LABEL_KEYS: Record<string, string> = {
+  auto: 'player.timbreAuto',
+  tonalhat: 'player.timbreTonalhat',
+  piano: 'player.timbrePiano',
+  epiano: 'player.timbreEpiano',
+  bass: 'player.timbreBass',
+  strings: 'player.timbreStrings',
+  lead: 'player.timbreLead',
+  pad: 'player.timbrePad',
+  pluck: 'player.timbrePluck',
+  mallet: 'player.timbreMallet',
+  organ: 'player.timbreOrgan',
+  brass: 'player.timbreBrass',
+  flute: 'player.timbreFlute',
+  drums: 'player.timbreDrums',
 };
 import s from '../../styles/components/player-bar.module.css';
 import { gsap, motionEnabled, MOTION_EASE } from '../../utils/motion';
@@ -320,7 +320,7 @@ const PlayerBar: React.FC = () => {
         return;
       }
       void preparePitchedDragToken(desc, activePitch);
-      feedback.toast.info('正在导出当前变调 WAV，请 1 秒后再次拖动');
+      feedback.toast.info(t('player.pitchDragPreparing', '正在导出当前变调 WAV，请 1 秒后再次拖动'));
       return;
     }
     if (currentOnlineKey) {
@@ -393,8 +393,8 @@ const PlayerBar: React.FC = () => {
                 <NiceSelect
                   value={midiInstrument}
                   onChange={(v) => midiSetInstrumentOverride(v as TimbreChoice)}
-                  options={TIMBRE_OPTIONS.map(opt => ({ value: opt.value, label: SHORT_TIMBRE_LABELS[opt.value] || opt.zh }))}
-                  aria-label="MIDI 试听音色"
+                  options={TIMBRE_OPTIONS.map(opt => ({ value: opt.value, label: TIMBRE_LABEL_KEYS[opt.value] ? t(TIMBRE_LABEL_KEYS[opt.value]) : opt.zh }))}
+                  aria-label={t('player.midiTimbreAria', 'MIDI 试听音色')}
                   data-testid="player-midi-instrument-select"
                   menuWidth={152}
                 />
@@ -436,7 +436,7 @@ const PlayerBar: React.FC = () => {
                 sampleId={currentSampleId ?? undefined}
                 onSeek={t => seek(t)}
                 seekable
-                ariaLabel="MIDI 播放进度卷帘"
+                ariaLabel={t('player.midiRollAria', 'MIDI 播放进度卷帘')}
               />
             </div>
           ) : (

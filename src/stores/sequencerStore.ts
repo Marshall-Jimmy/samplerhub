@@ -10,6 +10,11 @@ export type TrackType = 'drum' | 'loop';
 export type TimeSignature = '3/4' | '4/4' | '6/8';
 export type StepCount = 8 | 16 | 32;
 
+/** 每小节的基础网格步数（32 分音符为最小格，与引擎 totalSteps 一致）：3/4、6/8 为 24 格，4/4 为 32 格 */
+export function totalStepsForTimeSignature(ts: TimeSignature): number {
+  return ts === '3/4' || ts === '6/8' ? 24 : 32;
+}
+
 export interface Track {
   id: string;
   /** 轨道名称（Kick / Snare / 自定义轨道名），不随所选音色文件名被覆盖 */
@@ -30,6 +35,22 @@ export interface Track {
   solo?: boolean;
 }
 
+/** 保存在 localStorage 的命名步进（「我的步进」库） */
+export interface SavedPattern {
+  id: string;
+  name: string;
+  savedAt: number;
+  bpm: number;
+  timeSignature: TimeSignature;
+  trackCount: number;
+  activeSteps: number;
+  /** 与 exportPattern() 相同格式的完整快照（含音色绑定） */
+  data: string;
+}
+
+export const MAX_SAVED_PATTERNS = 50;
+const MAX_PATTERN_DATA_CHARS = 2 * 1024 * 1024;
+
 interface SequencerState {
   tracks: Track[];
   bpm: number;
@@ -45,6 +66,8 @@ interface SequencerState {
   delayFeedback: number;
   delayMix: number;
   reverbMix: number;
+  /** 本地保存的命名步进列表（最新在前） */
+  savedPatterns: SavedPattern[];
 
   // Actions
   setTracks: (tracks: Track[]) => void;
@@ -73,6 +96,15 @@ interface SequencerState {
   randomizePattern: () => void;
   exportPattern: () => string;
   importPattern: (json: string) => boolean;
+  /** 把当前步进存进本地「我的步进」库；同名则覆盖并置顶 */
+  savePatternToLibrary: (name: string) => { id: string; name: string; updated: boolean } | null;
+  /** 从「我的步进」库载入一个已保存步进 */
+  loadSavedPattern: (id: string) => boolean;
+  deleteSavedPattern: (id: string) => void;
+  /** 重命名已保存步进；空名或与其它已存步进重名时返回 false */
+  renameSavedPattern: (id: string, name: string) => boolean;
+  /** 复制一份已保存步进（插在原条目之后），超出上限或未找到返回 null */
+  duplicateSavedPattern: (id: string, name?: string) => { id: string; name: string } | null;
   // Mixer actions
   setMixerVisible: (visible: boolean) => void;
   setDelayTime: (time: number) => void;
@@ -100,14 +132,79 @@ function resizeSteps(steps: boolean[], length: number): boolean[] {
   return out;
 }
 
+/** 拍号允许的最大步数以内保留原步数，否则回落到 16 步并截断（3/4、6/8 小节只有 24 格，32 步无法一一对应） */
+function fitStepCountToTimeSignature(stepCount: StepCount, ts: TimeSignature): StepCount {
+  return stepCount > totalStepsForTimeSignature(ts) ? 16 : stepCount;
+}
+
+function fitTrackToTimeSignature(track: Track, ts: TimeSignature): Track {
+  const fitted = fitStepCountToTimeSignature(track.stepCount, ts);
+  if (fitted === track.stepCount) return track;
+  return { ...track, stepCount: fitted, steps: resizeSteps(track.steps, fitted) };
+}
+
+/** 从 exportPattern() 快照里提取列表展示用的摘要；格式非法返回 null */
+function summarizePatternData(data: string): Pick<SavedPattern, 'bpm' | 'timeSignature' | 'trackCount' | 'activeSteps'> | null {
+  try {
+    const parsed = JSON.parse(data) as { bpm?: unknown; timeSignature?: unknown; tracks?: unknown };
+    if (!parsed || !Array.isArray(parsed.tracks) || parsed.tracks.length === 0) return null;
+    let activeSteps = 0;
+    for (const t of parsed.tracks as Array<{ steps?: unknown }>) {
+      if (t && Array.isArray(t.steps)) {
+        for (const v of t.steps) if (v === true || v === 1) activeSteps += 1;
+      }
+    }
+    const bpmNum = Number(parsed.bpm);
+    return {
+      bpm: Number.isFinite(bpmNum) ? Math.min(300, Math.max(20, Math.round(bpmNum))) : 120,
+      timeSignature: parsed.timeSignature === '3/4' || parsed.timeSignature === '6/8' ? parsed.timeSignature : '4/4',
+      trackCount: Math.min(10, parsed.tracks.length),
+      activeSteps,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 清洗一条本地持久化的步进（结构非法 / 快照损坏则丢弃） */
+function normalizeSavedPattern(raw: unknown): SavedPattern | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<SavedPattern>;
+  if (typeof r.id !== 'string' || !r.id.trim()) return null;
+  if (typeof r.data !== 'string' || r.data.length === 0 || r.data.length > MAX_PATTERN_DATA_CHARS) return null;
+  const summary = summarizePatternData(r.data);
+  if (!summary) return null;
+  const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 60) : 'Untitled';
+  const savedAt = typeof r.savedAt === 'number' && Number.isFinite(r.savedAt) ? r.savedAt : 0;
+  return { id: r.id.slice(0, 80), name, savedAt, ...summary, data: r.data };
+}
+
+function sanitizeSavedPatterns(rawList: unknown): SavedPattern[] {
+  if (!Array.isArray(rawList)) return [];
+  const out: SavedPattern[] = [];
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  for (const item of rawList) {
+    const sp = normalizeSavedPattern(item);
+    if (!sp || seenIds.has(sp.id) || seenNames.has(sp.name)) continue;
+    seenIds.add(sp.id);
+    seenNames.add(sp.name);
+    out.push(sp);
+    if (out.length >= MAX_SAVED_PATTERNS) break;
+  }
+  return out;
+}
+
 function mergePersistedSequencer(persisted: unknown, current: SequencerState): SequencerState {
   const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Partial<SequencerState>;
   const num = (v: unknown, fallback: number, min: number, max: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
   const rawTracks = Array.isArray(p.tracks) && p.tracks.length > 0 ? p.tracks : DEFAULT_TRACKS;
+  const timeSignature: TimeSignature = p.timeSignature === '3/4' || p.timeSignature === '6/8' ? p.timeSignature : '4/4';
   const tracks: Track[] = rawTracks.slice(0, 10).map((rt, idx) => {
-    const stepCount: StepCount = rt && (rt.stepCount === 8 || rt.stepCount === 32) ? rt.stepCount : 16;
+    const rawStepCount: StepCount = rt && (rt.stepCount === 8 || rt.stepCount === 32) ? rt.stepCount : 16;
+    const stepCount = fitStepCountToTimeSignature(rawStepCount, timeSignature);
     const fallback = DEFAULT_TRACKS[idx] || DEFAULT_TRACKS[0];
     if (!rt || typeof rt !== 'object') return { ...fallback, steps: Array(stepCount).fill(false), stepCount };
     return {
@@ -135,11 +232,12 @@ function mergePersistedSequencer(persisted: unknown, current: SequencerState): S
     bpm: num(p.bpm, current.bpm, 20, 300),
     swing: num(p.swing, current.swing, 0, 100),
     masterVolume: num(p.masterVolume, current.masterVolume, 0, 1),
-    timeSignature: p.timeSignature === '3/4' || p.timeSignature === '6/8' ? p.timeSignature : '4/4',
+    timeSignature,
     delayTime: num(p.delayTime, current.delayTime, 0, 1),
     delayFeedback: num(p.delayFeedback, current.delayFeedback, 0, 0.95),
     delayMix: num(p.delayMix, current.delayMix, 0, 1),
     reverbMix: num(p.reverbMix, current.reverbMix, 0, 1),
+    savedPatterns: sanitizeSavedPatterns(p.savedPatterns),
   };
 }
 
@@ -157,6 +255,7 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
   delayFeedback: 0.3,
   delayMix: 0.2,
   reverbMix: 0.2,
+  savedPatterns: [],
 
   setTracks: (tracks) => set({ tracks }),
   setTrackMuted: (trackId, muted) =>
@@ -237,11 +336,17 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
     set((state) => ({
       tracks: state.tracks.map((t) => {
         if (t.id !== trackId || t.stepCount === stepCount) return t;
+        // 拍号只有 24 格时（3/4、6/8）不允许 32 步
+        if (stepCount > totalStepsForTimeSignature(state.timeSignature)) return t;
         return { ...t, stepCount, steps: resizeSteps(t.steps, stepCount) };
       }),
     })),
 
-  setTimeSignature: (timeSignature) => set({ timeSignature }),
+  setTimeSignature: (timeSignature) =>
+    set((state) => ({
+      timeSignature,
+      tracks: state.tracks.map((t) => fitTrackToTimeSignature(t, timeSignature)),
+    })),
 
   addTrack: (name, type) =>
     set((state) => {
@@ -333,8 +438,9 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
       const validTs = (ts: string): TimeSignature => (ts === '3/4' || ts === '4/4' || ts === '6/8' ? ts : '4/4');
       const validStepCount = (n: unknown): StepCount => (n === 8 || n === 32 ? n : 16);
       const rawSwing = Number(data.swing) || 0;
+      const importedTimeSignature = validTs(String(data.timeSignature || '4/4'));
       const importedTracks: Track[] = data.tracks.slice(0, 10).map((t: any, idx: number) => {
-        const stepCount = validStepCount(t.stepCount);
+        const stepCount = fitStepCountToTimeSignature(validStepCount(t.stepCount), importedTimeSignature);
         return {
           id: String(t.id || `track-${Date.now()}-${idx}`),
           name: String(t.name || `Track ${idx + 1}`),
@@ -357,7 +463,7 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
         bpm: Number.isFinite(Number(data.bpm)) ? Math.min(300, Math.max(20, Number(data.bpm))) : 120,
         // Migrate legacy swing ratio (0..1) to percentage 0..100.
         swing: rawSwing > 0 && rawSwing <= 1 ? Math.round(rawSwing * 100) : Math.min(100, Math.max(0, rawSwing)),
-        timeSignature: validTs(String(data.timeSignature || '4/4')),
+        timeSignature: importedTimeSignature,
         tracks: importedTracks,
         currentStep: -1,
         isPlaying: false,
@@ -375,6 +481,71 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
   setDelayFeedback: (delayFeedback) => set({ delayFeedback }),
   setDelayMix: (delayMix) => set({ delayMix }),
   setReverbMix: (reverbMix) => set({ reverbMix }),
+
+  // Local pattern library（保存在 localStorage，随 store 持久化）
+  savePatternToLibrary: (name) => {
+    const trimmed = String(name || '').trim().slice(0, 60);
+    if (!trimmed) return null;
+    const data = get().exportPattern();
+    const summary = summarizePatternData(data);
+    if (!summary) return null;
+    const savedAt = Date.now();
+    const existing = get().savedPatterns.find((p) => p.name === trimmed);
+    if (existing) {
+      const next: SavedPattern = { id: existing.id, name: trimmed, savedAt, ...summary, data };
+      set((state) => ({ savedPatterns: [next, ...state.savedPatterns.filter((p) => p.id !== existing.id)] }));
+      return { id: existing.id, name: trimmed, updated: true };
+    }
+    const id = `pat-${savedAt.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const next: SavedPattern = { id, name: trimmed, savedAt, ...summary, data };
+    set((state) => ({ savedPatterns: [next, ...state.savedPatterns].slice(0, MAX_SAVED_PATTERNS) }));
+    return { id, name: trimmed, updated: false };
+  },
+
+  loadSavedPattern: (id) => {
+    const entry = get().savedPatterns.find((p) => p.id === id);
+    if (!entry) return false;
+    return get().importPattern(entry.data);
+  },
+
+  deleteSavedPattern: (id) => set((state) => ({ savedPatterns: state.savedPatterns.filter((p) => p.id !== id) })),
+
+  renameSavedPattern: (id, name) => {
+    const trimmed = String(name || '').trim().slice(0, 60);
+    if (!trimmed) return false;
+    const list = get().savedPatterns;
+    const target = list.find((p) => p.id === id);
+    if (!target) return false;
+    if (target.name === trimmed) return true;
+    if (list.some((p) => p.id !== id && p.name === trimmed)) return false;
+    set((state) => ({ savedPatterns: state.savedPatterns.map((p) => (p.id === id ? { ...p, name: trimmed } : p)) }));
+    return true;
+  },
+
+  duplicateSavedPattern: (id, name) => {
+    const list = get().savedPatterns;
+    const src = list.find((p) => p.id === id);
+    if (!src || list.length >= MAX_SAVED_PATTERNS) return null;
+    const base = String(name || `${src.name} copy`).trim().slice(0, 60) || `${src.name} copy`;
+    const names = new Set(list.map((p) => p.name));
+    const strippedBase = base.replace(/\s+\d+$/, '');
+    let candidate = base;
+    let n = 2;
+    while (names.has(candidate)) {
+      candidate = `${strippedBase} ${n}`.slice(0, 60);
+      n += 1;
+    }
+    const savedAt = Date.now();
+    const newId = `pat-${savedAt.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const copy: SavedPattern = { ...src, id: newId, name: candidate, savedAt };
+    set((state) => {
+      const idx = state.savedPatterns.findIndex((p) => p.id === id);
+      const next = [...state.savedPatterns];
+      next.splice(idx + 1, 0, copy);
+      return { savedPatterns: next.slice(0, MAX_SAVED_PATTERNS) };
+    });
+    return { id: newId, name: candidate };
+  },
 }), {
   name: 'samplerhub-sequencer-state-v1',
   storage: createJSONStorage(() => localStorage),
@@ -388,6 +559,7 @@ export const useSequencerStore = create<SequencerState>()(persist((set, get) => 
     delayFeedback: state.delayFeedback,
     delayMix: state.delayMix,
     reverbMix: state.reverbMix,
+    savedPatterns: state.savedPatterns,
   }),
   merge: (persisted, current) => mergePersistedSequencer(persisted, current),
 }));

@@ -7,6 +7,7 @@ import { useProfileStore } from '../../stores/profileStore';
 import { PROFILE_CONFIGS, type AppMode } from '@shared/types/profile.types';
 import { feedback } from '../../utils/feedback';
 import { handleIpcError } from '../../utils/ipcError';
+import { tr } from '../../i18n/uiLang';
 import {
   SoundOutlined,
   RetweetOutlined,
@@ -239,7 +240,6 @@ const GeneralTab: React.FC = () => {
 
         <div className={s.c17} data-ui={uiClassTokens([s], (s.c17))}>
           {(Object.keys(PROFILE_CONFIGS) as AppMode[]).map((mode) => {
-            const cfg = PROFILE_CONFIGS[mode];
             const isActive = appMode === mode;
             return (
               <button
@@ -256,7 +256,7 @@ const GeneralTab: React.FC = () => {
                 </span>
                 <div className={s.c18} data-ui={uiClassTokens([s], (s.c18))}>
                   <span className={s.p16} style={{ color: isActive ? 'var(--text-primary, #F0F0F3)' : 'var(--text-secondary, #A0A0AB)' }} data-ui={uiClassTokens([s], (s.p16))}>
-                    {cfg.label}
+                    {mode === 'music' ? tr('音乐', 'Music') : mode === 'game' ? tr('游戏', 'Game') : tr('影视', 'Post')}
                   </span>
                   <span className={s.c19} data-ui={uiClassTokens([s], (s.c19))}>
                     {mode === 'music' ? t('settings.modeMusicDesc', '音乐制作') : mode === 'game' ? t('settings.modeGameDesc', '游戏音效') : t('settings.modePostDesc', '影视后期')}

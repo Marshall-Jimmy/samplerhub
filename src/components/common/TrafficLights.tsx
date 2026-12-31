@@ -1,5 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useEffect, useState } from 'react';
+import { tr } from '../../i18n/uiLang';
 import s from '../../styles/components/traffic-lights.module.css';
 
 /**
@@ -28,8 +29,8 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
       <button
         type="button"
         className={`${s.light} ${s.close}`}
-        aria-label="关闭窗口"
-        title="关闭"
+        aria-label={tr('关闭窗口', 'Close window')}
+        title={tr('关闭', 'Close')}
         onClick={() => window.electronAPI?.close?.()}
        data-ui={uiClassTokens([s], (`${s.light} ${s.close}`))}>
         <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>
@@ -39,8 +40,8 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
       <button
         type="button"
         className={`${s.light} ${s.minimize}`}
-        aria-label="最小化窗口"
-        title="最小化"
+        aria-label={tr('最小化窗口', 'Minimize window')}
+        title={tr('最小化', 'Minimize')}
         onClick={() => window.electronAPI?.minimize?.()}
        data-ui={uiClassTokens([s], (`${s.light} ${s.minimize}`))}>
         <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>
@@ -50,8 +51,8 @@ export const TrafficLights: React.FC<{ className?: string }> = ({ className }) =
       <button
         type="button"
         className={`${s.light} ${s.zoom}`}
-        aria-label="缩放窗口"
-        title="缩放"
+        aria-label={tr('缩放窗口', 'Maximize window')}
+        title={tr('缩放', 'Maximize')}
         onClick={() => window.electronAPI?.maximize?.()}
        data-ui={uiClassTokens([s], (`${s.light} ${s.zoom}`))}>
         <svg viewBox="0 0 12 12" className={s.glyph} aria-hidden="true" data-ui={uiClassTokens([s], (s.glyph))}>

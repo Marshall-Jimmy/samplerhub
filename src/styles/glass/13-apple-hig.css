@@ -984,13 +984,10 @@ html[data-theme="glass-dark"]:root .ui-pad-page [data-ui~="padModeChip"] {
   letter-spacing: 0.02em;
   color: var(--text-primary);
 }
-/* 鼓垫内部推子：精致小圆钮 + 等宽数值列 */
+/* 鼓垫内部推子：精致小圆钮 + 等宽数值列（尺寸走全局滑块变量，圆钮自动居中于轨道） */
 :root .ui-pad-page div[data-ui~="controlRow"] input[type="range"] {
-  height: 3px;
-}
-:root .ui-pad-page div[data-ui~="controlRow"] input[type="range"]::-webkit-slider-thumb {
-  width: 11px;
-  height: 11px;
+  --ui-slider-track-h: 3px;
+  --ui-slider-thumb-size: 11px;
 }
 :root .ui-pad-page [data-ui~="controlValue"] {
   min-width: 30px;

@@ -1,4 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
+import { tr } from '../../i18n/uiLang';
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled } from '@ant-design/icons';
@@ -119,7 +120,7 @@ const GridSampleCard: React.FC<GridSampleCardProps> = ({
             bpm={sample.bpm}
             onActivate={() => onPlay(sample.id)}
             drumHint={catName.includes('drum') || catName.includes('percussion')}
-            ariaLabel={`${sample.fileName} MIDI 音符序列`}
+            ariaLabel={`${sample.fileName} ${tr('MIDI 音符序列', 'MIDI note sequence')}`}
           />
         ) : (
           <canvas ref={canvasRef} className={s.waveform}  data-ui={uiClassTokens([s, sInline], (s.waveform))}/>

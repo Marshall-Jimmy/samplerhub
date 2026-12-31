@@ -11,6 +11,7 @@
  */
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { FixedSizeList as List } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
@@ -65,6 +66,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
   onClose,
   onSelect,
 }) => {
+  const { t } = useTranslation();
   const resolvedHints = useMemo(
     () => hints ?? getSampleSearchHints(targetLabel, trackType),
     [hints, targetLabel, trackType],
@@ -294,7 +296,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     } catch (err) {
       if (myToken !== previewTokenRef.current) return;
       setPreviewingKey(null);
-      feedback.toast.error(`试听失败：${sample.fileName}`, { description: (err as Error)?.message?.slice(0, 120) });
+      feedback.toast.error(t('picker.previewFailed', { name: sample.fileName }), { description: (err as Error)?.message?.slice(0, 120) });
     }
   }, [previewingKey, stopPreview, playBufferWithToken]);
 
@@ -309,7 +311,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     void (async () => {
       try {
         const rawUrl = item.previewUrl || item.downloadUrl || '';
-        if (!rawUrl) throw new Error('该采样暂无可试听地址');
+        if (!rawUrl) throw new Error(t('picker.noPreviewUrl'));
         const { previewUrl } = rawUrl.startsWith('online-preview://')
           ? { previewUrl: rawUrl }
           : await ipcClient.onlineCachePreview(rawUrl, item.source, item.name);
@@ -319,7 +321,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
       } catch (err) {
         if (myToken !== previewTokenRef.current) return;
         setPreviewingKey(null);
-        feedback.toast.error(`试听失败：${item.name}`, { description: (err as Error)?.message?.slice(0, 120) });
+        feedback.toast.error(t('picker.previewFailed', { name: item.name }), { description: (err as Error)?.message?.slice(0, 120) });
       }
     })();
   }, [previewingKey, stopPreview, playBufferWithToken]);
@@ -338,7 +340,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         onClose();
       }
     } catch (err) {
-      feedback.toast.error('加载音色失败', { description: (err as Error)?.message?.slice(0, 140) });
+      feedback.toast.error(t('picker.loadSampleFailed'), { description: (err as Error)?.message?.slice(0, 140) });
     } finally {
       setAssigning(false);
     }
@@ -348,7 +350,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
     if (!item || assigning) return;
     setAssigning(true);
     stopPreview();
-    const toastId = feedback.toast.loading(`正在准备音色：${item.name}`);
+    const toastId = feedback.toast.loading(t('picker.preparingSample', { name: item.name }));
     try {
       // 持久化到本地应用音频目录（内容哈希去重），避免 20 分钟预览缓存过期后轨道/Pad 变哑巴
       const localPath = await persistOnlineSampleAudio(item);
@@ -358,14 +360,14 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         fileName: stripAudioExt(item.name),
       });
       if (result !== false) {
-        feedback.toast.success(`已选用音色：${stripAudioExt(item.name)}`, { id: toastId });
+        feedback.toast.success(t('picker.sampleSelected', { name: stripAudioExt(item.name) }), { id: toastId });
         onClose();
       } else {
-        feedback.toast.info('已取消选用', { id: toastId });
+        feedback.toast.info(t('picker.selectionCanceled'), { id: toastId });
       }
     } catch (err) {
-      const msg = (err as Error)?.message?.slice(0, 140) || '请稍后重试';
-      feedback.toast.error(`在线音色加载失败：${msg}`, { id: toastId });
+      const msg = (err as Error)?.message?.slice(0, 140) || t('picker.tryAgainLater');
+      feedback.toast.error(t('picker.onlineLoadFailed', { message: msg }), { id: toastId });
     } finally {
       setAssigning(false);
     }
@@ -405,9 +407,9 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
 
   const hintText = tab === 'recommended'
     ? (fallbackUsed
-        ? `推荐分类暂无匹配采样，已回退为关键词「${resolvedHints.keywords[0] || resolvedHints.label}」或全部音频`
-        : `按「${resolvedHints.label}」分类筛选 · 可输入关键词缩小范围`)
-    : tab === 'favorites' ? '仅显示收藏的音频采样' : tab === 'online' ? '在线预览试听后一键下载绑定到目标' : '全库音频采样 · 支持文件名搜索';
+        ? t('picker.hintFallback', { term: resolvedHints.keywords[0] || resolvedHints.label })
+        : t('picker.hintRecommended', { label: resolvedHints.label }))
+    : tab === 'favorites' ? t('picker.hintFavorites') : tab === 'online' ? t('picker.hintOnline') : t('picker.hintAll');
 
   const activeFooterName = tab === 'online'
     ? (selectedOnline ? selectedOnline.name : '')
@@ -438,31 +440,31 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
             void commitSelection(sample);
           }
         }}
-        title={`${sample.fileName}\n单击试听，双击直接选用`}
+        title={t('picker.itemTitle', { name: sample.fileName })}
        data-ui={uiClassTokens([s], (`${s.row} ${isSelected ? s.rowSelected : ''}`))}>
         <button
           type="button"
           tabIndex={-1}
           className={`${s.playBtn} ${isPlayingPreview ? s.playBtnPlaying : ''}`}
           onClick={(e) => { e.stopPropagation(); setSelectedId(sample.id); void previewSample(sample); }}
-          aria-label="试听"
+          aria-label={t('picker.previewAria')}
          data-ui={uiClassTokens([s], (`${s.playBtn} ${isPlayingPreview ? s.playBtnPlaying : ''}`))}>
           {isPlayingPreview ? <PauseOutlined /> : <CaretRightOutlined />}
         </button>
         <span className={s.info} data-ui={uiClassTokens([s], (s.info))}>
           <span className={s.fileName} data-ui={uiClassTokens([s], (s.fileName))}>{sample.fileName}</span>
           <span className={s.meta} data-ui={uiClassTokens([s], (s.meta))}>
-            {[sample.duration > 0 ? `${sample.duration.toFixed(2)}s` : '', sample.bpm ? `${Math.round(sample.bpm)} BPM` : '', sample.key || ''].filter(Boolean).join(' · ') || '音频采样'}
+            {[sample.duration > 0 ? `${sample.duration.toFixed(2)}s` : '', sample.bpm ? `${Math.round(sample.bpm)} BPM` : '', sample.key || ''].filter(Boolean).join(' · ') || t('picker.audioSample')}
           </span>
         </span>
-        {isCurrent && <span className={s.badge} data-ui={uiClassTokens([s], (s.badge))}>当前</span>}
+        {isCurrent && <span className={s.badge} data-ui={uiClassTokens([s], (s.badge))}>{t('picker.current')}</span>}
         <button
           type="button"
           disabled={assigning}
           className={s.assignBtn}
           onClick={(e) => { e.stopPropagation(); setSelectedId(sample.id); void commitSelection(sample); }}
          data-ui={uiClassTokens([s], (s.assignBtn))}>
-          选用
+          {t('picker.useBtn')}
         </button>
       </div>
     );
@@ -470,20 +472,20 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
 
   return createPortal(
     <div className={`${s.overlay} sh-modal-backdrop`} data-modal-state={leaving ? 'leaving' : 'open'} onMouseDown={(e) => { if (!leaving && e.target === e.currentTarget) onClose(); }} data-ui={uiClassTokens([s], (`${s.overlay} sh-modal-backdrop`))}>
-      <div ref={cardRef} tabIndex={-1} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || '选择音色'} data-ui={uiClassTokens([s], (`${s.card} sh-modal-card`))}>
+      <div ref={cardRef} tabIndex={-1} className={`${s.card} sh-modal-card`} data-modal-state={leaving ? 'leaving' : 'open'} role="dialog" aria-modal="true" aria-label={title || t('picker.titleDefault')} data-ui={uiClassTokens([s], (`${s.card} sh-modal-card`))}>
         <div className={s.header} data-ui={uiClassTokens([s], (s.header))}>
           <h3 className={s.title} data-ui={uiClassTokens([s], (s.title))}>
-            {title || '选择音色'}
-            <span className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>目标轨道 / 打击垫：{targetLabel}</span>
+            {title || t('picker.titleDefault')}
+            <span className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>{t('picker.targetTrack', { target: targetLabel })}</span>
           </h3>
-          <button type="button" className={s.closeBtn} onClick={onClose} aria-label="关闭" data-ui={uiClassTokens([s], (s.closeBtn))}>×</button>
+          <button type="button" className={s.closeBtn} onClick={onClose} aria-label={t('picker.closeAria')} data-ui={uiClassTokens([s], (s.closeBtn))}>×</button>
         </div>
 
         <div className={s.toolbar} data-ui={uiClassTokens([s], (s.toolbar))}>
           <input
             ref={searchInputRef}
             className={s.searchInput}
-            placeholder={tab === 'online' ? '搜索在线音色（如 kick 808 / clap 90s）…' : '输入文件名关键词搜索（如 kick 140、trap hat）…'}
+            placeholder={tab === 'online' ? t('picker.searchOnlinePlaceholder') : t('picker.searchLocalPlaceholder')}
             value={query}
             onChange={(e) => {
               const next = e.target.value;
@@ -501,16 +503,16 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
            data-ui={uiClassTokens([s], (s.searchInput))}/>
           <div className={s.tabs} data-ui={uiClassTokens([s], (s.tabs))}>
             <button type="button" className={`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`} onClick={() => switchTab('recommended')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'recommended' ? s.tabActive : ''}`))}>
-              推荐 · {resolvedHints.label}
+              {t('picker.tabRecommended', { label: resolvedHints.label })}
             </button>
             <button type="button" className={`${s.tab} ${tab === 'all' ? s.tabActive : ''}`} onClick={() => switchTab('all')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'all' ? s.tabActive : ''}`))}>
-              全部采样
+              {t('picker.tabAll')}
             </button>
             <button type="button" className={`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`} onClick={() => switchTab('favorites')} data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'favorites' ? s.tabActive : ''}`))}>
-              收藏
+              {t('picker.tabFavorites')}
             </button>
             <button type="button" className={`${s.tab} ${tab === 'online' ? s.tabActive : ''}`} onClick={() => switchTab('online')} data-testid="picker-online-tab" data-ui={uiClassTokens([s], (`${s.tab} ${tab === 'online' ? s.tabActive : ''}`))}>
-              在线
+              {t('picker.tabOnline')}
             </button>
           </div>
         </div>
@@ -518,7 +520,7 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         {tab !== 'online' && (
           <div className={s.hintLine} data-ui={uiClassTokens([s], (s.hintLine))}>
             <span>{hintText}</span>
-            <span>{totalCount > 0 ? `${totalCount.toLocaleString()} 个匹配` : ''}</span>
+            <span>{totalCount > 0 ? t('picker.matchCount', { count: totalCount.toLocaleString() }) : ''}</span>
           </div>
         )}
 
@@ -539,14 +541,14 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
         ) : (
           <div className={s.body} data-ui={uiClassTokens([s], (s.body))}>
             {isLoading ? (
-              <div className={s.loading} data-ui={uiClassTokens([s], (s.loading))}>正在搜索采样…</div>
+              <div className={s.loading} data-ui={uiClassTokens([s], (s.loading))}>{t('picker.loadingList')}</div>
             ) : isError ? (
-              <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>加载列表失败，请检查曲库数据库后重试。</div>
+              <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>{t('picker.loadListFailed')}</div>
             ) : items.length === 0 ? (
               <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>
-                <span>{tab === 'recommended' && debouncedQuery ? '推荐分类内没有匹配这个关键词的采样' : '没有找到匹配的音频采样'}</span>
+                <span>{tab === 'recommended' && debouncedQuery ? t('picker.emptyRecommended') : t('picker.emptyNoMatch')}</span>
                 {tab === 'recommended' && debouncedQuery && (
-                  <button type="button" className={s.btn} onClick={() => switchTab('all')} data-ui={uiClassTokens([s], (s.btn))}>去「全部采样」搜索</button>
+                  <button type="button" className={s.btn} onClick={() => switchTab('all')} data-ui={uiClassTokens([s], (s.btn))}>{t('picker.goAllTab')}</button>
                 )}
               </div>
             ) : (
@@ -574,17 +576,17 @@ export const SamplePickerModal: React.FC<SamplePickerModalProps> = ({
 
         <div className={s.footer} data-ui={uiClassTokens([s], (s.footer))}>
           <span className={s.statusText} title={activeFooterName} data-ui={uiClassTokens([s], (s.statusText))}>
-            {activeFooterName ? `已选：${activeFooterName}` : '单击任意行可试听，双击直接选用'}
+            {activeFooterName ? t('picker.selectedName', { name: activeFooterName }) : t('picker.footerHint')}
           </span>
           <div className={s.actions} data-ui={uiClassTokens([s], (s.actions))}>
-            <button type="button" className={s.btn} onClick={onClose} disabled={assigning} data-ui={uiClassTokens([s], (s.btn))}>取消</button>
+            <button type="button" className={s.btn} onClick={onClose} disabled={assigning} data-ui={uiClassTokens([s], (s.btn))}>{t('picker.cancel')}</button>
             <button
               type="button"
               className={`${s.btn} ${s.btnPrimary}`}
               disabled={tab === 'online' ? (!selectedOnline || assigning) : (!selectedSample || assigning)}
               onClick={() => { if (tab === 'online') void commitOnlineSelection(selectedOnline); else void commitSelection(selectedSample); }}
              data-ui={uiClassTokens([s], (`${s.btn} ${s.btnPrimary}`))}>
-              {assigning ? '加载中…' : '使用此音色'}
+              {assigning ? t('picker.loading') : t('picker.useSample')}
             </button>
           </div>
         </div>

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import s from './NiceSelect.module.css';
 import { useOverlayPosition } from '../../hooks/useOverlayPosition';
+import { tr } from '../../i18n/uiLang';
 
 export interface NiceSelectOption {
   value: string;
@@ -36,7 +37,7 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
   value,
   options,
   onChange,
-  placeholder = '请选择',
+  placeholder = tr('请选择', 'Select'),
   title,
   'aria-label': ariaLabel,
   'data-testid': testId,
@@ -252,7 +253,7 @@ export const NiceSelect: React.FC<NiceSelectProps> = ({
                 </React.Fragment>
               );
             })}
-            {options.length === 0 && <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>暂无选项</div>}
+            {options.length === 0 && <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>{tr('暂无选项', 'No options')}</div>}
           </div>
         </div>,
         document.body,

@@ -16,6 +16,7 @@
  *    首次运行时自动把旧版 localStorage 中的模组迁移到磁盘。
  */
 import { logger } from '../utils/logger';
+import { tr } from '../i18n/uiLang';
 
 import { ModManifest, ModInstance, ModAPI, isApiCompatible } from './types';
 import { createVersionedApi } from './createModAPI';
@@ -376,11 +377,11 @@ export class ModLoader {
       const candidate = Object.keys(zip.files).find(p => /(^|\/)manifest\.json$/.test(p) && !p.startsWith('__MACOSX') && p.split('/').length <= 2);
       if (candidate) { manifestPath = candidate; manifestFile = zip.file(candidate); }
     }
-    if (!manifestFile) throw new Error('无效的模组压缩包：未找到 manifest.json');
+    if (!manifestFile) throw new Error(tr('无效的模组压缩包：未找到 manifest.json', 'Invalid mod archive: manifest.json not found'));
 
     const prefix = manifestPath.includes('/') ? manifestPath.slice(0, manifestPath.lastIndexOf('/') + 1) : '';
     const manifest: ModManifest = JSON.parse(await manifestFile.async('text'));
-    if (!manifest.id || !manifest.name) throw new Error('manifest.json 缺少必需的 id / name 字段');
+    if (!manifest.id || !manifest.name) throw new Error(tr('manifest.json 缺少必需的 id / name 字段', 'manifest.json is missing required id / name fields'));
 
     const findInZip = (rel: string) => zip.file(prefix + rel) || zip.file(rel);
 
@@ -388,7 +389,7 @@ export class ModLoader {
     const rendererRel = manifest.entry?.renderer || 'renderer.js';
     const rendererFile = findInZip(rendererRel);
     if (rendererFile) code = await rendererFile.async('text');
-    else if (!manifest.entry?.main) throw new Error(`模组压缩包缺少渲染入口文件 ${rendererRel}`);
+    else if (!manifest.entry?.main) throw new Error(tr('模组压缩包缺少渲染入口文件 {{file}}', 'Mod archive is missing renderer entry file {{file}}').replace('{{file}}', rendererRel));
 
     let mainCode: string | undefined;
     if (manifest.entry?.main) {
@@ -410,7 +411,7 @@ export class ModLoader {
   // ── 启用 ──
   async enableMod(id: string): Promise<void> {
     const mod = this.mods.get(id);
-    if (!mod) throw new Error(`未找到模组: ${id}`);
+    if (!mod) throw new Error(tr('未找到模组: {{id}}', 'Mod not found: {{id}}').replace('{{id}}', id));
     if (mod.enabled) return;
 
     const compat = isApiCompatible(mod.manifest.apiVersion);
@@ -422,7 +423,7 @@ export class ModLoader {
 
     // 检查应用最低版本要求
     if (mod.manifest.minAppVersion && compareSemver(APP_VERSION, mod.manifest.minAppVersion) < 0) {
-      const msg = `模组需要应用版本 >= ${mod.manifest.minAppVersion}（当前 ${APP_VERSION}）`;
+      const msg = tr('模组需要应用版本 >= {{min}}（当前 {{cur}}）', 'Mod requires app version >= {{min}} (current {{cur}})').replace('{{min}}', mod.manifest.minAppVersion).replace('{{cur}}', APP_VERSION);
       mod.lastError = msg;
       this.notify();
       throw new Error(msg);
@@ -454,7 +455,7 @@ export class ModLoader {
             capabilityToken = enableRes.token;
           }
         } catch (mainErr: any) {
-          throw new Error(`主进程入口 main.js 激活失败: ${mainErr?.message || String(mainErr)}`);
+          throw new Error(tr('主进程入口 main.js 激活失败: {{msg}}', 'Main-process entry main.js activation failed: {{msg}}').replace('{{msg}}', mainErr?.message || String(mainErr)));
         }
       }
 
@@ -484,7 +485,7 @@ export class ModLoader {
 
       mod.enabled = true;
       mod.lastError = undefined;
-      this.apiLog('info', `[ModLoader] Mod ${id} 已启用 (API v${mod.manifest.apiVersion || 'legacy'})`);
+      this.apiLog('info', `[ModLoader] Mod ${id} ${tr('已启用', 'enabled')} (API v${mod.manifest.apiVersion || 'legacy'})`);
       this.notify();
     } catch (err: any) {
       mod.lastError = err?.message || String(err);
@@ -521,7 +522,7 @@ export class ModLoader {
     if (hasMainIpc()) {
       try { await callMainMod(IPC_CHANNELS.MOD_SET_ENABLED, { id, enabled: false }); } catch { /* ignore */ }
     }
-    this.apiLog('info', `[ModLoader] Mod ${id} 已停用`);
+    this.apiLog('info', `[ModLoader] Mod ${id} ${tr('已停用', 'disabled')}`);
     this.notify();
   }
 
@@ -584,7 +585,7 @@ export class ModLoader {
       ...(meta.hooks ? { hooks: meta.hooks } : {}),
     };
     if (!m.id || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(m.id) || m.id.includes('..')) {
-      throw new Error('无效的模组：缺少合法的 id（字母/数字/点/下划线/连字符）');
+      throw new Error(tr('无效的模组：缺少合法的 id（字母/数字/点/下划线/连字符）', 'Invalid mod: missing a valid id (letters, digits, dot, underscore, hyphen)'));
     }
     if (!m.name) m.name = m.id;
     return m;

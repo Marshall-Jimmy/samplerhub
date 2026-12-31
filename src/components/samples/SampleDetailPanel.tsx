@@ -2,6 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../../i18n/uiLang';
 import {
   CloseOutlined,
   HeartOutlined,
@@ -38,6 +39,8 @@ interface SampleDetailPanelProps {
   onPlaySample?: (sample: Sample) => void;
   /** 打开「相似音检索」并以当前采样为种子 */
   onFindSimilar?: (sample: Sample) => void;
+  /** 把当前采样发送到 Stacks 灵感叠层 */
+  onSendToStacks?: (sample: Sample) => void;
   /** 页面内投放目标（如相似音弹窗）打开时接管拖拽 */
   onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
 }
@@ -45,7 +48,7 @@ interface SampleDetailPanelProps {
 const MIN_WIDTH = 240;
 const MAX_WIDTH = 560;
 
-const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample, onFindSimilar, onInternalSampleDrag }) => {
+const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, onFavorite, onPlaySample, onFindSimilar, onSendToStacks, onInternalSampleDrag }) => {
   const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverX, setHoverX] = useState<number | null>(null);
@@ -191,6 +194,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
               audioSegments={audioSegments}
               onPlaySample={onPlaySample}
               onFindSimilar={onFindSimilar}
+              onSendToStacks={onSendToStacks}
               onInternalSampleDrag={onInternalSampleDrag}
               metaItems={metaItems}
             />
@@ -230,6 +234,7 @@ const SampleDetailPanel: React.FC<SampleDetailPanelProps> = ({ sample, onClose, 
           audioSegments={audioSegments}
           onPlaySample={onPlaySample}
               onFindSimilar={onFindSimilar}
+              onSendToStacks={onSendToStacks}
           onInternalSampleDrag={onInternalSampleDrag}
           metaItems={metaItems}
         />
@@ -284,13 +289,14 @@ interface DetailContentProps {
   }>;
   onPlaySample?: (sample: Sample) => void;
   onFindSimilar?: (sample: Sample) => void;
+  onSendToStacks?: (sample: Sample) => void;
   onInternalSampleDrag?: (e: React.DragEvent, sampleId: number) => void;
   metaItems: { label: string; value: string }[];
 }
 
 const DetailContent: React.FC<DetailContentProps> = ({
   sample, canvasRef, setHoverX, isCurrentPlaying,
-  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, onFindSimilar, onInternalSampleDrag, metaItems,
+  onCanvasClick, onPlay, onFavorite, similarSamples, audioSegments, onPlaySample, onFindSimilar, onSendToStacks, onInternalSampleDrag, metaItems,
 }) => {
   const { t } = useTranslation();
   // tags 可能是 Tag[]（列表接口）或逗号分隔字符串（原始行接口），统一归一化，避免 string.map 崩溃。
@@ -363,7 +369,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
       <div
         className={s.waveformWrap}
         draggable
-        title="按住拖动到 DAW（直接导入此音频文件）"
+        title={tr('按住拖动到 DAW（直接导入此音频文件）', 'Hold and drag to your DAW (imports this audio file directly)')}
         onDragStart={(e) => {
           if (sample.fileType === 'audio' && onInternalSampleDrag) {
             onInternalSampleDrag(e, sample.id);
@@ -415,7 +421,7 @@ const DetailContent: React.FC<DetailContentProps> = ({
       </button>
       <button
         type="button"
-        title="按住左键拖到 DAW 轨道或桌面（点击不会触发，需按住拖动）"
+        title={tr('按住左键拖到 DAW 轨道或桌面（点击不会触发，需按住拖动）', 'Hold left mouse button and drag to a DAW track or desktop (click does not trigger)')}
         draggable={sample.fileType === 'audio'}
         onDragStart={(e) => {
           if (sample.fileType === 'audio' && onInternalSampleDrag) {
@@ -430,6 +436,11 @@ const DetailContent: React.FC<DetailContentProps> = ({
        data-ui={uiClassTokens([s, sInline], (s.quickBtn))}>
         <DesktopOutlined className={sInline.c3} data-ui="c3" /> {t('detail.dragToDAW')}
       </button>
+      {onSendToStacks && sample.fileType === 'audio' && (
+        <button onClick={() => onSendToStacks(sample)} className={s.quickBtn} data-ui={uiClassTokens([s, sInline], (s.quickBtn))}>
+          <LineIcon name="stack" size={13} className={sInline.c3} /> {tr('发送到 Stacks', 'Send to Stacks')}
+        </button>
+      )}
     </div>
 
     <div className={s.metaBlock} data-ui={uiClassTokens([s, sInline], (s.metaBlock))}>

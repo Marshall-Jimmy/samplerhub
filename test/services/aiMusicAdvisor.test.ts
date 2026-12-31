@@ -6,7 +6,12 @@ import {
   keyCompatibility,
   scoreSampleForGroup,
   isAiConfigured,
+  BUILTIN_GENRES,
+  resolvePlan,
 } from '../../src/services/aiMusicAdvisor';
+import { localizeBuiltinGenrePlan, getOverlayGroupTitleCount } from '../../src/services/aiGenreI18n';
+import { setUiLang } from '../../src/i18n/uiLang';
+import { generateStackFromSeed } from '../../src/services/stacks/stackGenerator';
 import type { Sample } from '../../shared/types/sample.types';
 import type { AiConfig } from '../../src/stores/settingsStore';
 
@@ -121,5 +126,64 @@ describe('AI configuration detection', () => {
     expect(isAiConfigured({ ...base, apiKey: 'sk-test' })).toBe(true);
     expect(isAiConfigured({ ...base, baseUrl: 'http://localhost:11434/v1', apiKey: '' })).toBe(true);
     expect(isAiConfigured({ ...base, baseUrl: 'http://127.0.0.1:1234/v1', apiKey: '' })).toBe(true);
+  });
+});
+
+describe('builtin genre plan localization', () => {
+  const cjk = /[\u4e00-\u9fff]/;
+
+  it('covers every builtin genre with matching group count and clean English copy', () => {
+    for (const g of BUILTIN_GENRES) {
+      expect(getOverlayGroupTitleCount(g.id), g.id).toBe(g.groups.length);
+      const en = localizeBuiltinGenrePlan({ ...g }, g.id, 'en');
+      expect(en.summary, g.id).not.toBe(g.summary);
+      expect(en.grooveTips.length, g.id).toBe(g.grooveTips.length);
+      expect(cjk.test(en.summary), g.id).toBe(false);
+      expect(en.grooveTips.some(tip => cjk.test(tip)), g.id).toBe(false);
+      expect(en.groups.some(x => cjk.test(x.title)), g.id).toBe(false);
+    }
+  });
+
+  it('keeps zh-CN original copy and falls back for unknown genre ids', () => {
+    const g = BUILTIN_GENRES[0];
+    expect(localizeBuiltinGenrePlan({ ...g }, g.id, 'zh-CN')).toEqual({ ...g });
+    expect(localizeBuiltinGenrePlan({ ...g }, 'unknown-genre', 'en').summary).toBe(g.summary);
+  });
+
+  it('resolvePlan picks localized plans by UI language (builtin + generic fallback)', async () => {
+    const cfg: AiConfig = { provider: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini' };
+    try {
+      setUiLang('en');
+      const en = await resolvePlan('I want to make house', cfg);
+      expect(en.source).toBe('builtin');
+      expect(cjk.test(en.plan.summary)).toBe(false);
+      expect(en.plan.grooveTips.some(tip => cjk.test(tip))).toBe(false);
+      expect(en.plan.groups.some(x => cjk.test(x.title))).toBe(false);
+
+      const generic = await resolvePlan('xyzzy unknown style 123', cfg);
+      expect(generic.source).toBe('keyword');
+      expect(cjk.test(generic.plan.summary)).toBe(false);
+      expect(generic.plan.grooveTips.some(tip => cjk.test(tip))).toBe(false);
+      expect(generic.plan.groups.some(x => cjk.test(x.title))).toBe(false);
+
+      setUiLang('zh-CN');
+      const zh = await resolvePlan('我想做个 house', cfg);
+      expect(zh.source).toBe('builtin');
+      expect(zh.plan.genreZh).toBe('浩室舞曲');
+    } finally {
+      setUiLang('zh-CN');
+    }
+  });
+
+  it('localizes stack generator user-facing messages by UI language', async () => {
+    const oneShot = { id: 's1', name: 'Hit.wav', tags: [], duration: 0.4, previewUrl: '', source: 'lotsofsounds' };
+    try {
+      setUiLang('en');
+      await expect(generateStackFromSeed(oneShot)).rejects.toThrow(/ONE_SHOT_SEED: Stacks can only use a loopable Loop/);
+      setUiLang('zh-CN');
+      await expect(generateStackFromSeed(oneShot)).rejects.toThrow(/Stacks 只能以可循环的 Loop 作为种子/);
+    } finally {
+      setUiLang('zh-CN');
+    }
   });
 });

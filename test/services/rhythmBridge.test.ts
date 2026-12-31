@@ -28,7 +28,7 @@ import {
 } from '../../src/services/stacks/stackTheory';
 import { useStacksStore, createEmptyProject } from '../../src/services/stacks/stacksStore';
 import { usePadStore } from '../../src/stores/padStore';
-import { useSequencerStore } from '../../src/stores/sequencerStore';
+import { useSequencerStore, totalStepsForTimeSignature } from '../../src/stores/sequencerStore';
 import type { StackLayer, OnlineSampleItem } from '../../src/services/stacks/stackTypes';
 
 function makeLocalSample(idSuffix: string): OnlineSampleItem {
@@ -214,5 +214,270 @@ describe('Pad / Sequencer 持久化 merge 清洗与运行时字段隔离', () =>
     expect(merged?.bpm).toBe(300);
     expect(merged?.timeSignature).toBe('4/4');
     expect(merged?.isPlaying).toBe(false);
+  });
+});
+
+describe('步进音序器本地「我的步进」库（savedPatterns）', () => {
+  const resetSeq = () => {
+    useSequencerStore.setState((st) => ({
+      bpm: 120,
+      swing: 0,
+      timeSignature: '4/4',
+      savedPatterns: [],
+      tracks: st.tracks.map((t) => ({ ...t, stepCount: 16, steps: Array(16).fill(false) })),
+    }));
+  };
+
+  beforeEach(() => {
+    mem.clear();
+    resetSeq();
+  });
+
+  it('保存当前步进到本地库：记录摘要、最新在前并写入 localStorage', () => {
+    const st = () => useSequencerStore.getState();
+    st().setBpm(128);
+    st().setStep('kick', 0, true);
+    st().setStep('kick', 4, true);
+    st().setStep('snare', 2, true);
+
+    const res = st().savePatternToLibrary('  House 128  ');
+    expect(res).toMatchObject({ name: 'House 128', updated: false });
+    expect(st().savePatternToLibrary('   ')).toBeNull();
+
+    const list = st().savedPatterns;
+    expect(list).toHaveLength(1);
+    expect(list[0].bpm).toBe(128);
+    expect(list[0].timeSignature).toBe('4/4');
+    expect(list[0].trackCount).toBe(6);
+    expect(list[0].activeSteps).toBe(3);
+    expect(JSON.parse(list[0].data).tracks.find((t: { id: string }) => t.id === 'kick').steps[0]).toBe(true);
+
+    const persisted = JSON.parse(mem.get('samplerhub-sequencer-state-v1')!).state;
+    expect(persisted.savedPatterns[0].name).toBe('House 128');
+    expect(persisted.savedPatterns[0].activeSteps).toBe(3);
+  });
+
+  it('同名保存覆盖旧条目并置顶，不产生重复', () => {
+    const st = () => useSequencerStore.getState();
+    const first = st().savePatternToLibrary('Groove')!;
+    st().setBpm(140);
+    st().setStep('hihat', 1, true);
+    st().savePatternToLibrary('Second');
+    const again = st().savePatternToLibrary('Groove')!;
+
+    expect(again.updated).toBe(true);
+    expect(again.id).toBe(first.id);
+    const list = st().savedPatterns;
+    expect(list.map((p) => p.name)).toEqual(['Groove', 'Second']);
+    expect(list[0].bpm).toBe(140);
+    expect(list[0].activeSteps).toBe(1);
+  });
+
+  it('载入已保存步进恢复 BPM / 拍号 / 轨道步进与音色绑定，未知 id 返回 false', () => {
+    const st = () => useSequencerStore.getState();
+    st().setBpm(132);
+    st().setTimeSignature('3/4');
+    st().setStep('kick', 0, true);
+    st().setStep('kick', 8, true);
+    st().setTrackSample('kick', 42, 'C:/samples/kick.wav', 'Kick_808');
+    const saved = st().savePatternToLibrary('ThreeFour')!;
+
+    // 改动当前工程后再载入
+    st().setBpm(90);
+    st().setTimeSignature('4/4');
+    st().resetPattern();
+    st().removeTrack('snare');
+    expect(st().tracks.find((t) => t.id === 'kick')?.steps[0]).toBe(false);
+    expect(st().tracks.find((t) => t.id === 'snare')).toBeUndefined();
+
+    expect(st().loadSavedPattern(saved.id)).toBe(true);
+    const after = st();
+    expect(after.bpm).toBe(132);
+    expect(after.timeSignature).toBe('3/4');
+    expect(after.isPlaying).toBe(false);
+    const kick = after.tracks.find((t) => t.id === 'kick');
+    expect(kick?.steps[0]).toBe(true);
+    expect(kick?.steps[8]).toBe(true);
+    expect(kick?.filePath).toBe('C:/samples/kick.wav');
+    expect(kick?.sampleName).toBe('Kick_808');
+    expect(after.tracks.find((t) => t.id === 'snare')).toBeTruthy();
+
+    expect(st().loadSavedPattern('missing-id')).toBe(false);
+  });
+
+  it('删除条目后列表移除；merge 清洗丢弃损坏快照、重复 id / 重名并限制上限 50 条', () => {
+    const st = () => useSequencerStore.getState();
+    const a = st().savePatternToLibrary('A')!;
+    const b = st().savePatternToLibrary('B')!;
+    expect(st().savedPatterns.map((p) => p.name)).toEqual(['B', 'A']);
+    st().deleteSavedPattern(b.id);
+    expect(st().savedPatterns.map((p) => p.name)).toEqual(['A']);
+
+    const validData = st().exportPattern();
+    const rawList: unknown[] = [
+      { id: 'ok-1', name: 'Good', savedAt: 1000, data: validData },
+      { id: 'ok-1', name: 'DupId', savedAt: 2000, data: validData },
+      { id: 'ok-2', name: 'Good', savedAt: 3000, data: validData },
+      { id: 'bad-1', name: 'BrokenJson', savedAt: 4000, data: '{not json' },
+      { id: '', name: 'NoId', data: validData },
+      { id: 'bad-2', name: 'EmptyTracks', data: JSON.stringify({ tracks: [] }) },
+      { id: 'bad-3', name: 'Oversize', data: 'x'.repeat(2 * 1024 * 1024 + 1) },
+      null,
+    ];
+    for (let i = 0; i < 60; i++) rawList.push({ id: `bulk-${i}`, name: `Bulk ${i}`, savedAt: 5000 + i, data: validData });
+    const merged = useSequencerStore.persist.getOptions().merge?.({
+      savedPatterns: rawList,
+      tracks: st().tracks,
+      bpm: 120,
+    }, st());
+    const cleaned = merged?.savedPatterns ?? [];
+    expect(cleaned).toHaveLength(50);
+    expect(cleaned[0]).toMatchObject({ id: 'ok-1', name: 'Good', bpm: 120, trackCount: 6 });
+    expect(cleaned.some((p) => p.name === 'DupId' || p.name === 'BrokenJson' || p.name === 'NoId' || p.name === 'EmptyTracks' || p.name === 'Oversize')).toBe(false);
+    expect(cleaned.every((p) => typeof p.data === 'string' && p.data.length > 0)).toBe(true);
+  });
+});
+
+describe('拍号动态网格（3/4 / 6/8 = 24 格，4/4 = 32 格）', () => {
+  const resetSeqForTs = () => {
+    useSequencerStore.setState((st) => ({
+      timeSignature: '4/4',
+      bpm: 120,
+      savedPatterns: [],
+      tracks: st.tracks.slice(0, 6).map((t) => ({ ...t, stepCount: 16, steps: Array(16).fill(false) })),
+    }));
+  };
+
+  beforeEach(() => {
+    mem.clear();
+    resetSeqForTs();
+  });
+
+  it('totalStepsForTimeSignature 与引擎总步数一致', () => {
+    expect(totalStepsForTimeSignature('4/4')).toBe(32);
+    expect(totalStepsForTimeSignature('3/4')).toBe(24);
+    expect(totalStepsForTimeSignature('6/8')).toBe(24);
+  });
+
+  it('切到 3/4 / 6/8 时 32 步轨道自动回落 16 步并截断超出的步进；切回 4/4 可再选 32 步', () => {
+    const st = () => useSequencerStore.getState();
+    st().setTrackStepCount('kick', 32);
+    // 点亮第 1 格与第 20 格（第 20 格位于 16 步之后）
+    st().setStep('kick', 0, true);
+    st().setStep('kick', 19, true);
+    expect(st().tracks.find((t) => t.id === 'kick')?.stepCount).toBe(32);
+
+    st().setTimeSignature('3/4');
+    const kick34 = st().tracks.find((t) => t.id === 'kick')!;
+    expect(kick34.stepCount).toBe(16);
+    expect(kick34.steps).toHaveLength(16);
+    expect(kick34.steps[0]).toBe(true);
+    expect(kick34.steps[19]).toBeUndefined();
+
+    // 3/4 下不允许再设回 32 步
+    st().setTrackStepCount('kick', 32);
+    expect(st().tracks.find((t) => t.id === 'kick')?.stepCount).toBe(16);
+
+    // 6/8 同样限制
+    st().setTimeSignature('6/8');
+    st().setTrackStepCount('kick', 32);
+    expect(st().tracks.find((t) => t.id === 'kick')?.stepCount).toBe(16);
+
+    // 切回 4/4 后 32 步重新可选
+    st().setTimeSignature('4/4');
+    st().setTrackStepCount('kick', 32);
+    expect(st().tracks.find((t) => t.id === 'kick')?.stepCount).toBe(32);
+    expect(st().tracks.find((t) => t.id === 'kick')?.steps).toHaveLength(32);
+  });
+
+  it('importPattern / merge 持久化数据在 3/4 下把非法 32 步轨道收敛为 16 步', () => {
+    const st = () => useSequencerStore.getState();
+    const json = JSON.stringify({
+      version: 2,
+      bpm: 100,
+      timeSignature: '3/4',
+      tracks: [
+        { id: 'kick', name: 'Kick', type: 'drum', stepCount: 32, steps: [...Array(32).fill(false).map((_, i) => i === 0 || i === 18)] },
+        { id: 'hat', name: 'Hat', type: 'drum', stepCount: 8, steps: [true, false, true, false, true, false, true, false] },
+      ],
+    });
+    expect(st().importPattern(json)).toBe(true);
+    const tracks = st().tracks;
+    expect(tracks[0].stepCount).toBe(16);
+    expect(tracks[0].steps).toHaveLength(16);
+    expect(tracks[0].steps[0]).toBe(true);
+    expect(tracks[1].stepCount).toBe(8);
+    expect(tracks[1].steps).toHaveLength(8);
+
+    const merged = useSequencerStore.persist.getOptions().merge?.({
+      timeSignature: '6/8',
+      bpm: 120,
+      tracks: [{ id: 'kick', name: 'Kick', type: 'drum', stepCount: 32, steps: Array(32).fill(true) }],
+    }, st());
+    expect(merged?.timeSignature).toBe('6/8');
+    expect(merged?.tracks[0].stepCount).toBe(16);
+    expect(merged?.tracks[0].steps).toHaveLength(16);
+  });
+});
+
+describe('我的步进：重命名与创建副本', () => {
+  beforeEach(() => {
+    mem.clear();
+    useSequencerStore.setState((st) => ({
+      bpm: 120, swing: 0, timeSignature: '4/4', savedPatterns: [],
+      tracks: st.tracks.map((t) => ({ ...t, stepCount: 16, steps: Array(16).fill(false) })),
+    }));
+  });
+
+  it('renameSavedPattern 校验空名 / 未知 id / 重名冲突，成功时保留 id 与内容', () => {
+    const st = () => useSequencerStore.getState();
+    const a = st().savePatternToLibrary('Groove')!;
+    const b = st().savePatternToLibrary('Fill')!;
+
+    expect(st().renameSavedPattern(a.id, '   ')).toBe(false);
+    expect(st().renameSavedPattern('missing', 'X')).toBe(false);
+    expect(st().renameSavedPattern(a.id, 'Fill')).toBe(false);
+    expect(st().savedPatterns.find((p) => p.id === a.id)?.name).toBe('Groove');
+    // 改成自身同名视为成功且不变
+    expect(st().renameSavedPattern(a.id, ' Groove ')).toBe(true);
+
+    const before = st().savedPatterns.find((p) => p.id === a.id)!;
+    expect(st().renameSavedPattern(a.id, '  House Groove  ')).toBe(true);
+    const renamed = st().savedPatterns.find((p) => p.id === a.id)!;
+    expect(renamed.name).toBe('House Groove');
+    // 改名只动名字，不改动保存的快照与时间戳
+    expect(renamed.data).toBe(before.data);
+    expect(renamed.savedAt).toBe(before.savedAt);
+    expect(st().savedPatterns.find((p) => p.id === b.id)?.name).toBe('Fill');
+    expect(st().savedPatterns).toHaveLength(2);
+    // 改名后名字可被其它条目复用
+    expect(st().renameSavedPattern(b.id, 'Groove')).toBe(true);
+  });
+
+  it('duplicateSavedPattern 插在原条目之后并自动去重名称，达到 50 条上限返回 null', () => {
+    const st = () => useSequencerStore.getState();
+    const a = st().savePatternToLibrary('Groove')!;
+    st().setStep('kick', 0, true);
+    const b = st().savePatternToLibrary('Fill')!;
+
+    const c1 = st().duplicateSavedPattern(a.id, 'Groove copy')!;
+    expect(c1.name).toBe('Groove copy');
+    expect(st().savedPatterns.map((p) => p.name)).toEqual(['Fill', 'Groove', 'Groove copy']);
+    expect(st().savedPatterns[2].id).toBe(c1.id);
+    expect(st().savedPatterns[2].activeSteps).toBe(0);
+
+    // 同名冲突时自动追加序号
+    const c2 = st().duplicateSavedPattern(a.id, 'Groove copy')!;
+    expect(c2.name).toBe('Groove copy 2');
+    expect(st().duplicateSavedPattern('missing')).toBeNull();
+
+    // 副本可独立重命名并载入
+    expect(st().renameSavedPattern(c1.id, 'Groove A')).toBe(true);
+    expect(st().loadSavedPattern(c1.id)).toBe(true);
+
+    // 填满上限后拒绝再复制
+    for (let i = 0; i < 60; i++) st().savePatternToLibrary(`Bulk ${i}`);
+    expect(st().savedPatterns).toHaveLength(50);
+    expect(st().duplicateSavedPattern(st().savedPatterns[0].id)).toBeNull();
   });
 });

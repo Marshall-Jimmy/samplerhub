@@ -12,6 +12,8 @@ import type { Sample } from '@shared/types/sample.types';
 import { ipcClient } from './ipcClient';
 import type { AiConfig } from '../stores/settingsStore';
 import { parseMusicalKey } from '@shared/audio/keyTheory';
+import { getUiLang, isNonZhUi } from '../i18n/uiLang';
+import { localizeBuiltinGenrePlan } from './aiGenreI18n';
 
 export type GroupRole = 'kick' | 'snare' | 'perc' | 'hat' | 'bass' | 'melody' | 'vocal' | 'fx' | 'pad';
 
@@ -305,23 +307,36 @@ export const BUILTIN_GENRES: BuiltinGenre[] = [
 // ── Fallback plan when neither AI nor builtin genre library matches ────────────
 
 function makeGenericPlan(prompt: string): AiMusicPlan {
-  const cleaned = prompt.trim().replace(/[。！!？?\n]/g, ' ').slice(0, 28) || '自定义风格';
+  const en = isNonZhUi(getUiLang());
+  const cleaned = prompt.trim().replace(/[。！!？?\n]/g, ' ').slice(0, 28) || (en ? 'Custom style' : '自定义风格');
   const tokens = prompt.split(/[\s,，、的和与+]+/).map(s => s.trim()).filter(s => s.length >= 2).slice(0, 4);
   const extraKw = tokens.length ? tokens : ['loop'];
   return {
     genre: cleaned,
     genreZh: cleaned,
-    summary: `围绕「${cleaned}」在曲库中分层检索鼓组、贝斯、旋律与氛围采样，可直接试听组合。`,
+    summary: en
+      ? `Layered search across your library for drums, bass, melody and ambience around “${cleaned}” — preview and combine directly.`
+      : `围绕「${cleaned}」在曲库中分层检索鼓组、贝斯、旋律与氛围采样，可直接试听组合。`,
     bpm: 120, bpmMin: 100, bpmMax: 130,
     keys: ['Amin', 'Cmin', 'Fmin'],
-    grooveTips: ['先选定一组同调性旋律与贝斯 Loop 打地基', '在鼓组上叠加打击乐增加律动层次', '把喜欢的组合一键打包成播放列表慢慢挑'],
-    groups: [
-      { title: '核心鼓组 Kick', role: 'kick', type: 'oneshot', keywords: ['kick'], pitchMatched: false },
-      { title: '匹配关键词 Loop', role: 'melody', type: 'loop', keywords: [...extraKw, 'loop'], pitchMatched: true },
-      { title: '打击乐律动', role: 'perc', type: 'loop', keywords: ['perc loop', 'percussion'], pitchMatched: false },
-      { title: '贝斯线条', role: 'bass', type: 'loop', keywords: ['bass loop', 'bass'], pitchMatched: true },
-      { title: '音色氛围点缀', role: 'fx', type: 'any', keywords: ['texture', 'fx', 'atmosphere'], pitchMatched: false },
-    ],
+    grooveTips: en
+      ? ['Start with a same-key melody and bass loop pair as the foundation', 'Layer percussion over the drums to add rhythmic depth', 'Pack your favourite picks into a playlist and choose at leisure']
+      : ['先选定一组同调性旋律与贝斯 Loop 打地基', '在鼓组上叠加打击乐增加律动层次', '把喜欢的组合一键打包成播放列表慢慢挑'],
+    groups: en
+      ? [
+        { title: 'Core Kick', role: 'kick', type: 'oneshot', keywords: ['kick'], pitchMatched: false },
+        { title: 'Keyword-matched Loop', role: 'melody', type: 'loop', keywords: [...extraKw, 'loop'], pitchMatched: true },
+        { title: 'Percussion Groove', role: 'perc', type: 'loop', keywords: ['perc loop', 'percussion'], pitchMatched: false },
+        { title: 'Bassline', role: 'bass', type: 'loop', keywords: ['bass loop', 'bass'], pitchMatched: true },
+        { title: 'Texture / Ambience', role: 'fx', type: 'any', keywords: ['texture', 'fx', 'atmosphere'], pitchMatched: false },
+      ]
+      : [
+        { title: '核心鼓组 Kick', role: 'kick', type: 'oneshot', keywords: ['kick'], pitchMatched: false },
+        { title: '匹配关键词 Loop', role: 'melody', type: 'loop', keywords: [...extraKw, 'loop'], pitchMatched: true },
+        { title: '打击乐律动', role: 'perc', type: 'loop', keywords: ['perc loop', 'percussion'], pitchMatched: false },
+        { title: '贝斯线条', role: 'bass', type: 'loop', keywords: ['bass loop', 'bass'], pitchMatched: true },
+        { title: '音色氛围点缀', role: 'fx', type: 'any', keywords: ['texture', 'fx', 'atmosphere'], pitchMatched: false },
+      ],
   };
 }
 
@@ -356,15 +371,16 @@ export function extractJsonObject(text: string): Record<string, unknown> {
   const cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
   const first = cleaned.indexOf('{');
   const last = cleaned.lastIndexOf('}');
-  if (first < 0 || last <= first) throw new Error('AI 回复中未找到 JSON 方案');
+  if (first < 0 || last <= first) throw new Error(isNonZhUi(getUiLang()) ? 'No JSON plan found in the AI reply' : 'AI 回复中未找到 JSON 方案');
   try {
     return JSON.parse(cleaned.slice(first, last + 1));
   } catch {
-    throw new Error('AI 返回的 JSON 格式无法解析');
+    throw new Error(isNonZhUi(getUiLang()) ? 'The JSON returned by the AI could not be parsed' : 'AI 返回的 JSON 格式无法解析');
   }
 }
 
 export function parseAiPlanJson(text: string): AiMusicPlan {
+  const en = isNonZhUi(getUiLang());
   const raw = extractJsonObject(text);
   const bpm = Math.max(50, Math.min(200, Math.round(Number(raw.bpm) || 120)));
   let bpmMin = Number(Array.isArray(raw.bpmRange) ? raw.bpmRange[0] : raw.bpmMin) || bpm - 6;
@@ -381,7 +397,7 @@ export function parseAiPlanJson(text: string): AiMusicPlan {
     const fallbackKws = role === 'bass' ? ['bass loop', 'bass'] : role === 'kick' ? ['kick'] : role === 'perc' ? ['perc', 'percussion'] : ['loop'];
     const pitchDefault = ['bass', 'melody', 'pad'].includes(role);
     return {
-      title: String(g?.title || `分层 ${idx + 1}`).slice(0, 30),
+      title: String(g?.title || (en ? `Layer ${idx + 1}` : `分层 ${idx + 1}`)).slice(0, 30),
       role,
       type: g?.type === 'oneshot' || g?.type === 'loop' ? g.type : 'any',
       keywords: kws.length ? kws : fallbackKws,
@@ -389,7 +405,7 @@ export function parseAiPlanJson(text: string): AiMusicPlan {
     };
   });
 
-  if (groups.length < 3) throw new Error('AI 返回的选样分组不足，无法形成完整配器方案');
+  if (groups.length < 3) throw new Error(en ? 'The AI returned too few sample groups to build a complete arrangement plan' : 'AI 返回的选样分组不足，无法形成完整配器方案');
 
   const keys = Array.isArray(raw.keys)
     ? raw.keys.map((k: unknown) => String(k).trim()).filter(k => !!parseMusicalKey(k)).slice(0, 6)
@@ -397,7 +413,7 @@ export function parseAiPlanJson(text: string): AiMusicPlan {
 
   return {
     genre: String(raw.genre || 'Custom').slice(0, 40),
-    genreZh: String(raw.genreZh || raw.genre || '定制曲风').slice(0, 40),
+    genreZh: String(raw.genreZh || raw.genre || (en ? 'Custom style' : '定制曲风')).slice(0, 40),
     summary: String(raw.summary || '').slice(0, 160),
     bpm,
     bpmMin: Math.max(40, Math.round(bpmMin)),
@@ -410,7 +426,10 @@ export function parseAiPlanJson(text: string): AiMusicPlan {
   };
 }
 
-function buildSystemPrompt(): string {
+function buildSystemPrompt(lang: string): string {
+  const englishFields = isNonZhUi(lang)
+    ? `\n4. 界面当前语言为 ${lang}（非中文）：genreZh、summary、grooveTips 与 groups[].title 必须用英文输出（不要出现中文），genre 与 keywords 仍按上述英文规则。`
+    : '';
   return `你是专业的电子音乐制作人与采样选样师，精通所有曲风（Afrobeat, Amapiano, Trap, Drill, House, Techno, DnB, Garage, Jersey Club, R&B, Neo Soul, Phonk, Ambient 等）的 BPM、调性、鼓组编排与音色搭配。
 用户会告诉你他想做的音乐风格、情绪或场景（例如"我想做个 afrobeat"、"凌晨雨夜开车的黑暗 synth"）。
 请输出一份用于从采样库挑选真实采样搭配的方案。注意：你的输出会被程序解析为 JSON，必须只返回一个合法的 JSON 对象，不要输出任何解释文字或 markdown 代码块围栏。
@@ -437,7 +456,7 @@ JSON 结构如下：
 要求：
 1. groups 数量 5-7 个，构成该曲风一套完整配器（鼓组、打击乐、bass、旋律或和弦、人声/FX 按该曲风实际特点配置）。
 2. keywords 必须是采样库文件命名中真实常见的英文单词（例如 kick, conga, shaker, log drum, bass loop, rhodes, chord loop, vocal chop, guitar loop, marimba, 808, perc, rimshot, hihat 等），尽量短而通用，不要用生僻长句。
-3. pitchMatched 规则：贝斯 Loop、和弦/旋律 Loop、Pad 等与调性强相关的设为 true；底鼓、军鼓、踩镲、打击乐等 one-shot 设为 false。`;
+3. pitchMatched 规则：贝斯 Loop、和弦/旋律 Loop、Pad 等与调性强相关的设为 true；底鼓、军鼓、踩镲、打击乐等 one-shot 设为 false。${englishFields}`;
 }
 
 export function isAiConfigured(config: AiConfig): boolean {
@@ -447,6 +466,8 @@ export function isAiConfigured(config: AiConfig): boolean {
 }
 
 export async function resolvePlan(userPrompt: string, aiConfig: AiConfig): Promise<ResolvedPlan> {
+  const lang = getUiLang();
+  const en = isNonZhUi(lang);
   const useAi = isAiConfigured(aiConfig);
   if (useAi) {
     try {
@@ -455,8 +476,8 @@ export async function resolvePlan(userPrompt: string, aiConfig: AiConfig): Promi
         apiKey: aiConfig.apiKey,
         model: aiConfig.model,
         messages: [
-          { role: 'system', content: buildSystemPrompt() },
-          { role: 'user', content: `用户想法：${userPrompt}\n请给出选样与编曲方案 JSON。` },
+          { role: 'system', content: buildSystemPrompt(lang) },
+          { role: 'user', content: en ? `User idea: ${userPrompt}\nReturn the sampling and arrangement plan JSON.` : `用户想法：${userPrompt}\n请给出选样与编曲方案 JSON。` },
         ],
         temperature: 0.35,
         maxTokens: 2000,
@@ -466,14 +487,20 @@ export async function resolvePlan(userPrompt: string, aiConfig: AiConfig): Promi
       const plan = parseAiPlanJson(res.content);
       return { plan, source: 'ai', model: res.model };
     } catch (err) {
-      const warning = `AI 接口未成功响应（${(err as Error).message}），已自动切换内置曲风知识库为你推荐`;
+      const warning = en
+        ? `AI endpoint did not respond (${(err as Error).message}); switched to the built-in genre library`
+        : `AI 接口未成功响应（${(err as Error).message}），已自动切换内置曲风知识库为你推荐`;
       const builtin = matchBuiltinGenre(userPrompt);
-      return { plan: builtin ? { ...builtin } : makeGenericPlan(userPrompt), source: 'builtin', warning };
+      return {
+        plan: builtin ? localizeBuiltinGenrePlan({ ...builtin }, builtin.id, lang) : makeGenericPlan(userPrompt),
+        source: 'builtin',
+        warning,
+      };
     }
   }
 
   const builtin = matchBuiltinGenre(userPrompt);
-  if (builtin) return { plan: { ...builtin }, source: 'builtin' };
+  if (builtin) return { plan: localizeBuiltinGenrePlan({ ...builtin }, builtin.id, lang), source: 'builtin' };
   return { plan: makeGenericPlan(userPrompt), source: 'keyword' };
 }
 

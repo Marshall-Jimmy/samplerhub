@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { WindowTitleStrip } from './WindowTitleStrip';
 import { LineIcon } from './LineIcon';
 import s from '../../styles/components/tool-window-loader.module.css';
+import { tr } from '../../i18n/uiLang';
 
 const PAD_COLORS = [
   '#FF5A5F', '#FF9F0A', '#FFD60A',
@@ -77,7 +78,7 @@ export const ToolWindowLoader: React.FC<{ kind: 'pad' | 'sequencer' }> = ({ kind
             <LineIcon name={kind === 'pad' ? 'grid' : 'waveform'} size={15} className={s.titleIcon} />
             <span className={s.title} data-ui={uiClassTokens([s], (s.title))}>{title}</span>
           </div>
-          <p className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>{sub || '正在准备音频引擎…'}</p>
+          <p className={s.subtitle} data-ui={uiClassTokens([s], (s.subtitle))}>{sub || tr('正在准备音频引擎…', 'Preparing audio engine…')}</p>
         </div>
       </div>
     </div>

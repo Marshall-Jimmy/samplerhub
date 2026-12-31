@@ -5,6 +5,7 @@
  * 主进程负责离线排队与自动唤起未打开的工具窗口；本模块负责注册接收器（先挂监听再原子 drain）。
  */
 import type { GroupRole } from './aiMusicAdvisor';
+import { tr } from '../i18n/uiLang';
 import type { OnlineSampleItem } from './stacks/stackTypes';
 import { ipcClient } from './ipcClient';
 import { loadSampleAudioBuffer } from './audio/sampleAudioCache';
@@ -16,6 +17,7 @@ export type MusicBridgeAction =
   | 'loadPadPatternToSeq'
   | 'loadSeqPatternToPad'
   | 'importPatternToStacks'
+  | 'addSampleToStacks'
   | 'openSettings';
 
 export interface MusicBridgeEnvelope {
@@ -244,7 +246,7 @@ export async function persistOnlineSampleAudio(sample: {
   name: string;
 }): Promise<string> {
   const rawUrl = sample.previewUrl || sample.downloadUrl || '';
-  if (!rawUrl) throw new Error('该采样没有可用的音频地址');
+  if (!rawUrl) throw new Error(tr('该采样没有可用的音频地址', 'This sample has no usable audio URL'));
   const { previewUrl } = rawUrl.startsWith('online-preview://')
     ? { previewUrl: rawUrl }
     : await ipcClient.onlineCachePreview(rawUrl, sample.source || 'lotsofsounds', sample.name);

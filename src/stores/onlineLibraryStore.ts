@@ -4,6 +4,7 @@
  * default import target (category/tags), and local import status cache.
  */
 import { create } from 'zustand';
+import { tr } from '../i18n/uiLang';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { OnlineSampleItem } from '../services/stacks/stackTypes';
 
@@ -127,7 +128,7 @@ export function buildFilterSummaryLabel(filters: OnlineFilterSnapshot): string {
   if (n.spliceType === 'loop') parts.push('Loop');
   if (n.spliceType === 'oneshot') parts.push('One-shot');
   if (n.query) parts.push(n.query);
-  if (n.tagIds.length > 0) parts.push(`${n.tagIds.length} 标签`);
+  if (n.tagIds.length > 0) parts.push(`${n.tagIds.length} ${tr('标签', 'tags')}`);
   if (parts.length === 0) {
     return n.source.toUpperCase();
   }

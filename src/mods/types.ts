@@ -1,3 +1,4 @@
+import { tr } from '../i18n/uiLang';
 /**
  * 模组系统类型定义
  */
@@ -30,7 +31,7 @@ export function isApiCompatible(modApiVersion: string | undefined): {
   if (modMajor > appMajor) {
     return {
       compatible: false,
-      reason: `模组需要 API v${modApiVersion}，但当前应用只支持 v${CURRENT_API_VERSION}。请更新应用。`,
+      reason: tr('模组需要 API v{{mod}}，但当前应用只支持 v{{cur}}。请更新应用。', 'Mod requires API v{{mod}}, but this app only supports v{{cur}}. Please update the app.').replace('{{mod}}', modApiVersion).replace('{{cur}}', CURRENT_API_VERSION),
       appVersion: CURRENT_API_VERSION,
     };
   }
@@ -39,7 +40,7 @@ export function isApiCompatible(modApiVersion: string | undefined): {
     // 旧主版本：尝试向后兼容，但标记为 deprecated
     return {
       compatible: true,
-      reason: `模组使用旧版 API v${modApiVersion}，部分新功能可能不可用。`,
+      reason: tr('模组使用旧版 API v{{ver}}，部分新功能可能不可用。', 'Mod uses legacy API v{{ver}}; some newer features may be unavailable.').replace('{{ver}}', modApiVersion),
       appVersion: CURRENT_API_VERSION,
     };
   }

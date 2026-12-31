@@ -1,4 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
+import { tr } from '../../i18n/uiLang';
 import { getSampleCategoryName } from '../../utils/sampleFields';
 import React, { useState, useCallback } from 'react';
 import { HeartOutlined, HeartFilled, CaretRightOutlined, PauseOutlined } from '@ant-design/icons';
@@ -131,7 +132,7 @@ const WaveformSampleRow: React.FC<WaveformSampleRowProps> = ({
             onSeek={t => onSeek(sample.id, t)}
             seekable
             drumHint={catName.includes('drum') || catName.includes('percussion')}
-            ariaLabel={`${sample.fileName} MIDI 音符序列`}
+            ariaLabel={`${sample.fileName} ${tr('MIDI 音符序列', 'MIDI note sequence')}`}
           />
         ) : (
           <canvas

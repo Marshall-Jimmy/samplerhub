@@ -1,4 +1,5 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
+import { tr } from '../../i18n/uiLang';
 import React, { useState } from 'react';
 import { Modal, Divider } from 'antd';
 import {
@@ -210,7 +211,7 @@ api.stores.library.categories        // 分类镜像（自动预热）
 api.stores.library.samples           // 采样镜像（前 1000 条）
 const unsubscribe = api.stores.library.subscribe((s) => { })`}</div>
 
-      <h3 style={headingStyle}>IPC 与主进程 RPC（zip 包 entry.main）</h3>
+      <h3 style={headingStyle}>{tr('IPC 与主进程 RPC（zip 包 entry.main）', 'IPC & Main-Process RPC (zip entry.main)')}</h3>
       <div style={codeStyle}>{`// 1) 调用内置 App 通道：直接返回业务数据（已自动解包 { success, data }），失败抛 Error
 const categories = await api.ipc.invoke('categories:get')   // 数组，需 library:read
 const page = await api.ipc.invoke('samples:getPaginated', { limit: 50, offset: 0 })
@@ -253,7 +254,7 @@ const res3 = await api.network.fetch('https://example.com/api', { method: 'GET',
 // 内置图标：synth, keyboard, sparkles, flask, puzzle, waveform, sliders, drum, fx, midi, palette, globe,
 //           bell, folder, save, headphones, fileText, link, database, zap, heart, clock, cloud, code, star, metronome, music
 // 超量按钮自动收进顶栏「⋯ 更多模组」菜单；label 用于菜单文字与悬停提示。
-api.ui.toolbar.addButton({ id: 'my-btn', icon: 'keyboard', label: '音阶工具', tooltip: '打开音阶工具', onClick() {} })
+api.ui.toolbar.addButton({ id: 'my-btn', icon: 'keyboard', label: 'Scale Tool', tooltip: 'Open Scale Tool', onClick() {} })
 api.ui.toolbar.addButton('my-btn-2', { icon: 'sliders', onClick() {} })
 
 // 面板：支持 component 组件或 render() 函数；位置 'floating' | 'modal' | 'sidebar'（'right'→floating）
@@ -265,7 +266,7 @@ api.ui.panel.close('my-panel')
 api.ui.settings.addTab('my-settings', { title: 'My Settings', component: MySettingsComponent })
 
 // 混音台扩展旋钮（出现在 混音台 → 模组控制）
-api.ui.mixer.addKnob({ id: 'my-knob', label: '湿度', min: 0, max: 100, value: 30, onChange(v) {} })
+api.ui.mixer.addKnob({ id: 'my-knob', label: 'Wet', min: 0, max: 100, value: 30, onChange(v) {} })
 
 // 自定义主题（注册进 设置 → 通用 → 主题）
 api.ui.theme.register({
@@ -287,10 +288,10 @@ api.ui.theme.activate('my-theme')`}</div>
             ['player:beforePlay', '{ sampleId, filePath, fileName }'],
             ['player:play', '{ sampleId, filePath, fileName }'],
             ['player:stop', '{ sampleId?, filePath? }'],
-            ['pad:beforeTrigger', '(padId, options) — 返回对象可覆盖参数'],
+            ['pad:beforeTrigger', tr('(padId, options) — 返回对象可覆盖参数', '(padId, options) — return an object to override parameters')],
             ['pad:trigger', '(padId, options)'],
             ['scan:complete / library:afterScan', 'result'],
-            ['profile:modeChange', 'mode 字符串'],
+            ['profile:modeChange', tr('mode 字符串', 'mode string')],
           ].map(([name, params]) => (
             <tr key={name} className={sInline.c6} data-ui={uiClassTokens([sInline], (sInline.c6))}>
               <td className={sInline.c7} data-ui={uiClassTokens([sInline], (sInline.c7))}>{name}</td>
@@ -314,7 +315,7 @@ api.ui.theme.activate('my-theme')`}</div>
   activate(api) {
     api.ui.toolbar.addButton('hello-btn', {
       icon: 'sparkles', label: 'Hi',
-      onClick: () => api.notifications.show('success', 'Hello!', '来自模组的消息')
+      onClick: () => api.notifications.show('success', 'Hello!', tr('来自模组的消息', 'Message from a mod'))
     })
   }
 };`}</div>
@@ -336,7 +337,7 @@ export default {
     filter.Q.value = 0.7
     api.audio.insertEffect('master-lp', filter)
     api.ui.mixer.addKnob({
-      id: 'master-lp-knob', label: '低通频率', min: 200, max: 20000, value: 20000,
+      id: 'master-lp-knob', label: tr('低通频率', 'Low-pass frequency'), min: 200, max: 20000, value: 20000,
       onChange(v) { filter.frequency.setTargetAtTime(v, ctx.currentTime, 0.02) }
     })
   }
@@ -367,7 +368,7 @@ export default {
 
       <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
-      <h3 style={headingStyle}>ZIP 双进程模组（main.js 沙箱 + renderer.js）</h3>
+      <h3 style={headingStyle}>{tr('ZIP 双进程模组（main.js 沙箱 + renderer.js）', 'ZIP Two-Process Mods (main.js sandbox + renderer.js)')}</h3>
       <div style={codeStyle}>{`// manifest.json
 // { "id": "com.example.rpc-demo", "name": "RPC Demo", "version": "1.0.0",
 //   "permissions": ["ui:inject", "library:read"],
@@ -388,7 +389,7 @@ export default {
   permissions: ['ui:inject', 'library:read'],
   async activate(api) {
     const rows = await api.ipc.invoke('stats:summary')
-    api.notifications.show('样本总数', String(rows[0]?.c ?? 0))
+    api.notifications.show(tr('样本总数', 'Total samples'), String(rows[0]?.c ?? 0))
   }
 }
 
@@ -428,7 +429,7 @@ export default {
         <tbody>
           {[
             ['audio:engine', t('docs.permAudioEngine'), <SoundOutlined />],
-            ['audio:midi', '播放/停止/查询 MIDI 与监听 MIDI 播放状态', <SoundOutlined />],
+            ['audio:midi', tr('播放/停止/查询 MIDI 与监听 MIDI 播放状态', 'Play/stop/query MIDI & listen to playback state'), <SoundOutlined />],
             ['audio:mixer', t('docs.permAudioMixer'), <ControlOutlined />],
             ['ui:inject', t('docs.permUiInject'), <AppstoreOutlined />],
             ['ui:theme', t('docs.permUiTheme'), <BulbOutlined />],
@@ -455,7 +456,7 @@ export default {
       <Divider style={{ margin: '12px 0', borderColor: 'var(--glass-hairline-soft, var(--border-subtle))' }} />
 
       <h3 style={headingStyle}>{t('docs.permNetworkDetail')}</h3>
-      <p style={descStyle}>{t('docs.permNetworkDesc')}（当前版本网络请求统一经主进程 net.fetch 代理发出，不受浏览器 CORS 限制，主进程会按磁盘 manifest.json 中的 permissions 做权威二次校验；内置白名单 App 通道会自动按上表所需权限放行或拒绝。）</p>
+      <p style={descStyle}>{t('docs.permNetworkDesc')}{tr('（当前版本网络请求统一经主进程 net.fetch 代理发出，不受浏览器 CORS 限制，主进程会按磁盘 manifest.json 中的 permissions 做权威二次校验；内置白名单 App 通道会自动按上表所需权限放行或拒绝。）', ' (In this version all network requests go through the main-process net.fetch proxy, bypassing browser CORS; the main process authoritatively re-checks permissions from manifest.json on disk, and built-in whitelisted App channels are allowed or denied according to the required permissions above.)')}</p>
 
       <h3 style={headingStyle}>{t('docs.permNetworkResponse')}</h3>
       <div style={codeStyle}>{`interface ModResponse {

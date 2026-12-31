@@ -4,6 +4,7 @@
  * - 否则回退到应用标准 Howler 在线试听（完全保持原有行为）
  */
 import { feedback } from '../../utils/feedback';
+import { tr } from '../../i18n/uiLang';
 import { ipcClient } from '../ipcClient';
 import { usePlayerStore } from '../../stores/playerStore';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -43,7 +44,7 @@ export async function previewOnlineSampleSmart(sample: OnlineSampleItem): Promis
       const ok = await stacksEngine.playSyncedPreview(sample);
       if (ok) return 'synced';
     } catch (err) {
-      feedback.toast.warning(`同步试听失败（${(err as Error).message}），已改用普通试听`);
+      feedback.toast.warning(tr('同步试听失败（{{msg}}），已改用普通试听', 'Synced preview failed ({{msg}}) — using normal preview').replace('{{msg}}', (err as Error).message));
     }
   }
   await previewOnlineSampleStandard(sample);
@@ -58,7 +59,7 @@ export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: imp
   if (stacksEngine.isPlaying()) {
     const compat = isCompatibleLoopForStack(sample, stacksEngine.getSnapshot().bpm);
     if (!compat.ok) {
-      feedback.toast.info('当前 Stack 播放中：仅兼容的 Loop 可一键加入', { description: compat.reason });
+      feedback.toast.info(tr('当前 Stack 播放中：仅兼容的 Loop 可一键加入', 'Stack is playing: only compatible loops can be added in one click'), { description: compat.reason });
       return { ok: false, reason: 'incompatible' };
     }
   }
@@ -67,9 +68,9 @@ export function addOnlineSampleToStacks(sample: OnlineSampleItem, roleHint?: imp
     stacksEngine.stopSyncedPreview();
 
   } else if (res.reason === 'full') {
-    feedback.toast.warning('Stacks 最多叠 8 层，请先删掉一层再加');
+    feedback.toast.warning(tr('Stacks 最多叠 8 层，请先删掉一层再加', 'Stacks holds up to 8 layers — remove one before adding another'));
   } else if (res.reason === 'duplicate') {
-    feedback.toast.info('这层已经在当前 Stack 里了');
+    feedback.toast.info(tr('这层已经在当前 Stack 里了', 'This layer is already in the current Stack'));
   }
   return res;
 }
@@ -82,7 +83,7 @@ export async function downloadOnlineSampleWithToast(sample: OnlineSampleItem): P
   const st = useSettingsStore.getState();
   const rawUrl = sample.downloadUrl || sample.previewUrl;
   if (!rawUrl) {
-    feedback.toast.warning('该采样没有可下载地址');
+    feedback.toast.warning(tr('该采样没有可下载地址', 'This sample has no downloadable URL'));
     return false;
   }
   const base = sample.name.replace(/[<>:"/\\|?*]/g, '_').slice(0, 80);
@@ -101,11 +102,11 @@ export async function downloadOnlineSampleWithToast(sample: OnlineSampleItem): P
       st.onlineDownloadFolder || undefined,
       sample.source,
     );
-    feedback.toast.success('采样已下载并导入曲库', { description: result.path, duration: 5000 });
+    feedback.toast.success(tr('采样已下载并导入曲库', 'Sample downloaded and imported into library'), { description: result.path, duration: 5000 });
     return true;
   } catch (err) {
-    const msg = (err as Error)?.message || '下载失败';
-    if (msg.includes('文件已存在')) feedback.toast.info('该采样已在下载目录中存在');
+    const msg = (err as Error)?.message || tr('下载失败', 'Download failed');
+    if (msg.includes('文件已存在')) feedback.toast.info(tr('该采样已在下载目录中存在', 'This sample already exists in the download folder'));
     else feedback.toast.error(msg);
     return false;
   }

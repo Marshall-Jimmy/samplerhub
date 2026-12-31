@@ -5,6 +5,7 @@
  * 通过 HTTP 与 FastAPI 服务通信
  */
 import { logger } from './logger';
+import { tr } from '../utils/i18n';
 
 import { spawn, ChildProcess } from 'child_process';
 import crypto from 'node:crypto';
@@ -332,7 +333,7 @@ class AnalyzerSidecarManager {
       }
       await new Promise(r => setTimeout(r, 500));
     }
-    throw new Error('Sidecar 启动超时');
+    throw new Error(tr('Sidecar 启动超时', 'Sidecar startup timed out'));
   }
 
   private _startHealthCheck(host: string, port: number): void {

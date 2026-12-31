@@ -17,6 +17,7 @@
  */
 
 import { app, net } from 'electron';
+import { tr } from '../utils/i18n';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,7 +57,7 @@ export function formatSpliceKey(key?: string | null, chordType?: string | null):
 
 function assertAgreement(): void {
   if (!hasAcceptedChannelAgreement('splice')) {
-    const err = new Error('需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道') as Error & { code?: string };
+    const err = new Error(tr('需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道', 'Accept the Splice Online Channel Agreement before using this channel')) as Error & { code?: string };
     err.code = 'AGREEMENT_REQUIRED';
     throw err;
   }
@@ -237,7 +238,7 @@ async function refreshAssetMetaByUuid(uuid: string, nameHint?: string, force = f
       }
     } catch { /* try next query */ }
   }
-  throw new Error('无法刷新该 Splice 采样的试听链接（签名已过期或网络异常），可点重试或换层');
+  throw new Error(tr('无法刷新该 Splice 采样的试听链接（签名已过期或网络异常），可点重试或换层', 'Could not refresh the Splice preview link (expired signature or network error) — retry or swap the layer'));
 }
 
 async function resolveAssetForFetch(uuid: string, nameHint?: string): Promise<SpliceDirectAsset> {
@@ -250,10 +251,10 @@ async function resolveAssetForFetch(uuid: string, nameHint?: string): Promise<Sp
 
 function getAssetByUuid(uuid: string): SpliceDirectAsset {
   const a = assetStore.get(uuid);
-  if (!a) throw new Error('该采样的直连链接已失效或不在当前会话中，请重新搜索后再试');
+  if (!a) throw new Error(tr('该采样的直连链接已失效或不在当前会话中，请重新搜索后再试', 'This sample’s direct link expired or is not in the current session — search again'));
   if (Date.now() - a.storedAt > 5.5 * 60 * 60 * 1000) {
     assetStore.delete(uuid);
-    throw new Error('S3 签名链接已过期（有效期约 6 小时），请重新搜索后再试');
+    throw new Error(tr('S3 签名链接已过期（有效期约 6 小时），请重新搜索后再试', 'S3 signed link expired (about 6 hours validity) — search again'));
   }
   return a;
 }
@@ -295,19 +296,19 @@ async function spliceGraphql(query: string, variables: Record<string, unknown>, 
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
-      lastErr = new Error(`Splice 直连网络错误：${(err as Error).message}`);
+      lastErr = new Error(tr(`Splice 直连网络错误：${(err as Error).message}`, `Splice direct network error: ${(err as Error).message}`));
       continue;
     }
 
     const challenged = response.headers.get('cf-mitigated') === 'challenge';
     const text = await response.text();
     if (challenged) {
-      lastErr = new Error('Splice 接口触发 Cloudflare 安全校验，请稍后重试');
+      lastErr = new Error(tr('Splice 接口触发 Cloudflare 安全校验，请稍后重试', 'Splice API triggered a Cloudflare security check — retry later'));
       await new Promise(r => setTimeout(r, 1500));
       continue;
     }
     if (response.status >= 500) {
-      lastErr = new Error(`Splice 接口暂时繁忙 (HTTP ${response.status})`);
+      lastErr = new Error(tr(`Splice 接口暂时繁忙 (HTTP ${response.status})`, `Splice API is temporarily busy (HTTP ${response.status})`));
       continue;
     }
     if (!response.ok) {
@@ -318,14 +319,14 @@ async function spliceGraphql(query: string, variables: Record<string, unknown>, 
     try {
       json = JSON.parse(text);
     } catch {
-      throw new Error('Splice GraphQL 返回了非 JSON 响应');
+      throw new Error(tr('Splice GraphQL 返回了非 JSON 响应', 'Splice GraphQL returned a non-JSON response'));
     }
     if (!json.data && Array.isArray(json.errors) && json.errors.length > 0) {
       throw new Error(json.errors.map((e: { message?: string }) => e?.message || 'GraphQL error').join('; '));
     }
     return json;
   }
-  throw lastErr ?? new Error('Splice GraphQL 请求失败');
+  throw lastErr ?? new Error(tr('Splice GraphQL 请求失败', 'Splice GraphQL request failed'));
 }
 
 // ===== Search =====
@@ -394,7 +395,7 @@ export async function searchSpliceDirect(query: string, options: SpliceDirectSea
   const json = await spliceGraphql(SPLICE_SAMPLES_SEARCH_QUERY, variables, 20_000);
   const pageObj = json?.data?.assetsSearch;
   if (!pageObj || !Array.isArray(pageObj.items)) {
-    throw new Error('Splice 返回了异常的数据结构');
+    throw new Error(tr('Splice 返回了异常的数据结构', 'Splice returned an unexpected data structure'));
   }
 
   const samples: OnlineSample[] = [];
@@ -519,13 +520,13 @@ export function descrambleSplicePreview(raw: Buffer): Buffer {
   if (!isMagicSp) {
     // Already plain MP3 (defensive)
     if (raw[0] === 0xff || (raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33)) return Buffer.from(raw);
-    throw new Error('预览音频容器头无效');
+    throw new Error(tr('预览音频容器头无效', 'Invalid preview audio container header'));
   }
   const dataSize = Number(raw.readBigUInt64LE(2));
   const block = raw.subarray(10, 28); // 18-byte ASCII XOR block
   const audio = Buffer.from(raw.subarray(28)); // copy, in-place XOR
   if (!Number.isFinite(dataSize) || dataSize <= 0 || dataSize > audio.length * 4) {
-    throw new Error('预览音频容器长度字段异常');
+    throw new Error(tr('预览音频容器长度字段异常', 'Invalid preview audio container length field'));
   }
   const blockLen = block.length;
   // Pass 1: [0, dataSize)
@@ -622,7 +623,7 @@ function writeMp3Caches(uuid: string, mp3: Buffer): void {
 
 async function downloadMp3ForAsset(asset: SpliceDirectAsset, forceRefresh = false): Promise<Buffer> {
   const targetAsset = forceRefresh ? await refreshAssetMetaByUuid(asset.uuid, asset.fileName, true) : asset;
-  if (!targetAsset.previewS3Url) throw new Error('该采样暂无试听源');
+  if (!targetAsset.previewS3Url) throw new Error(tr('该采样暂无试听源', 'This sample has no preview source'));
 
   const response = await net.fetch(targetAsset.previewS3Url, {
     headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': '*/*' },
@@ -631,15 +632,15 @@ async function downloadMp3ForAsset(asset: SpliceDirectAsset, forceRefresh = fals
   if (response.status === 403 || response.status === 401) {
     // 签名提前过期：自动回查刷新签名重下一次
     if (!forceRefresh) return downloadMp3ForAsset(targetAsset, true);
-    throw new Error(`下载 Splice 音频流失败 (HTTP ${response.status})（S3 签名自动刷新后仍被拒绝）`);
+    throw new Error(tr(`下载 Splice 音频流失败 (HTTP ${response.status})（S3 签名自动刷新后仍被拒绝）`, `Failed to download Splice audio stream (HTTP ${response.status}) even after S3 signature refresh`));
   }
   if (!response.ok) {
-    throw new Error(`下载 Splice 音频流失败 (HTTP ${response.status})`);
+    throw new Error(tr(`下载 Splice 音频流失败 (HTTP ${response.status})`, `Failed to download Splice audio stream (HTTP ${response.status})`));
   }
   const raw = Buffer.from(await response.arrayBuffer());
   const mp3 = descrambleSplicePreview(raw);
   if (!isValidMp3Buffer(mp3)) {
-    throw new Error('Splice 返回的预览内容不是有效的 MP3 音频（可能被限流或链接失效）');
+    throw new Error(tr('Splice 返回的预览内容不是有效的 MP3 音频（可能被限流或链接失效）', 'Splice returned content that is not valid MP3 audio (rate-limited or expired link)'));
   }
   writeMp3Caches(asset.uuid, mp3);
   return mp3;
@@ -823,7 +824,7 @@ export async function exportSpliceDirectSample(assetUrl: string, targetDir: stri
           durationSec: result.durationSec,
         };
       }
-      throw new Error('WAV 转换未产出有效文件');
+      throw new Error(tr('WAV 转换未产出有效文件', 'WAV conversion produced no valid file'));
     } finally {
       try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
     }

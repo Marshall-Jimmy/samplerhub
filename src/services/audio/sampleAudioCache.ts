@@ -9,6 +9,7 @@
  * 策略：同一 filePath 并发请求共享同一个 Promise（in-flight 去重），解码结果按总字节数做 LRU 淘汰。
  */
 import { ipcClient } from '../ipcClient';
+import { tr } from '../../i18n/uiLang';
 import { getSharedAudioContext, resumeSharedAudio } from '../audio/masterRack';
 
 const MAX_CACHE_BYTES = 160 * 1024 * 1024; // 160 MB 上限，避免长 Loop 吃爆内存
@@ -51,10 +52,10 @@ function decodeBytes(raw: ArrayBuffer): Promise<AudioBuffer> {
       ctx.decodeAudioData(
         copy,
         (decoded) => resolve(decoded),
-        (err) => reject(err || new Error('音频解码失败')),
+        (err) => reject(err || new Error(tr('音频解码失败', 'Audio decoding failed'))),
       );
     } catch (err) {
-      reject(err instanceof Error ? err : new Error('音频解码异常'));
+      reject(err instanceof Error ? err : new Error(tr('音频解码异常', 'Audio decoding error')));
     }
   });
 }

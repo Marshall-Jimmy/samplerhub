@@ -78,10 +78,10 @@
 .controlRow { display: flex; align-items: center; gap: 6px; }
 .panLabel { font-family: var(--font-mono); font-size: 9px; font-weight: 600; color: var(--text-tertiary); width: 28px; flex-shrink: 0; text-align: left; letter-spacing: 0.03em; }
 
-.slider { flex: 1; height: 3px; border-radius: 99px; background: var(--bg-active); appearance: none; cursor: pointer; outline: none; min-width: 0; }
+.slider { flex: 1; min-width: 0; }
 .slider::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--pad-color, var(--brand-primary)); border: none; box-shadow: var(--ui-shadow-card);
+  background: var(--pad-color, var(--brand-primary));
+  box-shadow: var(--ui-shadow-card);
 }
 
 .controlValue { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-tertiary); width: 24px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }

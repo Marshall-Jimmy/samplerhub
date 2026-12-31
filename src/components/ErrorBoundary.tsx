@@ -1,6 +1,7 @@
 import { logger } from '../utils/logger';
 import { uiClassTokens } from '../utils/uiClassTokens'
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { tr } from '../i18n/uiLang';
 import s from './ErrorBoundary.module.css';
 
 interface Props {
@@ -50,10 +51,10 @@ class ErrorBoundary extends Component<Props, State> {
             :(
           </div>
           <h2 className={s.c3} data-ui={uiClassTokens([s], (s.c3))}>
-            出了点问题
+            {tr('出了点问题', 'Something went wrong')}
           </h2>
           <p className={s.c4} data-ui={uiClassTokens([s], (s.c4))}>
-            应用遇到了一个意外错误。请尝试重新加载，如果问题持续存在，请联系开发者。
+            {tr('应用遇到了一个意外错误。请尝试重新加载，如果问题持续存在，请联系开发者。', 'The app ran into an unexpected error. Try reloading; if the issue persists, please contact the developer.')}
           </p>
           <div className={s.c5} data-ui={uiClassTokens([s], (s.c5))}>
             <code className={s.c6} data-ui={uiClassTokens([s], (s.c6))}>
@@ -66,7 +67,7 @@ class ErrorBoundary extends Component<Props, State> {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.opacity = '0.85'; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.opacity = '1'; }}
            data-ui={uiClassTokens([s], (s.c7))}>
-            重新加载
+            {tr('重新加载', 'Reload')}
           </button>
         </div>
       );

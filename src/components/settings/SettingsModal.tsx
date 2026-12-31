@@ -6,6 +6,7 @@ import { LineIcon } from '../common/LineIcon';
 
 import { useShortcutStore, SHORTCUT_LABELS } from '../../stores/shortcutStore';
 import { modLoader } from '../../mods/modLoaderInstance';
+import { tr } from '../../i18n/uiLang';
 import { modUIRegistry } from '../../mods/modUIRegistry';
 import { ModManager } from '../mods/ModManager';
 import { ModIcon } from '../mods/ModIcon';
@@ -131,7 +132,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, onOpenDocs
             })}
             {modTabs.length > 0 && (
               <div style={{ margin: '10px 10px 4px', fontSize: 10.5, fontWeight: 600, color: 'var(--text-tertiary)', letterSpacing: '0.02em' }}>
-                模组扩展
+                {tr('模组扩展', 'Mod extensions')}
               </div>
             )}
             {modTabs.map(mt => {

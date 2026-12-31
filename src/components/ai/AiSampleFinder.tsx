@@ -1,6 +1,7 @@
 import { Checkbox } from 'antd';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { feedback } from '../../utils/feedback';
 import type { Sample } from '@shared/types/sample.types';
 import { LineIcon } from '../common/LineIcon';
@@ -73,6 +74,7 @@ const MiniWave: React.FC<{ sample: Sample; active: boolean }> = ({ sample, activ
 };
 
 const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched: boolean; onInspect?: () => void }> = ({ sample, planKeys, pitchMatched, onInspect }) => {
+  const { t } = useTranslation();
   const currentSampleId = usePlayerStore(st => st.currentSampleId);
   const currentOnlineKey = usePlayerStore(st => st.currentOnlineKey);
   const isPlayingStore = usePlayerStore(st => st.isPlaying);
@@ -109,7 +111,7 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
         e.stopPropagation();
         startSmartLocalDrag([sample]);
       }}
-      title="按住拖到 DAW 直接导入（若已设变调将导出变调后 WAV），或点播放试听"
+      title={t('aiFinder.cardDragTitle')}
       data-ai-sample-card={sample.id}
      data-ui={uiClassTokens([s], (`${s.sampleCard} ${playing ? s.sampleCardPlaying : ''}`))}>
       <div className={s.cardTopRow} data-ui={uiClassTokens([s], (s.cardTopRow))}>
@@ -117,7 +119,7 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
           type="button"
           className={`${s.cardPlayBtn} ${playing ? s.cardPlayBtnActive : ''}`}
           onClick={handlePlay}
-          aria-label={playing ? '暂停试听' : `播放采样 ${sample.fileName}`}
+          aria-label={playing ? t('aiFinder.pausePreview') : t('aiFinder.playSampleAria', { name: sample.fileName })}
          data-ui={uiClassTokens([s], (`${s.cardPlayBtn} ${playing ? s.cardPlayBtnActive : ''}`))}>
           <LineIcon name={playing ? 'pause' : 'play'} size={14} />
         </button>
@@ -127,7 +129,7 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
             {sample.key}
           </span>
         ) : (
-          <span className={s.keyChipEmpty} data-ui={uiClassTokens([s], (s.keyChipEmpty))}>无调</span>
+          <span className={s.keyChipEmpty} data-ui={uiClassTokens([s], (s.keyChipEmpty))}>{t('aiFinder.noKey')}</span>
         )}
         {semis !== 0 && <span className={s.pitchBadge} data-ui={uiClassTokens([s], (s.pitchBadge))}>{semis > 0 ? `+${semis}` : semis}st</span>}
       </div>
@@ -145,14 +147,14 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
           <span>{(sample.duration || 0).toFixed(1)}s</span>
         </div>
         <div className={s.cardFooterRight} data-ui={uiClassTokens([s], (s.cardFooterRight))}>
-          {pitchMatched && affinity.kind === 'relative' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>关系调</span>}
-          {pitchMatched && affinity.kind === 'exact' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>同调</span>}
+          {pitchMatched && affinity.kind === 'relative' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>{t('aiFinder.keyRelative')}</span>}
+          {pitchMatched && affinity.kind === 'exact' && <span className={s.affBadge} data-ui={uiClassTokens([s], (s.affBadge))}>{t('aiFinder.keyExact')}</span>}
           <button
             type="button"
             className={s.inspectBtn}
             onClick={handleInspectInLibrary}
-            title="在曲库中定位并打开详情（可调变调 / 标签 / 精修）"
-            aria-label="在曲库中查看详情"
+            title={t('aiFinder.inspectTitle')}
+            aria-label={t('aiFinder.inspectAria')}
            data-ui={uiClassTokens([s], (s.inspectBtn))}>
             <LineIcon name="chevronRight" size={13} />
           </button>
@@ -163,6 +165,7 @@ const AiSampleCard: React.FC<{ sample: Sample; planKeys: string[]; pitchMatched:
 };
 
 export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary, onOpenAiSettings, onOpenGeneralSettings }) => {
+  const { t } = useTranslation();
   const aiConfig = useSettingsStore(st => st.aiConfig);
   const aiReady = isAiConfigured(aiConfig);
 
@@ -201,7 +204,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       if (effMode !== 'online') {
         tasks.push(searchGroupsForPlan(plan.plan, { strictKeys: strict })
           .then(r => { setMatches(r); })
-          .catch(err => { feedback.toast.error(`曲库匹配失败：${(err as Error).message}`); }));
+          .catch(err => { feedback.toast.error(t('aiFinder.matchFailed', { message: (err as Error).message })); }));
       } else {
         setMatches([]);
       }
@@ -210,7 +213,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           const a = await getOnlineChannelAvailability();
           setAvail(a);
           const { channels, spliceBlocked } = sanitizeChannelsForRun(effChans === 'auto' ? 'auto' : [effChans], a);
-          if (spliceBlocked) feedback.toast.info('Splice 渠道尚未同意协议，本次已自动改用其它在线渠道');
+          if (spliceBlocked) feedback.toast.info(t('aiFinder.spliceBlockedNotice'));
           const res = await searchOnlineGroupsForPlan(plan.plan, {
             channels,
             strictKeys: strict,
@@ -219,7 +222,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           });
           setOnlineMatches(res);
         })().catch(err => {
-          feedback.toast.error(`在线采样搜索失败：${(err as Error).message}`);
+          feedback.toast.error(t('aiFinder.onlineSearchFailed', { message: (err as Error).message }));
           setOnlineMatches([]);
         }));
       } else {
@@ -232,12 +235,12 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
     } finally {
       setPhase('idle');
     }
-  }, [sourceMode, onlineChannelMode]);
+  }, [sourceMode, onlineChannelMode, t]);
 
   const handleAnalyze = useCallback(async (overridePrompt?: string) => {
     const text = (overridePrompt !== undefined ? overridePrompt : prompt).trim();
     if (!text) {
-      feedback.toast.info('先描述一下你想做的音乐风格，比如「我想做个 afrobeat」');
+      feedback.toast.info(t('aiFinder.emptyPrompt'));
       return;
     }
     setPrompt(text);
@@ -249,10 +252,10 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       if (planRes.warning) feedback.toast.warning(planRes.warning, { duration: 6000 });
       await runSearch(planRes, strictKeys);
     } catch (err) {
-      feedback.toast.error(`风格分析失败：${(err as Error).message}`);
+      feedback.toast.error(t('aiFinder.planFailed', { message: (err as Error).message }));
       setPhase('idle');
     }
-  }, [prompt, strictKeys, runSearch]);
+  }, [prompt, strictKeys, runSearch, t]);
 
   const toggleStrictKeys = async (next: boolean) => {
     setStrictKeys(next);
@@ -273,19 +276,19 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       }
     }
     if (ids.length === 0) {
-      feedback.toast.info('当前没有可打包的采样（曲库匹配为空）');
+      feedback.toast.info(t('aiFinder.nothingToPack'));
       return;
     }
     setPacking(true);
     try {
-      const plName = `AI 选样 · ${resolved.plan.genreZh}`.slice(0, 60);
+      const plName = t('aiFinder.playlistName', { genre: resolved.plan.genreZh }).slice(0, 60);
       const pl = await ipcClient.createPlaylist(plName, `${resolved.plan.bpm} BPM · ${resolved.plan.keys.join(' / ')}`, '#007AFF');
       await ipcClient.addToPlaylist(pl.id, ids);
       await usePlaylistStore.getState().fetchPlaylists();
       setPackedCount(ids.length);
-      feedback.toast.success(`已打包 ${ids.length} 个推荐采样到播放列表「${plName}」`);
+      feedback.toast.success(t('aiFinder.packedToast', { count: ids.length, name: plName }));
     } catch (err) {
-      feedback.toast.error(`创建播放列表失败：${(err as Error).message}`);
+      feedback.toast.error(t('aiFinder.playlistFailed', { message: (err as Error).message }));
     } finally {
       setPacking(false);
     }
@@ -311,8 +314,8 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
     const next = v as 'auto' | OnlineChannelId;
     if (next === 'splice' && avail && !avail.spliceAccepted) {
       if (!avail.spliceDirectEnabled) {
-        feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启', {
-          description: '仅限个人学习与试听评估，可能违反第三方服务条款',
+        feedback.toast.info(t('aiFinder.spliceExperimentalTitle'), {
+          description: t('aiFinder.spliceExperimentalDesc'),
         });
         return;
       }
@@ -330,14 +333,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       await ipcClient.onlineAcceptChannelAgreement('splice', SPLICE_AGREEMENT.version);
       setAvail(await getOnlineChannelAvailability());
       setAgreementOpen(false);
-      feedback.toast.success('已同意协议，Splice 渠道已启用');
+      feedback.toast.success(t('aiFinder.agreementAccepted'));
       if (sourceMode !== 'local' && resolved) {
         const nextChans = onlineChannelMode === 'auto' ? 'splice' : onlineChannelMode;
         setOnlineChannelMode(nextChans);
         void runSearch(resolved, strictKeys, sourceMode, nextChans);
       }
     } catch (err) {
-      feedback.toast.error(`启用失败：${(err as Error).message}`);
+      feedback.toast.error(t('aiFinder.enableFailed', { message: (err as Error).message }));
     } finally {
       setAgreementBusy(false);
     }
@@ -392,9 +395,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       }
       stacksEngine.stop();
       window.dispatchEvent(new CustomEvent('samplerhub:open-stacks'));
-      feedback.toast.success('已把在线推荐组成 Stack，进入 Stacks 页播放微调');
+      feedback.toast.success(t('aiFinder.composeStacksToast'));
     } catch (err) {
-      feedback.toast.error(`组成 Stacks 失败：${(err as Error).message}`);
+      feedback.toast.error(t('aiFinder.composeStacksFailed', { message: (err as Error).message }));
     } finally {
       setStacking(false);
     }
@@ -411,18 +414,18 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
           <div className={s.heroTitleWrap} data-ui={uiClassTokens([s], (s.heroTitleWrap))}>
             <span className={s.heroIcon} data-ui={uiClassTokens([s], (s.heroIcon))}><LineIcon name="sparkles" size={20} /></span>
             <div>
-              <h1 className={s.heroTitle} data-ui={uiClassTokens([s], (s.heroTitle))}>AI 选样</h1>
-              <p className={s.heroSub} data-ui={uiClassTokens([s], (s.heroSub))}>{sourceMode === 'local' ? '说出你想做的音乐，自动分析曲风、BPM、调性与配器，从你的曲库挑出能直接搭的一套采样' : '说出你想做的音乐，自动分析曲风、BPM、调性与配器，去在线采样库（含 Splice 在线目录）挑一套兼容 Loop，可直接叠成 Stacks'}</p>
+              <h1 className={s.heroTitle} data-ui={uiClassTokens([s], (s.heroTitle))}>{t('aiFinder.title')}</h1>
+              <p className={s.heroSub} data-ui={uiClassTokens([s], (s.heroSub))}>{sourceMode === 'local' ? t('aiFinder.subtitleLocal') : t('aiFinder.subtitleOnline')}</p>
             </div>
           </div>
 
           <div className={s.statusWrap} data-ui={uiClassTokens([s], (s.statusWrap))}>
             <span className={`${s.statusBadge} ${aiReady ? s.statusBadgeOn : ''}`} data-ui={uiClassTokens([s], (`${s.statusBadge} ${aiReady ? s.statusBadgeOn : ''}`))}>
               <span className={`${s.statusDot} ${aiReady ? s.statusDotOn : ''}`}  data-ui={uiClassTokens([s], (`${s.statusDot} ${aiReady ? s.statusDotOn : ''}`))}/>
-              {aiReady ? `已启用 AI · ${aiConfig.model}` : '内置曲风库（22 种曲风）'}
+              {aiReady ? t('aiFinder.aiEnabled', { model: aiConfig.model }) : t('aiFinder.builtinLibrary')}
             </span>
             <button type="button" className={s.settingsLinkBtn} onClick={onOpenAiSettings} data-ui={uiClassTokens([s], (s.settingsLinkBtn))}>
-              {aiReady ? 'AI 设置' : '配置 AI API'}
+              {aiReady ? t('aiFinder.aiSettings') : t('aiFinder.configureAi')}
             </button>
           </div>
         </div>
@@ -435,13 +438,13 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void handleAnalyze(); }}
-              placeholder="例如：我想做个 afrobeat、雨夜开车的 dark synth、140bpm 的暗黑 drill…"
+              placeholder={t('aiFinder.promptPlaceholder')}
               className={s.promptInput}
-              aria-label="描述你想要的音乐风格"
+              aria-label={t('aiFinder.promptAria')}
               data-ai-prompt-input
              data-ui={uiClassTokens([s], (s.promptInput))}/>
             {prompt && (
-              <button type="button" className={s.clearInputBtn} onClick={() => setPrompt('')} aria-label="清空" data-ui={uiClassTokens([s], (s.clearInputBtn))}>
+              <button type="button" className={s.clearInputBtn} onClick={() => setPrompt('')} aria-label={t('aiFinder.clearAria')} data-ui={uiClassTokens([s], (s.clearInputBtn))}>
                 <LineIcon name="xmark" size={13} />
               </button>
             )}
@@ -454,18 +457,18 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
             data-ai-analyze-btn
            data-ui={uiClassTokens([s], (s.analyzeBtn))}>
             <LineIcon name="sparkles" size={15} />
-            <span>{phase === 'thinking' ? 'AI 分析风格中…' : phase === 'searching' ? (sourceMode === 'local' ? '曲库匹配中…' : '在线采样匹配中…') : '分析并推荐'}</span>
+            <span>{phase === 'thinking' ? t('aiFinder.phaseThinking') : phase === 'searching' ? (sourceMode === 'local' ? t('aiFinder.phaseSearchingLocal') : t('aiFinder.phaseSearchingOnline')) : t('aiFinder.analyze')}</span>
           </button>
         </div>
 
         <div className={s.quickRow} data-ui={uiClassTokens([s], (s.quickRow))}>
-          <span className={s.quickLabel} data-ui={uiClassTokens([s], (s.quickLabel))}>试试：</span>
+          <span className={s.quickLabel} data-ui={uiClassTokens([s], (s.quickLabel))}>{t('aiFinder.quickLabel')}</span>
           {QUICK_GENRES.map(g => (
             <button
               key={g}
               type="button"
               className={s.quickChip}
-              onClick={() => { void handleAnalyze(`我想做个 ${g}`); }}
+              onClick={() => { void handleAnalyze(t('aiFinder.quickPrompt', { genre: g })); }}
               disabled={busy}
              data-ui={uiClassTokens([s], (s.quickChip))}>
               {g}
@@ -475,11 +478,11 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
         {/* 选样来源：本地 / 在线 / 混合 */}
         <div className={s.sourceBar} data-testid="ai-source-bar" data-ui={uiClassTokens([s], (s.sourceBar))}>
-          <div className={s.sourceSwitch} role="tablist" aria-label="AI 选样来源" data-ui={uiClassTokens([s], (s.sourceSwitch))}>
+          <div className={s.sourceSwitch} role="tablist" aria-label={t('aiFinder.sourceSwitchAria')} data-ui={uiClassTokens([s], (s.sourceSwitch))}>
             {([
-              { key: 'local', label: '本地曲库' },
-              { key: 'online', label: '在线采样' },
-              { key: 'mixed', label: '本地 + 在线' },
+              { key: 'local', label: t('aiFinder.sourceLocal') },
+              { key: 'online', label: t('aiFinder.sourceOnline') },
+              { key: 'mixed', label: t('aiFinder.sourceMixed') },
             ] as const).map(opt => (
               <button
                 key={opt.key}
@@ -499,36 +502,41 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
           {sourceMode !== 'local' && (
             <div className={s.channelRow} data-ui={uiClassTokens([s], (s.channelRow))}>
-              <span data-ui={uiClassTokens([s], (s.channelRow))}>在线渠道：</span>
+              <span data-ui={uiClassTokens([s], (s.channelRow))}>{t('aiFinder.channelLabel')}</span>
               <div className={s.channelSelectWrap} data-ui={uiClassTokens([s], (s.channelSelectWrap))}>
                 <NiceSelect
                   value={onlineChannelMode}
                   options={[
-                    { value: 'auto', label: '自动（优先可用渠道）' },
-                    { value: 'splice', label: `Splice 在线目录${avail?.spliceAccepted ? '' : (avail && !avail.spliceDirectEnabled ? '（实验性 · 需在设置开启）' : '（需同意协议）')}` },
-                    { value: 'lotsofsounds', label: 'LotsOfSounds（免费）' },
-                    { value: 'freesound', label: `Freesound${avail?.freesoundConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.freesoundConfigured },
-                    { value: 'pixabay', label: `Pixabay${avail?.pixabayConfigured ? '' : '（需 API Key）'}`, disabled: !avail?.pixabayConfigured },
+                    { value: 'auto', label: t('aiFinder.channelAuto') },
+                    {
+                      value: 'splice',
+                      label: `${t('aiFinder.channelSplice')}${avail?.spliceAccepted
+                        ? ''
+                        : (avail && !avail.spliceDirectEnabled ? t('aiFinder.spliceExpSuffix') : t('aiFinder.spliceAgreementSuffix'))}`,
+                    },
+                    { value: 'lotsofsounds', label: t('aiFinder.channelLots') },
+                    { value: 'freesound', label: `Freesound${avail?.freesoundConfigured ? '' : t('aiFinder.channelNeedsKeySuffix')}`, disabled: !avail?.freesoundConfigured },
+                    { value: 'pixabay', label: `Pixabay${avail?.pixabayConfigured ? '' : t('aiFinder.channelNeedsKeySuffix')}`, disabled: !avail?.pixabayConfigured },
                   ]}
                   onChange={handleChangeOnlineChannel}
-                  aria-label="AI 在线选样渠道"
+                  aria-label={t('aiFinder.channelSelectAria')}
                   data-testid="ai-online-channel-select"
                 />
               </div>
               {onlineChannelMode === 'auto' && avail && !avail.spliceAccepted && (
                 <button type="button" className={s.secondaryBtn} onClick={() => {
                   if (!avail.spliceDirectEnabled) {
-                    feedback.toast.info('Splice 直连是默认关闭的实验性功能，请先在 设置 → 通用 中开启');
+                    feedback.toast.info(t('aiFinder.spliceExperimentalTitle'));
                     return;
                   }
                   setAgreementOpen(true);
                 }} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
-                  启用 Splice（实验性）
+                  {t('aiFinder.enableSpliceExperimental')}
                 </button>
               )}
               {(!avail?.freesoundConfigured || !avail?.pixabayConfigured) && onOpenGeneralSettings && (
-                <button type="button" className={s.textBtn} onClick={onOpenGeneralSettings} title="在设置 → 常规中填写 Freesound / Pixabay API Key" data-ui={uiClassTokens([s], (s.textBtn))}>
-                  配置更多渠道 Key
+                <button type="button" className={s.textBtn} onClick={onOpenGeneralSettings} title={t('aiFinder.configureKeysTitle')} data-ui={uiClassTokens([s], (s.textBtn))}>
+                  {t('aiFinder.configureKeys')}
                 </button>
               )}
             </div>
@@ -536,7 +544,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
         </div>
         {sourceMode !== 'local' && (
           <div className={s.sourceHint} data-ui={uiClassTokens([s], (s.sourceHint))}>
-            在线推荐卡片支持：点 ▶ 试听（若 Stacks 正在播放会自动跟节拍/调性同步）· 按住拖到 DAW ·「+ Stacks」加入叠层 · 下载到本地曲库。
+            {t('aiFinder.onlineHint')}
           </div>
         )}
       </div>
@@ -551,20 +559,22 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 {plan.genreZh && plan.genreZh !== plan.genre ? <span className={s.planTitleZh} data-ui={uiClassTokens([s], (s.planTitleZh))}> · {plan.genreZh}</span> : null}
               </h2>
               <span className={`${s.sourceBadge} ${resolved?.source === 'ai' ? s.sourceBadgeAi : ''}`} data-ui={uiClassTokens([s], (`${s.sourceBadge} ${resolved?.source === 'ai' ? s.sourceBadgeAi : ''}`))}>
-                {resolved?.source === 'ai' ? `AI 定制方案${resolved.model ? ` · ${resolved.model}` : ''}` : resolved?.source === 'builtin' ? '曲风知识库方案' : '关键词探索方案'}
+                {resolved?.source === 'ai'
+                  ? `${t('aiFinder.sourceAi')}${resolved.model ? ` · ${resolved.model}` : ''}`
+                  : resolved?.source === 'builtin' ? t('aiFinder.sourceBuiltin') : t('aiFinder.sourceKeyword')}
               </span>
             </div>
             <p className={s.planSummary} data-ui={uiClassTokens([s], (s.planSummary))}>{plan.summary}</p>
 
             <div className={s.specRow} data-ui={uiClassTokens([s], (s.specRow))}>
               <div className={s.specItem} data-ui={uiClassTokens([s], (s.specItem))}>
-                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>推荐速度</span>
+                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>{t('aiFinder.bpmLabel')}</span>
                 <span className={s.specBpm} data-ui={uiClassTokens([s], (s.specBpm))}>{plan.bpm} <small>BPM</small></span>
-                <span className={s.specRange} data-ui={uiClassTokens([s], (s.specRange))}>区间 {plan.bpmMin}–{plan.bpmMax}</span>
+                <span className={s.specRange} data-ui={uiClassTokens([s], (s.specRange))}>{t('aiFinder.bpmRange', { min: plan.bpmMin, max: plan.bpmMax })}</span>
               </div>
               <div className={s.specDivider}  data-ui={uiClassTokens([s], (s.specDivider))}/>
               <div className={s.specItem} data-ui={uiClassTokens([s], (s.specItem))}>
-                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>推荐调性（旋律同调搭配）</span>
+                <span className={s.specLabel} data-ui={uiClassTokens([s], (s.specLabel))}>{t('aiFinder.keyLabel')}</span>
                 <div className={s.keyList} data-ui={uiClassTokens([s], (s.keyList))}>
                   {plan.keys.map(k => <span key={k} className={s.planKeyPill} data-ui={uiClassTokens([s], (s.planKeyPill))}>{k}</span>)}
                 </div>
@@ -573,7 +583,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
             {plan.grooveTips.length > 0 && (
               <div className={s.tipsBlock} data-ui={uiClassTokens([s], (s.tipsBlock))}>
-                <div className={s.tipsTitle} data-ui={uiClassTokens([s], (s.tipsTitle))}>编曲与节奏建议</div>
+                <div className={s.tipsTitle} data-ui={uiClassTokens([s], (s.tipsTitle))}>{t('aiFinder.grooveTipsTitle')}</div>
                 <div className={s.tipsList} data-ui={uiClassTokens([s], (s.tipsList))}>
                   {plan.grooveTips.map((tip, i) => (
                     <div key={i} className={s.tipItem} data-ui={uiClassTokens([s], (s.tipItem))}>
@@ -588,7 +598,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
           <div className={s.planActions} data-ui={uiClassTokens([s], (s.planActions))}>
             <div className={s.strictToggle} data-ui={uiClassTokens([s], (s.strictToggle))}>
-              <Checkbox checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)}>优先同调 / 近关系调旋律</Checkbox>
+              <Checkbox checked={strictKeys} onChange={(e) => void toggleStrictKeys(e.target.checked)}>{t('aiFinder.strictKeys')}</Checkbox>
             </div>
             {sourceMode !== 'online' && (
               <button
@@ -596,11 +606,11 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 className={s.packBtn}
                 onClick={handlePackPlaylist}
                 disabled={packing || busy || matches.every(m => m.pool.length === 0)}
-                title={sourceMode === 'mixed' ? '仅将下方本地曲库推荐打包为播放列表' : undefined}
+                title={sourceMode === 'mixed' ? t('aiFinder.packTitleMixed') : undefined}
                 data-ai-pack-playlist
                data-ui={uiClassTokens([s], (s.packBtn))}>
                 <LineIcon name="plus" size={14} />
-                <span>{packing ? '打包中…' : packedCount ? `已打包 ${packedCount} 个到列表` : '一键打包成播放列表'}</span>
+                <span>{packing ? t('aiFinder.packing') : packedCount ? t('aiFinder.packedCount', { count: packedCount }) : t('aiFinder.packBtn')}</span>
               </button>
             )}
             {sourceMode === 'local' ? (
@@ -609,10 +619,10 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 className={s.secondaryBtn}
                 onClick={handleGoStacksGenerate}
                 disabled={busy}
-                title="跳到 Stacks 用在线采样按此风格生成最多 8 层 Loop 叠层"
+                title={t('aiFinder.goStacksTitle')}
                 data-ai-goto-stacks
                data-ui={uiClassTokens([s], (s.secondaryBtn))}>
-                去 Stacks 在线叠层
+                {t('aiFinder.goStacks')}
               </button>
             ) : (
               <button
@@ -623,14 +633,14 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 data-ai-compose-stacks
                data-ui={uiClassTokens([s], (s.packBtn))}>
                 <LineIcon name="stack" size={14} />
-                <span>{stacking ? '组成中…' : '将在线推荐组成 Stacks'}</span>
+                <span>{stacking ? t('aiFinder.composing') : t('aiFinder.composeBtn')}</span>
               </button>
             )}
             <button type="button" className={s.secondaryBtn} onClick={() => { void handleAnalyze(); }} disabled={busy} data-ui={uiClassTokens([s], (s.secondaryBtn))}>
-              重新生成方案
+              {t('aiFinder.regenerate')}
             </button>
             <button type="button" className={s.textBtn} onClick={handleBrowseAllInLibrary} data-ui={uiClassTokens([s], (s.textBtn))}>
-              返回曲库列表 <LineIcon name="chevronRight" size={13} />
+              {t('aiFinder.backToLibrary')} <LineIcon name="chevronRight" size={13} />
             </button>
           </div>
         </div>
@@ -640,7 +650,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       {phase === 'searching' && (
         <div className={s.loadingBanner} data-ui={uiClassTokens([s], (s.loadingBanner))}>
           <span className={s.spinner}  data-ui={uiClassTokens([s], (s.spinner))}/>
-          {sourceMode === 'online' ? '正在在线采样库按分层关键词、BPM 与调性关系智能检索…' : sourceMode === 'mixed' ? '正在同时检索本地曲库与在线采样库…' : '正在曲库中按分层关键词、BPM 与调性关系智能检索匹配采样…'}
+          {sourceMode === 'online' ? t('aiFinder.loadingOnline') : sourceMode === 'mixed' ? t('aiFinder.loadingMixed') : t('aiFinder.loadingLocal')}
         </div>
       )}
 
@@ -673,11 +683,11 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                   <div className={s.groupTitleWrap} data-ui={uiClassTokens([s], (s.groupTitleWrap))}>
                     <h3 className={s.groupTitle} data-ui={uiClassTokens([s], (s.groupTitle))}>{group.title}</h3>
                     <span className={s.groupMeta} data-ui={uiClassTokens([s], (s.groupMeta))}>
-                      {group.type === 'oneshot' ? 'One-shot' : group.type === 'loop' ? 'Loop' : '采样'}
-                      {group.pitchMatched ? ' · 按调性搭配' : ''}
-                      {sourceMode !== 'online' ? ` · 库内 ${localTotal}` : ''}
-                      {sourceMode !== 'local' ? ` · 在线 ${onlineTotal}` : ''}
-                      {((localM?.relaxedKeywords && sourceMode !== 'online') || (onlineM?.relaxedKeywords && sourceMode !== 'local')) ? ' · 已放宽筛选' : ''}
+                      {group.type === 'oneshot' ? 'One-shot' : group.type === 'loop' ? 'Loop' : t('aiFinder.typeSample')}
+                      {group.pitchMatched ? ` · ${t('aiFinder.pitchMatchedMeta')}` : ''}
+                      {sourceMode !== 'online' ? ` · ${t('aiFinder.localCount', { count: localTotal })}` : ''}
+                      {sourceMode !== 'local' ? ` · ${t('aiFinder.onlineCount', { count: onlineTotal })}` : ''}
+                      {((localM?.relaxedKeywords && sourceMode !== 'online') || (onlineM?.relaxedKeywords && sourceMode !== 'local')) ? ` · ${t('aiFinder.relaxed')}` : ''}
                     </span>
                   </div>
                   {canRotate ? (
@@ -689,16 +699,16 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                         setOnlinePages(p => ({ ...p, [gi]: (p[gi] || 0) + 1 }));
                       }}
                      data-ui={uiClassTokens([s], (s.rotateBtn))}>
-                      换一批
+                      {t('aiFinder.rotate')}
                     </button>
                   ) : hasAnything ? (
-                    <span className={s.allShownLabel} data-ui={uiClassTokens([s], (s.allShownLabel))}>已展示当前候选</span>
+                    <span className={s.allShownLabel} data-ui={uiClassTokens([s], (s.allShownLabel))}>{t('aiFinder.allShown')}</span>
                   ) : null}
                 </div>
 
                 {sourceMode !== 'online' && localShown.length > 0 && (
                   <>
-                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>本地曲库推荐</div>}
+                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>{t('aiFinder.localRecs')}</div>}
                     <div className={s.cardGrid} data-ui={uiClassTokens([s], (s.cardGrid))}>
                       {localShown.map(sample => (
                         <AiSampleCard
@@ -721,7 +731,7 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
 
                 {sourceMode !== 'local' && onlineShown.length > 0 && (
                   <>
-                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>在线采样推荐</div>}
+                    {sourceMode === 'mixed' && <div className={s.subGroupLabel} data-ui={uiClassTokens([s], (s.subGroupLabel))}>{t('aiFinder.onlineRecs')}</div>}
                     <div className={s.cardGrid} data-online-cards data-ui={uiClassTokens([s], (s.cardGrid))}>
                       {onlineShown.map(c => (
                         <OnlineAiCard
@@ -740,8 +750,8 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
                 {!hasAnything && (
                   <div className={s.emptyGroup} data-ui={uiClassTokens([s], (s.emptyGroup))}>
                     {sourceMode === 'local'
-                      ? '本地曲库暂未找到该分层匹配的采样，可换用更宽泛的关键词、切换上方「在线采样」模式或导入更多采样包。'
-                      : '在线渠道暂未找到该分层的匹配采样，可换更宽泛的描述、勾选「配置更多渠道 Key」或启用 Splice 渠道后重试。'}
+                      ? t('aiFinder.emptyLocalGroup')
+                      : t('aiFinder.emptyOnlineGroup')}
                   </div>
                 )}
               </section>
@@ -754,9 +764,9 @@ export const AiSampleFinder: React.FC<AiSampleFinderProps> = ({ onBrowseLibrary,
       {!plan && !busy && (
         <div className={s.guideGrid} data-ui={uiClassTokens([s], (s.guideGrid))}>
           {[
-            { title: '1. 描述你的想法', desc: '直接说曲风（如 afrobeat、drill），也可以描述场景、情绪或想要的律动感觉（需配置 AI API）。' },
-            { title: '2. 智能搭配推荐', desc: '自动计算配器分层、BPM 区间和调性组合，优先推荐同调 / 关系大小调的和弦、贝斯与旋律 Loop。' },
-            { title: '3. 在线叠成 Stacks', desc: '切到「在线采样」可跨渠道搜兼容 Loop，一键组成 Stacks 在线叠层试听与导出 Stems。' },
+            { title: t('aiFinder.guide1Title'), desc: t('aiFinder.guide1Desc') },
+            { title: t('aiFinder.guide2Title'), desc: t('aiFinder.guide2Desc') },
+            { title: t('aiFinder.guide3Title'), desc: t('aiFinder.guide3Desc') },
           ].map(item => (
             <div key={item.title} className={s.guideCard} data-ui={uiClassTokens([s], (s.guideCard))}>
               <div className={s.guideTitle} data-ui={uiClassTokens([s], (s.guideTitle))}>{item.title}</div>

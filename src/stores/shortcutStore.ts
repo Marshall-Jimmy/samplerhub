@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { tr } from '../i18n/uiLang';
 
 export interface ShortcutConfig {
   playPause: string;
@@ -64,6 +65,23 @@ export const SHORTCUT_LABELS: Record<keyof ShortcutConfig, string> = {
   escape: '取消/关闭',
 };
 
+const SHORTCUT_LABELS_EN: Record<keyof ShortcutConfig, string> = {
+  playPause: 'Play / Pause',
+  navigateUp: 'Previous sample',
+  navigateDown: 'Next sample',
+  playSelected: 'Play selected sample',
+  toggleFavorite: 'Favorite / Unfavorite',
+  focusSearch: 'Focus search box',
+  toggleFilter: 'Toggle filter panel',
+  selectAll: 'Select all',
+  escape: 'Cancel / Close',
+};
+
+/** 在渲染时按当前语言读取快捷键标签（避免模块初始化时语言尚未同步） */
+export function shortcutLabel(key: keyof ShortcutConfig): string {
+  return tr(SHORTCUT_LABELS[key], SHORTCUT_LABELS_EN[key]);
+}
+
 /** 解析快捷键字符串为匹配函数 */
 export function parseShortcut(shortcut: string): (e: KeyboardEvent) => boolean {
   const parts = shortcut.toLowerCase().split('+').map(p => p.trim());
@@ -91,7 +109,7 @@ export function formatShortcut(shortcut: string): string {
     .replace(/ArrowDown/g, '↓')
     .replace(/ArrowLeft/g, '←')
     .replace(/ArrowRight/g, '→')
-    .replace(/Space/g, '空格');
+    .replace(/Space/g, tr('空格', 'Space'));
 }
 
 /** 从键盘事件生成快捷键字符串 */

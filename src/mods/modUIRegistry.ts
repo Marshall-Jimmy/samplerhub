@@ -11,6 +11,7 @@
  * 组件通过 subscribe 监听变更；ModLoader 在模组禁用时自动调用作用域清理回调，确保零残留。
  */
 import { logger } from '../utils/logger';
+import { tr } from '../i18n/uiLang';
 import React from 'react';
 import { useSettingsStore, type CustomTheme } from '../stores/settingsStore';
 
@@ -213,7 +214,7 @@ class ModUIRegistry {
 
   // ─── 主题 ───
   registerTheme(theme: { id: string; name: string; variables: Record<string, string> }): string {
-    if (!theme || !theme.id) throw new Error('theme.register 需要 id');
+    if (!theme || !theme.id) throw new Error(tr('theme.register 需要 id', 'theme.register requires id'));
     const customThemeId = `mod-${theme.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`.slice(0, 60);
     const ct = varsToCustomTheme(customThemeId, theme.name || theme.id, theme.variables);
     const st = useSettingsStore.getState();

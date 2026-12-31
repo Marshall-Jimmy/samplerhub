@@ -16,6 +16,7 @@
  */
 
 import { app, net } from 'electron';
+import { tr } from '../utils/i18n';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
@@ -92,7 +93,7 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
 }> {
   const isSplice = isSplicePayload(params);
   if (isSplice && !hasAcceptedChannelAgreement('splice')) {
-    const err = new Error('需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道') as Error & { code?: string };
+    const err = new Error(tr('需要先同意《Splice 在线采样渠道使用协议》才能使用该渠道', 'Accept the Splice Online Channel Agreement before using this channel')) as Error & { code?: string };
     err.code = 'AGREEMENT_REQUIRED';
     throw err;
   }
@@ -102,7 +103,7 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
   // Splice direct -> 16-bit WAV via Splicerr Rust export (reuses cached descrambled MP3)
   if (isSplice) {
     if (!isSpliceDirectUrl(params.url)) {
-      throw new Error('该 Splice 条目不是直连资源，请重新搜索后再拖入 DAW');
+      throw new Error(tr('该 Splice 条目不是直连资源，请重新搜索后再拖入 DAW', 'This Splice item is not a direct resource — search again before dragging into your DAW'));
     }
     const stagedDir = path.join(root, 'splice');
     fs.mkdirSync(stagedDir, { recursive: true });
@@ -157,9 +158,9 @@ export async function prepareOnlineDragFile(params: PrepareOnlineDragInput): Pro
       },
       signal: AbortSignal.timeout(60000),
     });
-    if (!response.ok) throw new Error(`下载音频失败 (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(tr(`下载音频失败 (HTTP ${response.status})`, `Audio download failed (HTTP ${response.status})`));
     const buf = Buffer.from(await response.arrayBuffer());
-    if (buf.length < 1024) throw new Error('下载的音频文件不完整');
+    if (buf.length < 1024) throw new Error(tr('下载的音频文件不完整', 'Downloaded audio file is incomplete'));
     const tmp = `${targetPath}.${process.pid}.${Date.now()}.part`;
     fs.writeFileSync(tmp, buf);
     fs.renameSync(tmp, targetPath);

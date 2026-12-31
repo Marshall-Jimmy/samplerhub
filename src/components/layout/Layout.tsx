@@ -196,6 +196,40 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         setSettingsOpen(true);
         return;
       }
+      // 曲库单个采样 → 发送到 Stacks 叠层（先把音频落盘到 Stacks 沙箱再作为一层/种子加入）
+      if (action === 'addSampleToStacks') {
+        const p = payload as { savedFilePath?: string; displayName?: string; duration?: number; originLabel?: string } | undefined;
+        if (!p?.savedFilePath) return;
+        stacksEngine.start();
+        const displayName = (p.displayName || 'Loop').slice(0, 60);
+        const role = inferGroupRoleFromLabel(displayName);
+        const sample = buildStacksLocalSample({
+          savedFilePath: p.savedFilePath,
+          displayName,
+          duration: p.duration,
+          role,
+          originLabel: p.originLabel || undefined,
+        });
+        const st = useStacksStore.getState();
+        const res = st.addSampleLayer(sample, role);
+        if (res.ok) {
+          openStacks();
+          stacksEngine.stop();
+          stacksEngine.play();
+          feedback.toast.success(t('stacks.sentLayerToast', { name: displayName }), {
+            description: t('stacks.sentLayerDesc', { bpm: Math.round(stacksEngine.getSnapshot().bpm) }),
+          });
+        } else if (res.reason === 'full') {
+          openStacks();
+          feedback.toast.info(t('stacks.fullInfo'), { description: t('stacks.fullInfoDesc') });
+        } else if (res.reason === 'duplicate') {
+          feedback.toast.info(t('stacks.duplicateSample', { name: displayName }));
+        } else {
+          feedback.toast.error(t('stacks.sendFailed'));
+        }
+        return;
+      }
+
       if (action === 'importPatternToStacks') {
         const p = payload as PatternToStacksPayload;
         if (!p || !Array.isArray(p.tracks)) return;
@@ -224,7 +258,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           .filter((l) => l.stepBeats && l.stepBeats.length > 0);
 
         const res = useStacksStore.getState().importRhythmLayers({
-          name: p.name || '自编鼓点 Stack',
+          name: p.name || t('stacks.defaultRhythmName'),
           bpm: p.bpm || 120,
           layers,
           mode: p.mode === 'merge' ? 'merge' : 'new',
@@ -235,14 +269,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           stacksEngine.stop();
           stacksEngine.play();
           feedback.toast.success(
-            p.mode === 'merge' ? `已向当前 Stacks 叠入 ${res.added} 层节奏` : `已用 ${res.added} 层自编节奏生成 Stack`,
-            { description: p.mode === 'merge' ? `贴合当前 Stacks ${Math.round(stacksEngine.getSnapshot().bpm)} BPM 律动` : `${Math.round(p.bpm || 120)} BPM · 可在 Stacks 中继续编鼓` },
+            p.mode === 'merge' ? t('stacks.rhythmMergedToast', { count: res.added }) : t('stacks.rhythmCreatedToast', { count: res.added }),
+            { description: p.mode === 'merge' ? t('stacks.rhythmMergedDesc', { bpm: Math.round(stacksEngine.getSnapshot().bpm) }) : t('stacks.rhythmCreatedDesc', { bpm: Math.round(p.bpm || 120) }) },
           );
         } else if (p.mode === 'merge') {
           openStacks();
-          feedback.toast.info('当前 Stacks 已满 8 层，没有空位可叠加', { description: '可选择「新建 Stack 并播放」或先移除一层' });
+          feedback.toast.info(t('stacks.rhythmFullInfo'), { description: t('stacks.rhythmFullInfoDesc') });
         } else {
-          feedback.toast.warning('没有可播放的步进节奏层');
+          feedback.toast.warning(t('stacks.rhythmEmpty'));
         }
       }
     });
@@ -251,7 +285,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       window.removeEventListener('samplerhub:open-settings', handleOpenSettingsEvent);
       offBridge();
     };
-  }, [openStacks]);
+  }, [openStacks, t]);
 
   const openOnlineView = useCallback(() => {
     setShowAi(false);

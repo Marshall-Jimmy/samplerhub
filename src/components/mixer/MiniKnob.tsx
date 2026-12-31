@@ -1,5 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useId, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import s from './MiniKnob.module.css';
 
 export interface MiniKnobProps {
@@ -38,6 +39,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
   size = 28,
   ariaLabel,
 }) => {
+  const { t } = useTranslation();
   const uid = useId().replace(/:/g, '');
   const dragRef = useRef<{ startY: number; startVal: number } | null>(null);
 
@@ -77,7 +79,7 @@ export const MiniKnob: React.FC<MiniKnobProps> = ({
   return (
     <div
       className={`mixer-knob-cell ${s.c1}`}
-      title={`${label}: ${displayValue}（上下拖动调节，Shift 精调，双击复位）`}
+      title={t('mixer.knobTitle', { label, value: displayValue })}
      data-ui={uiClassTokens([s], (`mixer-knob-cell ${s.c1}`))}>
       <span className={s.c2} data-ui={uiClassTokens([s], (s.c2))}>
         {label}

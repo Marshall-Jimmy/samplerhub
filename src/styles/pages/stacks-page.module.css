@@ -750,3 +750,26 @@
 .flexBold { flex: 1; font-weight: 600; }
 .clickTag { cursor: pointer; padding: 3px 10px; }
 .hiddenInput { display: none; }
+
+/* 从曲库直接选 Loop（免资源管理器找文件） */
+.libPickLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-brand, var(--brand-primary));
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.libPickLink:hover {
+  background: var(--ui-fill-hover);
+}

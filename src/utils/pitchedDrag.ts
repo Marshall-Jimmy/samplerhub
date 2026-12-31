@@ -3,6 +3,7 @@
  * Ensures native dragstart fires synchronously using pre-staged WAV tokens.
  */
 import type { Sample } from '@shared/types/sample.types';
+import { tr } from '../i18n/uiLang';
 import { ipcClient } from '../services/ipcClient';
 import { usePitchStore } from '../stores/pitchStore';
 import {
@@ -80,7 +81,7 @@ export function startSmartLocalDrag(samples: Array<Pick<Sample, 'id' | 'filePath
 
   // Fallback: if there is a single sample and its token isn't ready yet, try starting native path drag
   // only when it has zero pitch; otherwise prompt user to drag again in a moment.
-  feedback.toast.info('变调音频正在后台导出 WAV，请 1 秒后再次拖动到 DAW');
+  feedback.toast.info(tr('变调音频正在后台导出 WAV，请 1 秒后再次拖动到 DAW', 'Pitched audio WAV is exporting in the background — drag to your DAW again in 1 second'));
 }
 
 export function startSmartOnlineDrag(
@@ -97,9 +98,9 @@ export function startSmartOnlineDrag(
       return;
     }
     void preparePitchedDragToken(desc, semis).then(() => {
-      feedback.toast.info('变调音频已准备好，请再拖一次即可导入 DAW');
+      feedback.toast.info(tr('变调音频已准备好，请再拖一次即可导入 DAW', 'Pitched audio is ready — drag once more to import into your DAW'));
     });
-    feedback.toast.info('正在导出变调后的 WAV，请 1 秒后再次拖动');
+    feedback.toast.info(tr('正在导出变调后的 WAV，请 1 秒后再次拖动', 'Exporting pitched WAV — drag again in 1 second'));
     return;
   }
 

@@ -4,6 +4,7 @@
  */
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
+import { tr } from '../../i18n/uiLang';
 import { buildMidiShape, useMidiShape, type MidiShapeModel } from '../../services/midiShapeCache';
 import { drawMidiShape, hitTestNote, noteName } from '../../utils/midiDraw';
 import { usePlayerStore } from '../../stores/playerStore';
@@ -155,7 +156,7 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
           onClick={handleClick}
          data-ui={uiClassTokens([s], (s.canvas))}/>
       ) : (
-        <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>{filePath ? '正在解析音符…' : '暂无音符数据'}</div>
+        <div className={s.empty} data-ui={uiClassTokens([s], (s.empty))}>{filePath ? tr('正在解析音符…', 'Parsing notes…') : tr('暂无音符数据', 'No note data')}</div>
       )}
       {hoveredNote && hoverPos && (
         <div
@@ -167,7 +168,7 @@ export const MidiPianoRoll: React.FC<MidiPianoRollProps> = ({
          data-ui={uiClassTokens([s], (s.tooltip))}>
           <span className={s.tipPitch} data-ui={uiClassTokens([s], (s.tipPitch))}>{hoveredNote.name || noteName(hoveredNote.midi)}</span>
           <span className={s.tipMeta} data-ui={uiClassTokens([s], (s.tipMeta))}>
-            力度 {Math.round(hoveredNote.vel * 127)} · {hoveredNote.dur.toFixed(2)}s
+            {tr('力度', 'Velocity')} {Math.round(hoveredNote.vel * 127)} · {hoveredNote.dur.toFixed(2)}s
           </span>
         </div>
       )}

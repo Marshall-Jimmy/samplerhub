@@ -4,6 +4,7 @@ import { nextMenuIndex, canActivateMenuItem } from '../../utils/menuKeyboard';
 import { useOverlayPosition } from '../../hooks/useOverlayPosition';
 import s from '../../styles/components/context-menu.module.css';
 import sInline from './ContextMenu.module.css';
+import { tr } from '../../i18n/uiLang';
 
 export interface ContextMenuItem {
   key: string;
@@ -93,7 +94,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }) => {
       ref={menuRef} data-context-menu
       role="menu"
       tabIndex={-1}
-      aria-label="上下文菜单"
+      aria-label={tr('上下文菜单', 'Context menu')}
       aria-activedescendant={focusedIdx >= 0 ? `${menuId}-item-${focusedIdx}` : undefined}
       className={`${s.menu} ui-menu`}
       style={{ left: adjustedPos.x, top: adjustedPos.y }}

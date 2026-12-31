@@ -3,6 +3,7 @@
  * 所有 Splice 请求均通过主进程 IPC（强制校验渠道使用协议），不绕过 agreement gate。
  */
 import { ipcClient } from '../ipcClient';
+import { tr } from '../../i18n/uiLang';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { getSharedAudioContext, resumeSharedAudio } from '../audio/masterRack';
 import type { AiPlanGroup, AiMusicPlan } from '../aiMusicAdvisor';
@@ -121,7 +122,7 @@ async function searchSingleChannel(
     });
     return { items: (res?.samples || []) as OnlineSampleItem[] };
   } catch (err) {
-    return { items: [], error: `${STACK_CHANNEL_META[channel]?.shortLabel || channel}: ${(err as Error)?.message || '搜索失败'}` };
+    return { items: [], error: `${STACK_CHANNEL_META[channel]?.shortLabel || channel}: ${(err as Error)?.message || tr('搜索失败', 'Search failed')}` };
   }
 }
 
@@ -322,10 +323,10 @@ export function decodeAudioArrayBuffer(arrayBuffer: ArrayBuffer): Promise<AudioB
       ctx.decodeAudioData(
         copy,
         decoded => resolve(decoded),
-        err => reject(err || new Error('音频解码失败')),
+        err => reject(err || new Error(tr('音频解码失败', 'Audio decoding failed'))),
       );
     } catch (err) {
-      reject(err instanceof Error ? err : new Error('音频解码异常'));
+      reject(err instanceof Error ? err : new Error(tr('音频解码异常', 'Audio decoding error')));
     }
   });
 }
@@ -348,11 +349,11 @@ export function fetchOnlineAudioBuffer(sample: OnlineSampleItem): Promise<AudioB
   const loadOnce = async (): Promise<ArrayBuffer> => {
     if (sample.source === 'recording') {
       const fp = sample.extras?.filePath;
-      if (!fp) throw new Error('本地音频文件路径丢失');
+      if (!fp) throw new Error(tr('本地音频文件路径丢失', 'Local audio file path is missing'));
       return ipcClient.stacksReadRecording(fp);
     }
     const sourceUrl = sample.previewUrl || sample.downloadUrl || '';
-    if (!sourceUrl) throw new Error('该采样没有可播放的预览地址');
+    if (!sourceUrl) throw new Error(tr('该采样没有可播放的预览地址', 'This sample has no playable preview URL'));
     const { previewUrl } = await ipcClient.onlineCachePreview(sourceUrl, sample.source, sample.name);
     return ipcClient.getAudioBuffer(previewUrl);
   };
@@ -374,7 +375,7 @@ export function fetchOnlineAudioBuffer(sample: OnlineSampleItem): Promise<AudioB
         }
       }
     }
-    throw lastErr instanceof Error ? lastErr : new Error('在线音源拉取失败');
+    throw lastErr instanceof Error ? lastErr : new Error(tr('在线音源拉取失败', 'Failed to fetch online audio source'));
   })()
     .then((buf) => {
       resumeSharedAudio();

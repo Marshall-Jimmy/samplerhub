@@ -1,6 +1,7 @@
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../../i18n/uiLang';
 import { UploadOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined, CodeOutlined, BookOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
 import { feedback } from '../../utils/feedback';
 import { ModLoader } from '../../mods/ModLoader';
@@ -10,11 +11,11 @@ import scaleKeyboardCode from '../../../mods/scale-keyboard.mod.js?raw';
 import aiDescriptorCode from '../../../mods/ai-descriptor.mod.js?raw';
 import modTestkitCode from '../../../mods/mod-testkit.mod.js?raw';
 
-const OFFICIAL_EXAMPLES: Array<{ name: string; code: string }> = [
-  { name: '模组测试套件', code: modTestkitCode },
-  { name: '音阶键盘', code: scaleKeyboardCode },
-  { name: '波表合成器', code: wavetableSynthCode },
-  { name: 'AI 描述生成器', code: aiDescriptorCode },
+const OFFICIAL_EXAMPLES: Array<{ name: () => string; code: string }> = [
+  { name: () => tr('模组测试套件', 'Mod Test Suite'), code: modTestkitCode },
+  { name: () => tr('音阶键盘', 'Scale Keyboard'), code: scaleKeyboardCode },
+  { name: () => tr('波表合成器', 'Wavetable Synth'), code: wavetableSynthCode },
+  { name: () => tr('AI 描述生成器', 'AI Descriptor Generator'), code: aiDescriptorCode },
 ];
 
 function extractModId(code: string): string | null {
@@ -69,7 +70,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
       }
       refreshMods();
       if (errs.length) setError(errs.join('；'));
-      if (okCount > 0 && !errs.length) feedback.toast.success(`已安装并启用 ${okCount} 个模组`);
+      if (okCount > 0 && !errs.length) feedback.toast.success(tr('已安装并启用 {{count}} 个模组', 'Installed and enabled {{count}} mods').replace('{{count}}', String(okCount)));
     } finally {
       setInstalling(false);
     }
@@ -97,12 +98,16 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
           await modLoader.loadModFromCode(ex.code, true);
           if (existing) updated++; else installed++;
         } catch (err) {
-          failed.push(`${ex.name}: ${(err as Error).message}`);
+          failed.push(`${ex.name()}: ${(err as Error).message}`);
         }
       }
       refreshMods();
       if (failed.length) setError(failed.join('；'));
-      feedback.toast.success(`官方示例：新装 ${installed} 个，更新 ${updated} 个，已是最新 ${skipped} 个${failed.length ? `，失败 ${failed.length} 个` : ''}`);
+      feedback.toast.success(tr('官方示例：新装 {{installed}} 个，更新 {{updated}} 个，已是最新 {{skipped}} 个{{failed}}', 'Official examples: {{installed}} installed, {{updated}} updated, {{skipped}} up to date{{failed}}')
+        .replace('{{installed}}', String(installed))
+        .replace('{{updated}}', String(updated))
+        .replace('{{skipped}}', String(skipped))
+        .replace('{{failed}}', failed.length ? tr('，失败 {{count}} 个', ', {{count}} failed').replace('{{count}}', String(failed.length)) : ''));
     } finally {
       setInstalling(false);
     }
@@ -137,7 +142,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
     e.preventDefault();
     setDragOver(false);
 
-    const files = Array.from(e.dataTransfer.files).filter(f => f.name.endsWith('.js') || f.name.endsWith('.zip'));
+    const files = Array.from(e.dataTransfer.files).filter(f => /\.(js|zip)$/i.test(f.name));
     void installFiles(files);
   }, [installFiles]);
 
@@ -165,7 +170,7 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
         <div className={s.headerActions} data-ui={uiClassTokens([s, sInline], (s.headerActions))}>
           <button className={s.examplesBtn} onClick={handleInstallExamples} disabled={installing} data-ui={uiClassTokens([s, sInline], (s.examplesBtn))}>
             <ThunderboltOutlined />
-            <span>{installing ? '安装中…' : '安装官方示例'}</span>
+            <span>{installing ? tr('安装中…', 'Installing…') : tr('安装官方示例', 'Install official examples')}</span>
           </button>
           {onOpenDocs && (
             <button className={s.docsLink} onClick={() => onOpenDocs('mod-api')} data-ui={uiClassTokens([s, sInline], (s.docsLink))}>

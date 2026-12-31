@@ -2,6 +2,7 @@ import { uiClassTokens } from '../../utils/uiClassTokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { tr } from '../../i18n/uiLang';
 import { CloseOutlined } from '@ant-design/icons';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { LineIcon } from '../common/LineIcon';
@@ -454,7 +455,7 @@ const SimilarSoundModal: React.FC<SimilarSoundModalProps> = ({
                       type="button"
                       className={`${s.libRow} ${isActive ? s.libRowActive : ''}`.trim()}
                       onClick={() => { void runSearch({ sampleId: sample.id }); }}
-                      title={`${sample.fileName} · 点击以此采样为种子找相似`}
+                      title={`${sample.fileName} · ${tr('点击以此采样为种子找相似', 'Click to find similar sounds using this sample as seed')}`}
                       data-testid="similar-lib-row"
                       data-sample-id={sample.id}
                       data-active={isActive ? 'true' : 'false'}

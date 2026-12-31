@@ -1,5 +1,6 @@
 import { uiClassTokens } from '../../utils/uiClassTokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { feedback } from '../../utils/feedback';
 import { DownloadOutlined, LoadingOutlined } from '@ant-design/icons';
 import { LineIcon } from '../common/LineIcon';
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMatched, groupRole }) => {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const splicePeaksRef = useRef<number[] | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -98,7 +100,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
     try {
       await previewOnlineSampleSmart(sample);
     } catch (err) {
-      feedback.toast.error(`试听失败：${(err as Error).message}`);
+      feedback.toast.error(t('aiFinder.previewFailed', { message: (err as Error).message }));
     } finally {
       setPreviewLoading(false);
     }
@@ -107,7 +109,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
   const handleAddStacks = (e: React.MouseEvent) => {
     e.stopPropagation();
     const res = addOnlineSampleToStacks(sample, groupRole);
-    if (res.ok) feedback.toast.success('已加入 Stacks', { description: sample.name, duration: 1800 });
+    if (res.ok) feedback.toast.success(t('aiFinder.addedToStacks'), { description: sample.name, duration: 1800 });
   };
 
   const handleDownload = async (e: React.MouseEvent) => {
@@ -141,7 +143,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
           }, headersForDrag);
         }
       }}
-      title="点击 ▶ 试听（Stack 播放中会随节拍/调性同步）· 按住卡片拖到 DAW 导入"
+      title={t('aiFinder.cardOnlineTitle')}
       data-online-ai-card={sample.id}
       data-ui={u(s.sampleCard, activePlaying && s.sampleCardPlaying)}
     >
@@ -150,7 +152,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
           type="button"
           className={`${s.cardPlayBtn} ${activePlaying ? s.cardPlayBtnActive : ''}`}
           onClick={(e) => void handlePlay(e)}
-          aria-label={activePlaying ? '暂停/停止试听' : `播放 ${sample.name}`}
+          aria-label={activePlaying ? t('aiFinder.pausePreview') : t('aiFinder.playSampleAria', { name: sample.name })}
           data-online-preview-btn={sample.id}
           data-ui={u(s.cardPlayBtn, activePlaying && s.cardPlayBtnActive)}
         >
@@ -162,7 +164,7 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
             {sourceKey}
           </span>
         ) : (
-          <span className={s.keyChipEmpty} data-ui={u(s.keyChipEmpty)}>无调</span>
+          <span className={s.keyChipEmpty} data-ui={u(s.keyChipEmpty)}>{t('aiFinder.noKey')}</span>
         )}
         <span className={s.onlineSourceBadge} data-ui={u(s.onlineSourceBadge)}>{sourceBadgeLabel(sample.source)}</span>
       </div>
@@ -178,16 +180,16 @@ export const OnlineAiCard: React.FC<Props> = ({ sample, score, planKeys, pitchMa
           {bpm ? <span>{Math.round(bpm)} BPM</span> : <span className={s.muted} data-ui={u(s.muted)}>— BPM</span>}
           <span className={s.metaDot} data-ui={u(s.metaDot)}>·</span>
           <span>{(sample.duration || 0).toFixed(1)}s</span>
-          <span className={s.scoreBadge} data-ui={u(s.scoreBadge)}>{score} 分</span>
+          <span className={s.scoreBadge} data-ui={u(s.scoreBadge)}>{t('aiFinder.score', { score })}</span>
         </div>
         <div className={s.onlineFooterBtns} data-ui={u(s.onlineFooterBtns)}>
           {pitchMatched && (affinity.kind === 'relative' || affinity.kind === 'exact') && (
-            <span className={s.affBadge} data-ui={u(s.affBadge)}>{affinity.kind === 'exact' ? '同调' : '关系调'}</span>
+            <span className={s.affBadge} data-ui={u(s.affBadge)}>{affinity.kind === 'exact' ? t('aiFinder.keyExact') : t('aiFinder.keyRelative')}</span>
           )}
-          <button type="button" className={s.onlineBtnAccent} onClick={handleAddStacks} title="加入当前 Stacks" data-ai-add-stacks={sample.id} data-ui={u(s.onlineBtnAccent)}>
+          <button type="button" className={s.onlineBtnAccent} onClick={handleAddStacks} title={t('aiFinder.addStacksTitle')} data-ai-add-stacks={sample.id} data-ui={u(s.onlineBtnAccent)}>
             + Stacks
           </button>
-          <button type="button" className={s.onlineBtn} onClick={(e) => void handleDownload(e)} disabled={downloading} title="下载到本地并导入曲库" aria-label="下载采样" data-ui={u(s.onlineBtn)}>
+          <button type="button" className={s.onlineBtn} onClick={(e) => void handleDownload(e)} disabled={downloading} title={t('aiFinder.downloadTitle')} aria-label={t('aiFinder.downloadAria')} data-ui={u(s.onlineBtn)}>
             {downloading ? <LoadingOutlined spin /> : <DownloadOutlined />}
           </button>
         </div>
