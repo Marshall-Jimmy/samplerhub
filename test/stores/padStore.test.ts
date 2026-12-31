@@ -4,7 +4,6 @@ import { usePadStore } from '../../src/stores/padStore';
 describe('padStore pattern safety & sample naming', () => {
   beforeEach(() => {
     usePadStore.getState().resetPads();
-    const s = usePadStore.getState();
     usePadStore.setState({
       patterns: [
         { id: 'p0', name: 'P1', steps: 16, swing: 0, bpm: 120, tracks: {} },

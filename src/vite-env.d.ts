@@ -3,6 +3,12 @@
 declare const __APP_VERSION__: string;
 
 interface Window {
+  /** 渲染进程模组事件总线（由 src/mods/createModAPI.ts 挂载） */
+  __modEventBus?: {
+    emit: (name: string, ...args: unknown[]) => unknown[];
+    on: (name: string, cb: (...args: unknown[]) => unknown) => () => void;
+    off: (name: string, cb: (...args: unknown[]) => unknown) => void;
+  };
   // expose in the `electron/preload/index.ts`
   electronAPI: {
     invoke: (channel: string, ...args: any[]) => Promise<any>

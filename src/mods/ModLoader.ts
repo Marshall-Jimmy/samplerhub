@@ -15,6 +15,7 @@
  * 5. 持久化：模组包存储于主进程磁盘（<userData>/mods/<id>/），避免塞爆 localStorage；
  *    首次运行时自动把旧版 localStorage 中的模组迁移到磁盘。
  */
+import { errMessage } from '@shared/utils/errorMessage';
 import { logger } from '../utils/logger';
 import { tr } from '../i18n/uiLang';
 
@@ -50,8 +51,6 @@ const NOOP_TIMERS: ModTimerApi = {
   requestAnimationFrame: (() => 0) as any,
   cancelAnimationFrame: (() => {}) as any,
 };
-
-const idHintPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 
 /** 静态提取 id / permissions，用于在实例化（执行模组顶层代码）之前先校验身份合法性 */
 function extractStaticMeta(code: string, explicitManifest?: Partial<ModManifest>): Partial<ModManifest> {
@@ -259,11 +258,11 @@ export class ModLoader {
                   styles: pkg.styles,
                   mainCode: pkg.mainCode,
                 }, false);
-              } catch (err: any) {
+              } catch (err: unknown) {
                 logger.error(`[ModLoader] 加载磁盘模组失败 ${pkg.manifest?.id}:`, err);
                 if (pkg.manifest?.id && !this.mods.has(pkg.manifest.id)) {
                   const m = pkg.manifest;
-                  this.mods.set(m.id, { manifest: m, enabled: false, lastError: err?.message || String(err), code: pkg.code });
+                  this.mods.set(m.id, { manifest: m, enabled: false, lastError: errMessage(err), code: pkg.code });
                 }
               }
             }
@@ -487,8 +486,8 @@ export class ModLoader {
       mod.lastError = undefined;
       this.apiLog('info', `[ModLoader] Mod ${id} ${tr('已启用', 'enabled')} (API v${mod.manifest.apiVersion || 'legacy'})`);
       this.notify();
-    } catch (err: any) {
-      mod.lastError = err?.message || String(err);
+    } catch (err: unknown) {
+      mod.lastError = errMessage(err);
       mod.enabled = false;
       this.cleanupScope(id);
       if (hasMainIpc()) {

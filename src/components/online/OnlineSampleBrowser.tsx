@@ -1,3 +1,4 @@
+import { errMessage } from '@shared/utils/errorMessage';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import React, { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Input, Tag, Empty, Tooltip, Popover, Switch, Dropdown, type MenuProps } from 'antd';
@@ -435,9 +436,9 @@ const OnlineSampleBrowser: React.FC = () => {
       setTotal(result.total);
       setPage(result.page);
       setHasMore(result.hasMore);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (seq !== requestSeqRef.current) return;
-      const message = String(err?.message || t('onlineSample.searchFailed'));
+      const message = String(errMessage(err) || t('onlineSample.searchFailed'));
       if (source === 'splice' && /协议/.test(message)) {
         setSpliceStatus(prev => ({ accepted: false, currentVersion: SPLICE_AGREEMENT.version, acceptedVersion: prev?.acceptedVersion ?? null }));
         setAgreementOpen(true);
@@ -698,8 +699,8 @@ const OnlineSampleBrowser: React.FC = () => {
       try {
         const ok = await stacksEngine.playSyncedPreview(sample);
         if (ok) return;
-      } catch (err: any) {
-        feedback.toast.warning(t('onlineBrowser.syncPreviewFallback', { message: err?.message || t('onlineBrowser.syncPreviewFailed') }));
+      } catch (err: unknown) {
+        feedback.toast.warning(t('onlineBrowser.syncPreviewFallback', { message: errMessage(err) || t('onlineBrowser.syncPreviewFailed') }));
       } finally {
         setLoadingPreviewId(null);
       }
@@ -732,8 +733,8 @@ const OnlineSampleBrowser: React.FC = () => {
         downloadUrl: sample.downloadUrl,
         source: sample.source,
       }, getHeadersForSample(sample));
-    } catch (err: any) {
-      feedback.toast.error(err?.message || t('onlineSample.previewFailed'));
+    } catch (err: unknown) {
+      feedback.toast.error(errMessage(err) || t('onlineSample.previewFailed'));
     } finally {
       setLoadingPreviewId(null);
     }
@@ -900,8 +901,8 @@ const OnlineSampleBrowser: React.FC = () => {
         }
       }
       return true;
-    } catch (err: any) {
-      if (!silent) feedback.toast.error(err?.message || t('onlineSample.downloadFailed'));
+    } catch (err: unknown) {
+      if (!silent) feedback.toast.error(errMessage(err) || t('onlineSample.downloadFailed'));
       return false;
     } finally {
       setDownloadingIds(prev => {
@@ -930,8 +931,8 @@ const OnlineSampleBrowser: React.FC = () => {
         action: { label: t('onlineBrowser.openStacks'), onClick: () => requestOpenStacksPage() },
       });
       requestOpenStacksPage();
-    } catch (err: any) {
-      feedback.toast.error(err?.message || t('onlineBrowser.seedFailed'), { id: toastId });
+    } catch (err: unknown) {
+      feedback.toast.error(errMessage(err) || t('onlineBrowser.seedFailed'), { id: toastId });
     } finally {
       setSeedingId(null);
     }
@@ -1042,8 +1043,8 @@ const OnlineSampleBrowser: React.FC = () => {
       setAgreementOpen(false);
       feedback.toast.success(t('onlineSample.agreementAccepted', '已同意协议，Splice 渠道已启用'));
       activateSource('splice');
-    } catch (err: any) {
-      feedback.toast.error(err?.message || t('onlineBrowser.enableFailed'));
+    } catch (err: unknown) {
+      feedback.toast.error(errMessage(err) || t('onlineBrowser.enableFailed'));
     } finally {
       setAgreementBusy(false);
     }

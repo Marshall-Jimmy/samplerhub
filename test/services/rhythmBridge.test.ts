@@ -307,7 +307,7 @@ describe('步进音序器本地「我的步进」库（savedPatterns）', () => 
 
   it('删除条目后列表移除；merge 清洗丢弃损坏快照、重复 id / 重名并限制上限 50 条', () => {
     const st = () => useSequencerStore.getState();
-    const a = st().savePatternToLibrary('A')!;
+    st().savePatternToLibrary('A');
     const b = st().savePatternToLibrary('B')!;
     expect(st().savedPatterns.map((p) => p.name)).toEqual(['B', 'A']);
     st().deleteSavedPattern(b.id);
@@ -458,7 +458,7 @@ describe('我的步进：重命名与创建副本', () => {
     const st = () => useSequencerStore.getState();
     const a = st().savePatternToLibrary('Groove')!;
     st().setStep('kick', 0, true);
-    const b = st().savePatternToLibrary('Fill')!;
+    st().savePatternToLibrary('Fill');
 
     const c1 = st().duplicateSavedPattern(a.id, 'Groove copy')!;
     expect(c1.name).toBe('Groove copy');

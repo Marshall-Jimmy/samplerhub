@@ -99,7 +99,7 @@ export function onGlobalEvent(name: string, cb: (...args: any[]) => any): () => 
 }
 
 if (typeof window !== 'undefined') {
-  (window as any).__modEventBus = {
+  window.__modEventBus = {
     emit: emitGlobalEvent,
     on: onGlobalEvent,
     off: (name: string, cb: (...args: any[]) => any) => { globalEventBus.get(name)?.delete(cb); },

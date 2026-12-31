@@ -112,7 +112,6 @@ class CDP {
   close() { try { this.ws.close(); } catch {} }
 }
 
-const t0 = performance.now();
 const child = spawn(electronExe, ['.', `--user-data-dir=${userDataDir}`, '--no-sandbox', `--remote-debugging-port=${port}`], {
   cwd: root,
   env: {

@@ -55,6 +55,7 @@ describe('模组图标解析器（禁止 emoji / 裸文本）', () => {
     expect(clean.toLowerCase()).not.toContain('<script');
     expect(clean.toLowerCase()).not.toContain('onload');
     expect(clean.toLowerCase()).not.toContain('onclick');
+    // eslint-disable-next-line no-script-url -- negative assertion on sanitized output
     expect(clean.toLowerCase()).not.toContain('javascript:');
 
     const res = resolveModIcon(malicious);

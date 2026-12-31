@@ -21,7 +21,6 @@ const take = String(arg('take', '1'));
 const prepDir = path.join(testdata, 'promo-prep-userdata');
 const userDataDir = path.join(testdata, `promo-rec-userdata-${take}`);
 const outDir = path.join(testdata, `promo-frames-${take}`);
-const lib1 = path.join(testdata, 'demo-library');
 const lib2 = path.join(testdata, 'demo-library-batch2');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -239,10 +238,6 @@ try {
   };
   const caption = (tag, title, sub, mode = '') => ev(`window.__P.caption(${JSON.stringify(tag)}, ${JSON.stringify(title)}, ${JSON.stringify(sub)}, ${JSON.stringify(mode)}); true`);
   const badge = (text) => ev(`window.__P.badge(${JSON.stringify(text || '')}); true`);
-  const sleepRelUntil = async (targetSec) => {
-    const remainMs = (targetSec - relSec()) * 1000;
-    if (remainMs > 0) await sleep(remainMs);
-  };
   const findSamplePathByRowLabel = (labelText) => {
     if (!labelText) return null;
     const clean = labelText.replace(/^播放采样\s*/, '').replace(/^暂停采样\s*/, '').trim();
@@ -493,7 +488,6 @@ try {
   const dlBtnSel = `document.querySelector('[data-sample-card][data-playing="true"] [data-download-btn]') || document.querySelector('[data-sample-card] [data-download-btn]')`;
   const dlT0 = Date.now();
   await clickEl(dlBtnSel, { afterMs: 200 });
-  let downloadedWav = null;
   for (let i = 0; i < 80; i++) {
     await sleep(250);
     const found = await ev(`Array.from(document.querySelectorAll('[class*="toast"], [data-sonner-toast]')).map(t => t.innerText || '').filter(s => s.includes('下载') || s.includes('WAV')).join(' | ')`).catch(() => '');

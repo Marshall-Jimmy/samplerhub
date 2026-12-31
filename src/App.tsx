@@ -1,3 +1,4 @@
+import { errMessage } from '@shared/utils/errorMessage';
 import { logger } from './utils/logger';
 import React, { useEffect, lazy, Suspense, useState, useCallback } from 'react';
 import { ConfigProvider, theme } from 'antd';
@@ -257,8 +258,8 @@ const App: React.FC = () => {
             feedback.toast.success(tr('模组已安装并启用：{{name}}', 'Mod installed and enabled: {{name}}').replace('{{name}}', mod.manifest.name), {
               description: `v${mod.manifest.version} · ${file.name}`,
             });
-          } catch (err: any) {
-            const msg = err?.message || String(err);
+          } catch (err: unknown) {
+            const msg = errMessage(err);
             errors.push(`${file.name}: ${msg}`);
             feedback.toast.error(tr('模组安装失败：{{name}}', 'Mod installation failed: {{name}}').replace('{{name}}', file.name), { description: msg });
           }

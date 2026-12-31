@@ -36,7 +36,7 @@ export default {
   activate(api) {
     const Tone = window.Tone;
     const React = window.React;
-    const { useState, useCallback, useRef, useEffect, useMemo } = React;
+    const { useState, useCallback, useRef, useEffect } = React;
     const self = this;
 
     // ─── 2. Wavetable Data ────────────────────────────────────────────────────
@@ -1098,8 +1098,6 @@ export default {
   // ─── 5. deactivate() ────────────────────────────────────────────────────────
 
   deactivate(api) {
-    const Tone = window.Tone;
-
     // Dispose all Tone.js nodes
     const nodes = this._nodes;
     if (nodes) {

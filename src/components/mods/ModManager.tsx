@@ -76,10 +76,6 @@ export const ModManager: React.FC<ModManagerProps> = ({ modLoader, onOpenDocs })
     }
   }, [modLoader, refreshMods]);
 
-  const handleInstall = useCallback(async (file: File) => {
-    await installFiles([file]);
-  }, [installFiles]);
-
   const handleInstallExamples = useCallback(async () => {
     if (installing) return;
     setInstalling(true);

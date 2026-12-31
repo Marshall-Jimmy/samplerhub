@@ -210,7 +210,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           midiPause();
           set({ isPlaying: false });
           if (typeof window !== 'undefined') {
-            (window as any).__modEventBus?.emit('player:stop', { sampleId, filePath });
+            window.__modEventBus?.emit('player:stop', { sampleId, filePath });
           }
           return;
         }
@@ -230,7 +230,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           }).catch(() => { if (playGeneration === genResume) set({ isPlaying: false }); });
         }
         if (typeof window !== 'undefined') {
-          (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
+          window.__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
         }
         return;
       }
@@ -261,7 +261,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       get().addToRecent({ id: sampleId, filePath, fileName });
 
       if (typeof window !== 'undefined') {
-        (window as any).__modEventBus?.emit('player:beforePlay', { sampleId, filePath, fileName });
+        window.__modEventBus?.emit('player:beforePlay', { sampleId, filePath, fileName });
       }
 
       // 设置播放状态与引擎参数
@@ -282,7 +282,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       startMidiUiClock(set, get);
 
       if (typeof window !== 'undefined') {
-        (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
+        window.__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
       }
 
       // 异步加载并播放 MIDI（加载期间被暂停时 token 失效不会自动发声）
@@ -435,7 +435,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
 
     if (typeof window !== 'undefined') {
-      (window as any).__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
+      window.__modEventBus?.emit('player:play', { sampleId, filePath, fileName });
     }
 
     // 预加载队列中下一个采样
@@ -569,7 +569,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
 
     if (typeof window !== 'undefined') {
-      (window as any).__modEventBus?.emit('player:play', { sampleId: null, filePath: url, fileName });
+      window.__modEventBus?.emit('player:play', { sampleId: null, filePath: url, fileName });
     }
   },
 
@@ -695,7 +695,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     clearPreload();
     set({ isPlaying: false, currentTime: 0, progress: 0, loopStart: null, loopEnd: null, isABLooping: false, currentOnlineKey: null, currentOnlineSource: null });
     if (typeof window !== 'undefined') {
-      (window as any).__modEventBus?.emit('player:stop', {});
+      window.__modEventBus?.emit('player:stop', {});
     }
   },
 

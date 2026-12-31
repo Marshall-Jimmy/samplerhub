@@ -1,3 +1,4 @@
+import { errMessage } from '@shared/utils/errorMessage';
 import { uiClassTokens } from '../../utils/uiClassTokens'
 import { CloseCircleFilled, WarningFilled, InfoCircleFilled } from '@ant-design/icons';
 import React, { useState } from 'react';
@@ -24,8 +25,8 @@ const DeliveryQAPanel: React.FC = () => {
       const result = await ipcClient.runDeliveryQA([]);
       setIssues(result.issues || []);
       feedback.toast.success(tr('质检完成: {{count}} 个问题', 'QA complete: {{count}} issues').replace('{{count}}', String(result.summary.total)));
-    } catch (err: any) {
-      feedback.toast.error(err.message || tr('质检失败', 'QA check failed'));
+    } catch (err: unknown) {
+      feedback.toast.error(errMessage(err) || tr('质检失败', 'QA check failed'));
     } finally {
       setRunning(false);
     }

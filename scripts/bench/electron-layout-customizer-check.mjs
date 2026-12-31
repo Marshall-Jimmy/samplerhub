@@ -79,11 +79,10 @@ try {
   await sleep(400);
 
   // Open customizer from toolbar button
-  const openedBtn = await cdp.eval(`(() => { const b = document.querySelector('[data-open-layout-customizer]'); b?.click(); return !!b; })()`);
+  await cdp.eval(`document.querySelector('[data-open-layout-customizer]')?.click(); true`);
   await cdp.waitFor(`!!document.querySelector('[data-layout-customizer]')`, 5000);
   await sleep(800);
 
-  const getPrefs = `JSON.parse(localStorage.getItem('samplerhub-settings')).state`;
   const readVals = async () => cdp.eval(`(() => { const s = JSON.parse(localStorage.getItem('samplerhub-settings')).state; const sw = document.querySelector('[class*="sidebarWrapper"]'); const pw = document.querySelector('[class*="playerWrapper"]'); const row = document.querySelector('[role="listitem"][data-motion-row]'); return { sidebarWidth: s.sidebarWidth, playerBarHeight: s.playerBarHeight, listRowHeight: s.listRowHeight, uiScale: s.uiScale, realSidebarDomWidth: sw ? Math.round(sw.getBoundingClientRect().width) : null, realPlayerDomHeight: pw ? Math.round(pw.getBoundingClientRect().height) : null, realRowDomHeight: row ? Math.round(row.getBoundingClientRect().height) : null }; })()`);
 
   const initial = await readVals();

@@ -61,7 +61,7 @@ class CDP {
     this.pending = new Map();
     this.ready = new Promise((resolve, reject) => {
       this.ws.addEventListener('open', () => resolve());
-      this.ws.addEventListener('error', (e) => reject(new Error('CDP socket error')));
+      this.ws.addEventListener('error', () => reject(new Error('CDP socket error')));
     });
     this.events = [];
     this.ws.addEventListener('message', (ev) => {
@@ -182,7 +182,6 @@ try {
       return true;
     })()`);
     const scanRes = await cdp.eval(`window.electronAPI.invoke('scan:start', { folderPath: ${JSON.stringify(path.resolve(fixture))} })`);
-    const scanDoneAt = Date.now();
     const scanMs = Math.round(performance.now() - scanStart);
     let metaMs = null;
     let metaCompleted = false;

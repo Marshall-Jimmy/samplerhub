@@ -95,23 +95,6 @@ try {
     if (!els.length) return false; els[0].click(); return true;
   })()`);
 
-  const setTheme = async (theme) => {
-    await main.ev(`(() => {
-      try {
-        const raw = JSON.parse(localStorage.getItem('samplerhub-settings') || '{"state":{}}');
-        raw.state.theme = ${JSON.stringify(theme)};
-        localStorage.setItem('samplerhub-settings', JSON.stringify(raw));
-      } catch {}
-      return true;
-    })()`);
-    // Trigger store update via GeneralTab or storage event -> safest is clicking through settings theme card if open, or reload
-    await main.send('Page.reload');
-    await sleep(500);
-    await waitReady();
-    await sleep(800);
-    await main.ev(`localStorage.setItem('ui-audit-skip-intro', '1'); true`);
-  };
-
   const waitReady = async () => {
     for (let i = 0; i < 100; i++) {
       await main.ev(`document.getElementById('app-loading-wrap')?.remove(); document.getElementById('app-loading-style')?.remove(); true`).catch(() => {});
@@ -206,7 +189,7 @@ try {
     for (const [key, labelZh] of themeMap) {
       await click('[aria-label="设置"], [title="设置"]');
       await sleep(900);
-      const ok = await clickText(labelZh, 'button');
+      await clickText(labelZh, 'button');
       await sleep(600);
       await main.ev(`document.querySelector('[data-settings-close]')?.click(); document.querySelector('.ant-modal-close')?.click(); true`);
       await sleep(700);

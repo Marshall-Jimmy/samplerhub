@@ -20,6 +20,9 @@
     "dist-electron",
     "dist",
     "package.json",
+    "LICENSE",
+    "PRIVACY.md",
+    "THIRD_PARTY_NOTICES.md",
     "drizzle/migrations"
   ],
   "extraResources": [

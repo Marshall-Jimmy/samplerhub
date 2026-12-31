@@ -151,10 +151,10 @@ const PadPage: React.FC = () => {
         if (!pad) return;
         const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
         if (typeof window !== 'undefined') {
-          const results = (window as any).__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
+          const results = window.__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
           const overridden = results.find((r: any) => r && typeof r === 'object');
           const finalOpts = { ...hookOpts, ...(overridden || {}) };
-          (window as any).__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
+          window.__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
           triggerPad(pad.key);
           engineRef.current.play(padId, finalOpts);
           if (pad.mode === 'oneshot') {
@@ -262,10 +262,10 @@ const PadPage: React.FC = () => {
 
       const hookOpts: any = { velocity, volume: 1, pan: pad.pan, pitch: pad.pitch, mode: pad.mode, delaySend: pad.delaySend, reverbSend: pad.reverbSend };
       if (typeof window !== 'undefined') {
-        const results = (window as any).__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
+        const results = window.__modEventBus?.emit('pad:beforeTrigger', pad.id, hookOpts) || [];
         const overridden = results.find((r: any) => r && typeof r === 'object');
         const finalOpts = { ...hookOpts, ...(overridden || {}) };
-        (window as any).__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
+        window.__modEventBus?.emit('pad:trigger', pad.id, finalOpts);
         triggerPad(pad.key);
         engineRef.current.play(padId, finalOpts);
         if (pad.mode === 'oneshot') {

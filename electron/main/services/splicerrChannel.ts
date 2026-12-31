@@ -29,6 +29,34 @@ import { storePreviewInCache, type OnlineSample, type SearchResult } from './onl
 import { SPLICE_SAMPLES_SEARCH_QUERY, SPLICE_SOUNDS_AUTOCOMPLETE_QUERY } from './splicerrGraphql';
 
 const GRAPHQL_ENDPOINT = 'https://surfaces-graphql.splice.com/graphql';
+
+interface GqlAssetFile { asset_file_type_slug?: string; url?: string }
+interface GqlAsset {
+  uuid?: string;
+  name?: string;
+  files?: GqlAssetFile[];
+  bpm?: number;
+  key?: string;
+  chord_type?: string;
+  duration?: number;
+  asset_category_slug?: string;
+  parents?: { items?: Array<{ name?: string; files?: GqlAssetFile[] }> };
+  tags?: Array<{ label?: string }>;
+}
+interface GqlSuggestion { autocompleteTerm?: string; autocompleteUuid?: string }
+interface GqlResponse {
+  data?: {
+    assetsSearch?: {
+      items?: GqlAsset[];
+      response_metadata?: { records?: number };
+      pagination_metadata?: { currentPage?: number; totalPages?: number };
+      tag_summary?: TagSummaryEntry[];
+    };
+    soundsSearchSuggestions?: { results?: GqlSuggestion[]; autocompleteUuid?: string };
+  };
+  errors?: Array<{ message?: string }>;
+}
+type WaveformPayload = number[] | { data?: unknown };
 const GRAPHQL_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
   'Accept': 'application/json',
@@ -210,12 +238,12 @@ async function refreshAssetMetaByUuid(uuid: string, nameHint?: string, force = f
   for (const q of Array.from(new Set(queries))) {
     try {
       const json = await spliceGraphql(findQuery, { query: q, random_seed: randomSpliceSeed() }, 18_000);
-      const items = (json?.data?.assetsSearch?.items || []).filter((x: any) => x && x.uuid);
-      const hit = items.find((x: any) => String(x.uuid) === uuid)
-        || (rawFile ? items.find((x: any) => String(x.name) === rawFile || String(x.name).endsWith('/' + rawFile)) : undefined);
+      const items = (json?.data?.assetsSearch?.items || []).filter((x: GqlAsset) => x && x.uuid);
+      const hit = items.find((x: GqlAsset) => String(x.uuid) === uuid)
+        || (rawFile ? items.find((x: GqlAsset) => String(x.name) === rawFile || String(x.name).endsWith('/' + rawFile)) : undefined);
       if (hit) {
-        const previewFile = (hit.files || []).find((f: any) => f?.asset_file_type_slug === 'preview_mp3') || hit.files?.[0];
-        const waveFile = (hit.files || []).find((f: any) => f?.asset_file_type_slug === 'waveform');
+        const previewFile = (hit.files || []).find((f: GqlAssetFile) => f?.asset_file_type_slug === 'preview_mp3') || hit.files?.[0];
+        const waveFile = (hit.files || []).find((f: GqlAssetFile) => f?.asset_file_type_slug === 'waveform');
         if (previewFile?.url) {
           const a: SpliceDirectAsset = {
             uuid,
@@ -280,7 +308,7 @@ export function randomSpliceSeed(): string {
 
 // ===== GraphQL transport (mirrors Splicerr's Rust reqwest command semantics) =====
 
-async function spliceGraphql(query: string, variables: Record<string, unknown>, timeoutMs = 20_000): Promise<any> {
+async function spliceGraphql(query: string, variables: Record<string, unknown>, timeoutMs = 20_000): Promise<GqlResponse> {
   // NEVER send a top-level operationName — Cloudflare challenges it.
   const body = JSON.stringify({ query, variables });
 
@@ -315,7 +343,7 @@ async function spliceGraphql(query: string, variables: Record<string, unknown>, 
       throw new Error(`Splice GraphQL HTTP ${response.status}: ${text.slice(0, 200)}`);
     }
 
-    let json: any;
+    let json: GqlResponse;
     try {
       json = JSON.parse(text);
     } catch {
@@ -414,7 +442,7 @@ export async function searchSpliceDirect(query: string, options: SpliceDirectSea
     const pack = parents[0] || {};
     const packName = String(pack.name || '');
     const packFiles = Array.isArray(pack.files) ? pack.files : [];
-    const packCover = packFiles.find((f: any) => f?.asset_file_type_slug === 'cover_image')?.url || '';
+    const packCover = packFiles.find((f: GqlAssetFile) => f?.asset_file_type_slug === 'cover_image')?.url || '';
     const ownCover = files.find(f => f?.asset_file_type_slug === 'cover_image')?.url || '';
     const coverUrl = String(packCover || ownCover || '');
 
@@ -442,7 +470,7 @@ export async function searchSpliceDirect(query: string, options: SpliceDirectSea
     });
 
     const tags = Array.isArray(item.tags)
-      ? item.tags.map((t: any) => String(t?.label || '').trim()).filter(Boolean).slice(0, 8)
+      ? item.tags.map((t: { label?: string }) => String(t?.label || '').trim()).filter(Boolean).slice(0, 8)
       : [];
 
     samples.push({
@@ -504,7 +532,7 @@ export async function fetchSpliceAutocomplete(term: string): Promise<Array<{ ter
   if (!Array.isArray(results)) return [];
   const autoUuid = json?.data?.soundsSearchSuggestions?.autocompleteUuid;
   return results
-    .map((r: any) => ({
+    .map((r: GqlSuggestion) => ({
       term: String(r?.autocompleteTerm || '').trim(),
       autocompleteUuid: String(r?.autocompleteUuid || autoUuid || ''),
     }))
@@ -720,7 +748,7 @@ function downsampleWaveform(data: number[], points = 768): number[] {
   return out.map(v => Math.min(1, v / ref));
 }
 
-function decodeWaveformBytes(buf: Buffer): any {
+function decodeWaveformBytes(buf: Buffer): WaveformPayload {
   // Gzip (S3 objects may carry gzip body either with or without Content-Encoding: gzip)
   let payload = buf;
   if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
@@ -757,7 +785,7 @@ export async function fetchSpliceDirectWaveform(inputUrl: string): Promise<numbe
   if (!response.ok) throw new Error(`Waveform HTTP ${response.status}`);
   const buf = Buffer.from(await response.arrayBuffer());
   const parsed = decodeWaveformBytes(buf);
-  const arr: number[] = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.data) ? parsed.data : []);
+  const arr: number[] = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.data) ? parsed.data : []);
   const values = downsampleWaveform(arr, 768);
 
   waveCache.set(s3Url, values);

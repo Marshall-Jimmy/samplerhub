@@ -39,8 +39,6 @@ export default {
     };
 
     const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-    const WHITE_KEYS = ['C','D','E','F','G','A','B'];
-    const BLACK_KEYS = { 'C#':1, 'D#':3, 'F#':6, 'G#':8, 'A#':10 };
 
     // ─── 音频引擎 ──────────────────────────────────────────────
     function getAudioContext() {
@@ -113,9 +111,8 @@ export default {
       const [scaleType, setScaleType] = useState('major');
       const [startOctave, setStartOctave] = useState(3);
       const [activeKeys, setActiveKeys] = useState(new Set());
-      const [hasSample, setHasSample] = useState(!!self._sampleBuffer);
+      const [, setHasSample] = useState(!!self._sampleBuffer);
       const [currentSampleName, setCurrentSampleName] = useState(self._sampleName);
-      const [dragOver, setDragOver] = useState(false);
       const [octaves, setOctaves] = useState(2);
       const fileInputRef = useRef(null);
       const pressedKeysRef = useRef(new Set());
@@ -137,7 +134,7 @@ export default {
             self._sampleName = file.name;
             api.notifications.show('音阶键盘', { body: '采样已加载: ' + file.name, type: 'success' });
           }
-        } catch (err) {
+        } catch (_err) {
           api.notifications.show('加载失败', { body: '无法解码音频文件', type: 'error' });
         }
       }, []);
@@ -300,7 +297,7 @@ export default {
             minHeight: 180, position: 'relative',
           }
         },
-          scaleNotes.map((note, i) => {
+          scaleNotes.map((note) => {
             const isActive = activeKeys.has(note.semitones);
             const isSharp = note.isSharp;
 

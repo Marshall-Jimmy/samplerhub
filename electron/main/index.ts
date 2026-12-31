@@ -1,3 +1,4 @@
+import { errCode, errMessage } from '../../shared/utils/errorMessage';
 import { logger } from './services/logger';
 import { app, BrowserWindow, dialog, nativeImage, Tray, Menu, ipcMain, protocol, net } from 'electron'
 
@@ -609,9 +610,9 @@ app.whenReady().then(async () => {
           allowedExts: ALLOWED_AUDIO_EXTENSIONS,
           includeAppAudioDirs: true,
         })
-      } catch (err: any) {
-        const code = err?.code
-        const msg = err instanceof Error ? err.message : String(err)
+      } catch (err: unknown) {
+        const code = errCode(err)
+        const msg = errMessage(err)
         if (code === 'ENOENT' || code === 'ENOTDIR') {
           return new Response('Not found', { status: 404 })
         }

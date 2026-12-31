@@ -20,7 +20,7 @@ export const useProfileStore = create<ProfileState>()(
           config: PROFILE_CONFIGS[mode],
         });
         if (typeof window !== 'undefined') {
-          (window as any).__modEventBus?.emit('profile:modeChange', mode);
+          window.__modEventBus?.emit('profile:modeChange', mode);
         }
       },
     }),

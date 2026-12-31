@@ -26,7 +26,7 @@ export default {
 // ─── 主入口 ───────────────────────────────────────────────────────────────────
 
 async function activate(api) {
-  const { React, useState, useCallback, useEffect, useRef } = window;
+  const { React, useState, useCallback, useEffect } = window;
   const { toast } = await import('sonner').then(m => m.default || m);
 
   // ─── 描述生成引擎 ─────────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ async function activate(api) {
     'Glass': '玻璃声', 'Metal': '金属声', 'Wood': '木声', 'Paper': '纸张声',
     'Explosion': '爆炸声', 'Gunshot': '枪声', 'Sawing': '锯木声', 'Hammer': '锤击声',
     // 效果
-    'Siren': '警报声', 'Alarm': '闹钟', 'Telephone': '电话', 'Radio': '收音机',
+    'Alarm': '闹钟', 'Telephone': '电话', 'Radio': '收音机',
     'Television': '电视', 'Computer': '电脑', 'Keyboard': '键盘', 'Mouse': '鼠标',
     // 音乐元素
     'Beat': '节拍', 'Rhythm': '律动', 'Melody': '旋律', 'Chord': '和弦',
@@ -67,7 +67,7 @@ async function activate(api) {
     'Impact': '撞击声', 'Whoosh': '嗖声', 'Sweep': '扫频', 'Riser': '上升音效',
     'Transition': '过渡音效', 'Ambience': '氛围', 'Atmosphere': '大气',
     'Noise': '噪声', 'Static': '静电噪声', 'Feedback': '反馈',
-    'Choir': '合唱团', 'Orchestra': '管弦乐', 'Brass': '铜管乐', 'Woodwind': '木管乐',
+    'Orchestra': '管弦乐', 'Brass': '铜管乐', 'Woodwind': '木管乐',
     'Percussion': '打击乐', 'Shaker': '沙锤', 'Maraca': '沙锤',
     'Conga': '康加鼓', 'Bongo': '邦戈鼓', 'Tabla': '塔布拉鼓',
     'Flute': '长笛', 'Saxophone': '萨克斯', 'Trumpet': '小号', 'Trombone': '长号',
@@ -153,7 +153,7 @@ async function activate(api) {
           parts.zh.push(`包含${eventLabelsZh.join('、')}`);
         }
       }
-    } catch (e) {
+    } catch (_e) {
       errors.push('PANNs');
     }
 
@@ -167,14 +167,14 @@ async function activate(api) {
         'nature environment sound', 'mechanical industrial sound',
       ];
 
-      const results = await api.ipc.invoke('samples:semanticSearch', {
+      await api.ipc.invoke('samples:semanticSearch', {
         keywords: templates,
         limit: 1,
       });
 
       // 如果搜索到了自身，说明匹配了某个模板
       // （简化实现：直接用分类名补充描述）
-    } catch (e) {
+    } catch (_e) {
       errors.push('CLAP');
     }
 
@@ -193,7 +193,7 @@ async function activate(api) {
           parts.en.push(d.en);
         });
       }
-    } catch (e) {
+    } catch (_e) {
       errors.push('features');
     }
 
@@ -223,8 +223,6 @@ async function activate(api) {
     const [descriptions, setDescriptions] = useState({});
     const [loading, setLoading] = useState({});
     const [lang, setLang] = useState('zh');
-    const [editingId, setEditingId] = useState(null);
-    const [editText, setEditText] = useState('');
 
     // 监听播放事件，自动加载当前播放的采样
     useEffect(() => {
@@ -239,11 +237,6 @@ async function activate(api) {
         }
       });
       return unsub;
-    }, []);
-
-    const handleAddSample = useCallback(() => {
-      // 通过语义搜索获取最近播放/选中的采样
-      toast.info('请在采样列表中选中采样后使用');
     }, []);
 
     const handleGenerate = useCallback(async (sample) => {

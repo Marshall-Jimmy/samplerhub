@@ -8,6 +8,7 @@
  * - SND.dev: 免费，无需认证
  * - Pixabay: 通过网页爬取搜索音效（官方 API 不支持音效）
  */
+import { errMessage } from '../../../shared/utils/errorMessage';
 import { logger } from './logger';
 import { tr } from '../utils/i18n';
 
@@ -650,9 +651,9 @@ export async function searchPixabay(
       pageSize: options.perPage || 20,
       hasMore: currentPage < pages,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     // 如果网页爬取失败（如 Cloudflare 拦截），回退到视频 API
-    logger.warn('[Pixabay] Bootstrap fetch failed, falling back to video API:', error.message);
+    logger.warn('[Pixabay] Bootstrap fetch failed, falling back to video API:', errMessage(error));
     return searchPixabayVideoFallback(apiKey, query, options);
   }
 }

@@ -8,6 +8,7 @@
  * 3. 生命周期自动回收：停用模组时自动清理其注册的 RPC handler、定时器、模组新增的分类规则与事件资源。
  * 4. 权威权限校验：所有 mod:* 数据/文件/网络/IPC 请求均在主进程依据磁盘 manifest.permissions 校验权限。
  */
+import { errMessage } from '../../../shared/utils/errorMessage';
 import { logger } from './logger';
 import { tr } from '../utils/i18n';
 
@@ -867,7 +868,7 @@ export function registerModHostHandlers(ctx: IpcContext): void {
 
   ipcMain.handle(IPC_CHANNELS.MOD_LIST, async () => {
     try { return { success: true, data: await listPackages() }; }
-    catch (e: any) { return { success: false, error: e?.message || String(e) }; }
+    catch (e: unknown) { return { success: false, error: errMessage(e) }; }
   });
 
   ipcMain.handle(IPC_CHANNELS.MOD_INSTALL, async (_ev, payload: ModInstallPayload) => {

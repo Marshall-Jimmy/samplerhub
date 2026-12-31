@@ -18,8 +18,6 @@ vi.mock('electron', () => ({
 
 import { prepareOnlineDragFile, resolveDragToken } from '../../electron/main/services/onlineDragExport';
 import { setAgreementFileForTests } from '../../electron/main/services/onlineChannelAgreements';
-import { SPLICE_AGREEMENT } from '../../shared/constants/onlineChannels';
-import { acceptChannelAgreement } from '../../electron/main/services/onlineChannelAgreements';
 
 describe('online drag export token whitelist & agreement gate', () => {
   beforeEach(() => {

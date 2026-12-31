@@ -137,8 +137,7 @@ export default {
             return `mode=${mode}, view=${vm}`;
           } },
           { id: 'st-sub', name: 'store.subscribe 返回取消订阅函数', fn: async () => {
-            let calls = 0;
-            const unsub = api.stores.player.subscribe(() => { calls++; });
+            const unsub = api.stores.player.subscribe(() => {});
             assert(typeof unsub === 'function', 'subscribe 未返回函数');
             unsub();
             return '订阅/退订正常';
@@ -596,7 +595,7 @@ export default {
                         onClick: () => runTest(suite.name, test),
                         disabled: isRunning,
                         style: {
-                          padding: '3px 8px', borderRadius: 5, border: 'none',
+                          padding: '3px 8px', borderRadius: 5,
                           background: isRunning ? textTertiary : 'transparent',
                           border: `1px solid ${isRunning ? 'transparent' : borderColor}`,
                           color: isRunning ? '#fff' : brandColor,

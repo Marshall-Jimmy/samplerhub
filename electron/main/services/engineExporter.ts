@@ -1,3 +1,4 @@
+import { errMessage } from '../../../shared/utils/errorMessage';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -43,8 +44,8 @@ export async function exportToEngine(
     const targetDir = path.join(basePath, relDir);
     try {
       fs.mkdirSync(targetDir, { recursive: true });
-    } catch (e: any) {
-      errors.push(`${sample.file_name}: mkdir failed - ${e.message}`);
+    } catch (e: unknown) {
+      errors.push(`${sample.file_name}: mkdir failed - ${errMessage(e)}`);
       continue;
     }
 
@@ -57,8 +58,8 @@ export async function exportToEngine(
         ucs: ucsTag ? `${ucsTag.cat}/${ucsTag.sub}` : 'Unclassified',
         source: sample.file_path,
       });
-    } catch (e: any) {
-      errors.push(`${sample.file_name}: copy failed - ${e.message}`);
+    } catch (e: unknown) {
+      errors.push(`${sample.file_name}: copy failed - ${errMessage(e)}`);
     }
   }
 

@@ -5,6 +5,7 @@
  * 在非 Electron 环境（单元测试）自动回退到浏览器 fetch。
  * 兼容多种调用习惯：get(url, options)、get(url, params, options)、get(url, paramsObj)。
  */
+import { errMessage } from '@shared/utils/errorMessage';
 import type { ModNetwork, ModRequestOptions, ModResponse } from './types';
 import { tr } from '../i18n/uiLang';
 import { IPC_CHANNELS } from '../../shared/types/ipc.types';
@@ -73,9 +74,9 @@ export function createModNetwork(modId?: string, invokeMain?: (channel: string, 
           return res.data as ModResponse;
         }
         return res as ModResponse;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // 权限错误等直接抛出；若是网络失败也直接抛出让调用方处理（带清晰错误消息）
-        throw new Error(err?.message || String(err));
+        throw new Error(errMessage(err));
       }
     }
 

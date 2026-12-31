@@ -24,7 +24,7 @@
   <a href="rust-core/"><img src="https://img.shields.io/badge/Rust-Core%20Engine-0F172A?style=flat-square&logo=rust&logoColor=white" alt="Rust Core" /></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
   <a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.4" /></a>
-  <a href="#测试与质量门禁"><img src="https://img.shields.io/badge/Tests-388%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="388 Tests Passed" /></a>
+  <a href="#测试与质量门禁"><img src="https://img.shields.io/badge/Tests-410%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="410 Tests Passed" /></a>
   <a href="src/i18n/locales/"><img src="https://img.shields.io/badge/i18n-11%20语言-0284C7?style=flat-square" alt="11 Languages" /></a>
 </p>
 
@@ -125,7 +125,7 @@
 ### Apple HIG 视觉体系、创作工具与多语言
 - **磨砂玻璃浅/深双主题**：统一语义令牌（`--status-*`、`--ui-*`）、全站一致的 `<LineIcon>` 图标语言与收敛统一的 `feedback` 提示/确认交互层（由自动化测试长期守卫）。
 - **工作室工具**：库乐队式按住刷格**步进音序器**（30px 步进格、2px 间距、底部混音抽屉）、**9 键触觉打击垫**（`QWE / ASD / ZXC`，含 Pitch/Delay/Reverb 抽屉）以及**实时布局定制器**（80%–125% 缩放、侧栏/详情宽、行高、圆角，内置 4 套预设并支持回滚）。
-- **11 种完整语言（各 675 键）**：简体中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语（巴西）、俄语、维吾尔语 —— 由自动化测试保证零缺键。
+- **11 种完整语言（各 1,512 键）**：简体中文、英语、日语、韩语、德语、法语、西班牙语、意大利语、葡萄牙语（巴西）、俄语、维吾尔语 —— 由自动化测试保证零缺键。
 
 ---
 
@@ -245,7 +245,7 @@ flowchart LR
 | **状态与数据** | Zustand · TanStack React Query · SQLite（`better-sqlite3` + Drizzle ORM + FTS5） |
 | **音频引擎** | Howler · Web Audio API · Tone.js · Meyda · Essentia.js · Web Worker WSOLA |
 | **原生核心** | Rust（`rust-core/`）：`rayon` · `symphonia` · `lofty` |
-| **测试与工程化** | Vitest（388 项测试）· Playwright E2E · ESLint（`--max-warnings 0`）· `cargo clippy` · Ruff |
+| **测试与工程化** | Vitest（410 项测试）· Playwright E2E · ESLint（`--max-warnings 0`）· `cargo clippy` · Ruff |
 
 <details>
 <summary><strong>安全、隐私与沙箱工程保障</strong></summary>
@@ -296,7 +296,7 @@ pnpm build        # 生产构建并打包安装程序
 | :--- | :--- |
 | `pnpm typecheck` | TypeScript 严格类型检查（`tsc --noEmit`） |
 | `pnpm lint` | ESLint 静态检查（`src`、`electron`、`shared`，**`--max-warnings 0`**） |
-| `pnpm test` | Vitest 单元测试（**67 文件 / 388 项测试通过**） |
+| `pnpm test` | Vitest 单元测试（**68 文件 / 410 项测试通过**） |
 | `pnpm test:coverage` | 生成 v8 覆盖率报告（`./coverage`） |
 | `pnpm rust:test` | Rust 原生引擎单元测试（BPM / 调性 / 静音检测） |
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
@@ -337,7 +337,7 @@ samplerhub/
 ├── rust-core/            # 原生 Rust 并行扫描、解码、BPM/调性与波形分析核心
 ├── shared/               # 跨进程共享 TypeScript 类型与 IPC 契约
 ├── mods/                 # 内置与示例沙箱化 ES 模块模组
-├── test/                 # Vitest 单元测试与静态回归守卫（67 文件 / 388 项）
+├── test/                 # Vitest 单元测试与静态回归守卫（68 文件 / 410 项）
 ├── docs/                 # 模组开发指南、README 自适应 SVG 素材与架构文档
 └── scripts/bench/        # Electron CDP 性能基准测试脚本
 ```
@@ -369,6 +369,7 @@ samplerhub/
   <a href="LICENSE">MIT License</a> ·
   <a href="CHANGELOG.md">更新日志</a> ·
   <a href="PRIVACY.md">隐私说明</a> ·
+  <a href="THIRD_PARTY_NOTICES.md">第三方声明</a> ·
   <a href="SECURITY.md">安全策略</a> ·
   <a href="docs/modding-guide.md">模组开发指南</a> ·
   <a href=".github/CONTRIBUTING.md">参与贡献</a>

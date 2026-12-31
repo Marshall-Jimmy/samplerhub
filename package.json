@@ -12,7 +12,7 @@
     "build": "vite build && electron-builder",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint --max-warnings 0 --ext .ts,.tsx src electron shared",
+    "lint": "eslint --max-warnings 0 --ext .ts,.tsx,.js,.mjs,.cjs src electron shared test drizzle mods scripts *.config.js *.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",

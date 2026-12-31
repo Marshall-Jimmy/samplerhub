@@ -24,7 +24,7 @@
   <a href="rust-core/"><img src="https://img.shields.io/badge/Rust-Core%20Engine-0F172A?style=flat-square&logo=rust&logoColor=white" alt="Rust Core" /></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
   <a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.4" /></a>
-  <a href="#testing--quality-gates"><img src="https://img.shields.io/badge/Tests-388%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="388 Tests Passed" /></a>
+  <a href="#testing--quality-gates"><img src="https://img.shields.io/badge/Tests-410%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="410 Tests Passed" /></a>
   <a href="src/i18n/locales/"><img src="https://img.shields.io/badge/i18n-11%20Locales-0284C7?style=flat-square" alt="11 Languages" /></a>
 </p>
 
@@ -125,7 +125,7 @@ Most sample managers stop at folder trees. **Jima's SamplerHub** unifies fast lo
 ### Precision Audio UI, Tools & Localization
 - **Apple HIG Glass Light & Dark**: Cohesive semantic tokens (`--status-*`, `--ui-*`), crisp unified `<LineIcon>` iconography, and a centralized `feedback` UX layer (enforced by static regression tests).
 - **Creative studio tools**: GarageBand-style drag-paint **Step Sequencer** (30px cells, 2px gaps, docked mixer), tactile **9-Pad Drum Pad** (`QWE / ASD / ZXC` with Pitch/Delay/Reverb drawer), and live **Layout Customizer** (80%–125% scale, sidebar/detail width, row height, corner radius, 4 presets + rollback).
-- **11 Complete Languages (675 keys each)**: English, Simplified Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese (BR), Russian, and Uyghur — verified by automated test suites.
+- **11 Complete Languages (1,512 keys each)**: English, Simplified Chinese, Japanese, Korean, German, French, Spanish, Italian, Portuguese (BR), Russian, and Uyghur — verified by automated test suites.
 
 ---
 
@@ -245,7 +245,7 @@ flowchart LR
 | **State & Data** | Zustand · TanStack React Query · SQLite (`better-sqlite3` + Drizzle ORM + FTS5) |
 | **Audio Engine** | Howler · Web Audio API · Tone.js · Meyda · Essentia.js · Web Worker WSOLA |
 | **Native Core** | Rust (`rust-core/`): `rayon` · `symphonia` · `lofty` |
-| **Testing & CI** | Vitest (388 tests) · Playwright E2E · ESLint (`--max-warnings 0`) · `cargo clippy` · Ruff |
+| **Testing & CI** | Vitest (410 tests) · Playwright E2E · ESLint (`--max-warnings 0`) · `cargo clippy` · Ruff |
 
 <details>
 <summary><strong>Security, Privacy & Sandbox Engineering</strong></summary>
@@ -296,7 +296,7 @@ pnpm build        # Production bundle + electron-builder installer
 | :--- | :--- |
 | `pnpm typecheck` | Strict TypeScript check (`tsc --noEmit`) |
 | `pnpm lint` | ESLint across `src`, `electron`, `shared` (**`--max-warnings 0`**) |
-| `pnpm test` | Vitest suite (**67 files / 388 tests passed**) |
+| `pnpm test` | Vitest suite (**68 files / 410 tests passed**) |
 | `pnpm test:coverage` | Vitest with v8 coverage report (`./coverage`) |
 | `pnpm rust:test` | Rust unit tests (BPM / key / silence analysis) |
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
@@ -337,7 +337,7 @@ samplerhub/
 ├── rust-core/            # Native Rust parallel audio scanner, decoder, BPM/Key & waveform analyzer
 ├── shared/               # Shared TypeScript contracts & IPC schemas
 ├── mods/                 # Example & built-in sandboxed ES-module mods
-├── test/                 # Vitest unit/static-guard suites (67 files / 388 tests)
+├── test/                 # Vitest unit/static-guard suites (68 files / 410 tests)
 ├── docs/                 # Modding guide, README SVG assets & architecture notes
 └── scripts/bench/        # Electron CDP performance benchmarks
 ```
@@ -369,6 +369,7 @@ samplerhub/
   <a href="LICENSE">MIT License</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
+  <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a> ·
   <a href="SECURITY.md">Security</a> ·
   <a href="docs/modding-guide.md">Modding Guide</a> ·
   <a href=".github/CONTRIBUTING.md">Contributing</a>

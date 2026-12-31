@@ -426,7 +426,6 @@ try {
   trace('ai builtin afrobeat: ' + JSON.stringify(result.steps.aiBuiltinAfrobeat) + ' firstWait=' + builtinReady);
 
   // Rotate batch on group 0
-  const firstBefore = await main2.eval ? null : null;
   const beforeIds = await main2.ev(`Array.from(document.querySelectorAll('[data-ai-group="0"] [data-ai-sample-card]')).map(e => e.getAttribute('data-ai-sample-card'))`);
   await main2.ev(`(() => {
     const g0 = document.querySelector('[data-ai-group="0"]');
