@@ -78,8 +78,8 @@ jobs:
           if cargo build --locked --release --verbose --target ${{ matrix.target }} --bins > build.log 2>&1; then
             exit 0
           fi
-          echo "Build failed; error tail:"
-          tail -c 7000 build.log | sed 's/%/%25/g' | fold -w 800 | while IFS= read -r line; do
+          echo "Build failed; first error block:"
+          awk '/^error|^warning: unused/{f=1} f{n++; print} n>=30{exit}' build.log | sed 's/%/%25/g' | fold -w 700 | while IFS= read -r line; do
             printf '::error::%s\n' "$line"
           done
           exit 1
