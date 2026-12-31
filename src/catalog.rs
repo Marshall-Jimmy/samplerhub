@@ -1,0 +1,361 @@
+//! Library taxonomy shared by import, search, the sidebar and the editor.
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Category {
+    pub id: i64,
+    pub parent: i64,
+    pub name: &'static str,
+    pub aliases: &'static str,
+}
+macro_rules! cats {
+    ($($id:literal $parent:literal $name:literal $aliases:literal),* $(,)?) => {
+        pub static CATEGORIES: &[Category] = &[$(Category { id:$id, parent:$parent, name:$name, aliases:$aliases }),*];
+    }
+}
+cats! {
+    100 0 "Drums" "drums|drum|鼓组|打击乐",
+    1 100 "Kick" "kick|kicks|bd|bass drum|底鼓|大鼓|踢鼓",
+    2 100 "Snare" "snare|snares|sd|军鼓|小鼓",
+    3 100 "Clap" "clap|claps|handclap|拍手|掌声",
+    4 100 "Hi-Hat" "hat|hats|hh|hi hat|hi hats|hihat|hihats|closed hat|chh|closed hihat|闭镲|踩镲",
+    5 100 "Open Hat" "open hat|openhat|ohh|open hihat|oh|开镲",
+    7 100 "Percussion" "percussion|percs|perc|bongo|conga|tambourine|民族鼓|手鼓|打击",
+    8 100 "Rim" "rim|rimshot|rim shot|鼓边|边击",
+    15 100 "Shaker" "shaker|shakers|沙锤|沙铃",
+    20 100 "Tom" "tom|toms|tomtom|嗵鼓|通鼓",
+    21 100 "Cymbal" "cymbal|cymbals|镲片",
+    22 100 "Crash" "crash|crashes|吊镲",
+    23 100 "Ride" "ride|ride cymbal|叮叮镲",
+    101 0 "Bass" "bass|bassline|贝斯|低音",
+    6 101 "808 Bass" "808|808s|808 bass",
+    9 101 "Sub Bass" "sub|sub bass|subbass|超低音",
+    24 101 "Acoustic Bass" "acoustic bass|upright bass|double bass|原声贝斯|低音提琴",
+    102 0 "Synths" "synths|synth|合成器",
+    10 102 "Synth Lead" "lead|leads|synth lead|主音",
+    16 102 "Pad" "pad|pads|铺底|氛围垫",
+    25 102 "Pluck" "pluck|plucks|plucked|拨弦",
+    26 102 "Arp" "arp|arps|arpeggio|琶音",
+    27 102 "Chord" "chord|chords|和弦",
+    28 102 "Stab" "stab|stabs|短奏",
+    103 0 "Instruments" "instruments|instrument|乐器",
+    30 103 "Piano" "piano|keys|rhodes|钢琴|电钢",
+    31 103 "Guitar" "guitar|gtr|acoustic guitar|吉他",
+    32 103 "Electric Guitar" "electric guitar|egtr|电吉他",
+    33 103 "Bass Guitar" "bass guitar|bassguitar|贝斯吉他",
+    34 103 "Violin" "violin|小提琴",
+    35 103 "Cello" "cello|大提琴",
+    36 103 "Strings" "strings|string|弦乐",
+    37 103 "Brass" "brass|trumpet|horn|trombone|铜管|小号",
+    38 103 "Woodwind" "woodwind|clarinet|oboe|木管",
+    39 103 "Organ" "organ|风琴",
+    40 103 "Flute" "flute|笛",
+    41 103 "Saxophone" "saxophone|sax|萨克斯",
+    104 0 "Loops" "循环乐段",
+    13 104 "Drum Loop" "drum loop|drums loop|drumloop|drum loops|breakbeat|鼓循环",
+    14 104 "Top Loop" "top loop|toploop|tops loop|顶层循环",
+    17 104 "Loop" "loop|loops|循环",
+    42 104 "Instrument Loop" "instrument loop|music loop|melody loop|乐器循环",
+    43 104 "Vocal Loop" "vocal loop|vox loop|人声循环",
+    105 0 "Vocal & FX" "人声和音效",
+    11 105 "Vocal" "vocal|vocals|vox|acapella|voice|choir|人声|歌声|合唱",
+    44 105 "Vocal Chop" "vocal chop|vox chop|vocal chops|人声切片",
+    12 105 "FX" "fx|sfx|effect|effects|foley|ambience|atmosphere|音效|环境声|特效",
+    45 105 "Riser" "riser|rise|uplifter|上升",
+    46 105 "Impact" "impact|hit|boom|撞击|冲击",
+    47 105 "Sweep" "sweep|swoosh|whoosh|扫频|呼啸",
+    48 105 "Transition" "transition|fill|downlifter|过渡|转场",
+    18 105 "One Shot" "one shot|oneshot|one shots|单音|单次",
+    106 0 "Uncategorized" "未分类",
+}
+
+pub fn category(id: i64) -> &'static Category {
+    CATEGORIES
+        .iter()
+        .find(|c| c.id == id)
+        .unwrap_or_else(|| CATEGORIES.last().unwrap())
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Rule {
+    pub pattern: String,
+    pub category: i64,
+    pub directory: bool,
+    pub enabled: bool,
+}
+#[derive(Default)]
+pub struct Classifier(Vec<(Regex, i64, bool)>);
+impl Classifier {
+    pub fn compile(rules: &[Rule]) -> anyhow::Result<Self> {
+        let rules = rules
+            .iter()
+            .filter(|r| r.enabled && !r.pattern.is_empty())
+            .map(|r| {
+                Ok((
+                    regex::RegexBuilder::new(&r.pattern)
+                        .case_insensitive(true)
+                        .size_limit(2_000_000)
+                        .build()?,
+                    r.category,
+                    r.directory,
+                ))
+            })
+            .collect::<anyhow::Result<_>>()?;
+        Ok(Self(rules))
+    }
+    pub fn classify(&self, name: &str, folder: &str) -> i64 {
+        if let Some((_, id, _)) = self
+            .0
+            .iter()
+            .find(|(re, _, dir)| re.is_match(if *dir { folder } else { name }))
+        {
+            return *id;
+        }
+        classify_one(name)
+            .or_else(|| classify_one(folder))
+            .unwrap_or(106)
+    }
+}
+fn classify_one(text: &str) -> Option<i64> {
+    let lowered = normalize(text);
+    let mut found = None;
+    let mut best = 0;
+    for c in CATEGORIES {
+        for a in c.aliases.split('|') {
+            if !lowered.contains(a) {
+                continue;
+            }
+            if a.is_ascii()
+                && !lowered.match_indices(a).any(|(at, _)| {
+                    let bytes = lowered.as_bytes();
+                    (at == 0 || !bytes[at - 1].is_ascii_alphabetic())
+                        && bytes
+                            .get(at + a.len())
+                            .is_none_or(|b| !b.is_ascii_alphabetic())
+                })
+            {
+                continue;
+            }
+            let score = a.chars().count()
+                + if c.parent != 0 { 10 } else { 0 }
+                + match c.id {
+                    13 | 14 | 42 | 43 => 40,
+                    1..=5 if a != "hat" => 4,
+                    17 => 0,
+                    _ => 0,
+                };
+            if score > best {
+                best = score;
+                found = Some(c.id);
+            }
+        }
+    }
+    if [" loop ", " loops ", "循环"]
+        .iter()
+        .any(|s| lowered.contains(s))
+    {
+        return match found {
+            Some(100 | 1..=5 | 7 | 8 | 15 | 20..=23) => Some(13),
+            Some(11 | 44) => Some(43),
+            Some(30..=41 | 10 | 16 | 25..=28) => Some(42),
+            _ => found,
+        };
+    }
+    found
+}
+fn normalize(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push(' ');
+    for c in text.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() {
+            out.push(c)
+        } else if !out.ends_with(' ') {
+            out.push(' ')
+        }
+    }
+    out.push(' ');
+    out
+}
+
+static TEMPO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^|[\s_\-.(\[])(?:bpm[\s_-]*)?(\d{2,3}(?:\.\d{1,2})?)(?:\s*bpm)?(?:$|[\s_\-.)\]])",
+    )
+    .unwrap()
+});
+static TONAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^|[\s_\-.(\[])([a-g])([#♯b♭]?)(?:\s*(min(?:or)?|maj(?:or)?|m))?(?:$|[\s_\-.)\]])",
+    )
+    .unwrap()
+});
+pub fn musical_hints(name: &str) -> (Option<f32>, Option<String>) {
+    let name = name.rsplit_once('.').map_or(name, |(s, ext)| {
+        if ext.chars().all(char::is_alphabetic) {
+            s
+        } else {
+            name
+        }
+    });
+    let bpm = TEMPO
+        .captures_iter(name)
+        .filter_map(|c| {
+            let v = c[1].parse::<f32>().ok()?;
+            ((40.0..=300.0).contains(&v)).then_some((c[0].to_ascii_lowercase().contains("bpm"), v))
+        })
+        .max_by_key(|(marked, _)| *marked)
+        .map(|(_, v)| v);
+    let key = TONAL.captures(name).map(|c| {
+        let mode = c.get(3).map_or("", |m| m.as_str());
+        let suffix = if mode == "m" || mode.to_ascii_lowercase().starts_with("min") {
+            "m"
+        } else {
+            ""
+        };
+        format!(
+            "{}{}{}",
+            c[1].to_ascii_uppercase(),
+            c[2].replace('♯', "#").replace('♭', "b"),
+            suffix
+        )
+    });
+    (bpm, key)
+}
+pub const NOTES: [&str; 12] = [
+    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+];
+pub fn key_info(key: &str) -> Option<(i32, bool)> {
+    let s = key.trim().replace('♯', "#").replace('♭', "b");
+    let mut it = s.chars();
+    let base = match it.next()?.to_ascii_uppercase() {
+        'C' => 0,
+        'D' => 2,
+        'E' => 4,
+        'F' => 5,
+        'G' => 7,
+        'A' => 9,
+        'B' => 11,
+        _ => return None,
+    };
+    let mut rest = it.as_str();
+    let delta = if rest.starts_with('b') {
+        rest = &rest[1..];
+        -1
+    } else if rest.starts_with('#') {
+        rest = &rest[1..];
+        1
+    } else {
+        0
+    };
+    let mode = rest.trim();
+    let minor = match mode {
+        "" | "M" | "大调" => false,
+        "m" | "小调" => true,
+        _ if mode.eq_ignore_ascii_case("minor") || mode.eq_ignore_ascii_case("min") => true,
+        _ if mode.eq_ignore_ascii_case("major") || mode.eq_ignore_ascii_case("maj") => false,
+        _ => return None,
+    };
+    Some(((base + delta + 12) % 12, minor))
+}
+pub fn key_delta(from: &str, to: &str) -> i32 {
+    let (Some((a, ma)), Some((b, mb))) = (key_info(from), key_info(to)) else {
+        return 0;
+    };
+    (b + if mb { 3 } else { 0 } - a - if ma { 3 } else { 0 } + 18) % 12 - 6
+}
+pub const SYNONYMS: &[&str] = &[
+    "bright|明亮|亮丽|清脆|清亮|shiny|sparkling",
+    "dark|阴暗|暗黑|黑暗|低沉|阴沉|deep",
+    "warm|温暖|温柔|暖|smooth|soft|柔和|柔软",
+    "hard|重型|强劲|重击|punchy|heavy|aggressive|有力",
+    "dry|干声|干燥|clean|干净",
+    "wet|混响|reverb|空间感|echo",
+    "vintage|复古|lofi|lo-fi|怀旧",
+    "chill|轻松|舒缓|relaxed|calm|平静",
+    "electronic|电子|edm",
+    "ambient|氛围|环境|atmosphere|梦幻",
+    "cinematic|电影|史诗|epic",
+    "jazz|爵士",
+    "trap|陷阱",
+    "house|浩室",
+    "techno|科技舞曲",
+    "hiphop|hip hop|hip-hop|嘻哈|说唱|rap",
+    "rock|摇滚",
+    "pop|流行",
+    "acoustic|原声|自然",
+    "female|woman|女声|女生",
+    "male|man|男声|男生",
+    "bass|低频|低音|贝斯",
+    "nature|自然|户外",
+    "rain|雨声|下雨",
+    "wind|风声",
+    "water|水声",
+    "footstep|脚步",
+];
+pub fn concepts(input: &str) -> Vec<Vec<String>> {
+    let input = input.to_lowercase();
+    let mut output = Vec::new();
+    for group in CATEGORIES
+        .iter()
+        .map(|c| c.aliases)
+        .chain(SYNONYMS.iter().copied())
+    {
+        if group.split('|').any(|s| {
+            if s.is_ascii() {
+                input.split(|c: char| !c.is_alphanumeric()).any(|w| w == s)
+                    || (s.contains(' ') && input.contains(s))
+            } else {
+                input.contains(s)
+            }
+        }) {
+            output.push(group.split('|').map(str::to_owned).collect());
+        }
+    }
+    for token in input.split(|c: char| !c.is_alphanumeric() && c != '#') {
+        if token.len() >= 2
+            && !output
+                .iter()
+                .any(|g: &Vec<String>| g.iter().any(|w| token.contains(w)))
+            && ![
+                "find", "want", "give", "some", "the", "for", "with", "and", "please", "like",
+                "make", "bpm",
+            ]
+            .contains(&token)
+        {
+            output.push(vec![token.to_owned()]);
+        }
+    }
+    output
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn taxonomy() {
+        let c = Classifier::default();
+        assert_eq!(c.classify("808_Kick_003.wav", ""), 1);
+        assert_eq!(c.classify("Snare 12.wav", "/kick"), 2);
+        assert_eq!(c.classify("Piano Loop 120BPM", ""), 42);
+        assert_eq!(c.classify("hatchet.wav", ""), 106);
+        assert_eq!(c.classify("033.aif", "/kit/民族鼓"), 7);
+        assert_eq!(c.classify("Open Hat.wav", ""), 5);
+    }
+    #[test]
+    fn tempo_pitch() {
+        assert_eq!(
+            musical_hints("Club_125bpm_F#min.wav"),
+            (Some(125.), Some("F#m".into()))
+        );
+        assert_eq!(
+            musical_hints("test [Db] 96.5 BPM.wav"),
+            (Some(96.5), Some("Db".into()))
+        );
+        assert_eq!(key_delta("Am", "C"), 0);
+        assert_eq!(key_delta("G#", "A"), 1);
+        assert_eq!(key_info("Bass"), None);
+        assert_eq!(key_info("Csharp"), None);
+        assert_eq!(key_info("B♭ Minor"), Some((10, true)));
+        assert_eq!(key_info("F♯M"), Some((6, false)));
+    }
+}

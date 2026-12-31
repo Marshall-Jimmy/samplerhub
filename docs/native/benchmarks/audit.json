@@ -1,0 +1,499 @@
+{
+  "audioMs": {
+    "original": 520.1571670000001,
+    "rust": 266.63808300000005,
+    "speedup": 1.9507984799005624,
+    "timeSavedPercent": 48.73893893689251
+  },
+  "count20000": {
+    "clap": {
+      "firstMs": {
+        "original": 51.19999998807907,
+        "rust": 33.302916,
+        "speedup": 1.5374029105463036,
+        "timeSavedPercent": 34.95524217235558
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 3.990988020619035e-8,
+      "p50Ms": {
+        "original": 51.0,
+        "rust": 0.3635,
+        "speedup": 140.30261348005502,
+        "timeSavedPercent": 99.2872549019608
+      },
+      "p95Ms": {
+        "original": 55.0,
+        "rust": 0.416875,
+        "speedup": 131.93403298350825,
+        "timeSavedPercent": 99.24204545454546
+      },
+      "total": 22
+    },
+    "features": {
+      "firstMs": {
+        "original": 21.30000001192093,
+        "rust": 3.959624999999999,
+        "speedup": 5.3792972849502,
+        "timeSavedPercent": 81.41021127800975
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 1.7049294054327646e-7,
+      "p50Ms": {
+        "original": 19.600000023841854,
+        "rust": 0.077375,
+        "speedup": 253.3117935229965,
+        "timeSavedPercent": 99.60522959231695
+      },
+      "p95Ms": {
+        "original": 22.5,
+        "rust": 0.08425,
+        "speedup": 267.06231454005933,
+        "timeSavedPercent": 99.62555555555555
+      },
+      "total": 22
+    },
+    "filters": {
+      "firstMs": {
+        "original": 9.099999964237211,
+        "rust": 0.178875,
+        "speedup": 50.87351482452669,
+        "timeSavedPercent": 98.03434065161566
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 5.199999988079071,
+        "rust": 0.12075,
+        "speedup": 43.06418209589293,
+        "timeSavedPercent": 97.6778846100612
+      },
+      "p95Ms": {
+        "original": 6.100000023841858,
+        "rust": 0.125792,
+        "speedup": 48.49275012593693,
+        "timeSavedPercent": 97.93783607363375
+      },
+      "total": 22
+    },
+    "fts": {
+      "firstMs": {
+        "original": 5.699999988079071,
+        "rust": 0.432084,
+        "speedup": 13.191879329202356,
+        "timeSavedPercent": 92.4195789315148
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 2.699999988079071,
+        "rust": 0.193375,
+        "speedup": 13.962508018508448,
+        "timeSavedPercent": 92.83796293134144
+      },
+      "p95Ms": {
+        "original": 3.100000023841858,
+        "rust": 0.257792,
+        "speedup": 12.02519870221674,
+        "timeSavedPercent": 91.68412909621478
+      },
+      "total": 22
+    },
+    "matched": {
+      "callsPerRun": 154,
+      "cases": [
+        "ordered",
+        "page",
+        "fts",
+        "substring",
+        "filters",
+        "clap",
+        "features"
+      ],
+      "initialSumMs": {
+        "original": 135.79999995231628,
+        "rust": 40.57062500000001,
+        "speedup": 3.347249394169211,
+        "timeSavedPercent": 70.12472384812544
+      },
+      "medianMs": {
+        "original": 2877.19999986887,
+        "rust": 60.54817700000001,
+        "speedup": 47.51918459690156,
+        "timeSavedPercent": 97.89558678566803
+      },
+      "repeatedSumMs": {
+        "original": 2741.3999999165535,
+        "rust": 19.977552000000003,
+        "speedup": 137.2240202361407,
+        "timeSavedPercent": 99.27126460930153
+      },
+      "trialsMs": [
+        [
+          2877.19999986887
+        ],
+        [
+          60.54817700000001
+        ]
+      ]
+    },
+    "ordered": {
+      "firstMs": {
+        "original": 4.800000011920929,
+        "rust": 2.482875,
+        "speedup": 1.9332427173824414,
+        "timeSavedPercent": 48.27343762846431
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 3.5,
+        "rust": 0.001417,
+        "speedup": 2470.0070571630204,
+        "timeSavedPercent": 99.95951428571429
+      },
+      "p95Ms": {
+        "original": 4.5,
+        "rust": 0.0029170000000000003,
+        "speedup": 1542.6808364758313,
+        "timeSavedPercent": 99.93517777777777
+      },
+      "total": 22
+    },
+    "page": {
+      "firstMs": {
+        "original": 23.600000023841854,
+        "rust": 0.006708,
+        "speedup": 3518.187242671713,
+        "timeSavedPercent": 99.97157627121516
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 22.19999998807907,
+        "rust": 0.001458,
+        "speedup": 15226.33744038345,
+        "timeSavedPercent": 99.9934324324289
+      },
+      "p95Ms": {
+        "original": 23.399999976158146,
+        "rust": 0.006125,
+        "speedup": 3820.4081593727583,
+        "timeSavedPercent": 99.97382478629811
+      },
+      "total": 22
+    },
+    "recordCount": 20000,
+    "rssMedianMiB": [
+      913.90625,
+      221.953125
+    ],
+    "runs": 1,
+    "searchOnly": {
+      "callsPerRun": 88,
+      "cases": [
+        "fts",
+        "substring",
+        "filters",
+        "clap"
+      ],
+      "initialSumMs": {
+        "original": 86.09999990463257,
+        "rust": 34.121417,
+        "speedup": 2.5233418619347656,
+        "timeSavedPercent": 60.37001505482683
+      },
+      "medianMs": {
+        "original": 1863.099999845028,
+        "rust": 52.383923,
+        "speedup": 35.56625569728765,
+        "timeSavedPercent": 97.18834614329036
+      },
+      "repeatedSumMs": {
+        "original": 1776.9999999403954,
+        "rust": 18.262506000000002,
+        "speedup": 97.3031850032189,
+        "timeSavedPercent": 98.97228441189576
+      },
+      "trialsMs": [
+        [
+          1863.099999845028
+        ],
+        [
+          52.383923
+        ]
+      ]
+    },
+    "substring": {
+      "firstMs": {
+        "original": 20.099999964237213,
+        "rust": 0.207542,
+        "speedup": 96.84786676546055,
+        "timeSavedPercent": 98.96745273448126
+      },
+      "matches": 22,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 22.5,
+        "rust": 0.16775,
+        "speedup": 134.12816691505216,
+        "timeSavedPercent": 99.25444444444445
+      },
+      "p95Ms": {
+        "original": 25.30000001192093,
+        "rust": 0.207459,
+        "speedup": 121.95180740252738,
+        "timeSavedPercent": 99.18000395295554
+      },
+      "total": 22
+    }
+  },
+  "count25000": {
+    "clap": {
+      "firstMs": {
+        "original": 65.79999995231628,
+        "rust": 59.179417,
+        "speedup": 1.1118730681702438,
+        "timeSavedPercent": 10.061676226617122
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 3.990988020619035e-8,
+      "p50Ms": {
+        "original": 61.30000001192093,
+        "rust": 0.6017079999999999,
+        "speedup": 101.87665780066234,
+        "timeSavedPercent": 99.01842088110443
+      },
+      "p95Ms": {
+        "original": 78.69999998807907,
+        "rust": 0.646167,
+        "speedup": 121.79513962811326,
+        "timeSavedPercent": 99.17894917395441
+      },
+      "total": 66
+    },
+    "features": {
+      "firstMs": {
+        "original": 27.0,
+        "rust": 7.909167,
+        "speedup": 3.41376026072025,
+        "timeSavedPercent": 70.70678888888888
+      },
+      "matches": 27,
+      "maxScoreDeltaForEqualIds": 1.7049294054327646e-7,
+      "p50Ms": {
+        "original": 31.5,
+        "rust": 0.151083,
+        "speedup": 208.4946684934771,
+        "timeSavedPercent": 99.52037142857144
+      },
+      "p95Ms": {
+        "original": 38.89999997615814,
+        "rust": 0.16933399999999998,
+        "speedup": 229.72350488477298,
+        "timeSavedPercent": 99.5646940871368
+      },
+      "total": 66
+    },
+    "filters": {
+      "firstMs": {
+        "original": 16.899999976158142,
+        "rust": 0.299625,
+        "speedup": 56.403838051424756,
+        "timeSavedPercent": 98.22707100341597
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 10.399999976158142,
+        "rust": 0.232792,
+        "speedup": 44.675074642419595,
+        "timeSavedPercent": 97.76161537948393
+      },
+      "p95Ms": {
+        "original": 19.80000001192093,
+        "rust": 0.254834,
+        "speedup": 77.69763850946471,
+        "timeSavedPercent": 98.71295959673448
+      },
+      "total": 66
+    },
+    "fts": {
+      "firstMs": {
+        "original": 8.599999964237213,
+        "rust": 0.683,
+        "speedup": 12.591508000347309,
+        "timeSavedPercent": 92.05813950185778
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 4.800000011920929,
+        "rust": 0.364875,
+        "speedup": 13.155190166278668,
+        "timeSavedPercent": 92.39843751887868
+      },
+      "p95Ms": {
+        "original": 12.400000035762789,
+        "rust": 0.478125,
+        "speedup": 25.934640597673805,
+        "timeSavedPercent": 96.14415323692708
+      },
+      "total": 66
+    },
+    "matched": {
+      "callsPerRun": 132,
+      "cases": [
+        "ordered",
+        "page",
+        "fts",
+        "substring",
+        "filters",
+        "clap"
+      ],
+      "initialSumMs": {
+        "original": 166.69999992847443,
+        "rust": 63.95375,
+        "speedup": 2.606571153817789,
+        "timeSavedPercent": 61.635422898955916
+      },
+      "medianMs": {
+        "original": 3467.2999999523163,
+        "rust": 98.030833,
+        "speedup": 35.36948421066988,
+        "timeSavedPercent": 97.1727040348009
+      },
+      "repeatedSumMs": {
+        "original": 3300.600000023842,
+        "rust": 34.077082999999995,
+        "speedup": 96.85688179424989,
+        "timeSavedPercent": 98.96754883961238
+      },
+      "trialsMs": [
+        [
+          4702.700000166893,
+          3467.2999999523163,
+          2388.899999856949
+        ],
+        [
+          98.030833,
+          102.85158100000001,
+          86.36729400000002
+        ]
+      ]
+    },
+    "ordered": {
+      "firstMs": {
+        "original": 6.600000023841858,
+        "rust": 3.0215419999999997,
+        "speedup": 2.18431516882501,
+        "timeSavedPercent": 54.2190607714398
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 6.0,
+        "rust": 0.013333,
+        "speedup": 450.01125028125705,
+        "timeSavedPercent": 99.77778333333333
+      },
+      "p95Ms": {
+        "original": 10.5,
+        "rust": 0.017,
+        "speedup": 617.6470588235294,
+        "timeSavedPercent": 99.83809523809524
+      },
+      "total": 66
+    },
+    "page": {
+      "firstMs": {
+        "original": 40.80000001192093,
+        "rust": 0.009125,
+        "speedup": 4471.232878018733,
+        "timeSavedPercent": 99.97763480392811
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 37.70000004768371,
+        "rust": 0.0115,
+        "speedup": 3278.260873711627,
+        "timeSavedPercent": 99.96949602125873
+      },
+      "p95Ms": {
+        "original": 63.69999998807907,
+        "rust": 0.014083,
+        "speedup": 4523.183979839457,
+        "timeSavedPercent": 99.97789167974469
+      },
+      "total": 66
+    },
+    "recordCount": 25000,
+    "rssMedianMiB": [
+      738.109375,
+      224.984375
+    ],
+    "runs": 3,
+    "searchOnly": {
+      "callsPerRun": 88,
+      "cases": [
+        "fts",
+        "substring",
+        "filters",
+        "clap"
+      ],
+      "initialSumMs": {
+        "original": 119.29999989271164,
+        "rust": 60.548291,
+        "speedup": 1.9703281120306375,
+        "timeSavedPercent": 49.247031806829824
+      },
+      "medianMs": {
+        "original": 2498.69999986887,
+        "rust": 94.31275099999999,
+        "speedup": 26.493766467154266,
+        "timeSavedPercent": 96.22552723396367
+      },
+      "repeatedSumMs": {
+        "original": 2379.399999976158,
+        "rust": 33.76445999999999,
+        "speedup": 70.47054802523596,
+        "timeSavedPercent": 98.58096747077674
+      },
+      "trialsMs": [
+        [
+          3386.30000013113,
+          2498.69999986887,
+          1680.1999998688698
+        ],
+        [
+          94.31275099999999,
+          99.246371,
+          82.95696000000001
+        ]
+      ]
+    },
+    "substring": {
+      "firstMs": {
+        "original": 28.0,
+        "rust": 0.326541,
+        "speedup": 85.74727216490425,
+        "timeSavedPercent": 98.83378214285715
+      },
+      "matches": 66,
+      "maxScoreDeltaForEqualIds": 0.0,
+      "p50Ms": {
+        "original": 31.69999998807907,
+        "rust": 0.359,
+        "speedup": 88.30083562139018,
+        "timeSavedPercent": 98.86750788600945
+      },
+      "p95Ms": {
+        "original": 56.0,
+        "rust": 0.49225,
+        "speedup": 113.76333164042661,
+        "timeSavedPercent": 99.12098214285714
+      },
+      "total": 66
+    }
+  }
+}

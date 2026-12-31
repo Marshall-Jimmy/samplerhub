@@ -1,36 +1,18 @@
-# Security Policy
+# Security policy
 
-## Security Boundaries
+## Reporting vulnerabilities
 
-SamplerHub implements the following security measures to protect users and their data:
-
-### Electron Process Isolation
-
-- **Context Isolation**: Enabled (`contextIsolation: true`) — preload scripts run in an isolated context, preventing direct access to Node.js APIs from the renderer
-- **Node Integration**: Disabled (`nodeIntegration: false`) — renderer process cannot use Node.js APIs directly
-- **Sandbox**: Enabled (`sandbox: true`) — renderer processes run in Chromium's sandbox
-
-### Custom Protocol Security
-
-- **`local-audio://`**: Only serves audio files from user-configured library directories. Path traversal attempts (containing `..` or absolute paths outside whitelist) are rejected
-- **`online-preview://`**: Only serves cached preview audio from in-memory cache. No filesystem access
-
-### IPC Communication
-
-All renderer-to-main communication goes through a typed IPC bridge (`shared/types/ipc.types.ts`). No arbitrary code execution or file system access is exposed to the renderer.
-
-### File System Access
-
-- Audio file scanning is limited to user-specified directories
-- Drag-and-drop operations only expose file paths, not file contents
-- Database (SQLite) is stored in the user's application data directory
-
-## Reporting Vulnerabilities
-
-If you discover a security vulnerability, please email [security@samplerhub.dev](mailto:security@samplerhub.dev) with:
-
-- A description of the vulnerability
-- Steps to reproduce
-- Potential impact assessment
+Please email [security@samplerhub.dev](mailto:security@samplerhub.dev) privately with a description, reproduction steps, affected build, operating system and impact. Remove keys, personal recordings, private filenames and database contents. Use a minimal synthetic fixture when possible.
 
 We will respond within 48 hours and work on a fix.
+
+## Native desktop boundaries
+
+- The program runs with the signed-in user's permissions. Audio decoders, the database and UI run in the same native application. A worker thread does not provide OS isolation.
+- Keep local profiles and backups private. Restore only trusted native backups. The app validates application and schema versions, integrity and references, then creates a safety backup. A v1 import reads the old database through a read-only transaction. Neither operation copies the referenced audio.
+- Shared JSON workflows contain settings, filters and classification rules. There is no JavaScript mod execution. Recipes can relink to existing indexed audio, including a unique matching title. They cannot automatically request a remote URL or open an unindexed path.
+- Built-in catalogue requests check HTTPS hosts, resolved addresses and redirects. The optional model endpoint accepts HTTPS on a public host or a local loopback service. Redirects are disabled for model requests. Credentials entered in key fields are session-only. Choose the endpoint carefully.
+- Local model installation checks both file sizes and pinned SHA-256 digests. The loader accepts the expected vocabulary and tensor data. It does not run model repository code.
+- CI archives are built from `Cargo.lock`. Mac builds use ad hoc signatures and Windows packages are unsigned. Only download artifacts from trusted project builds. Check the artifact origin before running it.
+
+See [Privacy](PRIVACY.md) for storage and networking details. The [archived v1 policy](https://github.com/Marshall-Jimmy/samplerhub/blob/f8a41a4c2a690fc3295aaaec597265eebb27dd85/SECURITY.md) describes the Electron edition.

@@ -1,67 +1,31 @@
-# 隐私政策
+# 隐私说明 / Privacy
 
-Jima's SamplerHub 尊重并保护您的隐私。本政策按**当前代码的实际行为**说明我们如何收集、使用和保护您的信息；上游第三方代码与依赖的版权声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+适用于本仓库的 Rust 桌面版。旧版请查阅[发布时的说明](https://github.com/Marshall-Jimmy/samplerhub/blob/f8a41a4c2a690fc3295aaaec597265eebb27dd85/PRIVACY.md)。
 
-## 本地数据（默认，全部留在本机）
+## 本机数据
 
-- **采样文件信息**：文件路径、名称、大小、时长、BPM、调性、分类、波形与本地分析特征（SQLite，仅本地存储）
-- **使用统计**：播放次数、最近播放时间（仅本地存储）
-- **应用设置**：偏好设置、布局、快捷键、步进与 Stacks 工程、跨源收藏与筛选历史（仅本地存储）
-- **API Key**：Freesound、Pixabay 及用户配置的 AI 接口密钥经 Electron `safeStorage`（Windows DPAPI / macOS 钥匙串 / Linux 密钥环）加密保存在本机，绝不写入明文配置或导出文件
+曲库、播放、声学分析、叠层及工程编辑可离线使用。应用没有自动更新检查、使用统计或崩溃上传服务。应用使用本机账户的文件权限，数据库和备份未加密。
 
-## 崩溃报告与遥测（当前不发送）
+- `samplerhub-native.db` 保存索引、文件路径、音频特征、分类、标签、列表、播放与检索历史、在线收藏、来源记录、工程、偏好、模型名和服务地址。目录见[迁移指南](docs/native/migration.md)。密钥输入框的值仅用于本次会话。请勿在地址或提示词中填写密钥。
+- 原始音频保留在素材目录。下载默认写入第一个可用曲库根目录或配置目录下的 `SamplerHub Downloads/`，也可手动指定。在线试听可能保留 `Preview Cache/`。应用通过系统接口监听已配置的文件夹，可从设置关闭。
+- 点击录制后才会打开输入设备。相似音检索最多录 5 秒，在内存中计算特征后丢弃原始采样。录入工程的片段保存在 `Recordings/`。自动备份和恢复前副本位于 `backups/`，不含音频原文件。
+- 导出的工程、模组、列表、素材包及日志可能带有文件名、目录或来源信息。分享前请检查内容。删除库记录不会删除原文件。清理配置目录前先备份录音、下载和需要的工程。
 
-- 代码中的 `electron/main/services/sentry.ts` 是**未启用的 mock**：DSN 为空字符串，未安装 `@sentry/electron`，`initSentry()` 也没有被调用。
-- 因此**不会向 Sentry 或任何服务器发送匿名崩溃报告、使用统计或遥测数据**；错误仅写入本机日志。
+## 可选联网操作
 
-## 可选在线服务（仅在您主动开启/配置时发起请求）
+| 操作 | 接收方与数据 |
+| --- | --- |
+| 在线采样、在线选样 | Lots of Sounds 或 Freesound 接收检索词、页码等参数。Freesound 使用本次会话的 API Key。试听、自动预览及保存会从相应服务下载音频。 |
+| 前往来源官网 | 系统浏览器打开所选站点，可能在网址中携带搜索词。浏览器使用自己的登录和隐私设置。 |
+| 安装离线模型 | 从 Hugging Face 及其文件分发服务获取固定版本的 MiniLM 词表和权重。加载前校验大小和 SHA-256。推理在本地执行。也可选择已下载的模型目录。 |
+| 开启模型辅助解析 | 将输入的提示词、模型名和解析指令发送给你配置的兼容接口。设置密钥时随请求发送。代码不会自动附加曲库、文件路径、音频或录音。可使用本机回环服务。 |
 
-所有在线请求均由主进程发出，并受协议门禁、SSRF/DNS 钉扎与密钥校验约束：
+在线服务和所访问的网站可以获知网络地址与请求时间。使用前请查看相应服务的条款。隐私问题可通过 [GitHub Issues](https://github.com/Marshall-Jimmy/samplerhub/issues) 反馈，请勿在公开问题中上传密钥或个人数据库。安全问题见 [SECURITY.md](SECURITY.md)。
 
-| 服务 | 请求目标 | 发送内容 | 前置条件 |
-| --- | --- | --- | --- |
-| **Splice 直连（Splicerr 协议）** | `POST https://surfaces-graphql.splice.com/graphql`（`Origin/Referer: https://splice.com`）；预览 MP3 与波形从 Splice S3 CDN 拉取 | 匿名检索词、筛选参数（BPM/调性/标签/排序）；**不发送账号、Cookie、Token 或 API Key**，不经过任何中转站 | 需在「设置 → 通用」开启实验性 Splice 直连，并阅读同意渠道协议；仅公开 128 kbps 预览流，16-bit WAV 导出在本机由 Rust 核心完成 |
-| **Freesound** | `https://freesound.org/apiv2` | 检索词、您填写的 API Key | 需用户自行配置 API Key |
-| **Pixabay** | `https://pixabay.com/api/`（含视频回退） | 检索词、您填写的 API Key | 需用户自行配置 API Key |
-| **LotsOfSounds** | `https://api.lotsofsounds.com/api/v1` | 检索词与筛选参数 | 用户切换到该渠道 |
-| **SND.dev** | `https://cdn.snd.dev` | 分类/检索请求 | 用户切换到该渠道 |
-| **AI 风格分析** | 您配置的 OpenAI 兼容接口（如 OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 / 本机 Ollama） | 仅发送您的风格描述文本与 JSON 方案请求；**不上传音频文件或曲库内容**；内网/链路本地地址默认被拒绝（回环仅用于本机模型） | 需用户主动配置接口地址与模型 |
+## English summary
 
-## 自动更新检查（打包版默认启用）
+The native library, audio analysis, playback and project workflows work offline. There is no telemetry, crash upload or update polling. The local SQLite profile and backups are unencrypted. They include paths, metadata, history, projects, online favorites, service addresses and preferences. API keys entered in the dedicated fields stay in memory for the current session. Exported recipes and playlists may include local paths.
 
-- 在已打包安装版且安装包内含 `app-update.yml` 时，`electron/main/services/updater.ts` 会在启动 **30 秒后**首次、之后**每小时**调用 `electron-updater` 的 `checkForUpdates()`，向 GitHub Releases（`Marshall-Jimmy/samplerhub` 的 `latest*.yml`）查询新版本；**目前没有设置开关可关闭这一检查**。
-- 检查只按当前版本与平台拉取更新清单，不上传音频或曲库内容；`autoDownload = false`，不会自动下载安装包，只有您在界面确认后才会下载并在退出时安装（`autoInstallOnAppQuit = true`）。开发模式或安装包未附带 `app-update.yml` 时不发起后台检查。
+Audio input starts on request. A similarity recording is limited to five seconds and discarded after local feature extraction. Studio recordings are files in `Recordings/`. Downloads, preview cache, models and audio require separate management. Removing an index entry leaves the audio intact.
 
-## 可选模型下载（本地推理，音频不上传）
-
-以下模型**不随安装包附带**，仅在您主动启用对应功能时下载到本机 `userData/models` 或 Python sidecar 缓存；导入采样时不会静默下载约 50 MB 的嵌入模型：
-
-- **文本语义检索**：`@huggingface/transformers` 从 Hugging Face 下载 `Xenova/all-MiniLM-L6-v2`（ONNX，约 50 MB），缓存于 `userData/models`，仅在本地生成文本 embedding。
-- **CLAP 语义分析**：可选 Python sidecar 通过 `laion_clap` 加载 `HTSAT-base` / `HTSAT-fused` 权重（首次启用时下载），用于本机音频 embedding。
-- **PANNs 声音事件检测**：可选 Python sidecar 通过 `torch.hub.load("qiuqiangkong/audioset_tagging_cnn", "Cnn14_DecisionLevelMax")` 加载预训练权重，用于本机声音事件标注。
-
-## 我们不收集的信息
-
-- **不会上传您的本地音频文件或录音到任何服务器**（相似音搜索基于本机特征向量完成）
-- 不要求注册账号，不收集个人身份信息，不追踪您的浏览历史
-- 不发送崩溃报告或遥测（见上文）
-
-## 数据存储位置
-
-所有本地数据均存储在您的设备上：
-
-- Windows: `%APPDATA%/jima-samplerhub/`（应用数据与 SQLite 数据库）、`%LOCALAPPDATA%/Programs/Jima SamplerHub/`（程序文件）
-- macOS: `~/Library/Application Support/jima-samplerhub/`
-
-## 您的权利
-
-您可以随时：
-- 删除本地数据库与缓存的模型文件
-- 清除已保存的 API Key、在线收藏与搜索历史
-- 禁用在线功能、实验性 Splice 直连及模型下载，离线使用曲库与 Stacks（自动更新检查仍会发起网络请求）
-
-## 联系我们
-
-如有隐私相关问题，请通过 GitHub Issues 联系我们。
-
-最后更新：2026-12-31
+Online and mixed searches send query terms and pagination to the selected service. Previews and imports download files. Web links may include the query and open in your browser. Optional MiniLM installation downloads the pinned model from Hugging Face. Inference runs locally. An explicitly enabled model parser receives the prompt, model ID, instructions and configured credentials. No audio or library paths are automatically attached. Refer to [storage and migration](docs/native/migration.md) and [private reporting](SECURITY.md).
