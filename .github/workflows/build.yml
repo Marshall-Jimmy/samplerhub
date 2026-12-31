@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    tags: ['v*']
     paths-ignore:
       - '**.md'
       - '.github/**'
@@ -72,17 +73,42 @@ jobs:
 
   publish-release:
     needs: build
-    if: github.event_name == 'release' && needs.build.result == 'success'
+    if: needs.build.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Extract release notes from CHANGELOG
+        if: github.event_name == 'push'
+        run: |
+          python3 - <<'PY' > notes.md
+          import os, re
+          ver = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=\n## \[|\Z)", text, re.S)
+          print((m.group(1).strip() if m else "") or f"SamplerHub {ver} — native desktop build.")
+          PY
       - uses: actions/download-artifact@v4
         with:
           pattern: release_on_*
           path: release-artifacts
           merge-multiple: true
-      - name: Attach desktop packages to the requested release
+      - name: Create the tagged release and attach desktop packages
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: SamplerHub ${{ github.ref_name }} · Native
+          body_path: notes.md
+          files: release-artifacts/*.zip
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attach desktop packages to the created release
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           files: release-artifacts/*.zip
