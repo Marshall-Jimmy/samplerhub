@@ -7,7 +7,7 @@ Jima's SamplerHub 的部分代码与运行时依赖来自第三方开源项目�
 - **上游项目**：[Robert-K/splicerr](https://github.com/Robert-K/splicerr) — "A custom frontend for the Splice sample library, built with Svelte + Tauri"
 - **上游作者 / 版权持有人**：Robert Kossessa (`github@kosro.de`)
 - **许可**：MIT（上游 `package.json` 中声明 `"license": "MIT"`；上游仓库根目录未附带单独的 LICENSE 文件）
-- **移植版本**：tag `app-v1.2.0`（commit `995b6e7`），2025-12-04
+- **移植版本**：tag `app-v1.2.0`（commit `995b6e7`，2026-12-04 16:02 UTC；release 2026-12-04 16:11 UTC）
 - **本项目中的对应文件**：
   - `electron/main/services/splicerrGraphql.ts` — 从上游 `src/lib/splice/api.ts` 逐字提取的 GraphQL 查询模板（`SamplesSearch` / `SoundsSearchAutocomplete` 及其 fragment）
   - `electron/main/services/splicerrChannel.ts` — 1:1 协议移植，对应上游 `src/lib/splice/api.ts`、`src/lib/splice/descrambler.ts`、`src/lib/components/waveform.svelte`、`src/lib/shared/files.svelte.ts` 及 `src-tauri/src/export.rs` 的检索、去扰、波形降采样与 `saveSample` 导出流程；协议门禁与本地化为本项目的增量改动

@@ -24,7 +24,7 @@
   <a href="rust-core/"><img src="https://img.shields.io/badge/Rust-Core%20Engine-0F172A?style=flat-square&logo=rust&logoColor=white" alt="Rust Core" /></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
   <a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.4" /></a>
-  <a href="#testing--quality-gates"><img src="https://img.shields.io/badge/Tests-410%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="410 Tests Passed" /></a>
+  <a href="#testing--quality-gates"><img src="https://img.shields.io/badge/Tests-412%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="412 Tests Passed" /></a>
   <a href="src/i18n/locales/"><img src="https://img.shields.io/badge/i18n-11%20Locales-0284C7?style=flat-square" alt="11 Languages" /></a>
 </p>
 
@@ -245,7 +245,7 @@ flowchart LR
 | **State & Data** | Zustand · TanStack React Query · SQLite (`better-sqlite3` + Drizzle ORM + FTS5) |
 | **Audio Engine** | Howler · Web Audio API · Tone.js · Meyda · Essentia.js · Web Worker WSOLA |
 | **Native Core** | Rust (`rust-core/`): `rayon` · `symphonia` · `lofty` |
-| **Testing & CI** | Vitest (410 tests) · Playwright E2E · ESLint (`--max-warnings 0`) · `cargo clippy` · Ruff |
+| **Testing & CI** | Vitest (412 tests) · Playwright E2E · ESLint (`--max-warnings 0`) · `cargo clippy` · Ruff |
 
 <details>
 <summary><strong>Security, Privacy & Sandbox Engineering</strong></summary>
@@ -295,8 +295,8 @@ pnpm build        # Production bundle + electron-builder installer
 | Command | Purpose |
 | :--- | :--- |
 | `pnpm typecheck` | Strict TypeScript check (`tsc --noEmit`) |
-| `pnpm lint` | ESLint across `src`, `electron`, `shared` (**`--max-warnings 0`**) |
-| `pnpm test` | Vitest suite (**68 files / 410 tests passed**) |
+| `pnpm lint` | ESLint across `src`, `electron`, `shared`, plus `test`, `drizzle`, `mods`, `scripts` and config files (**`--max-warnings 0`**) |
+| `pnpm test` | Vitest suite (**69 files / 412 tests passed**) |
 | `pnpm test:coverage` | Vitest with v8 coverage report (`./coverage`) |
 | `pnpm rust:test` | Rust unit tests (BPM / key / silence analysis) |
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
@@ -337,7 +337,7 @@ samplerhub/
 ├── rust-core/            # Native Rust parallel audio scanner, decoder, BPM/Key & waveform analyzer
 ├── shared/               # Shared TypeScript contracts & IPC schemas
 ├── mods/                 # Example & built-in sandboxed ES-module mods
-├── test/                 # Vitest unit/static-guard suites (68 files / 410 tests)
+├── test/                 # Vitest unit/static-guard suites (69 files / 412 tests)
 ├── docs/                 # Modding guide, README SVG assets & architecture notes
 └── scripts/bench/        # Electron CDP performance benchmarks
 ```

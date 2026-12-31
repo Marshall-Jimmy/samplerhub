@@ -27,6 +27,11 @@ Jima's SamplerHub 尊重并保护您的隐私。本政策按**当前代码的实
 | **SND.dev** | `https://cdn.snd.dev` | 分类/检索请求 | 用户切换到该渠道 |
 | **AI 风格分析** | 您配置的 OpenAI 兼容接口（如 OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 / 本机 Ollama） | 仅发送您的风格描述文本与 JSON 方案请求；**不上传音频文件或曲库内容**；内网/链路本地地址默认被拒绝（回环仅用于本机模型） | 需用户主动配置接口地址与模型 |
 
+## 自动更新检查（打包版默认启用）
+
+- 在已打包安装版且安装包内含 `app-update.yml` 时，`electron/main/services/updater.ts` 会在启动 **30 秒后**首次、之后**每小时**调用 `electron-updater` 的 `checkForUpdates()`，向 GitHub Releases（`Marshall-Jimmy/samplerhub` 的 `latest*.yml`）查询新版本；**目前没有设置开关可关闭这一检查**。
+- 检查只按当前版本与平台拉取更新清单，不上传音频或曲库内容；`autoDownload = false`，不会自动下载安装包，只有您在界面确认后才会下载并在退出时安装（`autoInstallOnAppQuit = true`）。开发模式或安装包未附带 `app-update.yml` 时不发起后台检查。
+
 ## 可选模型下载（本地推理，音频不上传）
 
 以下模型**不随安装包附带**，仅在您主动启用对应功能时下载到本机 `userData/models` 或 Python sidecar 缓存；导入采样时不会静默下载约 50 MB 的嵌入模型：
@@ -53,7 +58,7 @@ Jima's SamplerHub 尊重并保护您的隐私。本政策按**当前代码的实
 您可以随时：
 - 删除本地数据库与缓存的模型文件
 - 清除已保存的 API Key、在线收藏与搜索历史
-- 禁用在线功能、实验性 Splice 直连及模型下载，完全离线使用曲库与 Stacks
+- 禁用在线功能、实验性 Splice 直连及模型下载，离线使用曲库与 Stacks（自动更新检查仍会发起网络请求）
 
 ## 联系我们
 

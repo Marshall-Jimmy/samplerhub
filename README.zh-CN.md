@@ -24,7 +24,7 @@
   <a href="rust-core/"><img src="https://img.shields.io/badge/Rust-Core%20Engine-0F172A?style=flat-square&logo=rust&logoColor=white" alt="Rust Core" /></a>
   <a href="https://react.dev"><img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
   <a href="https://typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.4-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.4" /></a>
-  <a href="#测试与质量门禁"><img src="https://img.shields.io/badge/Tests-410%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="410 Tests Passed" /></a>
+  <a href="#测试与质量门禁"><img src="https://img.shields.io/badge/Tests-412%20Passed-059669?style=flat-square&logo=vitest&logoColor=white" alt="412 Tests Passed" /></a>
   <a href="src/i18n/locales/"><img src="https://img.shields.io/badge/i18n-11%20语言-0284C7?style=flat-square" alt="11 Languages" /></a>
 </p>
 
@@ -245,7 +245,7 @@ flowchart LR
 | **状态与数据** | Zustand · TanStack React Query · SQLite（`better-sqlite3` + Drizzle ORM + FTS5） |
 | **音频引擎** | Howler · Web Audio API · Tone.js · Meyda · Essentia.js · Web Worker WSOLA |
 | **原生核心** | Rust（`rust-core/`）：`rayon` · `symphonia` · `lofty` |
-| **测试与工程化** | Vitest（410 项测试）· Playwright E2E · ESLint（`--max-warnings 0`）· `cargo clippy` · Ruff |
+| **测试与工程化** | Vitest（412 项测试）· Playwright E2E · ESLint（`--max-warnings 0`）· `cargo clippy` · Ruff |
 
 <details>
 <summary><strong>安全、隐私与沙箱工程保障</strong></summary>
@@ -295,8 +295,8 @@ pnpm build        # 生产构建并打包安装程序
 | 命令 | 说明 |
 | :--- | :--- |
 | `pnpm typecheck` | TypeScript 严格类型检查（`tsc --noEmit`） |
-| `pnpm lint` | ESLint 静态检查（`src`、`electron`、`shared`，**`--max-warnings 0`**） |
-| `pnpm test` | Vitest 单元测试（**68 文件 / 410 项测试通过**） |
+| `pnpm lint` | ESLint 静态检查（`src`、`electron`、`shared`，加上 `test`、`drizzle`、`mods`、`scripts` 与配置文件，**`--max-warnings 0`**） |
+| `pnpm test` | Vitest 单元测试（**69 文件 / 412 项测试通过**） |
 | `pnpm test:coverage` | 生成 v8 覆盖率报告（`./coverage`） |
 | `pnpm rust:test` | Rust 原生引擎单元测试（BPM / 调性 / 静音检测） |
 | `pnpm rust:lint` | `cargo clippy --all-targets -- -D warnings` |
@@ -337,7 +337,7 @@ samplerhub/
 ├── rust-core/            # 原生 Rust 并行扫描、解码、BPM/调性与波形分析核心
 ├── shared/               # 跨进程共享 TypeScript 类型与 IPC 契约
 ├── mods/                 # 内置与示例沙箱化 ES 模块模组
-├── test/                 # Vitest 单元测试与静态回归守卫（68 文件 / 410 项）
+├── test/                 # Vitest 单元测试与静态回归守卫（69 文件 / 412 项）
 ├── docs/                 # 模组开发指南、README 自适应 SVG 素材与架构文档
 └── scripts/bench/        # Electron CDP 性能基准测试脚本
 ```
