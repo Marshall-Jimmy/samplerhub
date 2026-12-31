@@ -72,10 +72,10 @@ jobs:
       - name: Build desktop and CLI
         shell: bash
         env:
-          CARGO_BUILD_JOBS: ${{ runner.os == 'Linux' && '2' || '4' }}
+          CARGO_BUILD_JOBS: ${{ runner.os == 'Linux' && '1' || '4' }}
         run: |
           set -o pipefail
-          if cargo build --locked --release --target ${{ matrix.target }} --bins 2> build.log; then
+          if cargo build --locked --release --verbose --target ${{ matrix.target }} --bins > build.log 2>&1; then
             exit 0
           fi
           echo "Build failed; error tail:"
