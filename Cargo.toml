@@ -37,7 +37,7 @@ ebur128 = "0.1"
 url = "2"
 zip = { version = "2.4", default-features = false, features = ["deflate"] }
 raw-window-handle = "0.6"
-lru = "0.16"
+lru = "0.19"
 resvg = { version = "0.47", default-features = false }
 ttf-parser = "0.25"
 memmap2 = "0.9"
