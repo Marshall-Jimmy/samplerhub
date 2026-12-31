@@ -15,14 +15,12 @@ mod qa;
 mod scenes;
 mod semantic;
 mod settings;
-#[cfg(any(windows, target_os = "macos"))]
 mod stacks;
 mod studio;
 mod studio_panel;
 mod studio_view;
 mod style;
 mod tools;
-#[cfg(any(windows, target_os = "macos"))]
 #[cfg(any(windows, target_os = "macos"))]
 mod tray;
 use bus::*;
