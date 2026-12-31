@@ -46,6 +46,11 @@ pub struct Sample {
     /// JSON map tag -> confidence for the auto tags.
     #[serde(default)]
     pub auto_scores: String,
+    /// Non-zero when the engine has a below-threshold category suggestion.
+    #[serde(default)]
+    pub auto_suggested: i64,
+    #[serde(default)]
+    pub auto_suggested_confidence: f32,
     #[serde(skip)]
     pub(crate) search: String,
 }
@@ -156,6 +161,9 @@ pub struct Filter {
     pub semantic: bool,
     pub favorite: bool,
     pub recent: bool,
+    /// Show only rows whose category was filled by the local listening engine.
+    #[serde(default)]
+    pub auto: bool,
     pub midi: Option<bool>,
     pub duplicate: bool,
     pub broken: bool,
@@ -205,6 +213,7 @@ impl Filter {
     pub fn matches(&self, row: &Sample, info: &Summary) -> bool {
         (!self.favorite || row.favorite)
             && (!self.exclude_favorites || !row.favorite)
+            && (!self.auto || row.auto_category != 0)
             && (!self.exclude_broken || !row.broken)
             && (!self.recent || row.played > 0)
             && (self.midi.is_none_or(|m| m == row.midi))

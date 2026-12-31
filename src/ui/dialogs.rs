@@ -418,6 +418,7 @@ impl Hub {
         });
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut f.favorite, tr("仅收藏"));
+            ui.checkbox(&mut f.auto, tr("自动分类"));
             ui.checkbox(&mut f.duplicate, tr("重复文件"));
             ui.checkbox(&mut f.broken, tr("解码异常"));
             ui.checkbox(&mut f.missing, tr("路径缺失"));

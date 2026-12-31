@@ -200,8 +200,47 @@ impl Classifier {
         }
         classify_one(name, midi)
             .or_else(|| classify_one(folder, midi))
+            .or_else(|| {
+                let stems = folder_stems(folder);
+                if stems.is_empty() {
+                    None
+                } else {
+                    classify_one(&stems, midi)
+                }
+            })
             .unwrap_or(if midi { 108 } else { 106 })
     }
+}
+/// Singular forms of the folder's ASCII words (`Kicks` → `kick`, `RIMS` →
+/// `rim`, `Percussions` → `percussion`) so plural folder names still feed the
+/// directory fallback. Keeps the original folder text untouched for exact
+/// multi-word aliases.
+fn folder_stems(folder: &str) -> String {
+    let mut out = String::new();
+    for word in folder.split(|c: char| !c.is_alphanumeric()) {
+        let lower: String = word.chars().flat_map(char::to_lowercase).collect();
+        if lower.len() < 4 || !lower.is_ascii() {
+            continue;
+        }
+        let stem = if lower.ends_with("ies") && lower.len() > 4 {
+            format!("{}y", &lower[..lower.len() - 3])
+        } else if lower.ends_with("es") && lower.len() > 4 {
+            lower[..lower.len() - 2].to_owned()
+        } else if lower.ends_with('s')
+            && !lower.ends_with("ss")
+            && !lower.ends_with("us")
+            && !lower.ends_with("is")
+        {
+            lower[..lower.len() - 1].to_owned()
+        } else {
+            continue;
+        };
+        if !stem.is_empty() {
+            out.push(' ');
+            out.push_str(&stem);
+        }
+    }
+    out
 }
 fn classify_one(text: &str, midi: bool) -> Option<i64> {
     let lowered = normalize(text);
@@ -441,6 +480,12 @@ mod tests {
         assert_eq!(category(43).parent, 105);
         assert_eq!(category(33).parent, 101);
         assert_eq!(category(114).parent, 107);
+        // Folder stems: plural folder words still classify when the file name
+        // carries no information; explicit file-name matches keep priority.
+        assert_eq!(c.classify("Stick.wav", "D:////Packs////Percussions"), 7);
+        assert_eq!(c.classify("BNYX_RIMS1.wav", "D:////Packs////BNYX_ RIMS"), 8);
+        assert_eq!(c.classify("clap_02.wav", "D:////Packs////Percussions"), 3);
+        assert_eq!(c.classify("x.wav", "D:////Samples////Misc"), 106);
         for c in CATEGORIES {
             assert_eq!(category(c.id).name, c.name);
             assert!(c.parent == 0 || category(c.parent).id == c.parent);

@@ -1635,6 +1635,26 @@
     "run": "Run classification & tagging now",
     "autoTags": "Auto tags",
     "autoCategory": "Auto category confidence",
-    "acceptHint": "Click to accept as a manual tag (save to apply)"
+    "acceptHint": "Click to accept as a manual tag (save to apply)",
+    "rejectHint": "Never suggest this tag again",
+    "tags": {
+      "one-shot": "One-shot",
+      "loop": "Loop",
+      "percussive": "Percussive",
+      "sustained": "Sustained",
+      "bright": "Bright",
+      "dark": "Dark",
+      "noisy": "Noisy",
+      "bass-heavy": "Bass-heavy",
+      "sub-bass": "Sub bass",
+      "tonal": "Tonal",
+      "swell": "Swell",
+      "multi-hit": "Multi-hit"
+    },
+    "autoFilter": "Auto-classified",
+    "suggested": "Suggested category",
+    "accept": "Accept",
+    "dismiss": "Dismiss",
+    "dismissHint": "Stop suggesting a category for this sample"
   }
 }

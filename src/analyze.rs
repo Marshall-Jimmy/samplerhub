@@ -95,6 +95,20 @@ pub struct Features {
     pub high_mid_energy_ratio: f32,
     pub high_energy_ratio: f32,
     pub feature_vector: Vec<f32>,
+    // Rich listening descriptors (v2). Serialized into analysis.details; the
+    // 12-value feature_vector above stays untouched for archived benchmarks.
+    pub mfcc: Vec<f32>,
+    pub mfcc_std: Vec<f32>,
+    pub log_mel: Vec<f32>,
+    pub log_mel_std: Vec<f32>,
+    pub spectral_contrast: Vec<f32>,
+    pub spectral_flux: f32,
+    pub onset_rate: f32,
+    pub harmonic_ratio: f32,
+    pub pitch_hz: f32,
+    pub temporal_centroid: f32,
+    pub attack_time: f32,
+    pub decay_ratio: f32,
 }
 
 #[derive(Serialize)]
@@ -244,6 +258,134 @@ pub fn compute_peaks(samples: &[f32]) -> Option<Vec<f32>> {
     Some(peaks)
 }
 
+const MEL_BANDS: usize = 24;
+const MFCC_COUNT: usize = 13;
+const CONTRAST_BANDS: usize = 6;
+
+fn hz_to_mel(hz: f32) -> f32 {
+    2595.0 * (1.0 + hz / 700.0).log10()
+}
+
+fn mel_to_hz(mel: f32) -> f32 {
+    700.0 * (10f32.powf(mel / 2595.0) - 1.0)
+}
+
+/// Sparse triangular mel filterbank transposed by FFT bin: each bin maps to
+/// the one or two mel bands whose triangles cover it, so the per-frame mel
+/// accumulation needs no full matrix multiply.
+fn mel_weights(sample_rate: u32, fft_bins: usize, bands: usize) -> Vec<Vec<(usize, f32)>> {
+    let mut out = vec![Vec::new(); fft_bins];
+    let nyquist = sample_rate as f32 / 2.0;
+    let f_min = 30.0f32.min(nyquist * 0.1).max(10.0);
+    let f_max = 16000.0f32.min(nyquist * 0.95);
+    if f_max <= f_min {
+        return out;
+    }
+    let mel_min = hz_to_mel(f_min);
+    let mel_max = hz_to_mel(f_max);
+    let centers: Vec<f32> = (0..bands)
+        .map(|b| mel_to_hz(mel_min + (mel_max - mel_min) * b as f32 / (bands - 1) as f32))
+        .collect();
+    let edges: Vec<f32> = (0..bands + 2)
+        .map(|i| mel_to_hz(mel_min + (mel_max - mel_min) * (i as f32 - 1.0) / (bands - 1) as f32))
+        .collect();
+    let bin_hz = 2.0 * nyquist / fft_bins as f32;
+    for (bin, slot) in out.iter_mut().enumerate() {
+        let freq = bin as f32 * bin_hz;
+        if freq < f_min || freq > f_max {
+            continue;
+        }
+        let center_idx = centers.partition_point(|&c| c < freq).min(bands - 1);
+        for b in center_idx.saturating_sub(1)..=(center_idx + 1).min(bands - 1) {
+            let (left, center, right) = (edges[b], centers[b], edges[b + 2]);
+            if freq < left || freq > right {
+                continue;
+            }
+            let w = if freq <= center {
+                if center > left {
+                    (freq - left) / (center - left)
+                } else {
+                    0.0
+                }
+            } else if right > center {
+                (right - freq) / (right - center)
+            } else {
+                0.0
+            };
+            if w > 0.0 {
+                slot.push((b, w));
+            }
+        }
+    }
+    out
+}
+
+/// Autocorrelation pitch salience on the loudest window: returns
+/// (harmonic ratio 0..1, estimated frequency in Hz).
+fn harmonicity(samples: &[f32], sample_rate: u32) -> (f32, f32) {
+    if samples.len() < 2048 {
+        return (0.0, 0.0);
+    }
+    let sr = sample_rate as usize;
+    let scan_limit = samples.len().min(sr.saturating_mul(10).max(4096));
+    let block = 4096.min(scan_limit);
+    if block < 1024 {
+        return (0.0, 0.0);
+    }
+    let hop = (block / 2).max(1);
+    let mut best_pos = 0usize;
+    let mut best_energy = -1.0f32;
+    let mut pos = 0usize;
+    while pos + block <= scan_limit {
+        let e: f32 = samples[pos..pos + block].iter().map(|v| v * v).sum();
+        if e > best_energy {
+            best_energy = e;
+            best_pos = pos;
+        }
+        pos += hop;
+    }
+    if best_energy <= 1e-9 {
+        return (0.0, 0.0);
+    }
+    let step = if sample_rate >= 32000 { 2usize } else { 1usize };
+    let seg: Vec<f32> = samples[best_pos..best_pos + block]
+        .iter()
+        .step_by(step)
+        .copied()
+        .collect();
+    let n = seg.len();
+    if n < 64 {
+        return (0.0, 0.0);
+    }
+    let mean = seg.iter().sum::<f32>() / n as f32;
+    let x: Vec<f32> = seg.iter().map(|v| v - mean).collect();
+    let energy: f32 = x.iter().map(|v| v * v).sum();
+    if energy <= 1e-9 {
+        return (0.0, 0.0);
+    }
+    let sr_eff = sample_rate as f32 / step as f32;
+    let min_lag = ((sr_eff / 2000.0).floor() as usize).max(2);
+    let max_lag = ((sr_eff / 40.0).ceil() as usize).min(n / 2);
+    if max_lag <= min_lag {
+        return (0.0, 0.0);
+    }
+    let mut best_r = 0.0f32;
+    let mut best_lag = min_lag;
+    for lag in min_lag..=max_lag {
+        let mut sum = 0.0f32;
+        for i in 0..(n - lag) {
+            sum += x[i] * x[i + lag];
+        }
+        let r = sum / energy;
+        if r > best_r {
+            best_r = r;
+            best_lag = lag;
+        }
+    }
+    let pitch = sr_eff / best_lag as f32;
+    (best_r.clamp(0.0, 1.0), pitch)
+}
+
 pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
     let buffer_size = 2048usize;
     let hop_size = 1024usize;
@@ -255,6 +397,18 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
     let frame_count = (samples.len() - buffer_size) / hop_size + 1;
     let sr = sample_rate as f32;
     let bin_freq = sr / buffer_size as f32;
+    let fft_bins = buffer_size / 2 + 1;
+    let mel = mel_weights(sample_rate, fft_bins, MEL_BANDS);
+    let dct: Vec<Vec<f32>> = (0..MFCC_COUNT)
+        .map(|k| {
+            (0..MEL_BANDS)
+                .map(|b| {
+                    (std::f32::consts::PI * k as f32 * (b as f32 + 0.5) / MEL_BANDS as f32).cos()
+                })
+                .collect()
+        })
+        .collect();
+    let contrast_edges = [0.0f32, 150.0, 400.0, 1000.0, 2500.0, 6000.0, sr / 2.0 + 1.0];
 
     let mut sum_centroid = 0.0f32;
     let mut sum_rolloff = 0.0f32;
@@ -270,9 +424,21 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
     let mut sum_high = 0.0f32;
     let mut sum_band = 0.0f32;
 
+    let mut sum_mel = [0f64; MEL_BANDS];
+    let mut sumsq_mel = [0f64; MEL_BANDS];
+    let mut sum_mfcc = [0f64; MFCC_COUNT];
+    let mut sumsq_mfcc = [0f64; MFCC_COUNT];
+    let mut sum_contrast = [0f64; CONTRAST_BANDS];
+    let mut count_contrast = [0f64; CONTRAST_BANDS];
+    let mut flux_series: Vec<f32> = Vec::with_capacity(frame_count);
+    let mut frame_energy: Vec<f32> = Vec::with_capacity(frame_count);
+    let mut sum_flux = 0.0f32;
+    let mut flux_count = 0usize;
+
     let mut re = vec![0.0f32; buffer_size];
     let mut im = vec![0.0f32; buffer_size];
     let mut mag = vec![0.0f32; buffer_size / 2 + 1];
+    let mut prev_mag = vec![0.0f32; fft_bins];
 
     for f in 0..frame_count {
         let frame = &samples[f * hop_size..f * hop_size + buffer_size];
@@ -285,6 +451,11 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         let mut power_sum = 0.0f32;
         let mut log_sum = 0.0f32;
         let mut energy_total = 0.0f32;
+        let mut mel_energy = [0.0f32; MEL_BANDS];
+        let mut band_max = [0.0f32; CONTRAST_BANDS];
+        let mut band_min = [f32::MAX; CONTRAST_BANDS];
+        let mut band_seen = [false; CONTRAST_BANDS];
+        let mut flux_sum = 0.0f32;
         for (i, &m) in mag.iter().enumerate() {
             let freq = i as f32 * bin_freq;
             mag_sum += m;
@@ -293,6 +464,24 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
             power_sum += p;
             log_sum += (p + 1e-20).ln();
             energy_total += p;
+            for &(b, w) in &mel[i] {
+                mel_energy[b] += w * p;
+            }
+            if let Some(cb) = contrast_edges
+                .windows(2)
+                .position(|w| freq >= w[0] && freq < w[1])
+            {
+                band_seen[cb] = true;
+                band_max[cb] = band_max[cb].max(p);
+                band_min[cb] = band_min[cb].min(p);
+            }
+            if f > 0 {
+                let d = m - prev_mag[i];
+                if d > 0.0 {
+                    flux_sum += d;
+                }
+            }
+            prev_mag[i] = m;
         }
         let centroid = if mag_sum > 0.0 {
             mag_freq_sum / mag_sum
@@ -375,6 +564,43 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         sum_zcr += zc as f32 / (buffer_size - 1) as f32;
         sum_rms += (sq / buffer_size as f32).sqrt();
         sum_energy += sq;
+        frame_energy.push(sq);
+
+        // Log-mel + MFCC per frame.
+        let mut log_mel = [0f32; MEL_BANDS];
+        for b in 0..MEL_BANDS {
+            let e = (mel_energy[b] + 1e-12).ln();
+            log_mel[b] = e;
+            sum_mel[b] += e as f64;
+            sumsq_mel[b] += (e * e) as f64;
+        }
+        for k in 0..MFCC_COUNT {
+            let mut c = 0.0f32;
+            for b in 0..MEL_BANDS {
+                c += log_mel[b] * dct[k][b];
+            }
+            sum_mfcc[k] += c as f64;
+            sumsq_mfcc[k] += (c * c) as f64;
+        }
+        for cb in 0..CONTRAST_BANDS {
+            if band_seen[cb] {
+                let hi = band_max[cb];
+                let lo = band_min[cb];
+                let c = if hi + lo > 1e-18 {
+                    ((hi - lo) / (hi + lo)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                sum_contrast[cb] += c as f64;
+                count_contrast[cb] += 1.0;
+            }
+        }
+        if f > 0 {
+            let flux = flux_sum / (mag_sum + 1e-6);
+            flux_series.push(flux);
+            sum_flux += flux;
+            flux_count += 1;
+        }
     }
 
     let n = frame_count as f32;
@@ -408,6 +634,88 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         out.high_mid_energy_ratio,
         out.high_energy_ratio,
     ];
+
+    let nf = frame_count as f64;
+    out.log_mel = sum_mel.iter().map(|v| (v / nf) as f32).collect();
+    out.log_mel_std = (0..MEL_BANDS)
+        .map(|b| {
+            let mean = sum_mel[b] / nf;
+            (sumsq_mel[b] / nf - mean * mean).max(0.0).sqrt() as f32
+        })
+        .collect();
+    out.mfcc = sum_mfcc.iter().map(|v| (v / nf) as f32).collect();
+    out.mfcc_std = (0..MFCC_COUNT)
+        .map(|k| {
+            let mean = sum_mfcc[k] / nf;
+            (sumsq_mfcc[k] / nf - mean * mean).max(0.0).sqrt() as f32
+        })
+        .collect();
+    out.spectral_contrast = (0..CONTRAST_BANDS)
+        .map(|b| {
+            if count_contrast[b] > 0.0 {
+                (sum_contrast[b] / count_contrast[b]) as f32
+            } else {
+                0.0
+            }
+        })
+        .collect();
+
+    if flux_count > 0 {
+        let mean = sum_flux / flux_count as f32;
+        let var = flux_series
+            .iter()
+            .map(|v| {
+                let d = *v - mean;
+                d * d
+            })
+            .sum::<f32>()
+            / flux_count as f32;
+        let threshold = mean + var.sqrt().max(mean * 0.1);
+        let mut onsets = 0usize;
+        for i in 1..flux_series.len().saturating_sub(1) {
+            let v = flux_series[i];
+            if v > threshold && v >= flux_series[i - 1] && v > flux_series[i + 1] {
+                onsets += 1;
+            }
+        }
+        let seconds = samples.len() as f32 / sr;
+        out.onset_rate = if seconds > 0.0 {
+            onsets as f32 / seconds
+        } else {
+            0.0
+        };
+        out.spectral_flux = mean;
+    }
+
+    // Temporal shape from the frame energy curve.
+    let e_sum: f32 = frame_energy.iter().sum();
+    if e_sum > 1e-9 {
+        let mut peak_i = 0usize;
+        let mut peak = 0f32;
+        let mut weighted = 0f32;
+        for (i, &e) in frame_energy.iter().enumerate() {
+            if e > peak {
+                peak = e;
+                peak_i = i;
+            }
+            weighted += i as f32 * e;
+        }
+        out.temporal_centroid = weighted / (e_sum * frame_count.max(1) as f32);
+        out.attack_time = peak_i as f32 / frame_count.max(1) as f32;
+        let third = (frame_count / 3).max(1);
+        let tail: f32 = frame_energy[frame_count.saturating_sub(third)..]
+            .iter()
+            .sum::<f32>()
+            / third as f32;
+        out.decay_ratio = if peak > 1e-9 {
+            (tail / peak).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+    let (harmonic, pitch) = harmonicity(samples, sample_rate);
+    out.harmonic_ratio = harmonic;
+    out.pitch_hz = pitch;
     out
 }
 

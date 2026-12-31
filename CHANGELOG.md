@@ -28,6 +28,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   top-1 85.3% overall, 93.1% with pack context; auto-applied predictions reach
   95.8% precision at 75.8% coverage on a 12,216-file real library.
 
+- Rich acoustic descriptors v2: MFCC (13 mean + std), 24-band log-mel (mean + std), 6-band spectral contrast, spectral flux, onset rate, harmonic ratio, pitch, temporal centroid, attack/decay stored in `analysis.details`. The listening engine switches to a 106-dim geometry when every row carries them and falls back to the original 19 dims for untouched libraries; a fresh 13,260-file import takes the same 134.6 s as before.
+- Embedded cold-start classifier (`assets/audio_classifier.json`, one hidden layer, 24 classes, 178 KB): classifies samples from audio alone when a library has no seeds yet (71.7% top-1 on supported holdout classes) and acts as an extra vote otherwise.
+- Confidence fusion v2: pack consensus + pack/MLP agreement boosts and a solo cold-agreement acceptance path; blind holdout on the 12,216-file library reaches 86.3% top-1, 78.7% accepted coverage at 95.9% precision (from 75.8% at 95.8% before these rounds).
+- Manual-tag propagation: user tags spread to acoustically nearest samples (and same-folder tagged siblings) as confidence-scored auto tags; up to five tags per row. Rejecting a suggested tag stores a verdict in `auto_feedback` and suppresses it permanently; detail chips show localized names in 11 languages with accept/reject actions.
+- Four new rich-descriptor tags: `sub-bass`, `tonal`, `swell`, `multi-hit` (12 attribute tags in total, avg 3.1/row on the benchmark library).
+- Folder stem classification: plural folder words (`RIMS`, `Percussions`, `Kicks`) feed the directory fallback; the engine also backfills stale uncategorised rows from rules on the next run.
+- Parallel candidate prediction and lazy cold-model inference cut a full pass over the rich 12,216-file library to ~0.49 s (was ~0.99 s); repeat runs change 0 rows. Old analyses without the v2 descriptors are refreshed automatically on the next scan and through **Settings → Re-analyse all audio**.
+- Active-learning suggestions: below-threshold candidates get a persisted suggestion (`auto_suggest`, 402 on the benchmark library) shown in the detail panel as “Suggested category” with Accept/Dismiss; accepting sets the manual, locked category (a new seed), dismissing is remembered. New **Auto-classified** filter in the Filters dialog.
+- `examples/autotag_eval.rs` now reports cold-start buckets and acceptance-rule sweeps for repeatable tuning.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

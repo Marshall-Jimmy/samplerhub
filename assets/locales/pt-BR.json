@@ -1635,6 +1635,26 @@
     "run": "Executar classificação e tags agora",
     "autoTags": "Tags automáticas",
     "autoCategory": "Confiança da categoria automática",
-    "acceptHint": "Clique para aceitar como tag manual (salve para aplicar)"
+    "acceptHint": "Clique para aceitar como tag manual (salve para aplicar)",
+    "rejectHint": "Nunca mais sugerir esta tag",
+    "tags": {
+      "one-shot": "One-shot",
+      "loop": "Loop",
+      "percussive": "Percussivo",
+      "sustained": "Sustentado",
+      "bright": "Brilhante",
+      "dark": "Escuro",
+      "noisy": "Ruidoso",
+      "bass-heavy": "Graves dominantes",
+      "sub-bass": "Subgraves",
+      "tonal": "Tonal",
+      "swell": "Swell",
+      "multi-hit": "Multi-toque"
+    },
+    "autoFilter": "Classificação automática",
+    "suggested": "Categoria sugerida",
+    "accept": "Aceitar",
+    "dismiss": "Ignorar",
+    "dismissHint": "Não sugerir categoria para esta amostra"
   }
 }

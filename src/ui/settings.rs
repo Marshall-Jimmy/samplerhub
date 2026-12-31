@@ -310,9 +310,21 @@ impl Hub {
             ),
         );
         ui.add_space(4.);
-        if secondary(ui, c, tr("立即运行自动分类与标签")).clicked() {
-            self.run_auto_tags();
-        }
+        ui.horizontal_wrapped(|ui| {
+            if secondary(ui, c, tr("立即运行自动分类与标签")).clicked() {
+                self.run_auto_tags();
+            }
+            let roots = self.data.info.roots.clone();
+            if !roots.is_empty()
+                && secondary(ui, c, tr("重新分析全部音频（升级听感描述）"))
+                    .on_hover_text(tr(
+                        "重新解码并分析监听目录内的音频，为旧库补齐富声学描述；可能耗时数分钟。",
+                    ))
+                    .clicked()
+            {
+                self.retry_analysis(roots.into_iter().map(std::path::PathBuf::from).collect());
+            }
+        });
         section(ui, s, tr("工作模式"), "grid");
         ui.horizontal_wrapped(|ui| {
             for (i, (label, subtitle, ico)) in [

@@ -80,6 +80,24 @@ pub const AUTO_SCHEMA: &str = r#"
         BEGIN DELETE FROM vectors WHERE model='text' AND id=NEW.media; END;
     CREATE TRIGGER IF NOT EXISTS auto_text_dirty_delete AFTER DELETE ON auto_media
         BEGIN DELETE FROM vectors WHERE model='text' AND id=OLD.media; END;
+    CREATE TABLE IF NOT EXISTS auto_feedback(
+        media INTEGER NOT NULL REFERENCES media ON DELETE CASCADE,
+        tag TEXT NOT NULL,
+        verdict INTEGER NOT NULL,
+        ts INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(media, tag)
+    ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS auto_suggest(
+        media INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
+        category INTEGER NOT NULL,
+        confidence REAL NOT NULL DEFAULT 0,
+        engine TEXT NOT NULL DEFAULT '',
+        updated INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS auto_suggest_dismissed(
+        media INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
+        ts INTEGER NOT NULL DEFAULT 0
+    );
 "#;
 
 /// Idempotently create the auto-classification tables (used by import and the
@@ -174,6 +192,18 @@ pub enum Operation {
     RestoreAll,
     ForgetRoot(String, bool),
     Relocate(String, String),
+    /// Accept or reject an auto-suggested tag for one sample. Rejections are
+    /// remembered in `auto_feedback` so the engine stops suggesting that tag.
+    AutoTagFeedback {
+        id: i64,
+        tag: String,
+        accept: bool,
+    },
+    /// Remember that the user dismissed an auto-suggested category so the
+    /// engine stops re-suggesting it for this sample.
+    DismissSuggestion {
+        id: i64,
+    },
 }
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
@@ -199,8 +229,11 @@ impl Store {
         let mut info = Summary::default();
         let mut q=db.prepare("SELECT m.id,m.path,m.name,m.size,m.modified,m.created,m.duration,m.rate,m.channels,m.bitrate,m.bpm,m.key,
             m.category,m.tags,m.favorite,m.plays,m.played,m.midi,m.broken,m.rating,m.notes,m.missing,m.hash,
-            COALESCE(a.tags,''),COALESCE(a.category,0),COALESCE(a.confidence,0),COALESCE(a.scores,'')
-            FROM media m LEFT JOIN auto_media a ON a.media=m.id WHERE m.removed=0 ORDER BY m.name,m.id")?;
+            COALESCE(a.tags,''),COALESCE(a.category,0),COALESCE(a.confidence,0),COALESCE(a.scores,''),
+            COALESCE(s.category,0),COALESCE(s.confidence,0)
+            FROM media m LEFT JOIN auto_media a ON a.media=m.id
+            LEFT JOIN auto_suggest s ON s.media=m.id
+            WHERE m.removed=0 ORDER BY m.name,m.id")?;
         let rows = q
             .query_map([], |r| {
                 let mut item = Sample {
@@ -231,6 +264,8 @@ impl Store {
                     auto_category: r.get(24)?,
                     auto_confidence: r.get(25)?,
                     auto_scores: r.get(26)?,
+                    auto_suggested: r.get(27)?,
+                    auto_suggested_confidence: r.get(28)?,
                     search: String::new(),
                 };
                 item.prepare();
@@ -488,6 +523,54 @@ impl Store {
                         .collect();
                     edit_many(&tx, &ids, &crate::store::Edit::Remove)?;
                 }
+            }
+            AutoTagFeedback { id, tag, accept } => {
+                let tag = validate(&tag)?.to_owned();
+                let old: Option<(String, String)> = tx
+                    .query_row(
+                        "SELECT tags,scores FROM auto_media WHERE media=?1",
+                        [id],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                if let Some((old_tags, old_scores)) = old {
+                    let kept: Vec<&str> = old_tags
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|t| !t.is_empty() && !t.eq_ignore_ascii_case(&tag))
+                        .collect();
+                    let new_tags = kept.join(", ");
+                    let mut map: std::collections::BTreeMap<String, f32> =
+                        serde_json::from_str(&old_scores).unwrap_or_default();
+                    map.retain(|k, _| !k.eq_ignore_ascii_case(&tag));
+                    let new_scores = if map.is_empty() {
+                        String::new()
+                    } else {
+                        serde_json::to_string(&map)?
+                    };
+                    if new_tags.is_empty() && new_scores.is_empty() {
+                        tx.execute("DELETE FROM auto_media WHERE media=?1", [id])?;
+                    } else {
+                        tx.execute(
+                            "UPDATE auto_media SET tags=?1,scores=?2,updated=?3 WHERE media=?4",
+                            params![new_tags, new_scores, now(), id],
+                        )?;
+                    }
+                }
+                if accept {
+                    edit_many(&tx, &[id], &crate::store::Edit::Tag(tag.clone(), true))?;
+                }
+                tx.execute(
+                    "INSERT OR REPLACE INTO auto_feedback(media,tag,verdict,ts) VALUES(?1,?2,?3,?4)",
+                    params![id, tag, i32::from(accept), now()],
+                )?;
+            }
+            DismissSuggestion { id } => {
+                tx.execute(
+                    "INSERT OR REPLACE INTO auto_suggest_dismissed(media,ts) VALUES(?1,?2)",
+                    params![id, now()],
+                )?;
+                tx.execute("DELETE FROM auto_suggest WHERE media=?1", [id])?;
             }
             Relocate(old, new) => {
                 ensure!(Path::new(&new).is_dir(), "找不到目标文件夹");

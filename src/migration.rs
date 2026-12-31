@@ -767,6 +767,10 @@ mod tests {
                 |_, _| {},
             )
         };
+        // Old analyses without the v2 rich descriptors are refreshed once on
+        // the next scan; afterwards unchanged files are skipped again.
+        let refresh = scan(false)?;
+        assert_eq!(refresh.updated, 1, "stale descriptor refresh: {refresh:?}");
         assert_eq!(scan(false)?.skipped, 1);
         assert_eq!(scan(true)?.done, 1);
         s.refresh()?;

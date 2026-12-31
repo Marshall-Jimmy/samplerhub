@@ -1635,6 +1635,26 @@
     "run": "Klassifizierung & Tagging jetzt ausführen",
     "autoTags": "Auto-Tags",
     "autoCategory": "Konfidenz der Auto-Kategorie",
-    "acceptHint": "Klicken, um als manuellen Tag zu übernehmen (Speichern nicht vergessen)"
+    "acceptHint": "Klicken, um als manuellen Tag zu übernehmen (Speichern nicht vergessen)",
+    "rejectHint": "Diesen Tag nicht mehr vorschlagen",
+    "tags": {
+      "one-shot": "One-Shot",
+      "loop": "Loop",
+      "percussive": "Perkussiv",
+      "sustained": "Anhaltend",
+      "bright": "Hell",
+      "dark": "Dunkel",
+      "noisy": "Rauschig",
+      "bass-heavy": "Basslastig",
+      "sub-bass": "Subbass",
+      "tonal": "Tonal",
+      "swell": "Anschwellend",
+      "multi-hit": "Mehrfachschlag"
+    },
+    "autoFilter": "Automatisch klassifiziert",
+    "suggested": "Vorgeschlagene Kategorie",
+    "accept": "Übernehmen",
+    "dismiss": "Verwerfen",
+    "dismissHint": "Für diese Datei keine Kategorie mehr vorschlagen"
   }
 }

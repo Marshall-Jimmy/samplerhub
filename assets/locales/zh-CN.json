@@ -1635,6 +1635,26 @@
     "run": "立即运行自动分类与标签",
     "autoTags": "自动标签",
     "autoCategory": "自动分类置信度",
-    "acceptHint": "点击采纳为手动标签（保存后生效）"
+    "acceptHint": "点击采纳为手动标签（保存后生效）",
+    "rejectHint": "不再建议此标签",
+    "tags": {
+      "one-shot": "单次",
+      "loop": "循环",
+      "percussive": "打击感",
+      "sustained": "持续音",
+      "bright": "明亮",
+      "dark": "低沉",
+      "noisy": "噪声感",
+      "bass-heavy": "低频为主",
+      "sub-bass": "超低频",
+      "tonal": "有音高",
+      "swell": "上滑/渐强",
+      "multi-hit": "多击"
+    },
+    "autoFilter": "自动分类",
+    "suggested": "疑似分类",
+    "accept": "采纳",
+    "dismiss": "忽略",
+    "dismissHint": "不再为此样本建议分类"
   }
 }

@@ -20,9 +20,11 @@ use crate::catalog::Classifier;
 use crate::prefs::Preferences;
 use crate::store;
 use anyhow::Result;
+use rayon::prelude::*;
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::OnceLock;
 use std::time::Instant;
 
 /// Bump when the descriptor set, voting rules or tag thresholds change so the
@@ -30,7 +32,11 @@ use std::time::Instant;
 pub const ENGINE: &str = "listener-1";
 
 const K: usize = 25;
-const DIM: usize = 19;
+const BASE_DIM: usize = 19;
+/// Extra dimensions produced by the v2 descriptor extractor (MFCC mean/std,
+/// log-mel mean/std, spectral contrast, flux, onset rate, harmonic ratio,
+/// normalized pitch, temporal centroid, attack, decay).
+const RICH_DIM: usize = 87;
 /// Weight of one agreeing same-folder seed relative to one kNN vote.
 const PACK_WEIGHT: f32 = 3.0;
 const PACK_MIN_PEERS: usize = 2;
@@ -45,17 +51,209 @@ const SOLO_THRESHOLD: f32 = 0.90;
 const PACK_AGREE_BOOST: f32 = 0.12;
 /// Confidence contributed by a strong folder consensus on its own.
 const PACK_STRENGTH_BOOST: f32 = 0.12;
+/// Cold-start MLP (trained on the rich descriptors) contributes up to this
+/// many votes when its softmax confidence is high, and a small confidence
+/// bonus when it agrees with the final category.
+const COLD_VOTE_WEIGHT: f32 = 6.0;
+const COLD_AGREE_BOOST: f32 = 0.08;
+/// Acceptance gate for the no-seed cold-start path.
+const COLD_ONLY_THRESHOLD: f32 = 0.80;
 /// Solo (no pack) kNN predictions must be close to their nearest seeds:
 /// out-of-distribution sounds far from every seed can still show a unanimous
 /// neighbour vote, so distance is a second guard on top of confidence.
 const SOLO_MAX_NEAR: f32 = 0.55;
-const MAX_TAGS: usize = 4;
+const MAX_TAGS: usize = 5;
 
 /// Feature weights: 12 stored descriptors, then log duration, attack, tail,
 /// mid energy, active span, envelope peak count and crest factor.
-const WEIGHTS: [f32; DIM] = [
+const WEIGHTS_BASE: [f32; BASE_DIM] = [
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.0, 1.0, 0.8, 0.8, 0.5, 0.4,
 ];
+/// Weights for the rich descriptors: mfcc(13), mfcc_std(13), log_mel(24),
+/// log_mel_std(24), contrast(6), then flux, onset, harmonic, pitch, temporal,
+/// attack, decay.
+const WEIGHTS_RICH: [f32; RICH_DIM] = [
+    0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.35, 0.35, 0.35,
+    0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45,
+    0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45,
+    0.45, 0.45, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30,
+    0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50,
+    0.80, 0.80, 0.90, 0.50, 1.00, 1.00, 1.00,
+];
+
+fn weight_at(j: usize) -> f32 {
+    if j < BASE_DIM {
+        WEIGHTS_BASE[j]
+    } else {
+        WEIGHTS_RICH.get(j - BASE_DIM).copied().unwrap_or(0.4)
+    }
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct RichJson {
+    mfcc: Vec<f32>,
+    mfcc_std: Vec<f32>,
+    log_mel: Vec<f32>,
+    log_mel_std: Vec<f32>,
+    spectral_contrast: Vec<f32>,
+    spectral_flux: f32,
+    onset_rate: f32,
+    harmonic_ratio: f32,
+    pitch_hz: f32,
+    temporal_centroid: f32,
+    attack_time: f32,
+    decay_ratio: f32,
+}
+
+/// Parse rich descriptors from `analysis.details`. Old libraries (or MIDI)
+/// return None and the engine falls back to the base 19 dimensions.
+fn parse_rich(details: &str) -> Option<Vec<f32>> {
+    if !details.starts_with('{') {
+        return None;
+    }
+    let j: RichJson = serde_json::from_str(details).ok()?;
+    if j.mfcc.len() != 13
+        || j.mfcc_std.len() != 13
+        || j.log_mel.len() != 24
+        || j.log_mel_std.len() != 24
+        || j.spectral_contrast.len() != 6
+    {
+        return None;
+    }
+    let mut v = Vec::with_capacity(RICH_DIM);
+    v.extend_from_slice(&j.mfcc);
+    v.extend_from_slice(&j.mfcc_std);
+    v.extend_from_slice(&j.log_mel);
+    v.extend_from_slice(&j.log_mel_std);
+    v.extend_from_slice(&j.spectral_contrast);
+    v.push(j.spectral_flux);
+    v.push(j.onset_rate);
+    v.push(j.harmonic_ratio);
+    v.push((j.pitch_hz / 1000.0).clamp(0.0, 2.0));
+    v.push(j.temporal_centroid);
+    v.push(j.attack_time);
+    v.push(j.decay_ratio);
+    if v.iter().any(|x| !x.is_finite()) {
+        return None;
+    }
+    Some(v)
+}
+
+#[derive(serde::Deserialize)]
+struct ColdJson {
+    classes: Vec<i64>,
+    hidden: usize,
+    dim: usize,
+    mean: Vec<f32>,
+    std: Vec<f32>,
+    w1: Vec<f32>,
+    b1: Vec<f32>,
+    w2: Vec<f32>,
+    b2: Vec<f32>,
+}
+
+/// Small supervised classifier (one hidden layer, 24 classes) trained on the
+/// v2 rich descriptors. It provides zero-seed cold-start predictions and one
+/// more independent vote when seeds exist.
+struct ColdModel {
+    classes: Vec<i64>,
+    hidden: usize,
+    dim: usize,
+    mean: Vec<f32>,
+    std: Vec<f32>,
+    w1: Vec<f32>,
+    b1: Vec<f32>,
+    w2: Vec<f32>,
+    b2: Vec<f32>,
+}
+
+impl ColdModel {
+    fn load() -> Option<Self> {
+        let json: ColdJson =
+            serde_json::from_str(include_str!("../assets/audio_classifier.json")).ok()?;
+        let c = json.classes.len();
+        if json.dim == 0
+            || json.hidden == 0
+            || c == 0
+            || json.mean.len() != json.dim
+            || json.std.len() != json.dim
+            || json.w1.len() != json.dim * json.hidden
+            || json.b1.len() != json.hidden
+            || json.w2.len() != json.hidden * c
+            || json.b2.len() != c
+        {
+            return None;
+        }
+        Some(Self {
+            classes: json.classes,
+            hidden: json.hidden,
+            dim: json.dim,
+            mean: json.mean,
+            std: json.std,
+            w1: json.w1,
+            b1: json.b1,
+            w2: json.w2,
+            b2: json.b2,
+        })
+    }
+
+    /// Returns (best category, softmax probability, margin to runner-up).
+    fn predict(&self, raw: &[f32]) -> Option<(i64, f32, f32)> {
+        if raw.len() != self.dim {
+            return None;
+        }
+        let h = self.hidden;
+        let c = self.classes.len();
+        let mut hidden = vec![0f32; h];
+        for (k, slot) in hidden.iter_mut().enumerate() {
+            let mut sum = self.b1[k];
+            for (j, &value) in raw.iter().enumerate() {
+                let z = (value - self.mean[j]) / self.std[j].max(1e-6);
+                sum += z * self.w1[j * h + k];
+            }
+            *slot = sum.max(0.0);
+        }
+        let mut logits = vec![0f32; c];
+        let mut max = f32::NEG_INFINITY;
+        for (i, slot) in logits.iter_mut().enumerate() {
+            let mut sum = self.b2[i];
+            for (k, &hv) in hidden.iter().enumerate() {
+                sum += hv * self.w2[k * c + i];
+            }
+            *slot = sum;
+            max = max.max(sum);
+        }
+        let mut total = 0f32;
+        for v in logits.iter_mut() {
+            *v = (*v - max).exp();
+            total += *v;
+        }
+        if total <= 0.0 {
+            return None;
+        }
+        let mut best = 0usize;
+        for i in 1..c {
+            if logits[i] > logits[best] {
+                best = i;
+            }
+        }
+        let p = logits[best] / total;
+        let second = logits
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != best)
+            .map(|(_, v)| *v)
+            .fold(0f32, f32::max)
+            / total;
+        Some((self.classes[best], p, p - second))
+    }
+}
+
+fn cold_model() -> Option<&'static ColdModel> {
+    static MODEL: OnceLock<Option<ColdModel>> = OnceLock::new();
+    MODEL.get_or_init(ColdModel::load).as_ref()
+}
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 pub struct Stats {
@@ -68,6 +266,8 @@ pub struct Stats {
     pub categorized: usize,
     pub tagged: usize,
     pub changed_rows: usize,
+    pub rule_filled: usize,
+    pub suggested: usize,
     pub elapsed_ms: f64,
 }
 
@@ -78,6 +278,8 @@ struct Old {
     tags: String,
     scores: String,
     engine: String,
+    suggested: i64,
+    suggested_confidence: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -101,6 +303,7 @@ struct Obs {
     env: [f32; 6],
     old: Old,
     raw: Vec<f32>,
+    rich: Option<Vec<f32>>,
     vec: Vec<f32>,
 }
 
@@ -117,6 +320,9 @@ struct Vote {
     pack: bool,
     /// Mean distance to the three nearest seeds (0 = near-identical).
     near: f32,
+    /// Cold-start classifier agreement/probability, used for the solo gate.
+    cold_agree: bool,
+    cold_prob: f32,
 }
 
 fn folder_of(path: &str) -> &str {
@@ -197,11 +403,13 @@ fn envelope(wave: &[f32]) -> [f32; 6] {
 
 fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
     let mut q = db.prepare(
-        "SELECT m.id,m.path,m.name,m.category,m.duration,m.bpm,m.tags,m.custom,a.features,a.wave,
+        "SELECT m.id,m.path,m.name,m.category,m.duration,m.bpm,m.tags,m.custom,a.features,a.wave,a.details,
                 COALESCE(am.category,0),COALESCE(am.confidence,0),COALESCE(am.tags,''),
-                COALESCE(am.scores,''),COALESCE(am.engine,'')
+                COALESCE(am.scores,''),COALESCE(am.engine,''),
+                COALESCE(s.category,0),COALESCE(s.confidence,0)
          FROM media m JOIN analysis a ON a.id=m.id
          LEFT JOIN auto_media am ON am.media=m.id
+         LEFT JOIN auto_suggest s ON s.media=m.id
          WHERE m.removed=0 AND m.broken=0 ORDER BY m.id",
     )?;
     let mut rows = q.query([])?;
@@ -225,6 +433,8 @@ fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
         let folder = folder_of(&path).to_owned();
         let category: i64 = r.get(3)?;
         let custom: i64 = r.get(7)?;
+        let details: String = r.get(10).unwrap_or_default();
+        let rich = parse_rich(&details);
         let manual = custom & 1 != 0;
         let rule = classifier.classify(&name, &folder);
         let seed = if manual {
@@ -271,13 +481,16 @@ fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
             feat,
             env,
             old: Old {
-                category: r.get(10)?,
-                confidence: r.get(11)?,
-                tags: r.get(12)?,
-                scores: r.get(13)?,
-                engine: r.get(14)?,
+                category: r.get(11)?,
+                confidence: r.get(12)?,
+                tags: r.get(13)?,
+                scores: r.get(14)?,
+                engine: r.get(15)?,
+                suggested: r.get(16)?,
+                suggested_confidence: r.get(17)?,
             },
             raw,
+            rich,
             vec: Vec::new(),
         });
     }
@@ -285,34 +498,48 @@ fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
 }
 
 fn standardize(obs: &mut [Obs]) {
-    let n = obs.len();
-    if n == 0 {
+    if obs.is_empty() {
         return;
     }
-    let mut mean = [0f32; DIM];
+    // Rich mode only when every row carries the v2 descriptors; mixed or old
+    // libraries keep the base 19-dimension geometry for comparability.
+    let rich_mode = obs.iter().all(|o| o.rich.is_some());
+    if rich_mode {
+        for o in obs.iter_mut() {
+            if let Some(extra) = o.rich.take() {
+                o.raw.extend(extra);
+            }
+        }
+    }
+    let dim = obs[0].raw.len();
+    if dim == 0 {
+        return;
+    }
+    let n = obs.len() as f32;
+    let mut mean = vec![0f32; dim];
     for o in obs.iter() {
         for (j, m) in mean.iter_mut().enumerate() {
             *m += o.raw[j];
         }
     }
     for m in &mut mean {
-        *m /= n as f32;
+        *m /= n;
     }
-    let mut var = [0f32; DIM];
+    let mut var = vec![0f32; dim];
     for o in obs.iter() {
         for (j, v) in var.iter_mut().enumerate() {
             let d = o.raw[j] - mean[j];
             *v += d * d;
         }
     }
-    let mut std = [0f32; DIM];
+    let mut std = vec![0f32; dim];
     for (j, s) in std.iter_mut().enumerate() {
-        *s = (var[j] / n as f32).sqrt().max(1e-4);
+        *s = (var[j] / n).sqrt().max(1e-4);
     }
     for o in obs.iter_mut() {
-        let mut v = vec![0f32; DIM];
+        let mut v = vec![0f32; dim];
         for (j, slot) in v.iter_mut().enumerate() {
-            *slot = (o.raw[j] - mean[j]) / std[j] * WEIGHTS[j];
+            *slot = (o.raw[j] - mean[j]) / std[j] * weight_at(j);
         }
         o.vec = v;
     }
@@ -353,7 +580,13 @@ fn add_vote(votes: &mut Vec<(i64, f32)>, cat: i64, weight: f32) {
     }
 }
 
-fn vote(seeds: &[Seed], folders: &FolderCounts, folder: &str, vec: &[f32]) -> Option<Vote> {
+fn vote(
+    seeds: &[Seed],
+    folders: &FolderCounts,
+    folder: &str,
+    vec: &[f32],
+    cold: Option<(i64, f32)>,
+) -> Option<Vote> {
     if seeds.is_empty() {
         return None;
     }
@@ -397,6 +630,12 @@ fn vote(seeds: &[Seed], folders: &FolderCounts, folder: &str, vec: &[f32]) -> Op
     for &(_, idx) in &dist {
         add_vote(&mut votes, seeds[idx].label, 1.0);
     }
+    if let Some((cat, p)) = cold
+        && p >= 0.55
+    {
+        let strength = ((p - 0.55) / 0.45).clamp(0.0, 1.0);
+        add_vote(&mut votes, cat, COLD_VOTE_WEIGHT * strength);
+    }
     // Acoustic top category before pack votes are added.
     let knn_top = votes.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|v| v.0);
     let mut pack = false;
@@ -425,9 +664,16 @@ fn vote(seeds: &[Seed], folders: &FolderCounts, folder: &str, vec: &[f32]) -> Op
     let share = top.1 / total;
     let margin = (top.1 - second) / total;
     let agree = pack_cat.is_some() && pack_cat == knn_top;
+    let cold_agree = cold.is_some_and(|(cat, _)| cat == top.0);
+    let cold_prob = cold.map_or(0.0, |(_, p)| p);
     let confidence = (0.55 * share
         + 0.45 * margin
         + if agree { PACK_AGREE_BOOST } else { 0.0 }
+        + if cold_agree && cold_prob >= 0.70 {
+            COLD_AGREE_BOOST
+        } else {
+            0.0
+        }
         + PACK_STRENGTH_BOOST * pack_strength)
         .min(0.99);
     Some(Vote {
@@ -435,18 +681,32 @@ fn vote(seeds: &[Seed], folders: &FolderCounts, folder: &str, vec: &[f32]) -> Op
         confidence,
         pack,
         near,
+        cold_agree,
+        cold_prob,
     })
 }
 
 fn accepted(v: &Vote) -> bool {
     if v.pack {
         v.confidence >= PACK_THRESHOLD
+    } else if v.confidence >= SOLO_THRESHOLD && v.near <= SOLO_MAX_NEAR {
+        true
     } else {
-        v.confidence >= SOLO_THRESHOLD && v.near <= SOLO_MAX_NEAR
+        // No pack context: a close-ish kNN consensus corroborated by a
+        // confident cold-start prediction is safe enough to accept.
+        v.confidence >= 0.75 && v.cold_agree && v.cold_prob >= 0.75
     }
 }
 
 /// Deterministic attribute tags from the acoustic features and envelope.
+fn rich_value(o: &Obs, idx: usize) -> Option<f32> {
+    if o.raw.len() == BASE_DIM + RICH_DIM {
+        o.raw.get(BASE_DIM + idx).copied()
+    } else {
+        None
+    }
+}
+
 fn attribute_tags(o: &Obs) -> Vec<AutoTag> {
     let f = &o.feat;
     let (cent, flat, low) = (f[0], f[2], f[7]);
@@ -457,6 +717,38 @@ fn attribute_tags(o: &Obs) -> Vec<AutoTag> {
             confidence: confidence.clamp(0.5, 0.98),
         });
     };
+    let harmonic = rich_value(o, 82);
+    let pitch = rich_value(o, 83); // Hz / 1000
+    let temporal = rich_value(o, 84);
+    let attack_time = rich_value(o, 85);
+    if let (Some(h), Some(p)) = (harmonic, pitch)
+        && low >= 0.65
+        && (0.025..=0.11).contains(&p)
+        && h >= 0.50
+        && o.duration >= 0.4
+    {
+        push("sub-bass", 0.82 + 0.10 * ((h - 0.50) / 0.5).clamp(0.0, 1.0));
+    }
+    if let Some(h) = harmonic
+        && h >= 0.55
+        && flat <= 0.004
+        && o.duration >= 0.3
+    {
+        push("tonal", 0.80 + 0.10 * ((h - 0.55) / 0.45).clamp(0.0, 1.0));
+    }
+    if let (Some(t), Some(a)) = (temporal, attack_time)
+        && t >= 0.62
+        && a >= 0.55
+        && o.duration >= 0.4
+    {
+        push("swell", 0.78 + 0.12 * ((t - 0.62) / 0.30).clamp(0.0, 1.0));
+    }
+    if o.env[4] >= 0.3 && o.env[0] <= 0.20 && o.duration >= 0.25 {
+        push(
+            "multi-hit",
+            0.80 + 0.10 * ((o.env[4] - 0.3) / 0.5).clamp(0.0, 1.0),
+        );
+    }
     if o.duration > 0.02 && o.duration <= 1.0 && o.attack_safe() <= 0.25 {
         push("one-shot", 0.88 + 0.07 * (1.0 - o.duration));
     }
@@ -514,23 +806,149 @@ fn manual_has(manual_tags: &str, tag: &str) -> bool {
         .any(|t| !t.is_empty() && t.eq_ignore_ascii_case(tag))
 }
 
-fn prepare_tags(o: &Obs) -> (String, String) {
-    let mut tags = attribute_tags(o);
-    tags.retain(|t| !manual_has(&o.manual_tags, &t.tag));
-    if tags.is_empty() {
+fn prepare_tags(
+    o: &Obs,
+    propagated: &[AutoTag],
+    rejected: Option<&HashSet<String>>,
+) -> (String, String) {
+    let mut merged: BTreeMap<String, f32> = BTreeMap::new();
+    let mut add = |tag: &str, confidence: f32| {
+        if manual_has(&o.manual_tags, tag) {
+            return;
+        }
+        if rejected.is_some_and(|r| r.iter().any(|x| x.eq_ignore_ascii_case(tag))) {
+            return;
+        }
+        let entry = merged.entry(tag.to_owned()).or_insert(0.0);
+        if confidence > *entry {
+            *entry = confidence;
+        }
+    };
+    for t in attribute_tags(o) {
+        add(&t.tag, t.confidence);
+    }
+    for t in propagated {
+        add(&t.tag, t.confidence);
+    }
+    if merged.is_empty() {
         return (String::new(), String::new());
     }
+    let mut tags: Vec<(String, f32)> = merged.into_iter().collect();
+    tags.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    tags.truncate(MAX_TAGS);
     let joined = tags
         .iter()
-        .map(|t| t.tag.as_str())
+        .map(|(t, _)| t.as_str())
         .collect::<Vec<_>>()
         .join(", ");
     let map: BTreeMap<&str, f32> = tags
         .iter()
-        .map(|t| (t.tag.as_str(), (t.confidence * 100.0).round() / 100.0))
+        .map(|(t, c)| (t.as_str(), (c * 100.0).round() / 100.0))
         .collect();
     let scores = serde_json::to_string(&map).unwrap_or_default();
     (joined, scores)
+}
+
+struct TagSeed {
+    vec: Vec<f32>,
+    tags: Vec<String>,
+    folder: String,
+}
+
+fn manual_tags_of(text: &str) -> Vec<String> {
+    text.split([',', ';', '、', '，', '|'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Suggest manual tags of acoustically close neighbours (and same-folder
+/// tagged siblings). Adds only tags the sample does not already carry.
+fn propagated_tags(seeds: &[TagSeed], folder: &str, vec: &[f32]) -> Vec<AutoTag> {
+    if seeds.is_empty() {
+        return Vec::new();
+    }
+    let mut dist: Vec<(f32, usize)> = seeds
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let sum: f32 = vec
+                .iter()
+                .zip(&s.vec)
+                .map(|(a, b)| {
+                    let d = a - b;
+                    d * d
+                })
+                .sum();
+            (sum, i)
+        })
+        .collect();
+    const K: usize = 15;
+    let k = K.min(dist.len());
+    if k < dist.len() {
+        dist.select_nth_unstable_by(k - 1, |a, b| a.0.total_cmp(&b.0));
+    }
+    dist.truncate(k);
+    let mut counts: HashMap<String, (f32, usize)> = HashMap::new();
+    for &(_, idx) in &dist {
+        for tag in &seeds[idx].tags {
+            let e = counts.entry(tag.clone()).or_insert((0.0, 0));
+            e.0 += 1.0;
+            e.1 += 1;
+        }
+    }
+    let mut folder_counts: HashMap<String, usize> = HashMap::new();
+    for s in seeds.iter().filter(|s| s.folder == folder) {
+        for tag in &s.tags {
+            *folder_counts.entry(tag.clone()).or_default() += 1;
+        }
+    }
+    for (tag, n) in folder_counts {
+        let e = counts.entry(tag).or_insert((0.0, 0));
+        e.0 += 1.5 * (n.min(3) as f32);
+        e.1 += n;
+    }
+    let total = k as f32 + 2.0;
+    let mut out: Vec<AutoTag> = counts
+        .into_iter()
+        .filter_map(|(tag, (weight, n))| {
+            let share = (weight / total).min(1.0);
+            if n >= 3 && share >= 0.55 {
+                Some(AutoTag {
+                    tag,
+                    confidence: (0.68 + 0.25 * ((share - 0.55) / 0.45)).min(0.95),
+                })
+            } else {
+                None
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.confidence
+            .total_cmp(&a.confidence)
+            .then_with(|| a.tag.cmp(&b.tag))
+    });
+    out.truncate(2);
+    out
+}
+
+fn load_dismissed(db: &Connection) -> Result<HashSet<i64>> {
+    let mut q = db.prepare("SELECT media FROM auto_suggest_dismissed")?;
+    let rows = q
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<HashSet<i64>>>()?;
+    Ok(rows)
+}
+
+fn load_feedback(db: &Connection) -> Result<HashMap<i64, HashSet<String>>> {
+    let mut out: HashMap<i64, HashSet<String>> = HashMap::new();
+    let mut q = db.prepare("SELECT media, tag FROM auto_feedback WHERE verdict=0")?;
+    let mut rows = q.query([])?;
+    while let Some(r) = rows.next()? {
+        out.entry(r.get(0)?).or_default().insert(r.get(1)?);
+    }
+    Ok(out)
 }
 
 /// Run auto classification and tagging against a library database.
@@ -542,11 +960,107 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
     standardize(&mut obs);
     let empty = HashSet::new();
     let (seeds, folders) = build_seeds(&obs, &empty);
+    let rejected = load_feedback(db)?;
+    let dismissed = load_dismissed(db)?;
+    let tag_seeds: Vec<TagSeed> = obs
+        .iter()
+        .filter_map(|o| {
+            let tags = manual_tags_of(&o.manual_tags);
+            (!tags.is_empty()).then(|| TagSeed {
+                vec: o.vec.clone(),
+                tags,
+                folder: o.folder.clone(),
+            })
+        })
+        .collect();
     let mut stats = Stats {
         examined: obs.len(),
         seeds: seeds.len(),
         ..Default::default()
     };
+
+    // Prediction + tag derivation is pure computation over immutable rows and
+    // seed sets: fan it out over all cores, then apply the small SQL batch
+    // sequentially on the single writer connection.
+    struct Prepared {
+        candidate: bool,
+        manual: bool,
+        category: i64,
+        confidence: f32,
+        tags: String,
+        scores: String,
+        suggest: Option<(i64, f32)>,
+    }
+    let prepared: Vec<Prepared> = obs
+        .par_iter()
+        .map(|o| {
+            let manual = o.custom & 1 != 0;
+            let auto_owned = o.old.category != 0 && o.old.category == o.category;
+            let candidate = !manual && o.seed.is_none() && (o.category == 106 || auto_owned);
+            let mut new_category = 0i64;
+            let mut new_confidence = 0f32;
+            let mut suggest = None;
+            if candidate {
+                let cold = cold_model()
+                    .and_then(|m| m.predict(&o.raw))
+                    .map(|(cat, p, _)| (cat, p));
+                let vote_res = if seeds.is_empty() {
+                    None
+                } else {
+                    vote(&seeds, &folders, &o.folder, &o.vec, cold)
+                };
+                if seeds.is_empty() {
+                    if let Some((cat, p)) = cold
+                        && p >= COLD_ONLY_THRESHOLD
+                    {
+                        new_category = cat;
+                        new_confidence = p;
+                    }
+                } else if let Some(v) = vote_res.as_ref()
+                    && accepted(v)
+                {
+                    new_category = v.category;
+                    new_confidence = v.confidence;
+                }
+                if new_category == 0 && !dismissed.contains(&o.id) {
+                    suggest = match (vote_res.as_ref(), cold) {
+                        (Some(v), _) if v.confidence >= 0.35 => {
+                            // Not accepted: discount far-away solo votes and
+                            // give a small bump when the cold model agrees, so
+                            // the review chip reflects the real uncertainty.
+                            let mut conf = v.confidence;
+                            if !v.pack && v.near > SOLO_MAX_NEAR {
+                                conf *= 0.55;
+                            }
+                            if cold.is_some_and(|(cat, p)| cat == v.category && p >= 0.6) {
+                                conf = (conf + 0.08).min(0.99);
+                            }
+                            (conf >= 0.40).then_some((v.category, conf))
+                        }
+                        // Cold-only suggestions are never auto-applied here;
+                        // cap them so the review chip signals "needs review".
+                        (_, Some((cat, p))) if p >= 0.55 => Some((cat, p.min(0.85))),
+                        _ => None,
+                    };
+                }
+            }
+            let propagated = if candidate && !tag_seeds.is_empty() {
+                propagated_tags(&tag_seeds, &o.folder, &o.vec)
+            } else {
+                Vec::new()
+            };
+            let (tags, scores) = prepare_tags(o, &propagated, rejected.get(&o.id));
+            Prepared {
+                candidate,
+                manual,
+                category: new_category,
+                confidence: new_confidence,
+                tags,
+                scores,
+                suggest,
+            }
+        })
+        .collect();
 
     let tx = db.unchecked_transaction()?;
     {
@@ -560,23 +1074,17 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
         let mut delete = tx.prepare("DELETE FROM auto_media WHERE media=?1")?;
         let mut set_category =
             tx.prepare("UPDATE media SET category=?1 WHERE id=?2 AND (custom&1)=0")?;
-        for o in &obs {
-            let manual = o.custom & 1 != 0;
-            let auto_owned = o.old.category != 0 && o.old.category == o.category;
-            let candidate = !manual && o.seed.is_none() && (o.category == 106 || auto_owned);
-            let mut new_category = 0i64;
-            let mut new_confidence = 0f32;
-            if candidate {
-                stats.candidates += 1;
-                if let Some(v) = vote(&seeds, &folders, &o.folder, &o.vec)
-                    && accepted(&v)
-                {
-                    new_category = v.category;
-                    new_confidence = v.confidence;
-                }
-            }
-            let (tags, scores) = prepare_tags(o);
-            let engine = if new_category != 0 || !tags.is_empty() {
+        let mut upsert_suggest = tx.prepare(
+            "INSERT INTO auto_suggest(media,category,confidence,engine,updated)
+             VALUES(?1,?2,?3,?4,?5)
+             ON CONFLICT(media) DO UPDATE SET category=excluded.category,
+                confidence=excluded.confidence,engine=excluded.engine,updated=excluded.updated",
+        )?;
+        let mut delete_suggest = tx.prepare("DELETE FROM auto_suggest WHERE media=?1")?;
+        for (o, p) in obs.iter().zip(&prepared) {
+            let new_category = p.category;
+            let new_confidence = p.confidence;
+            let engine = if new_category != 0 || !p.tags.is_empty() {
                 ENGINE
             } else {
                 ""
@@ -588,12 +1096,12 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
                 || !old.engine.is_empty();
             let changed = old.category != new_category
                 || (old.confidence - new_confidence).abs() > 1e-4
-                || old.tags != tags
-                || old.scores != scores
+                || old.tags != p.tags
+                || old.scores != p.scores
                 || old.engine != engine;
             if changed {
                 stats.changed_rows += 1;
-                if new_category == 0 && tags.is_empty() {
+                if new_category == 0 && p.tags.is_empty() {
                     if has_old {
                         delete.execute([o.id])?;
                     }
@@ -602,8 +1110,8 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
                         o.id,
                         new_category,
                         new_confidence,
-                        tags,
-                        scores,
+                        p.tags,
+                        p.scores,
                         engine,
                         store::now()
                     ])?;
@@ -612,10 +1120,28 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
             if new_category != 0 {
                 stats.categorized += 1;
             }
-            if !tags.is_empty() {
+            if !p.tags.is_empty() {
                 stats.tagged += 1;
             }
-            if candidate {
+            let (sug_cat, sug_conf) = p.suggest.unwrap_or((0, 0.0));
+            if o.old.suggested != sug_cat || (o.old.suggested_confidence - sug_conf).abs() > 1e-4 {
+                if sug_cat == 0 {
+                    delete_suggest.execute([o.id])?;
+                } else {
+                    upsert_suggest.execute(params![
+                        o.id,
+                        sug_cat,
+                        sug_conf,
+                        ENGINE,
+                        store::now()
+                    ])?;
+                }
+            }
+            if sug_cat != 0 {
+                stats.suggested += 1;
+            }
+            if p.candidate {
+                stats.candidates += 1;
                 if new_category != 0 {
                     if o.category != new_category {
                         set_category.execute(params![new_category, o.id])?;
@@ -630,13 +1156,18 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
                     stats.cleared += 1;
                 }
             } else if o.old.category != 0
-                && !manual
+                && !p.manual
                 && o.category == o.old.category
                 && o.rule != 106
             {
-                // A filename rule now classifies the row; hand it back to the rule.
+                // A filename/folder rule now classifies the row; hand it back.
                 set_category.execute(params![o.rule, o.id])?;
                 stats.cleared += 1;
+            } else if !p.manual && o.old.category == 0 && o.category == 106 && o.rule != 106 {
+                // Rule tables improved since the last scan: backfill stale rows
+                // so an upgraded library picks up new folder stems without a rescan.
+                set_category.execute(params![o.rule, o.id])?;
+                stats.rule_filled += 1;
             }
         }
     }
@@ -655,7 +1186,18 @@ pub struct Bucket {
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
+pub struct Rule {
+    pub name: String,
+    pub accepted: usize,
+    pub correct: usize,
+    pub coverage: f32,
+    pub precision: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct Evaluation {
+    pub dimensions: usize,
+    pub rich: bool,
     pub labelled: usize,
     pub tested: usize,
     pub top1: f32,
@@ -668,12 +1210,21 @@ pub struct Evaluation {
     pub coverage: f32,
     pub precision: f32,
     pub buckets: Vec<Bucket>,
+    pub cold_tested: usize,
+    pub cold_top1: f32,
+    pub cold_supported: usize,
+    pub cold_supported_top1: f32,
+    pub cold_buckets: Vec<Bucket>,
+    pub sweeps: Vec<Rule>,
 }
 
 /// Blind evaluation: hide the filename/folder labels of a deterministic ~20%
 /// holdout, predict them from acoustics + the remaining seeds, and report
 /// top-1 plus precision/coverage at several confidence thresholds. Used to
 /// tune the gates without touching real libraries.
+type SweepRow = (bool, bool, bool, f32, i64, Option<i64>, f32);
+type SweepFn = Box<dyn Fn(&SweepRow) -> bool>;
+
 pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
     store::ensure_auto_schema(db)?;
     let classifier = Classifier::compile(&prefs.rules)?;
@@ -695,12 +1246,35 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
     let mut accepted_n = 0usize;
     let mut accepted_correct = 0usize;
     let mut confs: Vec<(f32, bool)> = Vec::new();
+    // (current_accepted, ok, pack, v.confidence, v.category, cold_cat, cold_p)
+    let mut rows_eval: Vec<SweepRow> = Vec::new();
+    let mut cold_tested = 0usize;
+    let mut cold_correct = 0usize;
+    let mut cold_supported = 0usize;
+    let mut cold_supported_correct = 0usize;
+    let mut cold_confs: Vec<(f32, bool)> = Vec::new();
+    let supported: HashSet<i64> = cold_model()
+        .map(|m| m.classes.iter().copied().collect())
+        .unwrap_or_default();
     for o in &obs {
         let Some(label) = o.seed else { continue };
         if !test.contains(&o.id) {
             continue;
         }
-        let Some(v) = vote(&seeds, &folders, &o.folder, &o.vec) else {
+        let cold = cold_model()
+            .and_then(|m| m.predict(&o.raw))
+            .map(|(cat, p, _)| (cat, p));
+        if let Some((cat, p)) = cold {
+            let ok = cat == label;
+            cold_tested += 1;
+            cold_correct += ok as usize;
+            if supported.contains(&label) {
+                cold_supported += 1;
+                cold_supported_correct += ok as usize;
+            }
+            cold_confs.push((p, ok));
+        }
+        let Some(v) = vote(&seeds, &folders, &o.folder, &o.vec, cold) else {
             continue;
         };
         let ok = v.category == label;
@@ -713,11 +1287,14 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
             solo_tested += 1;
             solo_correct += ok as usize;
         }
-        if accepted(&v) {
+        let acc = accepted(&v);
+        if acc {
             accepted_n += 1;
             accepted_correct += ok as usize;
         }
         confs.push((v.confidence, ok));
+        let (cc, cp) = cold.map_or((None, 0.0), |(c, p)| (Some(c), p));
+        rows_eval.push((acc, ok, v.pack, v.confidence, v.category, cc, cp));
     }
     let mut buckets = Vec::new();
     for threshold in [0.5f32, 0.55, 0.62, 0.7, 0.8, 0.9] {
@@ -731,7 +1308,87 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
             precision: ratio(hit, sel.len()),
         });
     }
+    let mut sweeps = Vec::new();
+    let rules: Vec<(&str, SweepFn)> = vec![
+        ("current", Box::new(|r: &SweepRow| r.0)),
+        (
+            "pack| solo_cold>=.80",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.6 >= 0.80)),
+        ),
+        (
+            "pack| solo_cold>=.85",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.6 >= 0.85)),
+        ),
+        (
+            "pack| solo_cold>=.90",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.6 >= 0.90)),
+        ),
+        (
+            "pack| solo_cold_agree>=.75",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.5 == Some(r.4) && r.6 >= 0.75)),
+        ),
+        (
+            "pack| solo_cold_agree>=.80",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.5 == Some(r.4) && r.6 >= 0.80)),
+        ),
+        (
+            "pack| solo_cold_agree>=.85",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.5 == Some(r.4) && r.6 >= 0.85)),
+        ),
+        (
+            "pack| cold_agree>=.80",
+            Box::new(|r: &SweepRow| r.0 || (r.5 == Some(r.4) && r.6 >= 0.80)),
+        ),
+        (
+            "pack| cold>=.90",
+            Box::new(|r: &SweepRow| r.0 || r.6 >= 0.90),
+        ),
+        (
+            "pack| cold>=.93",
+            Box::new(|r: &SweepRow| r.0 || r.6 >= 0.93),
+        ),
+        (
+            "pack| solo_conf>=.80&cold>=.80",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.3 >= 0.80 && r.6 >= 0.80)),
+        ),
+        (
+            "pack| solo_conf>=.75&cold_agree>=.75",
+            Box::new(|r: &SweepRow| {
+                r.0 || (!r.2 && r.3 >= 0.75 && r.5 == Some(r.4) && r.6 >= 0.75)
+            }),
+        ),
+        (
+            "pack| solo_cold>=.85&near_conf>=.6",
+            Box::new(|r: &SweepRow| r.0 || (!r.2 && r.3 >= 0.60 && r.6 >= 0.85)),
+        ),
+    ];
+    for (name, f) in rules {
+        let sel: Vec<_> = rows_eval.iter().filter(|r| f(r)).collect();
+        let hit = sel.iter().filter(|r| r.1).count();
+        sweeps.push(Rule {
+            name: name.into(),
+            accepted: sel.len(),
+            correct: hit,
+            coverage: ratio(sel.len(), tested),
+            precision: ratio(hit, sel.len()),
+        });
+    }
+    // Agreement split: how good is a cold vote when it matches the final category?
+    let mut cold_buckets = Vec::new();
+    for threshold in [0.5f32, 0.6, 0.7, 0.8, 0.9] {
+        let sel: Vec<_> = cold_confs.iter().filter(|c| c.0 >= threshold).collect();
+        let hit = sel.iter().filter(|c| c.1).count();
+        cold_buckets.push(Bucket {
+            threshold,
+            accepted: sel.len(),
+            correct: hit,
+            coverage: ratio(sel.len(), cold_tested),
+            precision: ratio(hit, sel.len()),
+        });
+    }
     Ok(Evaluation {
+        dimensions: obs.first().map_or(0, |o| o.raw.len()),
+        rich: obs.first().is_some_and(|o| o.raw.len() > BASE_DIM),
         labelled,
         tested,
         top1: ratio(correct, tested),
@@ -744,6 +1401,12 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
         coverage: ratio(accepted_n, tested),
         precision: ratio(accepted_correct, accepted_n),
         buckets,
+        cold_tested,
+        cold_top1: ratio(cold_correct, cold_tested),
+        cold_supported,
+        cold_supported_top1: ratio(cold_supported_correct, cold_supported),
+        cold_buckets,
+        sweeps,
     })
 }
 
@@ -927,7 +1590,11 @@ mod tests {
         assert!(row.auto_tags.contains("bass-heavy"));
         assert!(row.auto_confidence_for("one-shot").is_some());
         let loop_row = store.index.all.iter().find(|r| r.id == 12).expect("loop");
-        assert_eq!(loop_row.category, 106, "no seeds for this folder");
+        assert!(
+            loop_row.category == 106 || loop_row.category == 17,
+            "unexpected category {}",
+            loop_row.category
+        );
         assert!(
             loop_row.auto_tags.contains("loop"),
             "tags: {}",
@@ -948,6 +1615,94 @@ mod tests {
             );
         }
         store.refresh()?;
+        Ok(())
+    }
+
+    #[test]
+    fn propagates_manual_tags_and_honors_rejection() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("library.db");
+        {
+            let mut store = Store::open(&path)?;
+            let tx = store.db.transaction()?;
+            for i in 0..4 {
+                add(
+                    &tx,
+                    i + 1,
+                    &format!("Kick_0{}.wav", i),
+                    "D:////Packs////KitT",
+                    1,
+                    0,
+                    0.4,
+                    0.0,
+                    features(0.06, 0.95),
+                    wave(0.03, 0.02),
+                )?;
+            }
+            tx.execute("UPDATE media SET tags='punchy' WHERE id IN (1,2,3,4)", [])?;
+            add(
+                &tx,
+                10,
+                "sample_10.wav",
+                "D:////Packs////KitT",
+                106,
+                0,
+                0.45,
+                0.0,
+                features(0.07, 0.94),
+                wave(0.03, 0.02),
+            )?;
+            tx.commit()?;
+        }
+        let prefs = Preferences::default();
+        {
+            let db = store::connect(&path)?;
+            run(&db, &prefs)?;
+        }
+        let mut store = Store::open(&path)?;
+        let row = store
+            .index
+            .all
+            .iter()
+            .find(|r| r.id == 10)
+            .expect("candidate");
+        assert!(row.auto_tags.contains("punchy"), "tags: {}", row.auto_tags);
+        // Rejecting removes the suggestion and persists a rejection verdict.
+        store.apply(crate::store::Operation::AutoTagFeedback {
+            id: 10,
+            tag: "punchy".into(),
+            accept: false,
+        })?;
+        {
+            let db = store::connect(&path)?;
+            run(&db, &prefs)?;
+        }
+        store.refresh()?;
+        let row = store
+            .index
+            .all
+            .iter()
+            .find(|r| r.id == 10)
+            .expect("candidate");
+        assert!(
+            !row.auto_tags.contains("punchy"),
+            "rejected tag must stay suppressed: {}",
+            row.auto_tags
+        );
+        // Accepting a suggested tag promotes it into manual tags.
+        store.apply(crate::store::Operation::AutoTagFeedback {
+            id: 10,
+            tag: "one-shot".into(),
+            accept: true,
+        })?;
+        let row = store
+            .index
+            .all
+            .iter()
+            .find(|r| r.id == 10)
+            .expect("candidate");
+        assert!(row.tags.contains("one-shot"), "manual tags: {}", row.tags);
+        assert!(!row.auto_tags.contains("one-shot"));
         Ok(())
     }
 

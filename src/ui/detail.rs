@@ -397,10 +397,13 @@ impl Hub {
                             ui.label(RichText::new(tr("自动标签")).size(11.5).color(c.muted));
                             for tag in row.auto_tags.split(", ").filter(|t| !t.is_empty()) {
                                 let conf = row.auto_confidence_for(tag).unwrap_or(0.0);
+                                let key = format!("autotag.tags.{tag}");
+                                let label = tr(&key);
+                                let label = if label == key { tag } else { label };
                                 let text = if conf > 0.0 {
-                                    format!("{tag} {:.0}%", conf * 100.0)
+                                    format!("{label} {:.0}%", conf * 100.0)
                                 } else {
-                                    tag.to_string()
+                                    label.to_string()
                                 };
                                 if ui
                                     .link(text)
@@ -419,6 +422,19 @@ impl Hub {
                                         d.tags.push_str(tag);
                                     }
                                 }
+                                if ui
+                                    .small_button("×")
+                                    .on_hover_text(tr("不再建议此标签"))
+                                    .clicked()
+                                {
+                                    let id = row.id;
+                                    let tag = tag.to_owned();
+                                    self.backend.edit(Operation::AutoTagFeedback {
+                                        id,
+                                        tag,
+                                        accept: false,
+                                    });
+                                }
                             }
                         });
                     }
@@ -432,6 +448,30 @@ impl Hub {
                                 row.auto_confidence * 100.0
                             ),
                         );
+                    }
+                    if row.category == 106 && row.auto_suggested != 0 {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(tr("疑似分类")).size(11.5).color(c.muted));
+                            ui.label(format!(
+                                "{} {:.0}%",
+                                samplerhub::catalog::category(row.auto_suggested).name,
+                                row.auto_suggested_confidence * 100.0
+                            ));
+                            if secondary(ui, c, tr("采纳")).clicked() {
+                                self.backend.edit(Operation::Edit(
+                                    vec![row.id],
+                                    Edit::Category(row.auto_suggested),
+                                ));
+                            }
+                            if ui
+                                .link(tr("忽略"))
+                                .on_hover_text(tr("不再为此样本建议分类"))
+                                .clicked()
+                            {
+                                self.backend
+                                    .edit(Operation::DismissSuggestion { id: row.id });
+                            }
+                        });
                     }
                     ui.add(
                         TextEdit::multiline(&mut d.notes)

@@ -1635,6 +1635,26 @@
     "run": "Esegui classificazione e tag ora",
     "autoTags": "Tag automatici",
     "autoCategory": "Confidenza della categoria automatica",
-    "acceptHint": "Clicca per accettare come tag manuale (salva per applicare)"
+    "acceptHint": "Clicca per accettare come tag manuale (salva per applicare)",
+    "rejectHint": "Non suggerire più questo tag",
+    "tags": {
+      "one-shot": "One-shot",
+      "loop": "Loop",
+      "percussive": "Percussivo",
+      "sustained": "Sostenuto",
+      "bright": "Brillante",
+      "dark": "Scuro",
+      "noisy": "Rumoroso",
+      "bass-heavy": "Bassi dominanti",
+      "sub-bass": "Sub-bassi",
+      "tonal": "Tonale",
+      "swell": "Crescendo",
+      "multi-hit": "Multi-colpo"
+    },
+    "autoFilter": "Classificazione automatica",
+    "suggested": "Categoria suggerita",
+    "accept": "Accetta",
+    "dismiss": "Ignora",
+    "dismissHint": "Non suggerire più categorie per questo campione"
   }
 }

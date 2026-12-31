@@ -152,7 +152,11 @@ struct Known {
     legacy_time: bool,
 }
 fn known(db: &Connection, files: &[ScanFile], all: bool) -> Result<HashMap<String, Known>> {
-    let select = "SELECT path,size,modified,missing,removed!=0,broken,EXISTS(SELECT 1 FROM analysis a WHERE a.id=m.id AND length(wave)>0),custom&8!=0 FROM media m";
+    // A row only counts as analysed when the v2 rich descriptors are present
+    // (audio details carry `"mfcc"`; MIDI rows carry their song metadata), so
+    // libraries analysed by older builds upgrade automatically on the next
+    // scan/import instead of silently staying on the 19-dim fallback.
+    let select = "SELECT path,size,modified,missing,removed!=0,broken,EXISTS(SELECT 1 FROM analysis a WHERE a.id=m.id AND length(wave)>0 AND (m.midi=1 OR a.details LIKE '%\"mfcc\"%')),custom&8!=0 FROM media m";
     let decode = |r: &rusqlite::Row<'_>| {
         Ok((
             r.get(0)?,

@@ -1635,6 +1635,26 @@
     "run": "今すぐ分類とタグ付けを実行",
     "autoTags": "自動タグ",
     "autoCategory": "自動分類の信頼度",
-    "acceptHint": "クリックして手動タグとして採用（保存で反映）"
+    "acceptHint": "クリックして手動タグとして採用（保存で反映）",
+    "rejectHint": "このタグを今後提案しない",
+    "tags": {
+      "one-shot": "ワンショット",
+      "loop": "ループ",
+      "percussive": "パーカッシブ",
+      "sustained": "持続音",
+      "bright": "明るい",
+      "dark": "暗い",
+      "noisy": "ノイズ感",
+      "bass-heavy": "低音重視",
+      "sub-bass": "サブベース",
+      "tonal": "有音程",
+      "swell": "スウェル",
+      "multi-hit": "マルチヒット"
+    },
+    "autoFilter": "自動分類",
+    "suggested": "推定カテゴリ",
+    "accept": "採用",
+    "dismiss": "無視",
+    "dismissHint": "このサンプルでカテゴリを提案しない"
   }
 }
