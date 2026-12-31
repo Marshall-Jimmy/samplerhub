@@ -290,6 +290,27 @@ pnpm build        # 生产构建并打包安装程序
 
 <a id="测试与质量门禁"></a>
 
+## 真实环境实测对比
+
+2026-12-31，同一台 Windows 11 笔记本（Intel Core i7-14700HX，20 核 28 线程，15.8 GB 内存），用同一组本地真实采样文件夹 `D:/BaiduNetdiskDownload` 与 `D:/Samples` 同场对比。对照组：**ADSR Sample Manager 1.5.1**（官方免费版，ADSR LTD Authenticode 签名；新版已改为付费分发）。
+
+| 项目 | Jima's SamplerHub | ADSR Sample Manager 1.5.1 |
+| :--- | :--- | :--- |
+| 入库文件数 | 12,946 | 13,886 |
+| 冷扫描 + 入库 | **合计 3.94 秒**（3,971 个用 1.66 秒 + 8,975 个用 2.28 秒） | **4 分 03 秒**（首个库 5,109 个，空库）；**约 35 秒**（第二库 8,776 个，热库，含应用启动） |
+| 扫描完成即可用 | **23 毫秒**出首屏行，`kick` 立即可搜（1,009 条） | 必须等整个入库进度条走完 |
+| 搜索 `kick` | **中位数 11.3 毫秒**（IPC 往返，返回 200 条，FTS5） | 首次 **136 毫秒**（`Count Took 72` + `Search Took 64`，556 条）/ 再次 **54 毫秒**（`7 + 47`） |
+| 元数据分析（BPM / 调性 / 波形） | **106.7 秒**分析完全部 12,946 个（Rust 并行，约 121 个/秒） | 扫描后剩余 11,952 个再用 **18 分 27 秒**（单分析线程，约 10.8 个/秒） |
+| 无变更热重扫 | **325 毫秒**（8,975 个） | 启动时刷新任务（未单独隔离同口径数字） |
+| 内存 | 主进程峰值 266 MB（Electron） | 工作集约 119 MB（原生应用） |
+
+**测量口径**
+- SamplerHub：由 `scripts/bench/real-world-bench.mjs --fresh` 在隔离的 `userData` 目录下驱动 Electron 构建版实测。入库 = `scan:start` IPC 到 DB 落库；搜索 = 5 次 `samples:search` IPC 往返中位数；元数据 = BPM/调性/波形任务全部完成。
+- ADSR：取其自身日志（`%APPDATA%\ADSR\SampleManager_*.txt` 的 `AddLibrary` 事件与 `LocalSearchService:: Count/Search Took`）并每 2 秒轮询 `adsr.db3`。其 `kick` 为应用内部 SQL 耗时（不含界面绘制）；SamplerHub 的 11.3 ms 为渲染层→主进程完整 IPC 往返（含 SQL）。
+- 收录数略有差异源于两工具支持的容器与边缘文件不同：SamplerHub 支持 WAV/MP3/FLAC/OGG/AIFF/M4A/MIDI（跳过了 Waves 安装器内的 `.previews/*.nksf.ogg` 与 311 个 `.aif`），ADSR 只索引 WAV/OGG/MP3/AIFF。另外 ADSR 的 `kick` 只匹配文件名（556 条），SamplerHub FTS 同时匹配文件名与标签（1,009 条）。
+
+**结论**：同样的两个真实采样文件夹，SamplerHub 冷扫描入库比 ADSR 1.5.1 快一个数量级以上（两库合计 **3.94 秒** vs ADSR 首库就要 **4 分 03 秒**），扫描后 **23 毫秒**即可搜索，搜索快 **4.8–12 倍**，全量 BPM/调性分析快约 **10 倍**；代价是 Electron 架构内存更高（266 MB vs 119 MB）。
+
 ## 测试与质量门禁
 
 | 命令 | 说明 |

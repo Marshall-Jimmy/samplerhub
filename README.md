@@ -290,6 +290,27 @@ pnpm build        # Production bundle + electron-builder installer
 
 <a id="testing--quality-gates"></a>
 
+## Real-World Benchmarks
+
+Side-by-side run on **2026-12-31** on the same Windows 11 laptop (Intel Core i7-14700HX, 20C/28T, 15.8 GB RAM), against the same two real sample folders on local disk: `D:/BaiduNetdiskDownload` and `D:/Samples`. Baseline: **ADSR Sample Manager 1.5.1** (official free build, Authenticode-signed by ADSR LTD), as newer ADSR builds are distributed as a paid product.
+
+| Operation | Jima's SamplerHub | ADSR Sample Manager 1.5.1 |
+| :--- | :--- | :--- |
+| Files indexed | 12,946 | 13,886 |
+| Cold scan + import | **3.94 s** total (3,971 files in 1.66 s + 8,975 files in 2.28 s) | **4 min 03 s** first library (5,109 files, empty DB); **~35 s** second library (8,776 files, warm DB, incl. app start) |
+| Immediately usable after scan | **23 ms** to first rows and first `kick` search (1,009 matches) | Only after the full library import dialog finishes |
+| Search `kick` | **11.3 ms median** IPC round-trip, 200 rows returned (FTS5) | **136 ms** first query (`Count Took 72 ms` + `Search Took 64 ms`, 556 rows) / **54 ms** warm (`7 + 47 ms`) |
+| Metadata analysis (BPM / key / waveform) | **106.7 s** for 12,946 files (parallel Rust core, ~121 files/s) | **18 min 27 s** for the remaining 11,952 files after scan (single analyser, ~10.8 files/s) |
+| Rescan of an unchanged library | **325 ms** (8,975 files) | Startup refresh job (not isolated) |
+| Memory | 266 MB peak main process (Electron) | ~119 MB working set (native) |
+
+**How the numbers were measured**
+- SamplerHub: Electron build driven by `scripts/bench/real-world-bench.mjs --fresh` against an isolated `userData` directory. Import = `scan:start` IPC until DB rows are written; search = median of 5 `samples:search` IPC round-trips; metadata = BPM/key/waveform workers finishing all rows.
+- ADSR: its own log (`%APPDATA%\ADSR\SampleManager_*.txt` — `AddLibrary` events and `LocalSearchService:: Count/Search Took`) plus `adsr.db3` polled every 2 s. Its `kick` figures are internal SQL timings (UI paint excluded); SamplerHub's 11.3 ms is a full renderer→main IPC round-trip including SQL.
+- File counts differ slightly because the two apps index different containers and edge files: SamplerHub indexes WAV/MP3/FLAC/OGG/AIFF/M4A/MIDI (skipping the Waves installer's `.previews/*.nksf.ogg` and 311 `.aif` files), while ADSR indexes WAV/OGG/MP3/AIFF only. ADSR matches `kick` against file names only (556 hits); SamplerHub FTS matches file names and tags (1,009 hits).
+
+**Bottom line:** on the same real-world folders, SamplerHub's cold scan is **an order of magnitude faster** (3.94 s for both folders vs 4 min 03 s for ADSR's first 5,109 files), the library is searchable **23 ms** after scanning, search is **4.8–12× faster**, and full BPM/key analysis is **~10× faster** — at the cost of a larger Electron memory footprint.
+
 ## Testing & Quality Gates
 
 | Command | Purpose |
