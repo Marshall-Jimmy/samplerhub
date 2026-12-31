@@ -86,7 +86,7 @@ pub fn resolve(target: &str) -> io::Result<Vec<SocketAddr>> {
     if !fixed_service(target) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Unknown provider host",
+            format!("Unknown provider host: {target}"),
         ));
     }
     let addresses = target.to_socket_addrs()?.collect::<Vec<_>>();
@@ -192,6 +192,10 @@ where
     F: Fn(&str) -> io::Result<Vec<SocketAddr>> + Send + Sync + 'static,
 {
     let mut config = ureq::Agent::config_builder()
+        // ureq 3 picks up HTTP(S)_PROXY from the environment by default; that
+        // would hand the proxy host (often 127.0.0.1) to the DNS-pinning
+        // resolver and fail every request. This app always connects directly.
+        .proxy(None)
         .https_only(https_only)
         .max_redirects(redirects)
         .timeout_connect(Some(Duration::from_secs(connect_secs)))
@@ -243,6 +247,14 @@ mod tests {
             assert!(checked(vec![addr], false).is_err());
         }
     }
+    #[test]
+    fn pinned_agents_ignore_environment_proxies() {
+        // ureq 3 would otherwise route through HTTP(S)_PROXY from the
+        // environment and hand the proxy host to the pinning resolver.
+        let agent = ureq_agent(resolve, true, 0, 8, 22, 0, None);
+        assert!(agent.config().proxy().is_none());
+    }
+
     #[test]
     fn local_models_and_remote_services_stay_separate() {
         for addr in ["127.0.0.1:80", "[::1]:80", "[::ffff:127.0.0.1]:8080"] {

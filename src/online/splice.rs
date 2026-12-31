@@ -158,7 +158,7 @@ fn request(document: &str, variables: Value, consent: &str) -> Result<Value> {
         Err(ureq::Error::StatusCode(code)) => {
             bail!("Splice 返回 HTTP {code}，请稍后重试或使用官网")
         }
-        Err(_) => bail!("无法连接 Splice 目录，请检查网络"),
+        Err(err) => bail!("无法连接 Splice 目录，请检查网络（{err}）"),
     };
     let v = read_json(response)?;
     ensure!(
