@@ -69,6 +69,9 @@ pub struct Preferences {
     pub template: String,
     pub backup_count: usize,
     pub automatic_backup: bool,
+    /// Set when the user explicitly turns the Splice catalogue off, so the
+    /// enable-by-default migration never re-enables it for them.
+    pub splice_off: bool,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -107,6 +110,7 @@ impl Default for Preferences {
             template: "{category}_{name}_{bpm}_{key}".into(),
             backup_count: 5,
             automatic_backup: false,
+            splice_off: false,
         }
     }
 }
@@ -122,6 +126,12 @@ impl Preferences {
         self.preview_speed = self.preview_speed.clamp(0.25, 4.);
         self.preview_pitch = self.preview_pitch.clamp(-24., 24.);
         self.history.truncate(20);
+        // Enable-by-default: profiles saved before the catalogue existed carry
+        // an empty license, which used to mean "never asked". Only an explicit
+        // opt-out (`splice_off`) keeps the catalogue disabled.
+        if self.online_license.is_empty() && !self.splice_off {
+            self.online_license = crate::online::CONSENT.to_string();
+        }
     }
     pub fn remember(&mut self, term: &str) {
         let s = term.trim();

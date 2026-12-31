@@ -276,20 +276,23 @@ impl Hub {
             l.t("sidebar.onlineSample"),
         );
         ui.add_space(4.);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(tr("Splice 在线采样"));
-            if self.prefs.online_license == samplerhub::online::CONSENT {
-                ui.colored_label(c.green, tr("已启用"));
-                if ui.link(tr("关闭在线检索")).clicked() {
-                    self.revoke_splice();
-                }
-                if ui.link(tr("在线搜索")).clicked() {
-                    self.offer_splice();
-                }
-            } else if ui.link(tr("查看说明并启用")).clicked() {
-                self.offer_splice();
+        let mut splice_on = self.prefs.online_license == samplerhub::online::CONSENT;
+        let before = splice_on;
+        toggle(ui, c, &mut splice_on, tr("Splice 在线采样"));
+        if splice_on != before {
+            if splice_on {
+                self.enable_splice();
+            } else {
+                self.revoke_splice();
             }
-        });
+        }
+        muted(
+            ui,
+            c,
+            tr(
+                "默认启用并记住同意：搜索词、标签与速度范围会发送至 Splice。关闭后仅云端条目不可用。",
+            ),
+        );
         section(ui, s, tr("工作模式"), "grid");
         ui.horizontal_wrapped(|ui| {
             for (i, (label, subtitle, ico)) in [

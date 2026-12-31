@@ -1288,8 +1288,18 @@ impl Hub {
         self.select_source(Source::Splice);
         self.discover.consent = self.prefs.online_license != CONSENT;
     }
+    /// Settings-page shortcut: remember the consent, mark it as a positive
+    /// choice and refresh the Splice sources immediately.
+    pub(super) fn enable_splice(&mut self) {
+        self.prefs.online_license = CONSENT.into();
+        self.prefs.splice_off = false;
+        self.discover.consent = false;
+        self.discover.show_local = false;
+        self.start_online(1);
+    }
     pub(super) fn revoke_splice(&mut self) {
         self.prefs.online_license.clear();
+        self.prefs.splice_off = true;
         self.discover.suggestions.clear();
         self.discover.suggest_due = None;
         self.discover.dock_splice = false;
