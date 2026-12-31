@@ -42,11 +42,14 @@ jobs:
       - name: Add swap so parallel rustc cannot be OOM-killed
         if: runner.os == 'Linux'
         run: |
-          sudo fallocate -l 6G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=6144 status=none
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          free -h
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          (sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096 status=none) || true
+          sudo chmod 600 /swapfile 2>/dev/null || true
+          sudo mkswap /swapfile 2>/dev/null || true
+          sudo swapon /swapfile 2>/dev/null || true
+          free -h || true
+          df -h / || true
       - name: Install stable Rust with lint tools
         run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
       - uses: actions/cache@v4
@@ -56,6 +59,8 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check all targets
+        env:
+          CARGO_BUILD_JOBS: ${{ runner.os == 'Linux' && '2' || '4' }}
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Run unit and integration tests
         run: cargo test --locked --all-targets
