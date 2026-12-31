@@ -39,6 +39,14 @@ jobs:
       - name: Install Linux audio, font and display dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libx11-dev libwayland-dev libxkbcommon-dev fonts-noto-cjk
+      - name: Add swap so parallel rustc cannot be OOM-killed
+        if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 6G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=6144 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
       - name: Install stable Rust with lint tools
         run: rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
       - uses: actions/cache@v4
