@@ -1,0 +1,306 @@
+[
+  {
+    "code": "IMPACT",
+    "zh": "撞击",
+    "name": "Impact",
+    "hints": "impact sound, hit, crash, collision, bang, smash",
+    "subs": [
+      {
+        "code": "IMPACT_METAL_HIT",
+        "zh": "金属撞击",
+        "name": "Metal Hit",
+        "hints": "metal hitting sound, metallic clang, steel impact, anvil, sword clash"
+      },
+      {
+        "code": "IMPACT_WOOD_CRASH",
+        "zh": "木头碎裂",
+        "name": "Wood Crash",
+        "hints": "wood breaking, splintering, wooden crate destruction, timber crack"
+      },
+      {
+        "code": "IMPACT_GLASS_BREAK",
+        "zh": "玻璃破碎",
+        "name": "Glass Break",
+        "hints": "glass shattering, window breaking, crystal fracture, bottle smash"
+      },
+      {
+        "code": "IMPACT_STONE_ROCK",
+        "zh": "石头撞击",
+        "name": "Stone Rock",
+        "hints": "rock impact, stone hitting, boulder collision, gravel falling"
+      },
+      {
+        "code": "IMPACT_BODY_FALL",
+        "zh": "身体倒地",
+        "name": "Body Fall",
+        "hints": "body falling to ground, ragdoll, character death fall, heavy thud"
+      },
+      {
+        "code": "IMPACT_EXPLOSION",
+        "zh": "爆炸",
+        "name": "Explosion",
+        "hints": "explosion blast, bomb, detonation, kaboom, grenade"
+      }
+    ]
+  },
+  {
+    "code": "FOOTSTEP",
+    "zh": "脚步",
+    "name": "Footstep",
+    "hints": "footstep sound, walking, stepping, footfall, shoes on surface",
+    "subs": [
+      {
+        "code": "FOOTSTEP_GRAVEL_RUN",
+        "zh": "碎石跑步",
+        "name": "Gravel Run",
+        "hints": "running on gravel, crunching stone underfoot, pebbles"
+      },
+      {
+        "code": "FOOTSTEP_WOOD_WALK",
+        "zh": "木板行走",
+        "name": "Wood Walk",
+        "hints": "walking on wooden floor, creaking planks, hollow footsteps"
+      },
+      {
+        "code": "FOOTSTEP_METAL_CLANK",
+        "zh": "金属脚步",
+        "name": "Metal Clank",
+        "hints": "footsteps on metal grating, metallic walking, steel catwalk"
+      },
+      {
+        "code": "FOOTSTEP_GRASS_SOFT",
+        "zh": "草地行走",
+        "name": "Grass Soft",
+        "hints": "soft footsteps on grass, rustling vegetation, lawn walking"
+      },
+      {
+        "code": "FOOTSTEP_SNOW_CRUNCH",
+        "zh": "雪地踩踏",
+        "name": "Snow Crunch",
+        "hints": "walking on snow, crunching snow underfoot, winter footsteps"
+      },
+      {
+        "code": "FOOTSTEP_WATER_SPLASH",
+        "zh": "水中行走",
+        "name": "Water Splash",
+        "hints": "walking through water, splashing footsteps, puddle stepping"
+      }
+    ]
+  },
+  {
+    "code": "WEAPON",
+    "zh": "武器",
+    "name": "Weapon",
+    "hints": "weapon sound, gun, sword, combat, firearm",
+    "subs": [
+      {
+        "code": "WEAPON_GUN_PISTOL_SHOT",
+        "zh": "手枪射击",
+        "name": "Pistol Shot",
+        "hints": "pistol gunshot, handgun fire, pistol shot, small caliber"
+      },
+      {
+        "code": "WEAPON_GUN_RIFLE_SHOT",
+        "zh": "步枪射击",
+        "name": "Rifle Shot",
+        "hints": "rifle shot, sniper fire, assault rifle burst, large caliber"
+      },
+      {
+        "code": "WEAPON_SWING_WHOOSH",
+        "zh": "挥舞破空",
+        "name": "Swing Whoosh",
+        "hints": "weapon swing whoosh, sword swoosh, blade air movement, axe swing"
+      },
+      {
+        "code": "WEAPON_RELOAD",
+        "zh": "换弹",
+        "name": "Reload",
+        "hints": "weapon reload, magazine click, gun mechanical, slide rack"
+      },
+      {
+        "code": "WEAPON_BOW_ARROW",
+        "zh": "弓箭",
+        "name": "Bow Arrow",
+        "hints": "bow release, arrow flight, string twang, projectile"
+      },
+      {
+        "code": "WEAPON_EXPLOSION_GRENADE",
+        "zh": "手雷爆炸",
+        "name": "Grenade",
+        "hints": "grenade explosion, bomb blast, metallic fragmentation"
+      }
+    ]
+  },
+  {
+    "code": "UI",
+    "zh": "界面",
+    "name": "UI",
+    "hints": "UI sound, button click, interface feedback, menu navigation, notification",
+    "subs": [
+      {
+        "code": "UI_CLICK_CONFIRM",
+        "zh": "点击确认",
+        "name": "Click Confirm",
+        "hints": "confirmation click, approval button, affirmative UI, positive feedback"
+      },
+      {
+        "code": "UI_CLICK_CANCEL",
+        "zh": "点击取消",
+        "name": "Click Cancel",
+        "hints": "cancel click, negative button, decline UI, back button"
+      },
+      {
+        "code": "UI_HOVER_SUBTLE",
+        "zh": "悬停微响",
+        "name": "Hover Subtle",
+        "hints": "subtle hover sound, mouse over, UI rollover feedback, soft tick"
+      },
+      {
+        "code": "UI_NOTIFICATION",
+        "zh": "通知提示",
+        "name": "Notification",
+        "hints": "notification alert, popup sound, message arrived, chime"
+      },
+      {
+        "code": "UI_REWARD",
+        "zh": "奖励获得",
+        "name": "Reward",
+        "hints": "reward acquisition, achievement unlock, positive jingle, coin"
+      },
+      {
+        "code": "UI_ERROR_BUZZ",
+        "zh": "错误提示",
+        "name": "Error Buzz",
+        "hints": "error buzz, failure notification, negative feedback, warning beep"
+      }
+    ]
+  },
+  {
+    "code": "AMBIENCE",
+    "zh": "环境音",
+    "name": "Ambience",
+    "hints": "ambient background sound, environmental audio, atmosphere, soundscape",
+    "subs": [
+      {
+        "code": "AMBIENCE_FOREST_DAY",
+        "zh": "白天森林",
+        "name": "Forest Day",
+        "hints": "forest ambience daytime, birds chirping, nature soundscape, breeze"
+      },
+      {
+        "code": "AMBIENCE_WIND_STRONG",
+        "zh": "强风",
+        "name": "Wind Strong",
+        "hints": "strong wind blowing, gale force, howling wind, storm"
+      },
+      {
+        "code": "AMBIENCE_RAIN_HEAVY",
+        "zh": "大雨",
+        "name": "Rain Heavy",
+        "hints": "heavy rain falling, thunderstorm ambience, downpour, rainfall"
+      },
+      {
+        "code": "AMBIENCE_INDUSTRIAL_HUM",
+        "zh": "工业啼鸣",
+        "name": "Industrial Hum",
+        "hints": "industrial machinery hum, factory ambience, engine drone, mechanical"
+      },
+      {
+        "code": "AMBIENCE_CAVE_ECHO",
+        "zh": "洞穴回声",
+        "name": "Cave Echo",
+        "hints": "cave reverberation, underground echo, dungeon ambience, dripping"
+      }
+    ]
+  },
+  {
+    "code": "WHOOSH",
+    "zh": "过渡/破空",
+    "name": "Whoosh",
+    "hints": "whoosh sound, swoosh, transition effect, air movement, cinematic",
+    "subs": [
+      {
+        "code": "WHOOSH_FAST",
+        "zh": "快速破空",
+        "name": "Fast Whoosh",
+        "hints": "fast whoosh, quick swoosh, speed transition, sharp air"
+      },
+      {
+        "code": "WHOOSH_DEEP_BASS",
+        "zh": "低频破空",
+        "name": "Deep Bass Whoosh",
+        "hints": "deep bass whoosh, low frequency swoosh, sub rumble, heavy transition"
+      },
+      {
+        "code": "WHOOSH_RISER",
+        "zh": "上升过渡",
+        "name": "Riser",
+        "hints": "rising transition, build up, tension riser, cinematic rise, crescendo"
+      },
+      {
+        "code": "WHOOSH_DOWNER",
+        "zh": "下坠过渡",
+        "name": "Downer",
+        "hints": "falling transition, descending effect, pitch drop, slowdown"
+      }
+    ]
+  },
+  {
+    "code": "MOVEMENT",
+    "zh": "运动/动作",
+    "name": "Movement",
+    "hints": "character movement, body motion, cloth rustle, physical action, foley",
+    "subs": [
+      {
+        "code": "MOVEMENT_CLOTH_RUSTLE",
+        "zh": "布料摩擦",
+        "name": "Cloth Rustle",
+        "hints": "cloth rustling, fabric movement, clothing friction, jacket swish"
+      },
+      {
+        "code": "MOVEMENT_DOOR_OPEN",
+        "zh": "开门",
+        "name": "Door Open",
+        "hints": "door opening, creak, door mechanism, hinge, open close"
+      },
+      {
+        "code": "MOVEMENT_JUMP",
+        "zh": "跳跃",
+        "name": "Jump",
+        "hints": "jumping sound, character leap, air movement, landing"
+      },
+      {
+        "code": "MOVEMENT_SLIDE",
+        "zh": "滑行",
+        "name": "Slide",
+        "hints": "sliding movement, skid, surface friction, smooth glide"
+      }
+    ]
+  },
+  {
+    "code": "MATERIALS",
+    "zh": "材质/表面",
+    "name": "Materials",
+    "hints": "material surface sound, texture interaction, surface scraping, foley",
+    "subs": [
+      {
+        "code": "MATERIALS_METAL_SCRAPE",
+        "zh": "金属刮擦",
+        "name": "Metal Scrape",
+        "hints": "metal scraping, steel scratching, metallic friction, sharp drag"
+      },
+      {
+        "code": "MATERIALS_WOOD_CREAK",
+        "zh": "木头咯吱",
+        "name": "Wood Creak",
+        "hints": "wood creaking, floorboard groan, wooden stress, old house"
+      },
+      {
+        "code": "MATERIALS_STONE_GRIND",
+        "zh": "石头研磨",
+        "name": "Stone Grind",
+        "hints": "stone grinding, rock scraping, heavy friction, concrete drag"
+      }
+    ]
+  }
+]

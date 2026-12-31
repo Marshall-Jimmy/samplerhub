@@ -1,82 +1,47 @@
 # Contributing to SamplerHub
 
-感谢你对 SamplerHub 的兴趣！以下是参与项目的指南。
+Use a topic branch based on `master`. The native desktop, DSP, CLI, tests and build utilities are Rust. Keep fixtures synthetic and the website independent of the desktop build. The repository uses the MIT license.
 
-## 开发环境
+## Development
 
-### 前置要求
+Install stable Rust with `rustfmt` and `clippy`. See the [README](../README.md) for OS prerequisites. Keep `Cargo.lock` checked in.
 
-- Node.js 20+
-- pnpm 8+
-- Python 3.10+（可选，用于 AI 分析功能）
-
-### 本地启动
-
-```bash
-# 克隆仓库
-git clone https://github.com/Marshall-Jimmy/samplerhub.git
-cd samplerhub
-
-# 安装依赖
-pnpm install
-
-# 启动开发模式
-pnpm dev
-
-# 运行测试
-pnpm test
-
-# 构建生产版本
-pnpm build
+```sh
+cargo build --locked --bins
+cargo run --locked --bin samplerhub -- --demo
 ```
 
-## 项目结构
+The demo opens a disposable desktop profile. For testing on a shared workstation or in CI use the windowless commands below. An explicit `--profile DIR` selects a persistent test library for an ordinary launch. Never develop against the only copy of a library.
 
-```
-samplerhub/
-├── src/              # 前端 React 代码
-├── electron/         # Electron 主进程和预加载脚本
-│   ├── main/         # 主进程（Node.js）
-│   └── preload/      # 预加载脚本（安全桥接）
-├── shared/           # 前后端共享类型定义
-├── apps/analyzer/    # Python sidecar（AI 分析引擎）
-├── drizzle/          # 数据库 schema 和迁移
-├── test/             # 测试文件
-└── docs/             # 文档
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo run --locked --bin samplerhub -- --offscreen --verify target/verification.json --density 1
+cargo run --locked --bin samplerhub -- --offscreen --bench-library target/library.json
+cargo run --locked --example audit -- docs/native/benchmarks target/library.json
 ```
 
-## 代码规范
+Optional tests include a local MiniLM check using `SAMPLERHUB_MODEL`, a verified model download, a catalogue service check and a release-only waveform benchmark. Run them separately with the corresponding prerequisites. Keep ordinary CI independent of model repositories, tokens and audio devices. Inspect captures at native size, especially at 1× and 2×.
 
-- TypeScript 严格模式
-- 使用 ESLint 和 Prettier
-- 提交前运行 `pnpm lint` 和 `pnpm test`
+## Code map
 
-## 提交规范
+- `src/ui/` owns drawing, input, UI state and the offscreen runner. `src/ui/bus.rs` is the channel between the UI and the library worker.
+- `src/store.rs`, `src/library.rs`, `src/import.rs` and `src/migration.rs` own persistence, search and migration.
+- `src/engine.rs`, `src/audio.rs`, `src/analyze.rs`, `src/decode.rs` and `src/dsp.rs` handle real-time playback and offline audio processing.
+- `src/studio.rs`, `src/recipe.rs`, `src/midi.rs`, `src/scene.rs` and `src/production.rs` cover projects and exports.
+- `src/embedding.rs`, `src/finder.rs`, `src/online.rs` and `src/net.rs` handle local embeddings and optional remote requests.
+- `src/bin/samplerhub-core.rs` provides the CLI. Scan with `samplerhub-core scan --root DIR --ndjson`. Analysis reads one JSON object with `path` and `name` per input line in `analyze --stream` mode. Use `--help` for options.
 
-使用 [Conventional Commits](https://www.conventionalcommits.org/)：
+## Packaging
 
-- `feat:` 新功能
-- `fix:` 修复
-- `docs:` 文档
-- `style:` 格式调整
-- `refactor:` 重构
-- `test:` 测试
-- `chore:` 构建/工具
+Run `cargo fetch --locked` before assembling portable archives. Use the host triple from `rustc -vV`. The macOS packaging step requires `codesign`. For example, on Linux x64, run
 
-## 提交 PR 流程
+```sh
+cargo build --release --locked --bins --target x86_64-unknown-linux-gnu
+cargo run --locked --example package -- x86_64-unknown-linux-gnu target/x86_64-unknown-linux-gnu/release release
+```
 
-1. Fork 仓库
-2. 创建功能分支：`git checkout -b feat/your-feature`
-3. 提交更改：`git commit -m "feat: add something"`
-4. 推送到你的 Fork：`git push origin feat/your-feature`
-5. 在 GitHub 上创建 Pull Request
+Review [third-party notices](../THIRD_PARTY_NOTICES.md) when dependency versions change. Run `cargo run --locked --example notices` to regenerate the dependency inventory and check missing license texts. The archive includes corresponding source and relinking material. Verify an extracted build before publishing.
 
-PR 会自动触发 CI（typecheck / test / build），全部通过后方可合并。
-
-## 报告问题
-
-使用 [Issue Template](https://github.com/Marshall-Jimmy/samplerhub/issues/new/choose) 提交 bug 或功能请求。
-
-## 安全漏洞
-
-请查看 [SECURITY.md](SECURITY.md) 了解如何报告安全问题。
+Open a pull request with the change, platform, tests, known limitations and reproduction steps. For performance work compare the same results and timing boundary. See [measurements](../docs/native/performance.md). Use the [issue templates](https://github.com/Marshall-Jimmy/samplerhub/issues/new/choose) for bugs and [private reporting](../SECURITY.md) for security concerns.

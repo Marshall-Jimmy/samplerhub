@@ -1,0 +1,617 @@
+//! Read-only catalogue integration. The returned IDs address official sample pages.
+//! Only cover art and low-resolution peak metadata survive the file-type filter.
+use super::{Browse, CONSENT, Item, Results, Source, client, read_json, string};
+use crate::catalog::{NOTES, key_info};
+use crate::library::{Row, in_folder};
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+use url::Url;
+
+const ENDPOINT: &str = "https://surfaces-graphql.splice.com/graphql";
+const SEARCH: &str = r#"query SamplerHubCatalogue(
+    $text: String, $tags: [ID], $kind: AssetCategorySlug,
+    $root: String, $mode: String, $low: Int, $high: Int,
+    $page: Int!, $sort: AssetSortType!, $order: SortOrder!, $seed: String
+) {
+    assetsSearch(
+        filter: {asset_type_slug: sample, legacy: true, published: true, query: $text,
+            tag_ids: $tags, asset_category_slug: $kind, key: $root, chord_type: $mode,
+            min_bpm: $low, max_bpm: $high}
+        sort: {sort: $sort, order: $order, random_seed: $seed}
+        pagination: {page: $page, limit: 30}
+    ) {
+        response_metadata { records }
+        pagination_metadata { currentPage totalPages }
+        items {
+            ... on IAsset { uuid name tags { label } files { asset_file_type_slug url } }
+            ... on SampleAsset { bpm key chord_type duration asset_category_slug }
+            ... on IAssetChild {
+                parents(filter: {asset_type_slug: pack}) {
+                    items { ... on PackAsset { name provider { name } files { asset_file_type_slug url } } }
+                }
+            }
+        }
+        tag_summary { count tag { uuid label } }
+    }
+}"#;
+const SUGGEST: &str = r#"query SamplerHubSuggestions($term: String!) {
+    soundsSearchSuggestions(searchTerm: $term, context: "marketplace", limit: 6) {
+        results { autocompleteTerm }
+    }
+}"#;
+
+fn valid_id(id: &str) -> bool {
+    (6..=128).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+pub fn sample_url(id: &str) -> Result<Url> {
+    ensure!(valid_id(id), "Splice 条目标识无效");
+    Ok(Url::parse(&format!(
+        "https://splice.com/sounds/sample/{id}"
+    ))?)
+}
+pub fn official_page(s: &str) -> bool {
+    Url::parse(s).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.host_str() == Some("splice.com")
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.port().is_none()
+            && url.path().starts_with("/sounds/")
+    })
+}
+fn request(document: &str, variables: Value, consent: &str) -> Result<Value> {
+    ensure!(consent == CONSENT, "请先启用 Splice 在线采样并确认使用说明");
+    // Both operations are read-only. Reuse connections across pages and give
+    // an interrupted request a single fresh connection, never retry HTTP errors.
+    static CATALOGUE: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(client);
+    let body = json!({"query":document,"variables":variables});
+    let build = |agent: &ureq::Agent, seconds| {
+        agent
+            .post(ENDPOINT)
+            .timeout(std::time::Duration::from_secs(seconds))
+            .set("Accept", "application/json")
+    };
+    let response = match build(&CATALOGUE, if document == SUGGEST { 4 } else { 7 }).send_json(&body)
+    {
+        Err(ureq::Error::Transport(_)) => {
+            build(&client(), if document == SUGGEST { 4 } else { 11 }).send_json(&body)
+        }
+        other => other,
+    };
+    let response = match response {
+        Ok(r) if r.status() == 200 => r,
+        Ok(r) | Err(ureq::Error::Status(_, r)) => {
+            bail!("Splice 返回 HTTP {}，请稍后重试或使用官网", r.status())
+        }
+        Err(ureq::Error::Transport(_)) => bail!("无法连接 Splice 目录，请检查网络"),
+    };
+    let v = read_json(response)?;
+    ensure!(
+        v["data"].is_object() && v["errors"].as_array().is_none_or(Vec::is_empty),
+        "Splice 检索失败，请重试或打开官网"
+    );
+    Ok(v)
+}
+fn variables(b: &Browse) -> Value {
+    let (sort, order) = match b.order {
+        1 => ("recency", "DESC"),
+        2 => ("name", "ASC"),
+        3 => ("name", "DESC"),
+        4 => ("duration", "ASC"),
+        5 => ("duration", "DESC"),
+        6 => ("bpm", "ASC"),
+        7 => ("bpm", "DESC"),
+        8 => ("popularity", "DESC"),
+        9 => ("random", "DESC"),
+        10 => ("key", "ASC"),
+        11 => ("key", "DESC"),
+        _ => ("relevance", "DESC"),
+    };
+    let text = b.text.trim().chars().take(180).collect::<String>();
+    let root = key_info(&b.key).map(|(n, _)| NOTES[n as usize]);
+    let mode = root.and_then(|_| {
+        if b.key.ends_with('m') {
+            Some("minor")
+        } else if b.key.ends_with('M') {
+            Some("major")
+        } else {
+            None
+        }
+    });
+    let kind = match b.kind {
+        1 => Some("loop"),
+        2 => Some("oneshot"),
+        _ => None,
+    };
+    let (min, max) = if b.max > 0 && b.min > b.max {
+        (b.max, b.min)
+    } else {
+        (b.min, b.max)
+    };
+    let tags = b
+        .splice_tags
+        .iter()
+        .map(|(id, _)| id)
+        .filter(|id| valid_id(id))
+        .take(12)
+        .collect::<Vec<_>>();
+    json!({"text":(!text.is_empty()).then_some(text),"tags":tags,"root":root,"mode":mode,"kind":kind,
+        "low":(min>0).then_some(min),"high":(max>0).then_some(max),
+        "page":b.page.clamp(1,500),"sort":sort,"order":order,
+        "seed":(b.order==9).then(||b.shuffle.to_string())})
+}
+pub(super) fn catalogue(b: &Browse, consent: &str) -> Result<Results> {
+    let raw = request(SEARCH, variables(b), consent)?;
+    parse(&raw)
+}
+pub fn suggestions(text: &str, consent: &str) -> Result<Vec<String>> {
+    let text = text.trim().chars().take(120).collect::<String>();
+    if text.chars().count() < 2 {
+        return Ok(vec![]);
+    }
+    let value = request(SUGGEST, json!({"term":text}), consent)?;
+    let mut out = vec![];
+    for r in value["data"]["soundsSearchSuggestions"]["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(6)
+    {
+        let s = string(r, "autocompleteTerm");
+        if !s.is_empty() && s != text && !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    Ok(out)
+}
+#[derive(Clone, Debug, Default)]
+pub struct Visuals {
+    pub cover: Option<Graphic>,
+    pub wave: Option<Graphic>,
+}
+#[derive(Clone)]
+pub struct Graphic {
+    url: Url,
+    cover: bool,
+    pub key: String,
+}
+impl std::fmt::Debug for Graphic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.key)
+    }
+}
+pub enum Pixels {
+    Cover(image::RgbaImage),
+    Wave(std::sync::Arc<[f32]>),
+}
+impl Graphic {
+    fn from_files(files: &Value, id: &str, cover: bool) -> Option<Self> {
+        let wanted = if cover { "cover_image" } else { "waveform" };
+        let value = files
+            .as_array()?
+            .iter()
+            .find(|v| v["asset_file_type_slug"] == wanted)?;
+        let raw = value["url"].as_str()?;
+        if raw.len() > 4096 {
+            return None;
+        }
+        let url = Url::parse(raw).ok()?;
+        if url.scheme() != "https"
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.port().is_some()
+        {
+            return None;
+        }
+        if cover {
+            if url.host_str() != Some("splice-res.cloudinary.com")
+                || !url.path().starts_with("/image/upload/")
+            {
+                return None;
+            }
+        } else if url.host_str() != Some("spliceblob.splice.com")
+            || !valid_id(id)
+            || url.path() != format!("/audio_samples/{id}.wv.json")
+        {
+            return None;
+        }
+        let key = format!("visual-{}", blake3::hash(url.path().as_bytes()).to_hex());
+        Some(Self { url, cover, key })
+    }
+    pub fn load(&self, consent: &str) -> Result<Pixels> {
+        use std::io::{Cursor, Read};
+        ensure!(consent == CONSENT, "Splice 未开启");
+        static HTTP: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(client);
+        let response = HTTP
+            .get(self.url.as_str())
+            .set(
+                "Accept",
+                if self.cover {
+                    "image/jpeg, image/png"
+                } else {
+                    "application/json"
+                },
+            )
+            .timeout(std::time::Duration::from_secs(9))
+            .call()
+            .map_err(|_| anyhow::anyhow!("图像或波形暂不可用"))?;
+        let mime = response.content_type();
+        ensure!(
+            response.status() == 200
+                && if self.cover {
+                    matches!(mime, "image/jpeg" | "image/png")
+                } else {
+                    mime == "application/json"
+                },
+            "来源类型不匹配"
+        );
+        let limit = if self.cover { 2_000_000 } else { 512_000 };
+        let mut bytes = vec![];
+        response
+            .into_reader()
+            .take(limit + 1)
+            .read_to_end(&mut bytes)?;
+        ensure!(bytes.len() as u64 <= limit, "图像或波形过大");
+        if self.cover {
+            let mut img = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+            let mut limits = image::Limits::default();
+            limits.max_image_width = Some(2048);
+            limits.max_image_height = Some(2048);
+            limits.max_alloc = Some(32 * 1024 * 1024);
+            img.limits(limits);
+            let cover =
+                img.decode()?
+                    .resize_to_fill(144, 144, image::imageops::FilterType::Triangle);
+            Ok(Pixels::Cover(cover.into_rgba8()))
+        } else {
+            let mut peaks = serde_json::from_slice::<Vec<f32>>(&bytes)?;
+            ensure!(
+                !peaks.is_empty() && peaks.len() <= 32768 && peaks.iter().all(|p| p.is_finite()),
+                "波形无效"
+            );
+            let peak = peaks.iter().map(|n| n.abs()).fold(0.01f32, f32::max);
+            peaks.iter_mut().for_each(|p| *p = p.abs() / peak);
+            Ok(Pixels::Wave(peaks.into()))
+        }
+    }
+}
+
+fn parse(value: &Value) -> Result<Results> {
+    let data = &value["data"]["assetsSearch"];
+    let raw = data["items"].as_array().context("Splice 未返回采样列表")?;
+    let mut ids = HashSet::new();
+    let mut items = vec![];
+    for v in raw.iter().take(50) {
+        let id = string(v, "uuid");
+        let name = string(v, "name")
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        if !valid_id(&id) || name.is_empty() || !ids.insert(id.clone()) {
+            continue;
+        }
+        let pack = &v["parents"]["items"][0];
+        let author = [string(pack, "name"), string(&pack["provider"], "name")]
+            .into_iter()
+            .filter(|v| !v.is_empty())
+            .collect::<Vec<_>>()
+            .join("  ·  ");
+        let mut tags = vec![if v["asset_category_slug"] == "loop" {
+            "loop".to_owned()
+        } else {
+            "one-shot".to_owned()
+        }];
+        for t in v["tags"].as_array().into_iter().flatten().take(32) {
+            let label = string(t, "label");
+            if !label.is_empty() && !tags.contains(&label) {
+                tags.push(label);
+            }
+        }
+        let mut key = string(v, "key").to_ascii_uppercase();
+        if !key.is_empty() && v["chord_type"] == "minor" {
+            key.push('m');
+        }
+        items.push(Item {
+            source: Source::Splice,
+            link: sample_url(&id)?.into(),
+            visuals: Visuals {
+                cover: Graphic::from_files(&pack["files"], &id, true)
+                    .or_else(|| Graphic::from_files(&v["files"], &id, true)),
+                wave: Graphic::from_files(&v["files"], &id, false),
+            },
+            id,
+            name,
+            author,
+            tags,
+            key,
+            seconds: (v["duration"].as_f64().unwrap_or(0.) / 1000.).clamp(0., 86400.) as f32,
+            bpm: v["bpm"].as_f64().unwrap_or(0.).clamp(0., 999.) as f32,
+            ..Default::default()
+        });
+    }
+    ensure!(
+        raw.is_empty() || !items.is_empty(),
+        "Splice 采样格式发生变化，请使用官网"
+    );
+    let total = data["response_metadata"]["records"]
+        .as_u64()
+        .map_or(items.len(), |n| n as usize);
+    let page = &data["pagination_metadata"];
+    let current = page["currentPage"].as_u64().unwrap_or(1);
+    let more = current < 500 && current < page["totalPages"].as_u64().unwrap_or(1);
+    let mut facets = vec![];
+    for entry in data["tag_summary"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(24)
+    {
+        let tag = &entry["tag"];
+        let id = string(tag, "uuid");
+        let label = string(tag, "label");
+        if valid_id(&id) && !label.is_empty() && label.len() <= 64 {
+            facets.push((id, label));
+        }
+    }
+    Ok(Results {
+        items,
+        total,
+        more,
+        info: format!("Splice  ·  {}", crate::library::pretty_count(total)),
+        facets,
+    })
+}
+
+/// Only match a unique, indexed file from the user's chosen sync folder.
+/// A duplicate name or a substantial duration mismatch requires explicit selection.
+pub fn connect(items: &mut [Item], rows: &[Row], root: Option<&str>) {
+    if !items
+        .iter()
+        .any(|i| i.source == Source::Splice && !i.id.starts_with("local-"))
+    {
+        return;
+    }
+    let mut matches: HashMap<&str, Option<&Row>> = HashMap::new();
+    if let Some(root) = root.filter(|s| !s.is_empty()) {
+        for row in rows
+            .iter()
+            .filter(|r| !r.midi && !r.missing && !r.broken && in_folder(&r.path, root))
+        {
+            matches
+                .entry(&row.name)
+                .and_modify(|r| *r = None)
+                .or_insert(Some(row));
+        }
+    }
+    for i in items
+        .iter_mut()
+        .filter(|i| i.source == Source::Splice && !i.id.starts_with("local-"))
+    {
+        i.local = None;
+        i.index = 0;
+        if let Some(Some(r)) = matches.get(i.name.as_str())
+            && (i.seconds <= 0. || r.duration <= 0. || (i.seconds - r.duration).abs() <= 0.25)
+        {
+            i.local = Some(r.path.clone());
+            i.index = r.id;
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::Sample;
+    use std::{path::Path, sync::Arc};
+    fn catalogue_item() -> Item {
+        let raw = json!({"data":{"assetsSearch":{
+            "response_metadata":{"records":31},"pagination_metadata":{"currentPage":1,"totalPages":2},
+            "items":[{"uuid":"abc12345","name":"Foley/Lock.wav","duration":1100,"bpm":120,
+                "key":"C#","chord_type":"minor","asset_category_slug":"oneshot",
+                "tags":[{"label":"metal"}],"parents":{"items":[{"name":"Locks","provider":{"name":"Example"}}]}},
+                {"uuid":"abc12345","name":"duplicate"},{"uuid":"../../fake","name":"untrusted"}],
+            "tag_summary":[{"tag":{"uuid":"abc56789","label":"metal"}}]
+        }}});
+        let mut r = parse(&raw).unwrap();
+        assert!(r.more && r.total == 31 && r.items.len() == 1 && r.facets[0].1 == "metal");
+        r.items.remove(0)
+    }
+    #[test]
+    fn consent_and_sample_links() -> Result<()> {
+        let b = Browse {
+            source: Source::Splice,
+            ..Default::default()
+        };
+        assert!(super::super::search(&b, "").is_err());
+        assert!(catalogue(&b, "official-outbound-1").is_err());
+        assert!(suggestions("door", "").is_err());
+        let mut item = catalogue_item();
+        assert!(item.cloud_splice() && !item.looping() && item.preview.is_empty());
+        assert_eq!((item.key.as_str(), item.seconds), ("C#m", 1.1));
+        item.link = "https://example.com".into();
+        item.preview = "https://files.lotsofsounds.com/unrelated.mp3".into();
+        assert_eq!(
+            item.page()?.as_str(),
+            "https://splice.com/sounds/sample/abc12345"
+        );
+        assert!(super::super::fetch(&item, Path::new("")).is_err());
+        assert!(official_page(item.page()?.as_str()));
+        for bad in [
+            "https://splice.com.evil.invalid/sounds/",
+            "file:///etc/passwd",
+            "http://splice.com/sounds/sample/abc12345",
+            "https://splice.com/account",
+            "https://splice.com:8080/sounds/",
+            "https://fake@splice.com/sounds/",
+            "https://splice.com/sounds/../login",
+        ] {
+            assert!(!official_page(bad));
+        }
+        Ok(())
+    }
+    #[test]
+    fn local_favorite_to_stack_without_network_or_copy() -> Result<()> {
+        use crate::{
+            audio::Clip,
+            fixture::Lcg,
+            online::{Saved, archive, prepare_with_refresh},
+            studio::{Asset, Kind, Project},
+        };
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("Lock.wav");
+        let clip = Clip::probe(Lcg(17));
+        clip.save(&file)?;
+        let mut item = catalogue_item();
+        item.seconds = clip.duration();
+        let sample = Arc::new(Sample {
+            id: 7,
+            path: file.to_string_lossy().into_owned(),
+            name: item.name.clone(),
+            duration: item.seconds,
+            ..Default::default()
+        });
+        let rows = [sample.clone()];
+        let mut saved = Saved::default();
+        saved.toggle(&item);
+        let mut restored: Saved = serde_json::from_str(&serde_json::to_string(&saved)?)?;
+        connect(&mut restored.favorites, &rows, dir.path().to_str());
+        let matched = &restored.favorites[0];
+        assert_eq!(matched.index, sample.id);
+        assert!(!matched.cloud_splice() && restored.starred(&item));
+        let cache = dir.path().join("unused");
+        let ready = prepare_with_refresh(matched.clone(), &cache, "")?;
+        assert!(!ready.wave.is_empty());
+        assert_eq!(archive(&ready, &cache, &rows)?, (file.clone(), true));
+        assert!(!cache.exists());
+        let mut project = Project::new(Kind::Stack);
+        project.assign(0, Asset::from(sample.as_ref()))?;
+        project.tracks[0].locked = true;
+        assert!(project.assign(0, Asset::default()).is_err());
+        assert_eq!(project.tracks[0].asset.as_ref().unwrap().path, sample.path);
+        std::fs::remove_file(file)?;
+        assert!(prepare_with_refresh(matched.clone(), &cache, "").is_err());
+        Ok(())
+    }
+    #[test]
+    fn graphics_reject_foreign_files() {
+        for u in [
+            "http://spliceblob.splice.com/audio_samples/abc12345.wv.json",
+            "https://spliceblob.splice.com/audio_samples/abc12345.wav",
+            "https://example.org/audio_samples/abc12345.wv.json",
+            "https://spliceblob.splice.com/audio_samples/other.wv.json",
+        ] {
+            let files = json!([{"asset_file_type_slug":"waveform","url":u}]);
+            assert!(Graphic::from_files(&files, "abc12345", false).is_none());
+        }
+        let files = json!([{"asset_file_type_slug":"waveform","url":"https://spliceblob.splice.com/audio_samples/abc12345.wv.json?temp=hidden"}]);
+        let g = Graphic::from_files(&files, "abc12345", false).unwrap();
+        assert!(g.load("").is_err());
+        assert!(!format!("{g:?}").contains("hidden"));
+        let item = Item {
+            visuals: Visuals {
+                cover: None,
+                wave: Some(g),
+            },
+            ..Default::default()
+        };
+        assert!(!serde_json::to_string(&item).unwrap().contains("hidden"));
+    }
+    #[test]
+    fn search_filters_and_unique_local_files() {
+        let b = Browse {
+            source: Source::Splice,
+            page: 2,
+            kind: 2,
+            order: 6,
+            key: "C#m".into(),
+            min: 130,
+            max: 100,
+            splice_tags: vec![("abc56789".into(), "metal".into())],
+            ..Default::default()
+        };
+        let v = variables(&b);
+        assert_eq!(
+            v,
+            json!({"page":2,"kind":"oneshot","low":100,"high":130,"sort":"bpm","order":"ASC",
+            "text":null,"mode":"minor","root":"C#","tags":["abc56789"],"seed":null})
+        );
+        let mut items = vec![catalogue_item()];
+        let file = |id, dir: &str, duration| {
+            Arc::new(Sample {
+                id,
+                path: format!("{dir}/Lock.wav"),
+                name: "Lock.wav".into(),
+                duration,
+                ..Default::default()
+            })
+        };
+        let one = file(42, "/demo/Splice", 1.1);
+        let other = file(43, "/demo/Splice-old", 1.1);
+        let root = Some("/demo/Splice");
+        connect(&mut items, &[one.clone(), other], root);
+        assert_eq!(items[0].index, 42);
+        connect(
+            &mut items,
+            &[one.clone(), file(44, "/demo/Splice/other", 1.1)],
+            root,
+        );
+        assert!(items[0].cloud_splice());
+        connect(&mut items, &[file(48, "/demo/Splice", 5.3)], root);
+        assert!(items[0].cloud_splice());
+        connect(&mut items, &[one], None);
+        assert!(items[0].cloud_splice());
+    }
+    #[test]
+    #[ignore = "Requires Splice's public metadata service, no audio"]
+    fn live_splice_metadata() -> Result<()> {
+        let q = Browse {
+            source: Source::Splice,
+            text: "door click".into(),
+            page: 1,
+            kind: 2,
+            ..Default::default()
+        };
+        let r = catalogue(&q, CONSENT)?;
+        assert!(r.total > 0 && !r.items.is_empty());
+        assert!(r.items.iter().all(|i| i.cloud_splice()
+            && !i.looping()
+            && i.preview.is_empty()
+            && official_page(&i.link)));
+        eprintln!(
+            "{} records, {} on page one, {} facets",
+            r.total,
+            r.items.len(),
+            r.facets.len()
+        );
+        let v = &r.items[0].visuals;
+        assert!(matches!(
+            v.cover.as_ref().context("expected cover")?.load(CONSENT)?,
+            Pixels::Cover(_)
+        ));
+        assert!(matches!(
+            v.wave.as_ref().context("expected peaks")?.load(CONSENT)?,
+            Pixels::Wave(_)
+        ));
+        let terms = suggestions("door", CONSENT)?;
+        eprintln!("{} suggestions", terms.len());
+        if r.more {
+            let mut b = q.clone();
+            b.page = 2;
+            let second = catalogue(&b, CONSENT)?;
+            assert!(!second.items.is_empty());
+            assert_ne!(r.items[0].id, second.items[0].id);
+        }
+        if let Some(t) = r.facets.first() {
+            let mut b = q;
+            b.splice_tags.push(t.clone());
+            let tagged = catalogue(&b, CONSENT)?;
+            assert!(tagged.total > 0 && tagged.total <= r.total);
+        }
+        Ok(())
+    }
+}

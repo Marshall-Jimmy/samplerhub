@@ -1,67 +1,8 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-node_modules
-dist
-dist-ssr
-dist-electron
-release
-electron-dist
-*.local
-
-# Editor directories and files
-.vscode/.debug.env
-.idea
+/target/
+/release/
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# Dependency lockfile (pnpm is the declared package manager)
-package-lock.json
-yarn.lock
-/test-results/
-/playwright-report/
-/playwright/.cache/
-
-test/screenshots
-
-# 参赛材料（不需要放在 GitHub 上）
-参赛材料/
-
-# 备份和临时文件
-*.bak
-*.zip
-*.tar
-*.tar.gz
-*.blockmap
-*.tsbuildinfo
-electron-vite-react-debug.gif
-
-# 审计和文档草稿
-.trae/documents/
-drag-drop-audit/
-
-# 覆盖率报告
-coverage/
-
-# Rust accelerator build output
-rust-core/target/
-
-# Local scratch/verification scripts
-.cache/
-
-# Python caches
-__pycache__/
-.ruff_cache/
-
-# WorkBuddy local project memory
-.workbuddy/
+*.db-wal
+*.db-shm
+*.db-journal
+.env
+.env.*

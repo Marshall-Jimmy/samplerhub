@@ -30,7 +30,8 @@ If applicable, add screenshots to help explain your problem.
 
 - OS: [e.g. Windows 11, macOS 14]
 - SamplerHub Version: [e.g. 1.0.0]
-- Node Version: [e.g. 20.12.0]
+- Installation type and CPU architecture: [e.g. portable app, arm64]
+- Rust toolchain (source builds only): [output of rustc -V]
 
 #### Additional context
 
