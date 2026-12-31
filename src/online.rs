@@ -13,9 +13,10 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Arc,
-    time::Duration,
 };
 use url::Url;
+/// A decoded ureq 3 response (`http::Response<Body>`).
+type UResponse = ureq::http::Response<ureq::Body>;
 pub mod splice;
 const LOS: &str = "https://api.lotsofsounds.com";
 const FS: &str = "https://freesound.org";
@@ -342,41 +343,50 @@ fn allowed(u: &Url, source: Source) -> bool {
     }
 }
 fn client() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .resolver(crate::net::resolve)
-        .https_only(true)
-        .redirects(0)
-        .timeout_connect(Duration::from_secs(8))
-        .timeout(Duration::from_secs(22))
-        .user_agent(concat!("SamplerHub/", env!("CARGO_PKG_VERSION")))
-        .build()
+    crate::net::ureq_agent(
+        crate::net::resolve,
+        true,
+        0,
+        8,
+        22,
+        0,
+        Some(concat!("SamplerHub/", env!("CARGO_PKG_VERSION"))),
+    )
 }
-fn response(agent: &ureq::Agent, u: &Url, source: Source, token: &str) -> Result<ureq::Response> {
+fn response(agent: &ureq::Agent, u: &Url, source: Source, token: &str) -> Result<UResponse> {
     let mut url = u.clone();
     for _ in 0..4 {
         ensure!(allowed(&url, source), "采样地址不属于所选来源");
         let mut req = agent.get(url.as_str());
         if !token.is_empty() && url.host_str() == Some("freesound.org") {
-            req = req.set("Authorization", &format!("Token {token}"));
+            req = req.header("Authorization", format!("Token {token}"));
         }
         let res = match req.call() {
             Ok(resp) => resp,
-            Err(ureq::Error::Status(code, _)) => {
+            Err(ureq::Error::StatusCode(code)) => {
                 bail!("{} 返回 HTTP {code}，请检查权限或稍后重试", source.name())
             }
-            Err(ureq::Error::Transport(_)) => bail!("无法连接 {}，请检查网络", source.name()),
+            Err(_) => bail!("无法连接 {}，请检查网络", source.name()),
         };
-        if (300..400).contains(&res.status()) {
-            url = url.join(res.header("Location").context("缺失跳转地址")?)?;
+        if (300..400).contains(&res.status().as_u16()) {
+            let location = res
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok())
+                .context("缺失跳转地址")?;
+            url = url.join(location)?;
             continue;
         }
         return Ok(res);
     }
     bail!("重定向过多")
 }
-fn read_json(res: ureq::Response) -> Result<Value> {
+fn read_json(res: UResponse) -> Result<Value> {
     let mut data = vec![];
-    res.into_reader().take(4_000_001).read_to_end(&mut data)?;
+    res.into_body()
+        .into_reader()
+        .take(4_000_001)
+        .read_to_end(&mut data)?;
     ensure!(data.len() <= 4_000_000, "结果过大，请缩小搜索范围");
     Ok(serde_json::from_slice(&data)?)
 }
@@ -556,7 +566,12 @@ fn fetch(item: &Item, folder: &Path) -> Result<PathBuf> {
     let agent = client();
     for _ in 0..3 {
         let res = response(&agent, &url, item.source, "")?;
-        let ty = res.header("Content-Type").unwrap_or("").to_lowercase();
+        let ty = res
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_lowercase();
         if ty.contains("json") {
             let json = read_json(res)?;
             let raw = json["data"]["stream_url"]
@@ -573,7 +588,10 @@ fn fetch(item: &Item, folder: &Path) -> Result<PathBuf> {
             "来源没有返回音频"
         );
         let mut bytes = Vec::new();
-        res.into_reader().take(48_000_001).read_to_end(&mut bytes)?;
+        res.into_body()
+            .into_reader()
+            .take(48_000_001)
+            .read_to_end(&mut bytes)?;
         ensure!(
             (64..=48_000_000).contains(&(bytes.len() as u64)),
             "预听文件为空或超过 48 MB"

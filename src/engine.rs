@@ -327,10 +327,10 @@ fn build<T: SizedSample + FromSample<f32>>(
     cfg: &StreamConfig,
     shared: Arc<Shared>,
 ) -> Result<Stream> {
-    let mut mix = Mixer::new(shared.clone(), cfg.sample_rate.0);
+    let mut mix = Mixer::new(shared.clone(), cfg.sample_rate);
     let ch = cfg.channels as usize;
     Ok(device.build_output_stream(
-        cfg,
+        *cfg,
         move |data: &mut [T], _| mix.render(data, ch),
         move |_| shared.device_failed.store(true, Release),
         None,
@@ -341,7 +341,7 @@ pub fn output_devices() -> Vec<String> {
         .output_devices()
         .into_iter()
         .flatten()
-        .filter_map(|d| d.name().ok())
+        .filter_map(|d| d.description().ok().map(|x| x.name().to_owned()))
         .collect()
 }
 #[derive(Clone, Copy, Default, Debug)]
@@ -414,17 +414,15 @@ impl Engine {
         let device = if name.is_empty() {
             host.default_output_device()
         } else {
-            host.output_devices()?
-                .find(|d| d.name().ok().as_deref() == Some(name))
+            host.output_devices()?.find(|d| {
+                d.description().map(|x| x.name().to_owned()).ok().as_deref() == Some(name)
+            })
         }
         .context("音频输出设备不可用")?;
         let config = device.default_output_config()?;
         let format = config.sample_format();
         let cfg = config.config();
-        ensure!(
-            cfg.channels > 0 && cfg.sample_rate.0 > 0,
-            "音频设备配置无效"
-        );
+        ensure!(cfg.channels > 0 && cfg.sample_rate > 0, "音频设备配置无效");
         let shared = Arc::new(Shared::default());
         shared.gain.store(volume.clamp(0., 1.).to_bits(), Relaxed);
         let stream = match format {
@@ -440,8 +438,11 @@ impl Engine {
         Ok((
             stream,
             shared,
-            device.name().unwrap_or_default(),
-            cfg.sample_rate.0,
+            device
+                .description()
+                .map(|x| x.name().to_owned())
+                .unwrap_or_default(),
+            cfg.sample_rate,
         ))
     }
     fn push(&self, c: Command) -> Result<()> {

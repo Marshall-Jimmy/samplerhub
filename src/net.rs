@@ -3,6 +3,7 @@
 use std::{
     io,
     net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs},
+    time::Duration,
 };
 
 fn public_v4(ip: Ipv4Addr) -> bool {
@@ -125,6 +126,93 @@ fn model_ip(ip: IpAddr) -> anyhow::Result<bool> {
 }
 pub fn model_resolver(local: bool) -> impl Fn(&str) -> io::Result<Vec<SocketAddr>> + Send + Sync {
     move |target| checked(target.to_socket_addrs()?.collect(), local)
+}
+
+/// Adapter that turns our allow-listed `resolve` / `model_resolver` closures
+/// into ureq 3's resolver trait. Addresses stay inside the closure's own
+/// validation, so the DNS-pinning guarantees are unchanged.
+pub struct PinResolver<F>(F);
+
+impl<F> std::fmt::Debug for PinResolver<F> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PinResolver")
+    }
+}
+
+impl<F> ureq::unversioned::resolver::Resolver for PinResolver<F>
+where
+    F: Fn(&str) -> io::Result<Vec<SocketAddr>> + Send + Sync + 'static,
+{
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        _config: &ureq::config::Config,
+        _timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let authority = uri
+            .authority()
+            .ok_or_else(|| ureq::Error::BadUri(uri.to_string()))?;
+        let port = match uri.port_u16() {
+            Some(port) => port,
+            None => match uri.scheme_str() {
+                Some("https") => 443,
+                Some("http") => 80,
+                _ => return Err(ureq::Error::BadUri(uri.to_string())),
+            },
+        };
+        let addrs = (self.0)(&format!("{}:{port}", authority.host())).map_err(ureq::Error::Io)?;
+        // ureq_proto's ArrayVec starts empty; `from_fn` only fills placeholder
+        // slots that `push` overwrites.
+        let mut out = ureq::unversioned::resolver::ResolvedSocketAddrs::from_fn(|_| {
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0)
+        });
+        for addr in addrs.into_iter().take(16) {
+            out.push(addr);
+        }
+        if out.is_empty() {
+            return Err(ureq::Error::HostNotFound);
+        }
+        Ok(out)
+    }
+}
+
+/// Build a ureq 3 agent whose DNS goes through `resolve` (allow-list plus
+/// public-IP checks) instead of the system resolver. `read_secs == 0` means
+/// no per-read timeout, matching the previous ureq 2 configs.
+pub fn ureq_agent<F>(
+    resolve: F,
+    https_only: bool,
+    redirects: u32,
+    connect_secs: u64,
+    global_secs: u64,
+    read_secs: u64,
+    user_agent: Option<&'static str>,
+) -> ureq::Agent
+where
+    F: Fn(&str) -> io::Result<Vec<SocketAddr>> + Send + Sync + 'static,
+{
+    let mut config = ureq::Agent::config_builder()
+        .https_only(https_only)
+        .max_redirects(redirects)
+        .timeout_connect(Some(Duration::from_secs(connect_secs)))
+        .timeout_global(Some(Duration::from_secs(global_secs)));
+    if read_secs > 0 {
+        config = config.timeout_per_read(Some(Duration::from_secs(read_secs)));
+    }
+    if let Some(ua) = user_agent {
+        config = config.user_agent(ua);
+    }
+    ureq::Agent::with_parts(
+        config.build(),
+        ureq::unversioned::transport::DefaultConnector::default(),
+        PinResolver(resolve),
+    )
+}
+
+/// Everything that is not a definite HTTP status code — the conditions worth
+/// one fresh-connection retry, mirroring the old `Error::Transport` match.
+pub fn transport_like(err: &ureq::Error) -> bool {
+    !matches!(err, ureq::Error::StatusCode(_))
 }
 
 #[cfg(test)]

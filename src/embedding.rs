@@ -52,13 +52,15 @@ pub fn install(dir: &Path, cancel: &AtomicBool, mut progress: impl FnMut(u64, u6
     std::fs::create_dir_all(dir)?;
     let all = FILES.iter().map(|&(_, n, _)| n).sum();
     let mut count = 0;
-    let agent = ureq::AgentBuilder::new()
-        .resolver(crate::net::resolve)
-        .https_only(true)
-        .timeout(std::time::Duration::from_secs(240))
-        .timeout_connect(std::time::Duration::from_secs(12))
-        .timeout_read(std::time::Duration::from_secs(35))
-        .build();
+    let agent = crate::net::ureq_agent(
+        crate::net::resolve,
+        true,
+        10,
+        12,
+        240,
+        35,
+        Some(concat!("SamplerHub/", env!("CARGO_PKG_VERSION"))),
+    );
     for info @ (file, size, sum) in FILES {
         let path = dir.join(file);
         if path.exists() {
@@ -72,6 +74,7 @@ pub fn install(dir: &Path, cancel: &AtomicBool, mut progress: impl FnMut(u64, u6
             .get(&format!("{CARD}/resolve/{REV}/{file}"))
             .call()
             .map_err(|_| anyhow::anyhow!("未能下载 {file}，也可以选择已下载的模型目录"))?
+            .into_body()
             .into_reader()
             .take(size + 1);
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;

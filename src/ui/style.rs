@@ -430,8 +430,9 @@ impl Icons {
             let svg = format!(
                 "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='24' height='24' {attrs} stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'>{markup}</svg>"
             );
-            let tree = usvg::Tree::from_str(&svg, &usvg::Options::default())
-                .expect("internal vector icon");
+            let tree =
+                usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default())
+                    .expect("internal vector icon");
             let mut bounds = [Rect::NOTHING; 3];
             for (j, size) in sizes.into_iter().enumerate() {
                 let x = ((i * 3 + j) % 18) as u32 * cell + 2;

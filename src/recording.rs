@@ -40,7 +40,7 @@ pub fn devices() -> Vec<String> {
         .input_devices()
         .into_iter()
         .flatten()
-        .filter_map(|d| d.name().ok())
+        .filter_map(|d| d.description().ok().map(|x| x.name().to_owned()))
         .collect()
 }
 struct Capture {
@@ -92,7 +92,7 @@ where
 {
     let err = tx.clone();
     Ok(device.build_input_stream(
-        cfg,
+        *cfg,
         move |data: &[T], _| {
             if let Some(c) = capture.consume(data) {
                 let _ = tx.try_send(Ok(c));
@@ -114,12 +114,12 @@ pub fn take(name: &str, frames: usize, control: Arc<Control>) -> Result<Option<C
         host.default_input_device()
     } else {
         host.input_devices()?
-            .find(|d| d.name().ok().as_deref() == Some(name))
+            .find(|d| d.description().map(|x| x.name().to_owned()).ok().as_deref() == Some(name))
     }
     .context("找不到输入设备")?;
     let config = device.default_input_config()?;
     let cfg = config.config();
-    let rate = cfg.sample_rate.0;
+    let rate = cfg.sample_rate;
     let channels = cfg.channels as usize;
     ensure!(
         channels > 0 && (8000..=384000).contains(&rate),

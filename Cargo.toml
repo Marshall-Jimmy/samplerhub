@@ -1,6 +1,6 @@
 [package]
 name = "samplerhub"
-version = "1.2.0"
+version = "2.0.0"
 edition = "2024"
 license = "MIT"
 authors = ["jimmma"]
@@ -21,7 +21,7 @@ fontdb = "0.23"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rfd = "0.16"
 rusqlite = { version = "0.43", features = ["bundled", "backup", "fallible_uint"] }
-cpal = "0.16"
+cpal = "0.18"
 crossbeam-channel = "0.5"
 crossbeam-queue = "0.3"
 midly = "0.5"
@@ -32,19 +32,19 @@ base64 = "0.22"
 dirs = "6"
 tempfile = "3"
 webbrowser = "1"
-ureq = { version = "2.12", features = ["json"] }
+ureq = { version = "3.6", features = ["json"] }
 ebur128 = "0.1"
 url = "2"
 zip = { version = "2.4", default-features = false, features = ["deflate"] }
 raw-window-handle = "0.6"
-lru = "0.16"
-resvg = { version = "0.47", default-features = false }
+lru = "0.19"
+resvg = { version = "0.51", default-features = false }
 ttf-parser = "0.25"
 memmap2 = "0.9"
 karbon-audio = { version = "=0.3.13", default-features = false, features = ["wma"] }
 unicode-normalization = "0.1"
 libm = "0.2"
-safetensors = "0.6"
+safetensors = "0.8"
 sha2 = "0.10"
 matrixmultiply = "0.3"
 

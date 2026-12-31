@@ -7,7 +7,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::HashSet, io::Read, time::Duration};
+use std::{collections::HashSet, io::Read};
 use url::Url;
 
 #[derive(Clone, Default, Deserialize, Serialize, Debug)]
@@ -88,29 +88,35 @@ fn model(q: &Request) -> Result<Intent> {
     );
     let mut body = json!({"model":q.model.trim(),"temperature":0.25,"max_tokens":550,"response_format":{"type":"json_object"},
         "messages":[{"role":"system","content":"Only parse the user's sample-library search. Return one JSON object {title:string,bpm:integer,key:string,terms:string[],roles:string[],note:string}. Use 0 or empty string if unspecified. roles contains at most 6 short keywords such as kick, snare, hi-hat, clap, bass, chord, pad, piano, synth, loop, vocal, impact, FX. terms contains short English search keywords, no URLs. Write title and a brief description of timbre in the user's language. Do not produce music or a score."},{"role":"user","content":q.text}]});
-    let client = ureq::AgentBuilder::new()
-        .resolver(crate::net::model_resolver(crate::net::model_endpoint(&u)?))
-        .redirects(0)
-        .timeout_connect(Duration::from_secs(8))
-        .timeout(Duration::from_secs(35))
-        .build();
+    let client = crate::net::ureq_agent(
+        crate::net::model_resolver(crate::net::model_endpoint(&u)?),
+        false,
+        0,
+        8,
+        35,
+        0,
+        None,
+    );
     for attempt in 0..2 {
         let mut req = client.post(u.as_str());
         if !q.token.trim().is_empty() {
-            req = req.set("Authorization", &format!("Bearer {}", q.token.trim()));
+            req = req.header("Authorization", format!("Bearer {}", q.token.trim()));
         }
         let res = match req.send_json(&body) {
             Ok(v) => v,
-            Err(ureq::Error::Status(400 | 422, _)) if attempt == 0 => {
+            Err(ureq::Error::StatusCode(400 | 422)) if attempt == 0 => {
                 body.as_object_mut().unwrap().remove("response_format");
                 continue;
             }
-            Err(ureq::Error::Status(code, _)) => bail!("模型响应 HTTP {code}"),
+            Err(ureq::Error::StatusCode(code)) => bail!("模型响应 HTTP {code}"),
             Err(_) => bail!("无法连接模型接口"),
         };
-        ensure!(res.status() == 200, "模型拒绝请求或要求跳转");
+        ensure!(res.status().as_u16() == 200, "模型拒绝请求或要求跳转");
         let mut bytes = vec![];
-        res.into_reader().take(512_001).read_to_end(&mut bytes)?;
+        res.into_body()
+            .into_reader()
+            .take(512_001)
+            .read_to_end(&mut bytes)?;
         ensure!(bytes.len() <= 512_000, "模型响应过大");
         let data: Value = serde_json::from_slice(&bytes)?;
         let raw = data["choices"][0]["message"]["content"]
@@ -482,7 +488,7 @@ mod tests {
             let (mut stream, _) = server.accept().unwrap();
             let mut received = vec![];
             stream
-                .set_read_timeout(Some(Duration::from_secs(3)))
+                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
                 .unwrap();
             loop {
                 let mut buffer = [0; 2048];

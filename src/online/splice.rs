@@ -137,22 +137,28 @@ fn request(document: &str, variables: Value, consent: &str) -> Result<Value> {
     let build = |agent: &ureq::Agent, seconds| {
         agent
             .post(ENDPOINT)
-            .timeout(std::time::Duration::from_secs(seconds))
-            .set("Accept", "application/json")
+            .header("Accept", "application/json")
+            .config()
+            .timeout_per_call(Some(std::time::Duration::from_secs(seconds)))
+            .build()
     };
     let response = match build(&CATALOGUE, if document == SUGGEST { 4 } else { 7 }).send_json(&body)
     {
-        Err(ureq::Error::Transport(_)) => {
+        Err(err) if crate::net::transport_like(&err) => {
             build(&client(), if document == SUGGEST { 4 } else { 11 }).send_json(&body)
         }
         other => other,
     };
     let response = match response {
-        Ok(r) if r.status() == 200 => r,
-        Ok(r) | Err(ureq::Error::Status(_, r)) => {
-            bail!("Splice 返回 HTTP {}，请稍后重试或使用官网", r.status())
+        Ok(r) if r.status().as_u16() == 200 => r,
+        Ok(r) => bail!(
+            "Splice 返回 HTTP {}，请稍后重试或使用官网",
+            r.status().as_u16()
+        ),
+        Err(ureq::Error::StatusCode(code)) => {
+            bail!("Splice 返回 HTTP {code}，请稍后重试或使用官网")
         }
-        Err(ureq::Error::Transport(_)) => bail!("无法连接 Splice 目录，请检查网络"),
+        Err(_) => bail!("无法连接 Splice 目录，请检查网络"),
     };
     let v = read_json(response)?;
     ensure!(
@@ -293,7 +299,7 @@ impl Graphic {
         static HTTP: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(client);
         let response = HTTP
             .get(self.url.as_str())
-            .set(
+            .header(
                 "Accept",
                 if self.cover {
                     "image/jpeg, image/png"
@@ -301,12 +307,14 @@ impl Graphic {
                     "application/json"
                 },
             )
-            .timeout(std::time::Duration::from_secs(9))
+            .config()
+            .timeout_per_call(Some(std::time::Duration::from_secs(9)))
+            .build()
             .call()
             .map_err(|_| anyhow::anyhow!("图像或波形暂不可用"))?;
-        let mime = response.content_type();
+        let mime = response.body().mime_type().unwrap_or_default();
         ensure!(
-            response.status() == 200
+            response.status().as_u16() == 200
                 && if self.cover {
                     matches!(mime, "image/jpeg" | "image/png")
                 } else {
@@ -317,6 +325,7 @@ impl Graphic {
         let limit = if self.cover { 2_000_000 } else { 512_000 };
         let mut bytes = vec![];
         response
+            .into_body()
             .into_reader()
             .take(limit + 1)
             .read_to_end(&mut bytes)?;
