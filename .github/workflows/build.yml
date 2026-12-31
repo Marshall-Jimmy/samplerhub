@@ -13,6 +13,10 @@ on:
   release:
     types: [created]
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -69,13 +73,20 @@ jobs:
           key: registry-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
       - name: Cache the exact registry sources needed by the portable package
         run: cargo fetch --locked
+      - name: Cache compiled build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/${{ matrix.target }}/
+            target/release/
+          key: target-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'src/**/*.rs') }}
+          restore-keys: |
+            target-${{ matrix.target }}-
       - name: Build desktop and CLI
         shell: bash
-        env:
-          CARGO_BUILD_JOBS: ${{ runner.os == 'Linux' && '1' || '4' }}
         run: |
           set -o pipefail
-          if cargo build --locked --release --verbose --target ${{ matrix.target }} --bins > build.log 2>&1; then
+          if cargo build --locked --release --target ${{ matrix.target }} --bins > build.log 2>&1; then
             exit 0
           fi
           echo "Build failed; first error block:"
