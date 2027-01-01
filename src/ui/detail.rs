@@ -177,10 +177,18 @@ impl Hub {
                 ui.id().with("resize_detail"),
                 Sense::drag(),
             )
-            .on_hover_cursor(CursorIcon::ResizeHorizontal);
+            .on_hover_cursor(CursorIcon::ResizeHorizontal)
+            .on_hover_text(tr("拖动调整详情栏宽度"));
         if drag.dragged() {
             self.prefs.layout.detail =
                 (self.prefs.layout.detail - drag.drag_delta().x).clamp(265., 480.);
+        }
+        if drag.hovered() || drag.dragged() {
+            p.rect_filled(
+                rect(r.left() - 1., r.top() + 1., 2., r.height() - 2.),
+                1,
+                c.accent,
+            );
         }
         let x = r.left() + 18.;
         let y = r.top() + 24.;

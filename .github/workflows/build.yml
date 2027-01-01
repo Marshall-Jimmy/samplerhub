@@ -107,7 +107,7 @@ jobs:
 
   publish-release:
     needs: build
-    if: needs.build.result == 'success'
+    if: needs.build.result == 'success' && (github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,7 +116,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Extract release notes from CHANGELOG
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: |
           python3 - <<'PY' > notes.md
           import os, re
@@ -131,7 +131,7 @@ jobs:
           path: release-artifacts
           merge-multiple: true
       - name: Create the tagged release and attach desktop packages
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}

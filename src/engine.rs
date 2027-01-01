@@ -15,7 +15,14 @@ pub const PREVIEW: usize = 0;
 pub const BACKING: usize = 1;
 pub const PAD: usize = 2;
 pub const SYNC: usize = 12;
-const SLOTS: usize = 16;
+/// First slot of the real-time pattern voice pool; `SEQ_VOICES` voices are
+/// stolen round-robin so overlapping hits and tails never cut each other off.
+pub const SEQ: usize = 16;
+pub const SEQ_VOICES: usize = 16;
+/// Dedicated slots for continuously looping pattern tracks.
+pub const SEQ_LOOP: usize = 32;
+pub const SEQ_LOOP_MAX: usize = 10;
+const SLOTS: usize = 48;
 pub const MAX_TRACKS: usize = 24;
 /// A left/right pair is published in one atomic store. UI edits cannot block the device.
 pub struct Levels([AtomicU64; MAX_TRACKS]);
@@ -62,10 +69,15 @@ struct Group {
 pub struct Sound {
     clock: Clip,
     group: Option<Group>,
+    gain: f32,
 }
 impl From<Clip> for Sound {
     fn from(clock: Clip) -> Self {
-        Self { clock, group: None }
+        Self {
+            clock,
+            group: None,
+            gain: 1.,
+        }
     }
 }
 impl Sound {
@@ -104,7 +116,13 @@ impl Sound {
                 levels,
                 lanes: channels.into_boxed_slice(),
             }),
+            gain: 1.,
         })
+    }
+    /// Per-trigger velocity scaling, independent of the live track fader.
+    pub fn gain(mut self, gain: f32) -> Self {
+        self.gain = gain.clamp(0., 2.);
+        self
     }
     fn prepare(&mut self, frames: usize) {
         if let Some(group) = &mut self.group {
@@ -136,9 +154,10 @@ impl Sound {
                 mix[0] += s[0] * (lane.last[0] + lane.step[0] * within);
                 mix[1] += s[1] * (lane.last[1] + lane.step[1] * within);
             }
-            mix
+            [mix[0] * self.gain, mix[1] * self.gain]
         } else {
-            value(&self.clock)
+            let s = value(&self.clock);
+            [s[0] * self.gain, s[1] * self.gain]
         }
     }
 }
@@ -156,6 +175,8 @@ struct Shared {
     retired: ArrayQueue<Sound>,
     meters: [Meter; SLOTS],
     gain: AtomicU32,
+    /// Output frames rendered since the stream started; drives the sequencer.
+    frames: AtomicU64,
 }
 impl Default for Shared {
     fn default() -> Self {
@@ -165,6 +186,7 @@ impl Default for Shared {
             retired: ArrayQueue::new(512),
             meters: std::array::from_fn(|_| Meter::default()),
             gain: AtomicU32::new(0.75f32.to_bits()),
+            frames: AtomicU64::new(0),
         }
     }
 }
@@ -175,6 +197,8 @@ struct Voice {
     pos: f64,
     range: Option<(f32, f32)>,
     paused: bool,
+    /// Output frame (in the mixer clock) at which playback starts.
+    start: u64,
 }
 enum Command {
     Load(usize, Voice, bool),
@@ -183,12 +207,14 @@ enum Command {
     Stop(usize),
     Repeat(usize, Option<(f32, f32)>),
     StopAll,
+    StopSequence,
 }
 struct Mixer {
     shared: Arc<Shared>,
     voices: [Option<Voice>; SLOTS],
     rate: f64,
     gain: f32,
+    clock: u64,
 }
 impl Mixer {
     fn new(shared: Arc<Shared>, rate: u32) -> Self {
@@ -198,6 +224,7 @@ impl Mixer {
             voices: std::array::from_fn(|_| None),
             rate: rate as f64,
             gain,
+            clock: 0,
         }
     }
     fn remove(&mut self, i: usize, ended: bool) {
@@ -247,6 +274,11 @@ impl Mixer {
                         self.remove(i, false);
                     }
                 }
+                Command::StopSequence => {
+                    for i in SEQ..SLOTS {
+                        self.remove(i, false);
+                    }
+                }
             }
         }
     }
@@ -254,6 +286,8 @@ impl Mixer {
         self.commands();
         let target = f32::from_bits(self.shared.gain.load(Relaxed));
         let mut peaks = [0f32; SLOTS];
+        let base = self.clock;
+        let frames = (dst.len() / channels) as u64;
         // Compact the active set once per device buffer. Idle slots cost no per-frame work.
         let mut active = [0usize; SLOTS];
         let mut n = 0;
@@ -271,11 +305,15 @@ impl Mixer {
             self.gain = target;
         } else {
             for (frame, data) in dst.chunks_exact_mut(channels).enumerate() {
+                let now = base + frame as u64;
                 let mut mix = [0f32; 2];
                 for &i in &active[..n] {
                     let Some(v) = &mut self.voices[i] else {
                         continue;
                     };
+                    if v.start > now {
+                        continue;
+                    }
                     let len = v.sound.clock.len() as f64;
                     if let Some((a, b)) = v.range {
                         let min = (a as f64 * len).clamp(0., len - 1.);
@@ -310,6 +348,8 @@ impl Mixer {
                 }
             }
         }
+        self.clock = base + frames;
+        self.shared.frames.store(self.clock, Release);
         for (i, v) in self.voices.iter().enumerate() {
             if let Some(v) = v {
                 let m = &self.shared.meters[i];
@@ -352,6 +392,7 @@ pub struct Status {
     pub level: f32,
     pub playing: bool,
 }
+#[derive(Clone)]
 pub struct Engine {
     _lifetime: std::sync::mpsc::Sender<()>,
     shared: Arc<Shared>,
@@ -476,6 +517,21 @@ impl Engine {
         range: Option<(f32, f32)>,
         sync: bool,
     ) -> Result<()> {
+        self.play_sound_at(slot, sound, ticket, position, range, sync, 0)
+    }
+    /// Schedule a sound at an absolute output frame (0 means as soon as possible).
+    /// Used by the real-time step sequencer to hit steps sample-accurately.
+    #[allow(clippy::too_many_arguments)]
+    pub fn play_sound_at(
+        &self,
+        slot: usize,
+        sound: Sound,
+        ticket: u64,
+        position: f32,
+        range: Option<(f32, f32)>,
+        sync: bool,
+        start: u64,
+    ) -> Result<()> {
         let clip = &sound.clock;
         ensure!(
             slot < SLOTS && clip.rate > 0 && !clip.is_empty() && position.is_finite(),
@@ -490,9 +546,18 @@ impl Engine {
                 pos,
                 range,
                 paused: false,
+                start,
             },
             sync,
         ))
+    }
+    /// Output frames rendered so far; the sequencer schedules against this clock.
+    pub fn frames(&self) -> u64 {
+        self.shared.frames.load(Acquire)
+    }
+    /// Stop every pattern voice and looping pattern track in one ordered command.
+    pub fn stop_sequence(&self) {
+        let _ = self.push(Command::StopSequence);
     }
     pub fn volume(&self, gain: f32) {
         self.shared
@@ -566,7 +631,8 @@ mod tests {
                         ticket: 99,
                         pos: 0.,
                         range: Some((0., 1.)),
-                        paused: false
+                        paused: false,
+                        start: 0,
                     },
                     false
                 ))
@@ -593,6 +659,56 @@ mod tests {
         );
     }
     #[test]
+    fn scheduled_sequence_voice_starts_on_its_frame_and_stops() {
+        let bus = Arc::new(Shared::default());
+        bus.gain.store(1f32.to_bits(), Relaxed);
+        let mut mixer = Mixer::new(bus.clone(), 48000);
+        let levels = Arc::new(Levels::default());
+        let clip = Clip::new(vec![[0.5; 2]; 4], 48000);
+        let sound = Sound::group([(0, clip.clone())], levels.clone())
+            .unwrap()
+            .gain(0.5);
+        assert!(
+            bus.commands
+                .push(Command::Load(
+                    SEQ,
+                    Voice {
+                        sound,
+                        ticket: 1,
+                        pos: 0.,
+                        range: None,
+                        paused: false,
+                        start: 3,
+                    },
+                    false,
+                ))
+                .is_ok()
+        );
+        assert_eq!(render(&mut mixer, 5), vec![0., 0., 0., 0.25, 0.25]);
+        assert_eq!(bus.frames.load(Acquire), 5);
+        // A pending voice scheduled for later is cancelled by StopSequence.
+        let late = Sound::group([(0, clip)], levels).unwrap();
+        assert!(
+            bus.commands
+                .push(Command::Load(
+                    SEQ + 1,
+                    Voice {
+                        sound: late,
+                        ticket: 2,
+                        pos: 0.,
+                        range: None,
+                        paused: false,
+                        start: 100,
+                    },
+                    false,
+                ))
+                .is_ok()
+        );
+        assert!(bus.commands.push(Command::StopSequence).is_ok());
+        assert_eq!(render(&mut mixer, 4), vec![0., 0., 0., 0.]);
+        assert!(!bus.meters[SEQ + 1].playing.load(Acquire));
+    }
+    #[test]
     fn transport() {
         let bus = Arc::new(Shared::default());
         bus.gain.store(1f32.to_bits(), Relaxed);
@@ -607,6 +723,7 @@ mod tests {
                 pos: 0.,
                 range: Some((0.25, 0.75)),
                 paused: false,
+                start: 0,
             },
             false,
         ));

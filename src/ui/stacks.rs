@@ -10,7 +10,7 @@ fn color(n: usize) -> Color32 {
 impl Hub {
     pub(super) fn mini_studio(&mut self, ui: &mut Ui, s: Skin<'_>, r: Rect) {
         let Some(k) = self.studio.active else { return };
-        if self.page.kind() == Some(k) || !self.studio.mini {
+        if self.page.kind() == Some(k) || self.studio.float_open(k) || !self.studio.mini {
             return;
         }
         let c = s.c;
@@ -418,7 +418,7 @@ impl Hub {
                 w,
                 row_h,
             );
-            self.studio.slot_rects.push(row);
+            self.studio.slot_rects[k as usize].push(row);
             if !row.intersects(holder) {
                 continue;
             }

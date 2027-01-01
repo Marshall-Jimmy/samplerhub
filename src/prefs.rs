@@ -18,6 +18,7 @@ pub struct Layout {
     pub scale: f32,
     pub show_sidebar: bool,
     pub show_player: bool,
+    pub player: f32,
 }
 impl Default for Layout {
     fn default() -> Self {
@@ -29,9 +30,45 @@ impl Default for Layout {
             scale: 1.,
             show_sidebar: true,
             show_player: true,
+            player: 72.,
         }
     }
 }
+/// Saved geometry for a floating tool window (pad or step sequencer).
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct FloatPrefs {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+impl Default for FloatPrefs {
+    fn default() -> Self {
+        Self {
+            x: 0.,
+            y: 0.,
+            w: 0.,
+            h: 0.,
+        }
+    }
+}
+impl FloatPrefs {
+    pub fn get(&self, fallback: [f32; 4]) -> [f32; 4] {
+        if self.w <= 0. || self.h <= 0. || !self.x.is_finite() || !self.y.is_finite() {
+            fallback
+        } else {
+            [self.x, self.y, self.w, self.h]
+        }
+    }
+    pub fn set(&mut self, r: Rect4) {
+        self.x = r.0;
+        self.y = r.1;
+        self.w = r.2;
+        self.h = r.3;
+    }
+}
+pub type Rect4 = (f32, f32, f32, f32);
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Preferences {
@@ -39,6 +76,8 @@ pub struct Preferences {
     pub dark: bool,
     pub accent: u32,
     pub layout: Layout,
+    pub pad_window: FloatPrefs,
+    pub seq_window: FloatPrefs,
     pub view: View,
     pub volume: f32,
     pub looping: bool,
@@ -80,6 +119,8 @@ impl Default for Preferences {
             dark: false,
             accent: 0,
             layout: Layout::default(),
+            pad_window: FloatPrefs::default(),
+            seq_window: FloatPrefs::default(),
             view: View::List,
             volume: 0.75,
             looping: false,
@@ -120,7 +161,14 @@ impl Preferences {
         self.layout.row = self.layout.row.clamp(40., 80.);
         self.layout.sidebar = self.layout.sidebar.clamp(190., 360.);
         self.layout.detail = self.layout.detail.clamp(265., 480.);
+        self.layout.player = self.layout.player.clamp(56., 110.);
         self.layout.radius = self.layout.radius.min(16);
+        for w in [&mut self.pad_window, &mut self.seq_window] {
+            if w.w > 0. && w.h > 0. {
+                w.w = w.w.clamp(560., 1800.);
+                w.h = w.h.clamp(430., 1200.);
+            }
+        }
         self.threads = self.threads.min(32);
         self.volume = self.volume.clamp(0., 1.);
         self.preview_speed = self.preview_speed.clamp(0.25, 4.);

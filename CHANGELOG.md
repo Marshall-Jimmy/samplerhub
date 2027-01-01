@@ -6,9 +6,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 <!-- markdownlint-disable MD024 -->
 
-## [Unreleased]
+## [2.1.0] - 2027-01-01
 
 ### Added
+
+- The Pad and Step Sequencer are floating tool windows above the library again:
+  both open over the current page with the library still interactive behind them,
+  drag by the title bar, resize from the right/bottom edges or corner, minimize or
+  close from the title bar, and remember their position and size in preferences.
+  Both windows can stay open at once; the focused window is raised above the other.
+  Dropping files onto a window assigns to its hovered/selected pad or track, and
+  drawers (library picker, mixer, export, projects, track details) dock inside the
+  floating window.
+- The Step Sequencer now plays through a real-time look-ahead scheduler driven by
+  the audio output clock (35 ms start lead, 180 ms look-ahead), like the original
+  Web Audio engine. Each active step triggers a cached one-shot clip at a precise
+  output frame through a 16-voice pool, with per-step velocity and live track
+  gain/pan/mute/solo through the shared level bus. Steps, tempo, swing and meter
+  edits take effect on upcoming steps without re-rendering or restarting the
+  loop; source, effect or pitch edits swap the prepared clip seamlessly.
+  Auditioning a step uses the cached trigger clip immediately.
+- Pattern loop tracks are restored: add a loop track from the sequencer footer
+  (`添加循环轨`), toggle **Loop track** in track details, and its whole sample
+  plays continuously in a dedicated loop slot alongside the step grid (also
+  rendered continuously when exporting the mix). The old Pad ↔ Sequencer bridges
+  are back: the pad window's sequencer bar sends the kit and matching steps to the
+  floating sequencer, and the sequencer export drawer can send the first nine
+  tracks back to the pads. **Send to Stacks** is available from the sequencer
+  title bar and export drawer, and from the pad export drawer.
+- Pad mode chips (`1-SHOT` / `LOOP`) are clickable directly on each pad.
+- Layout customization is drag-based again: drag the sidebar's right edge, the
+  detail panel's left edge, the player bar's top edge, or the row-height grip
+  under the list header directly in the main window. The layout dialog now shows
+  a live miniature desktop with draggable coloured handles for sidebar, detail,
+  row height and player height, plus dimension badges and summary chips; only
+  presets and scale/radius steppers remain as controls. Cancel, close and Escape
+  restore the previous layout; Save keeps it. `Layout` gains a persisted
+  `player` height (56–110 px, default 72) with old profiles migrating safely.
 
 - Local listening layer for auto classification and tags (no model download):
   unclassified samples inherit a category from acoustic k-nearest seeds and
@@ -44,6 +78,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Import throughput round (output byte-identical): WAV files up to 48 MB are read once and feed both the blake3 fingerprint and the in-memory decoder (`wav::decode_wav_bytes`, `analyze_one_prefetched`), removing a second full pass over tens of GB; filename BPM/key hints skip the corresponding tempo/key FFTs (~30% / 27.5% of the benchmark library, since hints override the result anyway); `compute_features` uses precomputed bin-frequency/contrast/band tables, a packed mel filterbank and a fused band-energy pass with identical accumulation order; FFT plans now runtime-dispatch an AVX2 kernel (bit-identical scalar fallback, verified on CPU feature detection); default import workers raised from 8 to 20 with ~4-file-per-worker chunks. Full 13,260-file import of the two test folders: 128.6 s → 76.9 s (-40%, 1.67x); analysis CPU 1500 s → 837 s; DB output identical (0 hash/BPM/key differences vs the previous build, 29.1 MB).
 - Online visuals load much faster: cover art requests a Cloudinary `w_144,h_144,c_fill,q_auto,f_auto` thumbnail (about 7x fewer bytes than the 450px asset, with automatic fallback to the original URL), cover and waveform responses are cached on disk under `Visual Cache` (atomically written, bounded to ~64 MB) so repeat views skip the network, concurrent visual fetches rose from 8 to 24, memory caches grew (200 covers / 800 waveforms), and the shared HTTP pool keeps up to 16 idle connections per host for 60 s instead of the 3/15 s default. Measured end-to-end on a 30-item Splice page: cold 60 visuals in 2.68 s (31 unique requests), warm 0.02 s.
 - Dropped the unused `analysis.peaks` storage: 2000 min/max pairs per file (16 KB, 81% of a benchmark library) had no Rust reader — only `samplerhub-core analyze` still emits peaks for tooling parity. Import skips computing it, legacy files are compacted once on open (clear peaks + VACUUM). The 240.6 MB library shrinks to 28.5 MB and a fresh 13,260-file import finishes in ~129 s with a 29 MB catalog. Listener SQL now uses `NOT INDEXED` rowid order (no temp B-tree for ORDER BY).
+
+### Changed
+
+- Step sequencer audio no longer stutters while editing or playing: pattern
+  edits update the live scheduler instead of rebuilding the full loop, pattern
+  trigger clips are cached per source/effect chain, and playback no longer
+  reloads the backing voice on every change.
+- Player bar height is now honoured across the UI and scales its waveform and
+  labels cleanly.
 
 ### Changed
 

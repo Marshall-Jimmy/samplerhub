@@ -451,6 +451,28 @@ impl Project {
                     && (self.kind == Kind::Kit || a.looping == b.looping)
             })
     }
+    /// True when the trigger clips of a Pattern project are unchanged. Steps,
+    /// tempo, swing and meter only drive the live scheduler, so editing them
+    /// must not trigger a re-render or interrupt playback.
+    pub fn pattern_clips_same(&self, old: &Self) -> bool {
+        self.kind == old.kind
+            && self.key == old.key
+            && self.tracks.len() == old.tracks.len()
+            && self.tracks.iter().zip(&old.tracks).all(|(a, b)| {
+                a.note == b.note
+                    && a.asset == b.asset
+                    && a.fx.reverse == b.fx.reverse
+                    && a.fx.pitch == b.fx.pitch
+                    && a.fx.reverb == b.fx.reverb
+                    && a.fx.delay == b.fx.delay
+                    && a.start == b.start
+                    && a.end == b.end
+                    && a.fade_in == b.fade_in
+                    && a.fade_out == b.fade_out
+                    && a.follow_key == b.follow_key
+                    && a.follow_tempo == b.follow_tempo
+            })
+    }
     pub fn publish_levels(&self, levels: &crate::engine::Levels) {
         for (i, t) in self.tracks.iter().enumerate() {
             let gain = if self.audible(i) {
@@ -756,6 +778,7 @@ pub struct Renderer {
     decoded: Clips,
     prepared: Clips,
     lanes: Clips,
+    triggers: Clips,
 }
 #[derive(Default)]
 struct Clips {
@@ -1050,7 +1073,68 @@ impl Renderer {
     pub fn render(&mut self, project: &Project) -> Result<Rendered> {
         self.render_impl(project, false)
     }
+    /// One-shot clip triggered by each active pattern step: source trimmed,
+    /// tuned and shaped by reverse/delay/reverb, while gain/pan/mute/solo stay
+    /// live through `Levels` and velocity scales each trigger.
+    fn pattern_clip(&mut self, p: &Project, t: &Track) -> Result<Clip> {
+        let (source_key, clip) = self.source(p, t)?;
+        let fx = t.fx;
+        if !fx.reverse && fx.delay <= 0. && fx.reverb <= 0. {
+            return Ok(clip);
+        }
+        let key = format!(
+            "trigger:{}:{}:{}:{}:{}",
+            source_key, fx.reverse, fx.delay, fx.reverb, p.bpm
+        );
+        if let Some(c) = self.triggers.get(&key) {
+            return Ok(c);
+        }
+        let mut data = clip.data.as_ref().clone();
+        if fx.reverse {
+            data.reverse();
+        }
+        if fx.delay > 0. || fx.reverb > 0. {
+            let want = (data.len() + RATE as usize * 2).min(LIMIT);
+            if data.len() < want {
+                data.resize(want, [0.; 2]);
+            }
+        }
+        let clean = Fx {
+            gain: 1.,
+            pan: 0.,
+            muted: false,
+            solo: false,
+            reverse: false,
+            ..fx
+        };
+        clean.process(&mut data, RATE, p.bpm);
+        Ok(self.triggers.put(key, Clip::new(data, RATE)))
+    }
+    fn prepare_pattern(&mut self, project: &Project) -> Rendered {
+        let mut p = project.clone();
+        p.normalize();
+        let mut out = Rendered::default();
+        for t in &p.tracks {
+            match self.pattern_clip(&p, t) {
+                Ok(clip) => {
+                    out.tracks.push(Some(clip));
+                    out.waves.push(Arc::from([]));
+                    out.levels.push(Arc::from([]));
+                }
+                Err(e) => {
+                    out.errors.push(format!("{} · {e:#}", t.label()));
+                    out.tracks.push(None);
+                    out.waves.push(Arc::from([]));
+                    out.levels.push(Arc::from([]));
+                }
+            }
+        }
+        out
+    }
     pub fn prepare_live(&mut self, project: &Project) -> Result<Rendered> {
+        if project.kind == Kind::Pattern {
+            return Ok(self.prepare_pattern(project));
+        }
         self.render_impl(project, true)
     }
     fn render_impl(&mut self, project: &Project, live: bool) -> Result<Rendered> {

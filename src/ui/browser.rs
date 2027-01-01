@@ -377,6 +377,30 @@ impl Hub {
             );
             list_y = y + 160.;
             hline(&p, x, right, list_y - 0.5, c.border);
+            // Direct row-height grip on the list header: drag vertically to
+            // change list density without opening the layout dialog.
+            let grip = rect(x, list_y - 5., 78., 11.);
+            let rh = ui
+                .interact(grip, ui.id().with("row_resize"), Sense::drag())
+                .on_hover_cursor(CursorIcon::ResizeVertical)
+                .on_hover_text(tr("拖动调整列表行高"));
+            if rh.dragged() {
+                self.prefs.layout.row = (self.prefs.layout.row + rh.drag_delta().y).clamp(40., 80.);
+            }
+            if rh.hovered() || rh.dragged() {
+                p.rect_filled(rect(x, list_y - 1.5, 78., 3.), 2, c.accent);
+            }
+            for i in 0..3 {
+                p.rect_filled(
+                    rect(x + 4., list_y + 4. + i as f32 * 3., 70., 1.),
+                    1,
+                    if rh.hovered() || rh.dragged() {
+                        c.accent
+                    } else {
+                        c.border
+                    },
+                );
+            }
         }
         let view = rect(
             x,

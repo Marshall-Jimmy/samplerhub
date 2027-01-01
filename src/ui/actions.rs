@@ -285,9 +285,20 @@ impl Hub {
     pub(super) fn keyboard(&mut self, ctx: &Context) {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
             if self.dialog != Dialog::None {
+                if self.dialog == Dialog::Layout
+                    && let Some(backup) = self.layout_backup.take()
+                {
+                    self.prefs.layout = backup;
+                }
                 self.dialog = Dialog::None;
             } else if self.studio.drawer != studio::Drawer::None {
                 self.studio.drawer = studio::Drawer::None;
+            } else if let Some(k) = self
+                .studio
+                .front
+                .filter(|k| self.studio.float(*k).open && !self.studio.float(*k).minimized)
+            {
+                self.close_float(k);
             } else if self.page.kind().is_some() {
                 self.navigate(Page::Library);
             } else if self.detail.is_some() {
@@ -301,6 +312,14 @@ impl Hub {
             return;
         }
         if self.dialog != Dialog::None || ctx.wants_keyboard_input() {
+            return;
+        }
+        if let Some(k) = self
+            .studio
+            .front
+            .filter(|k| self.studio.float(*k).open && !self.studio.float(*k).minimized)
+        {
+            self.studio_keys(ctx, k);
             return;
         }
         if let Some(k) = self.page.kind() {

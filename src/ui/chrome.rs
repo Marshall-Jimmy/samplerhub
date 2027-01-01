@@ -113,52 +113,6 @@ impl Hub {
                 }
             }
         }
-        if matches!(self.page, Page::Pad | Page::Sequencer) {
-            let title = if self.page == Page::Pad {
-                "pad.title"
-            } else {
-                "sequencer.title"
-            };
-            txt(
-                &p,
-                r.center(),
-                Align2::CENTER_CENTER,
-                l.t(title),
-                strong(13.5),
-                c.text,
-            );
-            if s.button(
-                ui,
-                "back_hub",
-                rect(base + 87., 12., 90., 28.),
-                "sidebar",
-                tr("采样库"),
-                false,
-            )
-            .clicked()
-            {
-                self.navigate(Page::Library);
-            }
-            if s.tool(
-                ui,
-                "on_top",
-                rect(controls - 43., 11., 30., 30.),
-                "pin",
-                self.studio.pinned,
-                tr("窗口置顶"),
-            )
-            .clicked()
-            {
-                self.studio.pinned = !self.studio.pinned;
-                ui.ctx()
-                    .send_viewport_cmd(ViewportCommand::WindowLevel(if self.studio.pinned {
-                        WindowLevel::AlwaysOnTop
-                    } else {
-                        WindowLevel::Normal
-                    }));
-            }
-            return;
-        }
         if s.tool(
             ui,
             "side",
@@ -262,13 +216,14 @@ impl Hub {
             if c.dark { c.track } else { rgb(0xe8e8eb) },
         );
         let mut x = start;
-        for (page, label, ico, bw) in [
-            (Page::Pad, "pad.title", "grid", pad_w),
-            (Page::Sequencer, "sequencer.title", "equalizer", seq_w),
+        for (kind, label, ico, bw) in [
+            (Kind::Kit, "pad.title", "grid", pad_w),
+            (Kind::Pattern, "sequencer.title", "equalizer", seq_w),
         ] {
             let b = rect(x, 12., bw, 28.);
             let h = hit(ui, b, ("studio", ico));
-            if h.hovered() || self.page == page {
+            let open = self.studio.float_open(kind);
+            if h.hovered() || open {
                 p.rect_filled(b.shrink(2.), 6, c.raised);
             }
             s.icon(&p, ico, x + if wide { 18. } else { 17. }, y, 14., c.accent);
@@ -282,11 +237,7 @@ impl Hub {
                 );
             }
             if h.on_hover_text(l.t(label)).clicked() {
-                self.navigate(if self.page == page {
-                    Page::Library
-                } else {
-                    page
-                });
+                self.toggle_float(kind);
             }
             x += bw;
         }
@@ -799,10 +750,18 @@ impl Hub {
                 ui.id().with("side_resize"),
                 Sense::drag(),
             )
-            .on_hover_cursor(CursorIcon::ResizeHorizontal);
+            .on_hover_cursor(CursorIcon::ResizeHorizontal)
+            .on_hover_text(tr("拖动调整侧栏宽度"));
         if resize.dragged() {
             self.prefs.layout.sidebar =
                 (self.prefs.layout.sidebar + resize.drag_delta().x).clamp(190., 360.);
+        }
+        if resize.hovered() || resize.dragged() {
+            p.rect_filled(
+                rect(w - 1.5, r.top() + 1., 2., r.height() - 2.),
+                1,
+                c.accent,
+            );
         }
     }
 }
@@ -813,9 +772,25 @@ impl Hub {
         let l = self.lang;
         let w = r.width();
         let top = r.top();
-        let y = top + 36.;
+        let h = r.height();
+        let y = top + h * 0.5;
+        let resize = ui
+            .interact(
+                rect(0., top - 3., w, 7.),
+                ui.id().with("player_resize"),
+                Sense::drag(),
+            )
+            .on_hover_cursor(CursorIcon::ResizeVertical)
+            .on_hover_text(tr("拖动调整播放栏高度"));
+        if resize.dragged() {
+            self.prefs.layout.player =
+                (self.prefs.layout.player - resize.drag_delta().y).clamp(56., 110.);
+        }
         p.rect_filled(r, 0, c.bg);
         hline(&p, 0., w, top + 0.5, c.border);
+        if resize.hovered() || resize.dragged() {
+            p.rect_filled(rect(w * 0.5 - 26., top - 1., 52., 3.), 2, c.accent);
+        }
         for (i, (x, icon, help)) in [
             (40., "backward", "player.prev"),
             (
@@ -848,7 +823,7 @@ impl Hub {
         let playing = row
             .as_ref()
             .map_or(l.t("toolbar.readyToPlay"), |r| r.title());
-        let b = rect(x, top + 4., (xr - x - 92.).max(50.), 24.);
+        let b = rect(x, top + 3., (xr - x - 92.).max(50.), 24.);
         fit(
             &p,
             b,
@@ -862,7 +837,7 @@ impl Hub {
             self.details(r.clone());
         }
         if row.is_some() {
-            let rate = rect(xr - 87., top + 4., 86., 21.);
+            let rate = rect(xr - 87., top + 3., 86., 21.);
             let resp = hit(ui, rate, "rate");
             right(
                 &p,
@@ -879,7 +854,7 @@ impl Hub {
                 self.open(Dialog::Playback);
             }
         }
-        let wr = rect(x, top + 28., xr - x, 23.);
+        let wr = rect(x, top + 26., xr - x, (h - 43.).max(16.));
         let seek = drag_hit(ui, wr, "playerseek");
         let wf = row
             .as_ref()
@@ -899,15 +874,16 @@ impl Hub {
             self.seek(t);
         }
         let time = row.as_ref().map_or(0., |r| r.duration);
+        let time_y = top + h - 10.;
         left(
             &p,
             x,
-            top + 59.,
+            time_y,
             duration(time * self.player.progress),
             11.,
             c.muted,
         );
-        right(&p, xr, top + 59., duration(time), 11., c.muted);
+        right(&p, xr, time_y, duration(time), 11., c.muted);
         if let (Some(a), end) = self.player.ab {
             p.rect_filled(
                 rect(

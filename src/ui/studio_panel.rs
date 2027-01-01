@@ -204,8 +204,15 @@ impl Hub {
                     t.triggers.clear();
                 }
             });
-        } else if k != Kind::Pattern {
-            ui.checkbox(&mut t.looping, tr("循环播放"));
+        } else {
+            ui.checkbox(
+                &mut t.looping,
+                if k == Kind::Pattern {
+                    tr("循环轨道（整段循环播放）")
+                } else {
+                    tr("循环播放")
+                },
+            );
         }
         if k == Kind::Stack {
             ui.checkbox(&mut t.follow_key, tr("跟随工程调性"));
@@ -481,22 +488,28 @@ impl Hub {
         let c = s.c;
         muted(ui, c, &self.studio.p(k).title);
         if k == Kind::Pattern {
-            if primary(ui, c, tr("发送至 Stacks")).clicked() {
-                let current = self.studio.p(k).clone();
-                match self.studio.edit(Kind::Stack).append_pattern(&current) {
-                    Ok(_) => {
-                        self.stop_studio(true);
-                        self.navigate(Page::Stacks);
-                        self.notice(tr("已追加音序轨"));
-                    }
-                    Err(e) => self.notice(e.to_string()),
+            ui.horizontal_wrapped(|ui| {
+                if primary(ui, c, tr("发送至 Stacks")).clicked() {
+                    self.send_pattern_to_stacks();
                 }
-            }
+                if secondary(ui, c, tr("发送到鼓垫")).clicked() {
+                    self.pattern_to_kit();
+                    self.open_float(Kind::Kit);
+                    self.notice(tr("前 9 轨音色已同步到鼓垫"));
+                }
+            });
             muted(
                 ui,
                 c,
                 tr("追加有声轨道，保留力度和摇摆。若已有叠层，将跟随其速度。"),
             );
+            sep(ui, c);
+        }
+        if k == Kind::Kit {
+            if primary(ui, c, tr("发送至 Stacks")).clicked() {
+                self.send_kit_to_stacks();
+            }
+            muted(ui, c, tr("把当前鼓组与步进节奏追加到 Stacks 叠层。"));
             sep(ui, c);
         }
         if k == Kind::Scene {

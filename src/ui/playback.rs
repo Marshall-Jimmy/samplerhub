@@ -185,6 +185,7 @@ impl Hub {
             Err(msg) => {
                 self.audio.pending.clear();
                 self.studio.active = None;
+                self.stop_seq();
                 self.player.playing = false;
                 self.audio.stop(PREVIEW);
                 self.notice(msg);
@@ -315,11 +316,14 @@ impl Hub {
                 && status.ticket != 0
                 && status.finished == 0
                 && self.player.progress < 1.
-                && let Some(e) = &self.audio.output
+                && self.audio.output.is_some()
             {
                 self.studio.active = None;
-                e.stop(BACKING);
-                e.pause(PREVIEW, false);
+                self.stop_seq();
+                if let Some(e) = &self.audio.output {
+                    e.stop(BACKING);
+                    e.pause(PREVIEW, false);
+                }
                 self.player.playing = true;
             } else {
                 let offset = if self.player.progress >= 0.999 {
@@ -390,6 +394,7 @@ impl Hub {
             }
             if self.player.playing
                 || self.audio.status(BACKING).playing
+                || self.studio.active == Some(samplerhub::studio::Kind::Pattern)
                 || (2..11).any(|i| self.audio.status(i).playing)
             {
                 self.audio.last_used = now;

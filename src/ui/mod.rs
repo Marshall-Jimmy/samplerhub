@@ -30,6 +30,7 @@ use samplerhub::{
     library::{Filter, Row, Sample, Snapshot, Sort, duration, pretty_count},
     prefs::{Language, Preferences, View},
     store::{Edit, FILE, Operation},
+    studio::Kind,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -49,8 +50,6 @@ enum Page {
     Stacks,
     Online,
     Ai,
-    Pad,
-    Sequencer,
     Scene,
 }
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -180,11 +179,18 @@ impl Hub {
         colors.apply(ctx);
         let icons = Arc::new(Icons::new(ctx));
         let lang = activate_labels(&prefs.lang);
+        let mut open_tool = None;
         let page = match launch.view.as_str() {
             "scene" | "board" | "cue" => Page::Scene,
             "stacks" => Page::Stacks,
-            "pad" => Page::Pad,
-            "sequencer" => Page::Sequencer,
+            "pad" => {
+                open_tool = Some(Kind::Kit);
+                Page::Library
+            }
+            "sequencer" => {
+                open_tool = Some(Kind::Pattern);
+                Page::Library
+            }
             "ai" => Page::Ai,
             "online" | "splice" => Page::Online,
             _ => Page::Library,
@@ -200,14 +206,16 @@ impl Hub {
             _ => Dialog::None,
         };
         let settings_tab = if launch.view == "model" { 4 } else { 0 };
-        Self {
+        let mut studio = studio::Studio::new(&backend);
+        studio.init_floats(&prefs);
+        let mut hub = Self {
             #[cfg(any(windows, target_os = "macos"))]
             tray: None,
             semantic: Default::default(),
             discover: online::Discovery::new(&backend, &launch),
             finder: Default::default(),
             tools_state: Default::default(),
-            studio: studio::Studio::new(&backend),
+            studio,
             backdrop: Default::default(),
             smoke: Default::default(),
             audio: playback::Playback::new(backend.mail.clone()),
@@ -267,7 +275,11 @@ impl Hub {
             settings_tab,
             layout_backup: None,
             draft: None,
+        };
+        if let Some(k) = open_tool {
+            hub.open_float(k);
         }
+        hub
     }
     fn notice(&mut self, s: impl Into<String>) {
         let s = s.into();
@@ -520,6 +532,7 @@ impl Hub {
                     self.stop_studio(true);
                     self.semantic.reset();
                     self.studio = studio::Studio::new(&self.backend);
+                    self.studio.init_floats(&self.prefs);
                     self.discover = online::Discovery::new(&self.backend, &self.launch);
                     self.finder = Default::default();
                     self.tools_state = Default::default();
@@ -677,6 +690,24 @@ impl Hub {
     }
 }
 impl Hub {
+    /// Where a dropped file should land: topmost floating tool under the
+    /// pointer wins, otherwise the active stack/scene workspace.
+    fn drop_target(&self, ctx: &Context) -> Option<Kind> {
+        let pos = ctx.input(|i| i.pointer.hover_pos().or_else(|| i.pointer.latest_pos()));
+        if let Some(p) = pos {
+            let mut order = [Kind::Kit, Kind::Pattern];
+            if self.studio.front == Some(Kind::Pattern) {
+                order.swap(0, 1);
+            }
+            for k in order {
+                let w = self.studio.float(k);
+                if w.open && !w.minimized && w.rect.contains(p) {
+                    return Some(k);
+                }
+            }
+        }
+        self.page.kind()
+    }
     fn draw_frame(&mut self, ctx: &Context, frame: Option<&mut eframe::Frame>) {
         #[cfg(any(windows, target_os = "macos"))]
         self.tray_tick(ctx);
@@ -687,6 +718,17 @@ impl Hub {
         self.watch(ctx);
         self.semantic_tick(ctx);
         self.audio_tick(ctx);
+        if ctx.input(|i| i.pointer.any_pressed())
+            && let Some(pos) = ctx.input(|i| i.pointer.interact_pos())
+            && pos.y > 52.
+            && !self
+                .studio
+                .floats
+                .iter()
+                .any(|w| w.open && !w.minimized && w.rect.contains(pos))
+        {
+            self.studio.front = None;
+        }
         self.keyboard(ctx);
         let dropped = ctx.input(|i| {
             i.raw
@@ -698,7 +740,7 @@ impl Hub {
         if !dropped.is_empty() {
             if self.dialog == Dialog::Similar {
                 self.external_similar(dropped[0].clone());
-            } else if let Some(k) = self.page.kind()
+            } else if let Some(k) = self.drop_target(ctx)
                 && dropped.iter().all(|p| p.is_file())
             {
                 self.studio_drop(k, ctx, dropped);
@@ -717,13 +759,12 @@ impl Hub {
             .show(ctx, |ui| {
                 let r = ui.max_rect();
                 let top = 52.;
-                let separate = matches!(self.page, Page::Pad | Page::Sequencer);
-                let bottom = if !separate && self.prefs.layout.show_player {
-                    72.
+                let bottom = if self.prefs.layout.show_player {
+                    self.prefs.layout.player
                 } else {
                     0.
                 };
-                let side = if !separate && self.prefs.layout.show_sidebar {
+                let side = if self.prefs.layout.show_sidebar {
                     self.prefs.layout.sidebar.min(r.width() * 0.335)
                 } else {
                     0.
@@ -745,6 +786,7 @@ impl Hub {
                 self.mini_studio(ui, skin, body);
                 self.edges(ui, r);
             });
+        self.draw_floats(ctx, skin, ctx.content_rect());
         if self
             .backdrop
             .draw(ctx, self.dialog, self.loaded && self.waiting.is_empty())

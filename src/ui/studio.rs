@@ -1,7 +1,7 @@
 use super::*;
 use crossbeam_channel::Sender;
 use samplerhub::{
-    engine::{BACKING, Levels, PAD, Sound},
+    engine::{BACKING, Levels, PAD, SEQ, SEQ_LOOP, SEQ_VOICES, Sound},
     store,
     studio::{Asset, Export, Kind, PADS, Project, Rendered, Renderer, export, safe_name},
 };
@@ -12,8 +12,6 @@ impl Page {
     pub(super) fn kind(self) -> Option<Kind> {
         match self {
             Self::Stacks => Some(Kind::Stack),
-            Self::Pad => Some(Kind::Kit),
-            Self::Sequencer => Some(Kind::Pattern),
             Self::Scene => Some(Kind::Scene),
             _ => None,
         }
@@ -21,9 +19,7 @@ impl Page {
     pub(super) fn from_kind(k: Kind) -> Self {
         match k {
             Kind::Stack => Self::Stacks,
-            Kind::Kit => Self::Pad,
-            Kind::Pattern => Self::Sequencer,
-            Kind::Scene => Self::Scene,
+            Kind::Kit | Kind::Pattern | Kind::Scene => Self::Scene,
         }
     }
 }
@@ -108,9 +104,13 @@ impl Desk {
                 self.redo.clear();
             }
             let rebuild = !self.p.same_sources(&self.previous);
+            // Pattern steps, tempo, swing and meter are scheduled live, so they
+            // never invalidate the prepared trigger clips.
+            let clips_same =
+                self.p.kind == Kind::Pattern && self.p.pattern_clips_same(&self.previous);
             self.previous = self.p.clone();
             self.gesture = held;
-            if rebuild {
+            if rebuild && !clips_same {
                 self.dirty(held);
             } else {
                 self.metadata_changed();
@@ -185,6 +185,38 @@ impl Desk {
         self.changed = false;
     }
 }
+/// State of the real-time pattern scheduler. Steps are scheduled against the
+/// audio output clock with a look-ahead window, like the original Web Audio
+/// engine, so editing while playing never restarts or re-renders the loop.
+#[derive(Default)]
+pub(super) struct SeqState {
+    pub running: bool,
+    pub next_step: usize,
+    pub next_frame: u64,
+    pub frac: f64,
+    pub active_step: Option<usize>,
+    pub anchors: VecDeque<(u64, usize)>,
+    pub last_step_frame: u64,
+    pub last_step: usize,
+    pub loop_sig: [Option<(usize, usize)>; 10],
+    pub voice: usize,
+    pub ticket: u64,
+}
+#[derive(Clone)]
+pub(super) struct FloatWin {
+    pub open: bool,
+    pub minimized: bool,
+    pub rect: Rect,
+}
+impl Default for FloatWin {
+    fn default() -> Self {
+        Self {
+            open: false,
+            minimized: false,
+            rect: Rect::NOTHING,
+        }
+    }
+}
 pub(super) struct Studio {
     desks: [Desk; 4],
     tx: Sender<RenderJob>,
@@ -197,7 +229,6 @@ pub(super) struct Studio {
     pub local_category: i64,
     pub local_loops: bool,
     pub projects: Vec<(i64, String, String)>,
-    pub pinned: bool,
     pub brush: Option<(usize, usize, u8)>,
     pub velocity: u8,
     pub armed: u16,
@@ -208,10 +239,13 @@ pub(super) struct Studio {
     pub preview: Option<Row>,
     pub rec: Option<Arc<samplerhub::recording::Control>>,
     pub mic: String,
+    pub floats: [FloatWin; 4],
+    pub front: Option<Kind>,
+    pub seq: SeqState,
     pub bars: u8,
     pub capture_secs: f32,
     pub mini: bool,
-    pub slot_rects: Vec<Rect>,
+    pub slot_rects: [Vec<Rect>; 4],
     pub ready: bool,
     pub request_delete: i64,
     pub page_steps: usize,
@@ -262,7 +296,6 @@ impl Studio {
             local_category: 0,
             local_loops: false,
             projects: vec![],
-            pinned: false,
             brush: None,
             velocity: 112,
             armed: 0,
@@ -273,14 +306,34 @@ impl Studio {
             preview: None,
             rec: None,
             mic: String::new(),
+            floats: std::array::from_fn(|_| FloatWin::default()),
+            front: None,
+            seq: SeqState::default(),
             bars: 1,
             capture_secs: 0.,
             mini: true,
-            slot_rects: vec![],
+            slot_rects: std::array::from_fn(|_| Vec::new()),
             ready: false,
             request_delete: 0,
             page_steps: 0,
         }
+    }
+    pub fn init_floats(&mut self, prefs: &Preferences) {
+        let pad = prefs.pad_window.get([170., 96., 900., 660.]);
+        let seq = prefs.seq_window.get([96., 74., 1080., 660.]);
+        self.floats[Kind::Kit as usize].rect = rect(pad[0], pad[1], pad[2], pad[3]);
+        self.floats[Kind::Pattern as usize].rect = rect(seq[0], seq[1], seq[2], seq[3]);
+    }
+    pub fn float(&self, k: Kind) -> &FloatWin {
+        &self.floats[k as usize]
+    }
+    pub fn float_mut(&mut self, k: Kind) -> &mut FloatWin {
+        &mut self.floats[k as usize]
+    }
+    pub fn float_open(&self, k: Kind) -> bool {
+        matches!(k, Kind::Kit | Kind::Pattern)
+            && self.floats[k as usize].open
+            && !self.floats[k as usize].minimized
     }
     pub fn desk(&self, k: Kind) -> &Desk {
         &self.desks[k as usize]
@@ -320,7 +373,7 @@ impl Studio {
         self.selected = 0;
         self.lane_scroll = 0.;
         self.page_steps = 0;
-        self.slot_rects.clear();
+        self.slot_rects = std::array::from_fn(|_| Vec::new());
         self.hover = None;
         self.brush = None;
     }
@@ -369,7 +422,7 @@ impl Hub {
                             self.notice(err.clone());
                         }
                         self.studio.get(k).result = Some(rendered);
-                        if self.studio.active == Some(k) {
+                        if self.studio.active == Some(k) && k != Kind::Pattern {
                             self.start_group(k, true);
                         }
                         if k == Kind::Kit {
@@ -403,7 +456,11 @@ impl Hub {
                 let k = p.kind;
                 self.stop_studio(true);
                 self.studio.get(k).replace(p);
-                self.navigate(Page::from_kind(k));
+                if k == Kind::Kit || k == Kind::Pattern {
+                    self.open_float(k);
+                } else {
+                    self.navigate(Page::from_kind(k));
+                }
                 if missing != 0 {
                     self.notice(format!("{missing} 个采样未匹配，请从曲库重新关联"));
                 }
@@ -536,6 +593,7 @@ impl Hub {
         });
     }
     pub(super) fn studio_tick(&mut self, ctx: &Context) {
+        self.pattern_tick(ctx);
         let now = Instant::now();
         let held = ctx.input(|i| i.pointer.primary_down());
         let mut save = false;
@@ -543,7 +601,12 @@ impl Hub {
             self.studio.brush = None;
         }
         for k in KINDS {
-            let visible = self.page.kind() == Some(k) || self.studio.active == Some(k);
+            let visible = match k {
+                Kind::Kit | Kind::Pattern => {
+                    self.studio.float_open(k) || self.studio.active == Some(k)
+                }
+                _ => self.page.kind() == Some(k) || self.studio.active == Some(k),
+            };
             let d = self.studio.get(k);
             if k == Kind::Kit && d.p != d.previous {
                 for (i, (t, old)) in d.p.tracks.iter().zip(&d.previous.tracks).enumerate() {
@@ -605,7 +668,9 @@ impl Hub {
             }
             ctx.request_repaint_after(Duration::from_millis(32));
         }
-        if let Some(k) = self.studio.active {
+        if let Some(k) = self.studio.active
+            && k != Kind::Pattern
+        {
             let state = self.audio.status(BACKING);
             if state.playing {
                 self.studio.get(k).pos = state.progress;
@@ -621,15 +686,311 @@ impl Hub {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
     }
+    /// Open a floating tool window over the current page (or bring it to front).
+    /// Copy the current kit's sounds and any matching pattern steps into the
+    /// pattern project (old Pad -> Sequencer bridge).
+    pub(super) fn kit_to_pattern(&mut self) {
+        let kit = self.studio.p(Kind::Kit).tracks.clone();
+        let seq = self.studio.edit(Kind::Pattern);
+        let steps = seq.steps();
+        let mut next = vec![];
+        for mut t in kit {
+            t.cycle = steps;
+            t.steps = vec![0; steps];
+            t.looping = false;
+            if let Some(old) = seq.tracks.iter().find(|s| s.note == t.note) {
+                t.steps.clone_from(&old.steps);
+                t.cycle = old.cycle;
+                t.looping = old.looping;
+            }
+            next.push(t);
+        }
+        seq.tracks = next;
+        self.studio.selected = 0;
+    }
+    pub(super) fn send_pattern_to_stacks(&mut self) {
+        let current = self.studio.p(Kind::Pattern).clone();
+        match self.studio.edit(Kind::Stack).append_pattern(&current) {
+            Ok(_) => {
+                self.stop_studio(true);
+                self.navigate(Page::Stacks);
+                self.notice(tr("已追加音序轨"));
+            }
+            Err(e) => self.notice(e.to_string()),
+        }
+    }
+    /// Copy the first nine sequencer drum tracks into the pad kit (old
+    /// Sequencer -> Pad bridge). Locked tracks are respected.
+    pub(super) fn pattern_to_kit(&mut self) {
+        let tracks = self.studio.p(Kind::Pattern).tracks.clone();
+        let kit = self.studio.edit(Kind::Kit);
+        for (n, src) in tracks.into_iter().take(9).enumerate() {
+            if n >= kit.tracks.len() || kit.tracks[n].locked {
+                continue;
+            }
+            let dst = &mut kit.tracks[n];
+            dst.asset = src.asset;
+            dst.name = src.name;
+            dst.note = src.note;
+            dst.fx.gain = src.fx.gain;
+            dst.fx.pan = src.fx.pan;
+            dst.fx.pitch = src.fx.pitch;
+            dst.looping = false;
+            dst.locked = false;
+        }
+        self.studio.selected = 0;
+    }
+    pub(super) fn send_kit_to_stacks(&mut self) {
+        self.kit_to_pattern();
+        self.send_pattern_to_stacks();
+    }
+    pub(super) fn open_float(&mut self, k: Kind) {
+        if !matches!(k, Kind::Kit | Kind::Pattern) {
+            self.navigate(Page::from_kind(k));
+            return;
+        }
+        let w = self.studio.float_mut(k);
+        w.open = true;
+        w.minimized = false;
+        self.studio.front = Some(k);
+        // Make sure the project result exists so the window paints immediately.
+        let d = self.studio.desk(k);
+        if d.result.is_none() && !d.rendering && d.render_at.is_none() {
+            self.studio.schedule(k);
+        }
+    }
+    pub(super) fn close_float(&mut self, k: Kind) {
+        if !matches!(k, Kind::Kit | Kind::Pattern) {
+            return;
+        }
+        if self.studio.active == Some(k) {
+            self.stop_studio(true);
+        }
+        if k == Kind::Kit {
+            self.stop_hits();
+        }
+        let save = self.save_float(k);
+        let w = self.studio.float_mut(k);
+        w.open = false;
+        w.minimized = false;
+        if self.studio.front == Some(k) {
+            self.studio.front = KINDS.iter().copied().find(|o| {
+                *o != k && self.studio.float(*o).open && !self.studio.float(*o).minimized
+            });
+        }
+        if save {
+            self.prefs_due = Some(Instant::now());
+        }
+    }
+    pub(super) fn toggle_float(&mut self, k: Kind) {
+        let w = self.studio.float(k);
+        if w.open && !w.minimized && self.studio.front == Some(k) {
+            self.studio.front = KINDS.iter().copied().find(|o| {
+                *o != k && self.studio.float(*o).open && !self.studio.float(*o).minimized
+            });
+            self.studio.float_mut(k).minimized = true;
+            self.save_float(k);
+        } else {
+            self.open_float(k);
+        }
+    }
+    pub(super) fn save_float(&mut self, k: Kind) -> bool {
+        let r = self.studio.float(k).rect;
+        if !r.is_finite() || r.width() <= 0. || r.height() <= 0. {
+            return false;
+        }
+        let slot = match k {
+            Kind::Kit => &mut self.prefs.pad_window,
+            Kind::Pattern => &mut self.prefs.seq_window,
+            _ => return false,
+        };
+        let next = samplerhub::prefs::FloatPrefs {
+            x: r.left(),
+            y: r.top(),
+            w: r.width(),
+            h: r.height(),
+        };
+        if *slot != next {
+            *slot = next;
+            true
+        } else {
+            false
+        }
+    }
+    fn pattern_tick(&mut self, ctx: &Context) {
+        let k = Kind::Pattern;
+        if self.studio.active != Some(k) {
+            if self.studio.seq.running
+                || self.studio.seq.active_step.is_some()
+                || !self.studio.seq.anchors.is_empty()
+            {
+                self.stop_seq();
+            }
+            return;
+        }
+        let Some(engine) = self.audio.output.clone() else {
+            ctx.request_repaint_after(Duration::from_millis(16));
+            return;
+        };
+        let (p, clips, levels) = {
+            let d = self.studio.desk(k);
+            if d.result.is_none() {
+                ctx.request_repaint_after(Duration::from_millis(16));
+                return;
+            }
+            (
+                d.p.clone(),
+                d.result
+                    .as_ref()
+                    .map(|r| r.tracks.clone())
+                    .unwrap_or_default(),
+                d.levels.clone(),
+            )
+        };
+        let rate = engine.rate as f64;
+        let now = engine.frames();
+        let steps = p.steps().max(1);
+        let step_frames = (rate * 60. / p.bpm.clamp(40., 260.) as f64 / 4.).max(1.);
+        let lookahead = (rate * 0.18) as u64;
+        let mut seq = std::mem::take(&mut self.studio.seq);
+        if !seq.running {
+            seq.running = true;
+        }
+        if seq.next_frame == 0 {
+            seq.next_frame = now + (rate * 0.035).max(1.) as u64;
+            seq.next_step %= steps;
+            seq.anchors.clear();
+        }
+        // Continuously looping pattern tracks use dedicated slots and restart
+        // when their assigned clip changes.
+        for n in 0..p.tracks.len().min(10) {
+            let desired = if p.tracks[n].looping {
+                clips
+                    .get(n)
+                    .and_then(|o| o.as_ref())
+                    .map(|c| (c.data.as_ptr() as usize, c.data.len()))
+            } else {
+                None
+            };
+            if seq.loop_sig[n] != desired {
+                if seq.loop_sig[n].is_some() {
+                    engine.stop(SEQ_LOOP + n);
+                }
+                if desired.is_some()
+                    && let Some(Some(clip)) = clips.get(n)
+                    && let Ok(sound) = Sound::group([(n, clip.clone())], levels.clone())
+                {
+                    let _ = engine.play_sound_at(
+                        SEQ_LOOP + n,
+                        sound,
+                        now,
+                        0.,
+                        Some((0., 1.)),
+                        false,
+                        now + 1,
+                    );
+                }
+                seq.loop_sig[n] = desired;
+            }
+        }
+        let mut guard = 0;
+        while seq.next_frame < now + lookahead && guard < 64 {
+            guard += 1;
+            if seq.next_frame + ((step_frames * 0.75) as u64) < now {
+                let skip = (((now - seq.next_frame) as f64) / step_frames).floor() as usize;
+                let skip = skip.max(1);
+                seq.next_step = (seq.next_step + skip) % steps;
+                seq.next_frame += (skip as f64 * step_frames).round() as u64;
+                continue;
+            }
+            let step = seq.next_step % steps;
+            let swing = if step % 2 == 1 {
+                (step_frames * f64::from(p.swing) * 0.66).round() as u64
+            } else {
+                0
+            };
+            let at = (seq.next_frame + swing).max(now);
+            for n in 0..p.tracks.len().min(10) {
+                let t = &p.tracks[n];
+                if t.looping {
+                    continue;
+                }
+                let cycle = t.cycle.clamp(1, steps);
+                let v = t.steps.get(step % cycle).copied().unwrap_or(0);
+                if v == 0 {
+                    continue;
+                }
+                let Some(Some(clip)) = clips.get(n) else {
+                    continue;
+                };
+                if let Ok(sound) = Sound::group([(n, clip.clone())], levels.clone()) {
+                    let slot = SEQ + (seq.voice % SEQ_VOICES);
+                    seq.voice = seq.voice.wrapping_add(1);
+                    seq.ticket = seq.ticket.wrapping_add(1).max(1);
+                    let _ = engine.play_sound_at(
+                        slot,
+                        sound.gain(v as f32 / 127.),
+                        seq.ticket,
+                        0.,
+                        None,
+                        false,
+                        at,
+                    );
+                }
+            }
+            seq.anchors.push_back((at, step));
+            if seq.anchors.len() > 64 {
+                seq.anchors.pop_front();
+            }
+            let advance = step_frames.floor() as u64;
+            seq.frac += step_frames - advance as f64;
+            let extra = if seq.frac >= 1. {
+                seq.frac -= 1.;
+                1
+            } else {
+                0
+            };
+            seq.next_frame += advance + extra;
+            seq.next_step = (step + 1) % steps;
+        }
+        while let Some(&(at, step)) = seq.anchors.front() {
+            if at <= now {
+                seq.active_step = Some(step);
+                seq.last_step = step;
+                seq.last_step_frame = at;
+                seq.anchors.pop_front();
+            } else {
+                break;
+            }
+        }
+        let elapsed = now.saturating_sub(seq.last_step_frame) as f64;
+        let frac = (elapsed / step_frames).clamp(0., 1.);
+        let pos = ((seq.last_step as f64 + frac) / steps as f64).clamp(0., 0.9999) as f32;
+        self.studio.desks[k as usize].pos = pos;
+        self.studio.seq = seq;
+        ctx.request_repaint_after(Duration::from_millis(10));
+    }
     pub(super) fn stop_studio(&mut self, reset: bool) {
         if let Some(k) = self.studio.active.take() {
-            let pos = self.audio.status(BACKING).progress;
+            let pos = if k == Kind::Pattern {
+                self.studio.desk(k).pos
+            } else {
+                self.audio.status(BACKING).progress
+            };
             self.studio.get(k).pos = if reset { 0. } else { pos };
         } else if reset && let Some(k) = self.page.kind() {
             self.studio.get(k).pos = 0.;
         }
+        self.stop_seq();
         self.audio.stop(BACKING);
         self.stop_sync();
+    }
+    /// Silence the real-time pattern voices and forget the scheduler state.
+    pub(super) fn stop_seq(&mut self) {
+        if let Some(engine) = self.audio.output.clone() {
+            engine.stop_sequence();
+        }
+        self.studio.seq = SeqState::default();
     }
     pub(super) fn stop_sync(&mut self) {
         self.audio.stop(samplerhub::engine::SYNC);
@@ -668,6 +1029,25 @@ impl Hub {
         self.ensure_audio();
         self.studio.active = Some(k);
         self.studio.mini = true;
+        if k == Kind::Pattern {
+            let (start, need) = {
+                let d = self.studio.desk(k);
+                (
+                    if d.pos > 0. { d.p.position(d.pos) } else { 0 },
+                    d.result.is_none() && !d.rendering,
+                )
+            };
+            self.studio.seq = SeqState {
+                running: true,
+                next_step: start,
+                active_step: Some(start),
+                ..Default::default()
+            };
+            if need {
+                self.studio.schedule(k);
+            }
+            return;
+        }
         let d = self.studio.desk(k);
         if d.result.is_some() && d.render_at.is_none() && !d.rendering && d.previous == d.p {
             self.start_group(k, false);
@@ -678,11 +1058,24 @@ impl Hub {
     pub(super) fn studio_seek(&mut self, k: Kind, pos: f32) {
         let pos = pos.clamp(0., 0.99999);
         self.studio.get(k).pos = pos;
-        if self.studio.active == Some(k)
-            && let Some(e) = &self.audio.output
-        {
-            e.seek(BACKING, pos);
-            e.seek(samplerhub::engine::SYNC, pos);
+        if self.studio.active == Some(k) {
+            if k == Kind::Pattern {
+                if let Some(e) = &self.audio.output {
+                    e.stop_sequence();
+                }
+                let step = self.studio.p(k).position(pos);
+                self.studio.seq = SeqState {
+                    running: true,
+                    next_step: step,
+                    active_step: Some(step),
+                    ..Default::default()
+                };
+                return;
+            }
+            if let Some(e) = &self.audio.output {
+                e.seek(BACKING, pos);
+                e.seek(samplerhub::engine::SYNC, pos);
+            }
         }
     }
     pub(super) fn stop_hits(&mut self) {
@@ -729,6 +1122,21 @@ impl Hub {
                     ),
                     Err(e) => self.notice(e.to_string()),
                 }
+            }
+        } else if k == Kind::Pattern
+            && let Some(clip) = self
+                .studio
+                .desk(k)
+                .result
+                .as_ref()
+                .and_then(|r| r.tracks.get(n))
+                .and_then(Clone::clone)
+        {
+            // Audition the already prepared pattern trigger clip: no render job
+            // and no decode, so painting steps stays instant.
+            let levels = self.studio.desk(k).levels.clone();
+            if let Ok(sound) = Sound::group([(n, clip)], levels) {
+                self.play_buffer(PAD + n, sound, store::now() as u64, 0., false, false);
             }
         } else {
             let p = self.studio.p(k).clone();
@@ -805,7 +1213,9 @@ impl Hub {
         }
         self.studio.selected = n;
         self.stop_sync();
-        if self.page.kind() != Some(k) {
+        if k == Kind::Kit || k == Kind::Pattern {
+            self.open_float(k);
+        } else if self.page.kind() != Some(k) {
             self.navigate(Page::from_kind(k));
         }
     }
@@ -850,7 +1260,11 @@ impl Hub {
         let pos = ctx.input(|i| i.pointer.hover_pos().or(i.pointer.latest_pos()));
         let next = self.studio.p(k).tracks.len();
         let n = pos
-            .and_then(|at| self.studio.slot_rects.iter().position(|r| r.contains(at)))
+            .and_then(|at| {
+                self.studio.slot_rects[k as usize]
+                    .iter()
+                    .position(|r| r.contains(at))
+            })
             .unwrap_or_else(|| {
                 if self.studio.drawer == Drawer::Library || matches!(k, Kind::Kit | Kind::Pattern) {
                     self.studio.selected
@@ -951,5 +1365,243 @@ impl Hub {
                 });
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(ctx: &Context, hub: &mut Hub, raw: &mut RawInput, events: Vec<Event>, t: f64) {
+        raw.time = Some(t);
+        raw.events = events;
+        let _ = ctx.run(raw.clone(), |ctx| hub.draw_frame(ctx, None));
+    }
+
+    fn press(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn setup(view: &str) -> (tempfile::TempDir, Context, Hub, RawInput) {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let launch = crate::Launch {
+            profile: dir.path().to_path_buf(),
+            view: view.into(),
+            demo: true,
+            ..Default::default()
+        };
+        let mut hub = Hub::create(&ctx, launch, Preferences::default());
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 800.))),
+            focused: true,
+            ..Default::default()
+        };
+        for i in 0..80 {
+            frame(&ctx, &mut hub, &mut raw, vec![], i as f64 * 0.01);
+        }
+        (dir, ctx, hub, raw)
+    }
+
+    #[test]
+    fn floating_pad_drags_resizes_minimizes_and_closes_over_library() {
+        let (_dir, ctx, mut hub, mut raw) = setup("pad");
+        assert_eq!(hub.page, Page::Library);
+        assert!(hub.studio.float_open(Kind::Kit));
+        let r0 = hub.studio.float(Kind::Kit).rect;
+        // Drag the floating title bar.
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(pos2(300., 116.))],
+            1.0,
+        );
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(300., 116.), true)],
+            1.02,
+        );
+        for i in 1..=6 {
+            frame(
+                &ctx,
+                &mut hub,
+                &mut raw,
+                vec![Event::PointerMoved(pos2(
+                    300. + i as f32 * 10.,
+                    116. + i as f32 * 5.,
+                ))],
+                1.02 + i as f64 * 0.02,
+            );
+        }
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(360., 146.), false)],
+            1.16,
+        );
+        let r1 = hub.studio.float(Kind::Kit).rect;
+        assert!(r1.left() > r0.left() + 20., "{r0:?} -> {r1:?}");
+        assert!(r1.top() > r0.top() + 10., "{r0:?} -> {r1:?}");
+        assert_eq!(hub.prefs.pad_window.x, r1.left());
+
+        // Drag the resize corner.
+        let c = r1.max - vec2(4., 4.);
+        frame(&ctx, &mut hub, &mut raw, vec![Event::PointerMoved(c)], 2.0);
+        frame(&ctx, &mut hub, &mut raw, vec![press(c, true)], 2.02);
+        for i in 1..=5 {
+            let p = c + vec2(i as f32 * 6., i as f32 * 4.);
+            frame(
+                &ctx,
+                &mut hub,
+                &mut raw,
+                vec![Event::PointerMoved(p)],
+                2.02 + i as f64 * 0.02,
+            );
+        }
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(c + vec2(30., 20.), false)],
+            2.2,
+        );
+        let r2 = hub.studio.float(Kind::Kit).rect;
+        assert!(r2.width() > r1.width() + 10., "{r1:?} -> {r2:?}");
+        assert!(r2.height() > r1.height() + 5., "{r1:?} -> {r2:?}");
+        assert_eq!(hub.prefs.pad_window.w, r2.width());
+
+        // Minimize and restore from the toolbar entry point.
+        let min = pos2(r2.right() - 58., r2.top() + 20.);
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(min)],
+            3.0,
+        );
+        frame(&ctx, &mut hub, &mut raw, vec![press(min, true)], 3.02);
+        frame(&ctx, &mut hub, &mut raw, vec![press(min, false)], 3.04);
+        assert!(hub.studio.float(Kind::Kit).minimized);
+        assert!(!hub.studio.float_open(Kind::Kit));
+        hub.open_float(Kind::Kit);
+        assert!(hub.studio.float_open(Kind::Kit));
+
+        // Close from the title bar, keeping the library page underneath.
+        let r3 = hub.studio.float(Kind::Kit).rect;
+        let close = pos2(r3.right() - 26., r3.top() + 20.);
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(close)],
+            4.0,
+        );
+        frame(&ctx, &mut hub, &mut raw, vec![press(close, true)], 4.02);
+        frame(&ctx, &mut hub, &mut raw, vec![press(close, false)], 4.04);
+        assert!(!hub.studio.float(Kind::Kit).open);
+        assert_eq!(hub.page, Page::Library);
+    }
+
+    #[test]
+    fn layout_preview_handles_directly_update_layout() {
+        let (_dir, ctx, mut hub, mut raw) = setup("layout");
+        assert_eq!(hub.dialog, Dialog::Layout);
+        let before = hub.prefs.layout.sidebar;
+        // Preview geometry: modal 900x640 centred in 1280x800, content starts at
+        // (210, 150) after header and margin; preview is 620px wide on the right.
+        let scale = 620. / 1280.;
+        let prev_left = 210. + 860. - 620.;
+        let prev_top = 150.;
+        let playable_h = 640. - 58. - 24. - 30. - 100.;
+        let side_x = prev_left + before * scale;
+        let y = prev_top + 30. + playable_h * 0.35;
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(pos2(side_x, y))],
+            1.0,
+        );
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(side_x, y), true)],
+            1.02,
+        );
+        for i in 1..=6 {
+            frame(
+                &ctx,
+                &mut hub,
+                &mut raw,
+                vec![Event::PointerMoved(pos2(side_x + i as f32 * 5., y))],
+                1.02 + i as f64 * 0.02,
+            );
+        }
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(side_x + 30., y), false)],
+            1.2,
+        );
+        assert!(
+            hub.prefs.layout.sidebar > before + 20.,
+            "sidebar {} -> {}",
+            before,
+            hub.prefs.layout.sidebar
+        );
+    }
+
+    #[test]
+    fn player_bar_height_is_directly_draggable() {
+        let (_dir, ctx, mut hub, mut raw) = setup("");
+        let before = hub.prefs.layout.player;
+        let top = 800. - before;
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(pos2(400., top))],
+            1.0,
+        );
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(400., top), true)],
+            1.02,
+        );
+        for i in 1..=5 {
+            frame(
+                &ctx,
+                &mut hub,
+                &mut raw,
+                vec![Event::PointerMoved(pos2(400., top - i as f32 * 4.))],
+                1.02 + i as f64 * 0.02,
+            );
+        }
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![press(pos2(400., top - 20.), false)],
+            1.2,
+        );
+        assert!(
+            hub.prefs.layout.player > before + 8.,
+            "player height {} -> {}",
+            before,
+            hub.prefs.layout.player
+        );
     }
 }

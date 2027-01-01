@@ -48,13 +48,28 @@ pub(super) fn fader(
     );
     h
 }
+fn clamp_float(r: Rect, screen: Rect, min_w: f32, min_h: f32) -> Rect {
+    let max_w = (screen.width() - 16.).max(240.);
+    let max_h = (screen.height() - 16.).max(240.);
+    let w = r.width().clamp(min_w.min(max_w), max_w);
+    let h = r.height().clamp(min_h.min(max_h), max_h);
+    let x = r.left().clamp(
+        screen.left() + 8.,
+        (screen.right() - 8. - w).max(screen.left() + 8.),
+    );
+    let y = r.top().clamp(
+        screen.top() + 8.,
+        (screen.bottom() - 8. - h).max(screen.top() + 8.),
+    );
+    rect(x, y, w, h)
+}
 impl Hub {
     pub(super) fn workspace(&mut self, ui: &mut Ui, s: Skin<'_>, r: Rect) {
         let Some(k) = self.page.kind() else {
             self.discovery(ui, s, r);
             return;
         };
-        self.studio.slot_rects.clear();
+        self.studio.slot_rects[k as usize].clear();
         self.studio.hover = None;
         let open = self.studio.drawer != Drawer::None;
         let width = if open {
@@ -62,13 +77,7 @@ impl Hub {
         } else {
             0.
         };
-        let overlay = open
-            && r.width() - width
-                < if matches!(k, Kind::Stack | Kind::Scene) {
-                    665.
-                } else {
-                    660.
-                };
+        let overlay = open && r.width() - width < 665.;
         let main = rect(
             r.left(),
             r.top(),
@@ -81,68 +90,8 @@ impl Hub {
             body.disable();
         }
         match k {
-            Kind::Kit | Kind::Pattern => {
-                let pad = k == Kind::Kit;
-                let x = main.left() + 22.;
-                let w = main.width() - 44.;
-                let h = if main.height() < 615. { 67. } else { 81. };
-                self.kit_header(&mut body, s, k, rect(x, main.top(), w, h));
-                let content = rect(x, main.top() + h, w, main.height() - h - 43.);
-                if pad {
-                    self.pads(&mut body, s, content);
-                } else {
-                    self.sequencer(&mut body, s, content);
-                }
-                let f = rect(main.left(), main.bottom() - 35., main.width(), 35.);
-                let c = s.c;
-                let p = body.painter();
-                p.rect_filled(f, 0, c.title);
-                hline(p, f.left(), f.right(), f.top(), c.stroke);
-                let y = f.center().y;
-                s.icon(p, "equalizer", f.left() + 25., y, 15., c.accent);
-                let pro = self.studio.p(k);
-                txt(
-                    p,
-                    pos2(f.left() + 42., y),
-                    Align2::LEFT_CENTER,
-                    tr("混音台"),
-                    strong(12.5),
-                    c.text,
-                );
-                left(
-                    p,
-                    f.left() + 90.,
-                    y,
-                    format!("{} 通道", pro.tracks.len()),
-                    12.,
-                    c.muted,
-                );
-                let has_fx = pro
-                    .tracks
-                    .iter()
-                    .filter(|t| t.fx.delay > 0. || t.fx.reverb > 0.)
-                    .count();
-                center(
-                    p,
-                    f,
-                    format!("Delay   ·   Reverb      {has_fx} 路启用"),
-                    11.5,
-                    c.muted,
-                );
-                right(
-                    p,
-                    f.right() - 42.,
-                    y,
-                    format!("主输出 {:.0}%", pro.master * 100.),
-                    12.,
-                    c.secondary,
-                );
-                s.icon(p, "chevronRight", f.right() - 21., y, 14., c.secondary);
-                if hit(&body, f, "mixpanel").clicked() {
-                    self.studio.panel(Drawer::Mixer, 0);
-                }
-            }
             Kind::Stack | Kind::Scene => self.stack_view(&mut body, s, k, main),
+            _ => {}
         }
         if open && self.studio.drawer != Drawer::None {
             if overlay {
@@ -164,6 +113,336 @@ impl Hub {
                 k,
                 rect(r.right() - width, r.top(), width, r.height()),
             );
+        }
+    }
+    fn tool_content(&mut self, ui: &mut Ui, s: Skin<'_>, k: Kind, main: Rect) {
+        self.studio.slot_rects[k as usize].clear();
+        let pad = k == Kind::Kit;
+        let x = main.left() + 18.;
+        let w = (main.width() - 36.).max(1.);
+        let h = if main.height() < 560. { 61. } else { 74. };
+        self.kit_header(ui, s, k, rect(x, main.top(), w, h));
+        let content = rect(x, main.top() + h, w, (main.height() - h - 38.).max(1.));
+        if pad {
+            self.pads(ui, s, content);
+        } else {
+            self.sequencer(ui, s, content);
+        }
+        let f = rect(main.left(), main.bottom() - 33., main.width(), 33.);
+        let c = s.c;
+        let p = ui.painter();
+        p.rect_filled(f, 0, c.title);
+        hline(p, f.left(), f.right(), f.top(), c.stroke);
+        let y = f.center().y;
+        s.icon(p, "equalizer", f.left() + 22., y, 14., c.accent);
+        let pro = self.studio.p(k);
+        txt(
+            p,
+            pos2(f.left() + 38., y),
+            Align2::LEFT_CENTER,
+            tr("混音台"),
+            strong(12.),
+            c.text,
+        );
+        left(
+            p,
+            f.left() + 85.,
+            y,
+            format!("{} 通道", pro.tracks.len()),
+            11.5,
+            c.muted,
+        );
+        let has_fx = pro
+            .tracks
+            .iter()
+            .filter(|t| t.fx.delay > 0. || t.fx.reverb > 0.)
+            .count();
+        center(
+            p,
+            f,
+            format!("Delay  ·  Reverb    {has_fx} 路启用"),
+            11.,
+            c.muted,
+        );
+        right(
+            p,
+            f.right() - 34.,
+            y,
+            format!("主输出 {:.0}%", pro.master * 100.),
+            11.5,
+            c.secondary,
+        );
+        s.icon(p, "chevronRight", f.right() - 17., y, 13., c.secondary);
+        if hit(ui, f, ("mixpanel", k as u8)).clicked() {
+            self.studio.panel(Drawer::Mixer, 0);
+        }
+    }
+    /// Floating Pad / Sequencer windows drawn over the library and every page.
+    pub(super) fn draw_floats(&mut self, ctx: &Context, s: Skin<'_>, screen: Rect) {
+        // Draw the focused window last so it sits above the other float.
+        let mut order = [Kind::Kit, Kind::Pattern];
+        if self.studio.front == Some(Kind::Kit) {
+            order.swap(0, 1);
+        }
+        let mut changed: Option<(Kind, Rect)> = None;
+        let mut pending_close: Option<Kind> = None;
+        let mut pending_min: Option<Kind> = None;
+        for k in order {
+            let win = self.studio.float(k).clone();
+            if !win.open || win.minimized {
+                continue;
+            }
+            let min_w = if k == Kind::Kit { 610. } else { 760. };
+            let min_h = if k == Kind::Kit { 480. } else { 520. };
+            let mut rect_now = clamp_float(win.rect, screen, min_w, min_h);
+            let before = rect_now;
+            let idnum = k as u8;
+            let c = s.c;
+            let title_key = if k == Kind::Kit {
+                "pad.title"
+            } else {
+                "sequencer.title"
+            };
+            let title_icon = if k == Kind::Kit { "grid" } else { "equalizer" };
+            let active = self.studio.front == Some(k);
+            let project = self.studio.p(k).title.clone();
+            let lang = self.lang;
+            let shown = Area::new(Id::new(("float_tool", idnum)))
+                .order(Order::Foreground)
+                .fixed_pos(rect_now.min)
+                .show(ctx, |ui| {
+                    let (box_r, _) = ui.allocate_exact_size(rect_now.size(), Sense::hover());
+                    let title = rect(box_r.left(), box_r.top(), box_r.width(), 40.);
+                    let drag_area = rect(
+                        title.left() + 12.,
+                        title.top(),
+                        (title.width() - 118.).max(1.),
+                        40.,
+                    );
+                    let drag = ui.interact(
+                        drag_area,
+                        ui.id().with("float_drag"),
+                        Sense::click_and_drag(),
+                    );
+                    if drag.dragged() {
+                        rect_now = rect_now.translate(drag.drag_delta());
+                        rect_now = clamp_float(rect_now, screen, min_w, min_h);
+                    }
+                    if ui.input(|i| i.pointer.any_pressed())
+                        && ui.input(|i| i.pointer.interact_pos().is_some_and(|p| box_r.contains(p)))
+                        && self.studio.front != Some(k)
+                    {
+                        self.studio.front = Some(k);
+                    }
+                    // Resize: right edge, bottom edge, bottom-right corner.
+                    let right_edge = rect(
+                        box_r.right() - 6.,
+                        box_r.top() + 40.,
+                        6.,
+                        box_r.height() - 56.,
+                    );
+                    let bottom_edge =
+                        rect(box_r.left(), box_r.bottom() - 6., box_r.width() - 16., 6.);
+                    let corner = rect(box_r.right() - 16., box_r.bottom() - 16., 16., 16.);
+                    let rr = ui
+                        .interact(right_edge, ui.id().with("float_r"), Sense::drag())
+                        .on_hover_cursor(CursorIcon::ResizeHorizontal);
+                    if rr.dragged() {
+                        rect_now.max.x = (rect_now.right() + rr.drag_delta().x)
+                            .max(rect_now.left() + min_w.min(screen.width() - 16.));
+                        rect_now = clamp_float(rect_now, screen, min_w, min_h);
+                    }
+                    let rb = ui
+                        .interact(bottom_edge, ui.id().with("float_b"), Sense::drag())
+                        .on_hover_cursor(CursorIcon::ResizeVertical);
+                    if rb.dragged() {
+                        rect_now.max.y = (rect_now.bottom() + rb.drag_delta().y)
+                            .max(rect_now.top() + min_h.min(screen.height() - 16.));
+                        rect_now = clamp_float(rect_now, screen, min_w, min_h);
+                    }
+                    let rc = ui
+                        .interact(corner, ui.id().with("float_c"), Sense::drag())
+                        .on_hover_cursor(CursorIcon::ResizeNwSe);
+                    if rc.dragged() {
+                        let d = rc.drag_delta();
+                        rect_now.max.x += d.x;
+                        rect_now.max.y += d.y;
+                        rect_now = clamp_float(rect_now, screen, min_w, min_h);
+                    }
+                    let p = ui.painter();
+                    shadow(p, box_r, 16, 46);
+                    p.rect(
+                        box_r,
+                        16,
+                        c.bg,
+                        Stroke::new(
+                            if active { 1.2_f32 } else { 0.8_f32 },
+                            if active {
+                                tint(c.accent, 150)
+                            } else {
+                                c.border
+                            },
+                        ),
+                        StrokeKind::Inside,
+                    );
+                    p.rect_filled(
+                        title,
+                        CornerRadius {
+                            nw: 16,
+                            ne: 16,
+                            ..Default::default()
+                        },
+                        c.title,
+                    );
+                    hline(p, box_r.left(), box_r.right(), title.bottom(), c.stroke);
+                    s.icon(
+                        p,
+                        title_icon,
+                        title.left() + 24.,
+                        title.center().y,
+                        16.,
+                        c.accent,
+                    );
+                    txt(
+                        p,
+                        pos2(title.left() + 40., title.center().y),
+                        Align2::LEFT_CENTER,
+                        lang.t(title_key),
+                        strong(13.5),
+                        c.text,
+                    );
+                    let tw = p
+                        .layout_no_wrap(lang.t(title_key).to_owned(), strong(13.5), c.text)
+                        .size()
+                        .x;
+                    let rest = title.width() - 112. - (40. + tw + 10.);
+                    if rest > 40. {
+                        fit(
+                            p,
+                            rect(
+                                title.left() + 40. + tw + 10.,
+                                title.center().y - 10.,
+                                rest,
+                                20.,
+                            ),
+                            &project,
+                            font(11.5),
+                            c.muted,
+                        );
+                    }
+                    let close = rect(title.right() - 40., title.top() + 7., 28., 26.);
+                    let min = rect(title.right() - 72., title.top() + 7., 28., 26.);
+                    let ch = hit(ui, close, "float_close");
+                    if ch.hovered() {
+                        p.rect_filled(close, 6, c.red);
+                    }
+                    center(
+                        p,
+                        close,
+                        "×",
+                        17.,
+                        if ch.hovered() {
+                            Color32::WHITE
+                        } else {
+                            c.secondary
+                        },
+                    );
+                    let mh = hit(ui, min, "float_min");
+                    if mh.hovered() {
+                        p.rect_filled(min, 6, c.track);
+                    }
+                    center(
+                        p,
+                        min,
+                        "−",
+                        16.,
+                        if mh.hovered() { c.text } else { c.secondary },
+                    );
+                    // Resize grip dots in the corner.
+                    for i in 0..3 {
+                        p.circle_filled(
+                            pos2(
+                                corner.right() - 4. - i as f32 * 4.,
+                                corner.bottom() - 4. - i as f32 * 4.,
+                            ),
+                            1.1,
+                            c.muted,
+                        );
+                    }
+                    let body = rect(
+                        box_r.left() + 1.,
+                        title.bottom() + 1.,
+                        box_r.width() - 2.,
+                        box_r.height() - 42.,
+                    );
+                    let drawer_open = self.studio.drawer != Drawer::None;
+                    let panel_w = if drawer_open {
+                        (body.width() * 0.34)
+                            .clamp(270., 340.)
+                            .min(body.width() - 260.)
+                    } else {
+                        0.
+                    };
+                    let main_r = rect(
+                        body.left(),
+                        body.top(),
+                        body.width() - if drawer_open { panel_w + 1. } else { 0. },
+                        body.height(),
+                    );
+                    let mut child = ui.new_child(
+                        UiBuilder::new()
+                            .id_salt(("float_body", idnum))
+                            .max_rect(body),
+                    );
+                    child.set_clip_rect(body);
+                    {
+                        let mut main_ui = child.new_child(
+                            UiBuilder::new()
+                                .id_salt(("float_main", idnum))
+                                .max_rect(main_r),
+                        );
+                        main_ui.set_clip_rect(main_r);
+                        self.tool_content(&mut main_ui, s, k, main_r);
+                    }
+                    if drawer_open && panel_w > 200. {
+                        let panel_r = rect(
+                            main_r.right() + 1.,
+                            body.top(),
+                            body.width() - main_r.width() - 1.,
+                            body.height(),
+                        );
+                        let mut panel_ui = child.new_child(
+                            UiBuilder::new()
+                                .id_salt(("float_dock", idnum))
+                                .max_rect(panel_r),
+                        );
+                        panel_ui.set_clip_rect(panel_r);
+                        self.studio_panel(&mut panel_ui, s, k, panel_r);
+                    }
+                    if ch.clicked() {
+                        pending_close = Some(k);
+                    } else if mh.clicked() {
+                        pending_min = Some(k);
+                    }
+                });
+            if active {
+                ctx.move_to_top(shown.response.layer_id);
+            }
+            if rect_now != before {
+                self.studio.float_mut(k).rect = rect_now;
+                changed = Some((k, rect_now));
+            }
+        }
+        if let Some((k, r)) = changed {
+            self.studio.float_mut(k).rect = r;
+            self.save_float(k);
+        }
+        if let Some(k) = pending_min {
+            self.studio.float_mut(k).minimized = true;
+            self.save_float(k);
+        }
+        if let Some(k) = pending_close {
+            self.close_float(k);
         }
     }
     fn kit_header(&mut self, ui: &mut Ui, s: Skin<'_>, k: Kind, r: Rect) {
@@ -228,14 +507,15 @@ impl Hub {
                 },
                 114.,
             ),
-            ("stop", tr("停止全部"), 96.),
+            if pad {
+                ("stop", tr("停止全部"), 96.)
+            } else {
+                ("stack", tr("到 Stacks"), 96.)
+            },
         ]
         .into_iter()
         .enumerate()
         {
-            if i == 5 && !pad {
-                continue;
-            }
             let width = if short { 33. } else { width };
             end -= width;
             let resp = s
@@ -266,6 +546,7 @@ impl Hub {
                         self.studio.panel(Drawer::Projects, 0);
                     }
                     4 => self.save_project(k, false),
+                    5 if !pad => self.send_pattern_to_stacks(),
                     _ => {
                         self.stop_hits();
                         self.stop_studio(true);
@@ -314,21 +595,8 @@ impl Hub {
             c.muted,
         );
         if h.clicked() {
-            let kit = self.studio.p(k).tracks.clone();
-            let seq = self.studio.edit(Kind::Pattern);
-            let steps = seq.steps();
-            let mut next = vec![];
-            for mut t in kit {
-                t.cycle = steps;
-                t.steps = vec![0; steps];
-                if let Some(old) = seq.tracks.iter().find(|s| s.note == t.note) {
-                    t.steps.clone_from(&old.steps);
-                    t.cycle = old.cycle;
-                }
-                next.push(t);
-            }
-            seq.tracks = next;
-            self.navigate(Page::Sequencer);
+            self.kit_to_pattern();
+            self.open_float(Kind::Pattern);
             return;
         }
         let tall = r.height() > 528.;
@@ -349,7 +617,7 @@ impl Hub {
                 h - if compact { 45. } else { 99. },
             );
             let color = channel(n);
-            self.studio.slot_rects.push(card);
+            self.studio.slot_rects[k as usize].push(card);
             let active = self.studio.drawer != Drawer::None && self.studio.selected == n;
             frame(&p, card, 14, c.bg, if active { color } else { c.border });
             let tap = hit(ui, area, ("pad", n));
@@ -390,6 +658,10 @@ impl Hub {
                 ink,
             );
             let mode = rect(area.right() - 65., area.top() + 4., 61., 21.);
+            let mode_hit = hit(ui, mode, ("pad_mode", n));
+            if mode_hit.hovered() {
+                p.rect_filled(mode, 6, tint(c.text, 28));
+            }
             center(
                 &p,
                 mode,
@@ -401,7 +673,11 @@ impl Hub {
                     "1-SHOT"
                 },
                 9.5,
-                c.secondary,
+                if mode_hit.hovered() {
+                    c.text
+                } else {
+                    c.secondary
+                },
             );
             let mid = area.center();
             let label = if t.asset.is_some() {
@@ -440,8 +716,21 @@ impl Hub {
                 strong(12.),
                 c.text,
             );
-            if tap.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_pressed()) {
+            let over_mode = ui
+                .input(|i| i.pointer.interact_pos())
+                .is_some_and(|pos| mode.contains(pos));
+            if tap.is_pointer_button_down_on()
+                && ui.input(|i| i.pointer.primary_pressed())
+                && !over_mode
+            {
                 self.trigger(k, n);
+            }
+            if mode_hit.on_hover_text(tr("切换单次 / 循环")).clicked() {
+                let t = &mut self.studio.edit(k).tracks[n];
+                t.looping = !t.looping;
+                if !t.looping {
+                    self.audio.stop(PAD + n);
+                }
             }
             if tap.secondary_clicked() {
                 self.studio.panel(Drawer::Details, n);
@@ -683,7 +972,14 @@ impl Hub {
         );
         let steps = self.studio.p(k).steps();
         let shown = (beats as usize * 4).min(steps);
-        let active_step = self.studio.p(k).position(self.studio.desk(k).pos);
+        let active_step = if playing {
+            self.studio
+                .seq
+                .active_step
+                .unwrap_or_else(|| self.studio.p(k).position(self.studio.desk(k).pos))
+        } else {
+            self.studio.p(k).position(self.studio.desk(k).pos)
+        };
         if playing && self.studio.brush.is_none() {
             self.studio.page_steps = active_step / shown;
         }
@@ -765,7 +1061,7 @@ impl Hub {
             let top = grid.top() + n as f32 * row_h;
             let track = rect(x + 14., top + 2., left_w - 98., row_h - 4.);
             let rr = rect(x + 13., top, w - 26., row_h);
-            self.studio.slot_rects.push(rr);
+            self.studio.slot_rects[k as usize].push(rr);
             if ui.rect_contains_pointer(rr) {
                 self.studio.hover = Some(n);
             }
@@ -808,22 +1104,34 @@ impl Hub {
             } else if name.secondary_clicked() {
                 self.studio.panel(Drawer::Details, n);
             }
-            let mut cycle = ui.new_child(UiBuilder::new().id_salt(("cycle", n)).max_rect(rect(
-                track.right() + 5.,
-                top + 4.,
-                52.,
-                row_h - 8.,
-            )));
-            let t = &mut self.studio.edit(k).tracks[n];
-            cycle.spacing_mut().interact_size.y = row_h - 8.;
-            ComboBox::from_id_salt("cycle")
-                .width(52.)
-                .selected_text(t.cycle.to_string())
-                .show_ui(&mut cycle, |ui| {
-                    for j in 1..=steps {
-                        ui.selectable_value(&mut t.cycle, j, j.to_string());
-                    }
-                });
+            let looping = self.studio.p(k).tracks[n].looping;
+            if looping {
+                center(
+                    &p,
+                    rect(track.right() + 5., top + 4., 52., row_h - 8.),
+                    "LOOP",
+                    9.5,
+                    color,
+                );
+            } else {
+                let mut cycle =
+                    ui.new_child(UiBuilder::new().id_salt(("cycle", n)).max_rect(rect(
+                        track.right() + 5.,
+                        top + 4.,
+                        52.,
+                        row_h - 8.,
+                    )));
+                let t = &mut self.studio.edit(k).tracks[n];
+                cycle.spacing_mut().interact_size.y = row_h - 8.;
+                ComboBox::from_id_salt("cycle")
+                    .width(52.)
+                    .selected_text(t.cycle.to_string())
+                    .show_ui(&mut cycle, |ui| {
+                        for j in 1..=steps {
+                            ui.selectable_value(&mut t.cycle, j, j.to_string());
+                        }
+                    });
+            }
             if s.tool(
                 ui,
                 ("remove", n),
@@ -837,36 +1145,76 @@ impl Hub {
                 remove = Some(n);
             }
             let t = &self.studio.p(k).tracks[n];
-            for i in 0..shown {
-                let step = first + i;
-                let velocity = t.steps[step % t.cycle];
-                let cell = rect(
-                    grid.left() + i as f32 * cw + 1.,
-                    top + 2.,
-                    cw - 2.,
-                    row_h - 4.,
+            if t.looping {
+                let lane = rect(grid.left() + 1., top + 2., grid.width() - 2., row_h - 4.);
+                let hover = ui.rect_contains_pointer(lane);
+                frame(
+                    &p,
+                    lane,
+                    6,
+                    tint(
+                        color,
+                        if t.fx.muted {
+                            20
+                        } else if hover {
+                            46
+                        } else {
+                            32
+                        },
+                    ),
+                    tint(color, if hover { 130 } else { 62 }),
                 );
-                let hover = ui.rect_contains_pointer(cell);
-                let bg = if velocity > 0 {
-                    let alpha = if t.fx.muted {
-                        60
+                s.icon(&p, "repeat", lane.left() + 17., lane.center().y, 14., color);
+                left(
+                    &p,
+                    lane.left() + 33.,
+                    lane.center().y,
+                    if t.asset.is_some() {
+                        format!("LOOP  ·  {}  ·  持续循环", t.label())
                     } else {
-                        (100. + velocity as f32 * 1.30).min(255.) as u8
-                    };
-                    tint(color, alpha)
-                } else if hover {
-                    c.selected
-                } else if step.is_multiple_of(4) {
-                    c.stroke
-                } else {
-                    c.track
-                };
-                p.rect_filled(cell, 5, bg);
-                if playing && active_step == step {
-                    p.rect_stroke(cell, 5, Stroke::new(1.5_f32, c.accent), StrokeKind::Inside);
+                        tr("LOOP  ·  点击选择循环采样").to_string()
+                    },
+                    12.,
+                    if t.fx.muted { c.muted } else { c.secondary },
+                );
+                let lane_hit = hit(ui, lane, ("loop_pick", n)).on_hover_text(tr("选择循环采样"));
+                if lane_hit.clicked() {
+                    self.studio.panel(Drawer::Library, n);
+                } else if lane_hit.secondary_clicked() {
+                    self.studio.panel(Drawer::Details, n);
                 }
-                if step >= t.cycle {
-                    p.rect_filled(cell, 5, tint(c.bg, 130));
+            } else {
+                for i in 0..shown {
+                    let step = first + i;
+                    let velocity = t.steps[step % t.cycle];
+                    let cell = rect(
+                        grid.left() + i as f32 * cw + 1.,
+                        top + 2.,
+                        cw - 2.,
+                        row_h - 4.,
+                    );
+                    let hover = ui.rect_contains_pointer(cell);
+                    let bg = if velocity > 0 {
+                        let alpha = if t.fx.muted {
+                            60
+                        } else {
+                            (100. + velocity as f32 * 1.30).min(255.) as u8
+                        };
+                        tint(color, alpha)
+                    } else if hover {
+                        c.selected
+                    } else if step.is_multiple_of(4) {
+                        c.stroke
+                    } else {
+                        c.track
+                    };
+                    p.rect_filled(cell, 5, bg);
+                    if playing && active_step == step {
+                        p.rect_stroke(cell, 5, Stroke::new(1.5_f32, c.accent), StrokeKind::Inside);
+                    }
+                    if step >= t.cycle {
+                        p.rect_filled(cell, 5, tint(c.bg, 130));
+                    }
                 }
             }
         }
@@ -875,7 +1223,8 @@ impl Hub {
             let n = (((at.y - grid.top()) / row_h) as usize).min(count - 1);
             let i = first + (((at.x - grid.left()) / cw) as usize).min(shown - 1);
             let val = self.studio.velocity;
-            if drag.secondary_clicked() {
+            let looping = self.studio.p(k).tracks[n].looping;
+            if drag.secondary_clicked() && !looping {
                 let t = &mut self.studio.edit(k).tracks[n];
                 let v = &mut t.steps[i % t.cycle];
                 *v = match *v {
@@ -885,9 +1234,10 @@ impl Hub {
                 };
                 let velocity = *v;
                 self.notice(format!("力度  {velocity}"));
-            } else if drag.is_pointer_button_down_on() || drag.clicked() {
+            } else if (drag.is_pointer_button_down_on() || drag.clicked()) && !looping {
                 let old = self.studio.brush;
                 let t = &mut self.studio.edit(k).tracks[n];
+                let mut audition = false;
                 if !t.locked {
                     let (start, v) = match old {
                         Some((prev, j, v)) if prev == n => (j, v),
@@ -895,9 +1245,18 @@ impl Hub {
                         None => (i, if t.steps[i % t.cycle] == 0 { val } else { 0 }),
                     };
                     for j in start.min(i)..=start.max(i) {
-                        t.steps[j % t.cycle] = v;
+                        let idx = j % t.cycle;
+                        if t.steps[idx] != v {
+                            t.steps[idx] = v;
+                            if v > 0 {
+                                audition = true;
+                            }
+                        }
                     }
                     self.studio.brush = Some((n, i, v));
+                }
+                if audition {
+                    self.trigger(k, n);
                 }
             }
         }
@@ -915,6 +1274,28 @@ impl Hub {
             && !self.studio.edit(k).add()
         {
             self.notice(tr("最多可添加 10 条轨道"));
+        }
+        if s.button(
+            ui,
+            "add-loop-track",
+            rect(bottom.left() + 153., bottom.top() + 10., 112., 30.),
+            "repeat",
+            tr("添加循环轨"),
+            false,
+        )
+        .on_hover_text(tr("整段采样持续循环，不参与步进触发"))
+        .clicked()
+        {
+            let p_mut = self.studio.edit(k);
+            if !p_mut.add() {
+                self.notice(tr("最多可添加 10 条轨道"));
+            } else {
+                let n = p_mut.tracks.len() - 1;
+                p_mut.tracks[n].looping = true;
+                p_mut.tracks[n].name = "Loop".into();
+                self.studio.selected = n;
+                self.studio.panel(Drawer::Library, n);
+            }
         }
         right(
             &p,

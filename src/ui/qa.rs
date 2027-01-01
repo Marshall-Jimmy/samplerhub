@@ -1,7 +1,7 @@
 //! End-to-end smoke test. Only drives the disposable --demo library.
 use super::*;
 use samplerhub::{
-    engine::{BACKING, PAD},
+    engine::{BACKING, PAD, SEQ, SEQ_VOICES},
     studio::Kind,
 };
 const EXPECTED: usize = 73;
@@ -35,6 +35,12 @@ impl Hub {
         if !self.loaded || !self.waiting.is_empty() {
             return;
         }
+        if self.smoke.stage == 21 && self.smoke.ticks == 3 {
+            self.close_float(Kind::Pattern);
+            if self.studio.float(Kind::Kit).open {
+                self.close_float(Kind::Kit);
+            }
+        }
         let smoke = &mut self.smoke;
         smoke.ticks += 1;
         let click = match smoke.stage {
@@ -50,12 +56,12 @@ impl Hub {
             10 => Some((88., 151.)),
             11 => Some((87., 118.)),
             12 => Some((if cfg!(windows) { 832. } else { 952. }, 26.)),
-            14 => Some((640., 225.)),
-            15 => Some((63., 780.)),
-            16 => Some((1250., 79.)),
-            17 => Some((279., 150.)),
-            20 => Some((68., 158.)),
-            21 => Some((if cfg!(windows) { 60. } else { 130. }, 25.)),
+            14 => Some((620., 300.)),
+            15 => Some((300., 740.)),
+            16 => Some((1039., 162.)),
+            17 => Some((279., 225.)),
+            20 => Some((185., 214.)),
+            21 => None,
             22 => Some((92., 247.)),
             23 => Some((297., 85.)),
             24 => Some((1139., 249.)),
@@ -137,8 +143,8 @@ impl Hub {
             });
         }
         if smoke.stage == 18 && smoke.ticks <= 8 {
-            let x = 370. + (smoke.ticks.clamp(3, 7) - 3) as f32 * 45.;
-            let pos = pos2(x, 280.);
+            let x = 450. + (smoke.ticks.clamp(3, 7) - 3) as f32 * 45.;
+            let pos = pos2(x, 336.);
             raw.events.push(Event::PointerMoved(pos));
             if matches!(smoke.ticks, 3 | 8) {
                 raw.events.push(Event::PointerButton {
@@ -180,13 +186,19 @@ impl Hub {
                 9 => self.data.rows.len() == 25000 && self.filter.text.is_empty(),
                 10 => self.page == Page::Favorites && self.data.rows.len() == 1471,
                 11 => self.page == Page::Library && self.data.rows.len() == 25000,
-                12 => self.page == Page::Pad && self.studio.desk(Kind::Kit).result.is_some(),
+                12 => {
+                    self.studio.float_open(Kind::Kit)
+                        && self.studio.front == Some(Kind::Kit)
+                        && self.studio.desk(Kind::Kit).result.is_some()
+                }
                 13 => self.audio.status(PAD).playing,
                 14 => self.audio.status(PAD + 1).playing,
                 15 => self.studio.drawer == studio::Drawer::Mixer,
                 16 => self.studio.drawer == studio::Drawer::None,
                 17 => {
-                    self.page == Page::Sequencer && self.studio.p(Kind::Pattern).tracks.len() == 9
+                    self.studio.float_open(Kind::Pattern)
+                        && self.studio.front == Some(Kind::Pattern)
+                        && self.studio.p(Kind::Pattern).tracks.len() == 9
                 }
                 18 => {
                     smoke.ticks >= 8
@@ -195,9 +207,12 @@ impl Hub {
                             .all(|v| *v > 0)
                 }
                 19 => {
-                    self.studio.active == Some(Kind::Pattern) && self.audio.status(BACKING).playing
+                    self.studio.active == Some(Kind::Pattern)
+                        && self.studio.seq.running
+                        && self.studio.seq.voice > 0
+                        && (SEQ..SEQ + SEQ_VOICES).any(|i| self.audio.status(i).playing)
                 }
-                20 => self.studio.active.is_none() && !self.audio.status(BACKING).playing,
+                20 => self.studio.active.is_none() && !self.studio.seq.running,
                 21 => self.page == Page::Library,
                 22 => self.page == Page::Stacks && self.studio.desk(Kind::Stack).result.is_some(),
                 23 => self.studio.active == Some(Kind::Stack) && self.audio.status(BACKING).playing,
