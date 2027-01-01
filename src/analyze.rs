@@ -76,6 +76,66 @@ fn chroma_bin_map(sample_rate: u32, fft_size: usize) -> Rc<Vec<i16>> {
     })
 }
 
+// Sparse (bin, pitch-class) list for key detection: only bins inside the
+// 65..2093 Hz chroma range are visited instead of testing every FFT bin for
+// every frame. Built once per (sample_rate, fft_size), in ascending bin order
+// so chroma accumulation matches the dense map exactly.
+type ChromaSparseCache = HashMap<(u32, usize), Rc<Vec<(u16, u8)>>>;
+
+thread_local! {
+    static CHROMA_SPARSE: RefCell<ChromaSparseCache> = RefCell::new(HashMap::new());
+}
+
+fn chroma_sparse(sample_rate: u32, fft_size: usize) -> Rc<Vec<(u16, u8)>> {
+    CHROMA_SPARSE.with(|cache| {
+        let mut c = cache.borrow_mut();
+        if let Some(m) = c.get(&(sample_rate, fft_size)) {
+            return Rc::clone(m);
+        }
+        let dense = chroma_bin_map(sample_rate, fft_size);
+        let list: Vec<(u16, u8)> = dense
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &pc)| (pc >= 0).then_some((i as u16, pc as u8)))
+            .collect();
+        let rc = Rc::new(list);
+        c.insert((sample_rate, fft_size), Rc::clone(&rc));
+        rc
+    })
+}
+
+/// Mel filterbank and DCT matrix only depend on the sample rate. Caching them
+/// per worker thread removes repeated exp/ln/cos tables from every file.
+struct FeatureTables {
+    mel: MelTable,
+    dct: Vec<[f32; MEL_BANDS]>,
+}
+
+thread_local! {
+    static FEATURE_TABLES: RefCell<HashMap<u32, Rc<FeatureTables>>> = RefCell::new(HashMap::new());
+}
+
+fn feature_tables(sample_rate: u32) -> Rc<FeatureTables> {
+    FEATURE_TABLES.with(|cache| {
+        let mut c = cache.borrow_mut();
+        if let Some(t) = c.get(&sample_rate) {
+            return Rc::clone(t);
+        }
+        let fft_bins = 2048 / 2 + 1;
+        let mel = mel_weights(sample_rate, fft_bins, MEL_BANDS);
+        let dct: Vec<[f32; MEL_BANDS]> = (0..MFCC_COUNT)
+            .map(|k| {
+                std::array::from_fn(|b| {
+                    (std::f32::consts::PI * k as f32 * (b as f32 + 0.5) / MEL_BANDS as f32).cos()
+                })
+            })
+            .collect();
+        let rc = Rc::new(FeatureTables { mel, dct });
+        c.insert(sample_rate, Rc::clone(&rc));
+        rc
+    })
+}
+
 #[derive(Deserialize)]
 pub struct Manifest {
     pub files: Vec<ManifestFile>,
@@ -543,16 +603,9 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
     let sr = sample_rate as f32;
     let bin_freq = sr / buffer_size as f32;
     let fft_bins = buffer_size / 2 + 1;
-    let mel = mel_weights(sample_rate, fft_bins, MEL_BANDS);
-    let dct: Vec<Vec<f32>> = (0..MFCC_COUNT)
-        .map(|k| {
-            (0..MEL_BANDS)
-                .map(|b| {
-                    (std::f32::consts::PI * k as f32 * (b as f32 + 0.5) / MEL_BANDS as f32).cos()
-                })
-                .collect()
-        })
-        .collect();
+    let tables = feature_tables(sample_rate);
+    let mel = &tables.mel;
+    let dct = &tables.dct;
     let contrast_edges = [0.0f32, 150.0, 400.0, 1000.0, 2500.0, 6000.0, sr / 2.0 + 1.0];
     // Per-bin lookup tables computed once: bin centre frequency, spectral
     // contrast band (-1 = outside) and energy band index. Replaces two
@@ -681,16 +734,24 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         };
         sum_centroid += centroid;
 
-        // 85% rolloff (energy based).
+        // 85% rolloff (energy based) and spectral spread share one pass over
+        // the magnitude bins; the accumulators are independent, so the result
+        // is bit-identical to the two separate loops.
         let mut cum = 0.0f32;
         let roll_target = 0.85 * energy_total;
         let mut rolloff = 0.0f32;
+        let mut roll_found = false;
+        let mut spread_num = 0.0f32;
         for (i, &m) in mag.iter().enumerate() {
-            cum += m * m;
-            if cum >= roll_target {
-                rolloff = bin_freqs[i];
-                break;
+            if !roll_found {
+                cum += m * m;
+                if cum >= roll_target {
+                    rolloff = bin_freqs[i];
+                    roll_found = true;
+                }
             }
+            let d = bin_freqs[i] - centroid;
+            spread_num += d * d * m;
         }
         sum_rolloff += rolloff;
 
@@ -702,11 +763,6 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
             0.0
         };
 
-        let mut spread_num = 0.0f32;
-        for (i, &m) in mag.iter().enumerate() {
-            let d = bin_freqs[i] - centroid;
-            spread_num += d * d * m;
-        }
         sum_spread += if mag_sum > 0.0 {
             (spread_num / mag_sum).sqrt()
         } else {
@@ -1025,7 +1081,7 @@ pub fn estimate_key_with_frames(
     // Spread frames evenly across the available audio when subsampling so long
     // loops aren't judged solely by their first few seconds; identity when fitting.
     let even_spread = frame_count < avail_frames;
-    let bin_map = chroma_bin_map(sample_rate, fft_size);
+    let bins = chroma_sparse(sample_rate, fft_size);
     let mut re: Vec<f32> = vec![0.0; fft_size];
     let mut im: Vec<f32> = vec![0.0; fft_size];
     let mut chroma = [0.0f32; 12];
@@ -1038,10 +1094,8 @@ pub fn estimate_key_with_frames(
         let base = frame_idx * hop;
         let frame = &samples[base..base + n];
         plan.transform(frame, &mut re, &mut im);
-        for (i, &pc) in bin_map.iter().enumerate() {
-            if pc < 0 {
-                continue;
-            }
+        for &(i, pc) in bins.iter() {
+            let i = i as usize;
             let m2 = re[i] * re[i] + im[i] * im[i];
             if m2 <= 0.0 {
                 continue;

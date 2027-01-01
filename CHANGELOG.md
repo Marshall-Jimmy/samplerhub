@@ -45,6 +45,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Online visuals load much faster: cover art requests a Cloudinary `w_144,h_144,c_fill,q_auto,f_auto` thumbnail (about 7x fewer bytes than the 450px asset, with automatic fallback to the original URL), cover and waveform responses are cached on disk under `Visual Cache` (atomically written, bounded to ~64 MB) so repeat views skip the network, concurrent visual fetches rose from 8 to 24, memory caches grew (200 covers / 800 waveforms), and the shared HTTP pool keeps up to 16 idle connections per host for 60 s instead of the 3/15 s default. Measured end-to-end on a 30-item Splice page: cold 60 visuals in 2.68 s (31 unique requests), warm 0.02 s.
 - Dropped the unused `analysis.peaks` storage: 2000 min/max pairs per file (16 KB, 81% of a benchmark library) had no Rust reader — only `samplerhub-core analyze` still emits peaks for tooling parity. Import skips computing it, legacy files are compacted once on open (clear peaks + VACUUM). The 240.6 MB library shrinks to 28.5 MB and a fresh 13,260-file import finishes in ~129 s with a 29 MB catalog. Listener SQL now uses `NOT INDEXED` rowid order (no temp B-tree for ORDER BY).
 
+### Changed
+
+- Faster open, import start and auto-tag warm-up: an already-initialised library
+  skips the idempotent schema DDL and its write transaction, the auto-classification
+  schema check reuses the same fast table/trigger probe, and the legacy `peaks`
+  cleanup is recorded in `kv` after the first scan instead of rescanning
+  `analysis` on every connection (`schema` check 7-9 ms → 0.3 ms). Search-text
+  folding for each loaded row now uses one right-sized allocation with an ASCII
+  fast path.
+- WAV preview, export and Stack decoding uses a streaming single-pass decoder for
+  RIFF/WAVE PCM and IEEE float (8/16/24/32-bit PCM, 32/64-bit float, mono to
+  multichannel) that reproduces symphonia's conversion and channel mix bit for
+  bit (new parity unit test). Long WAV preview loads are 2.2-2.8x faster
+  (66-120 ms → 26-43 ms); unusual or compressed WAVs still fall back to symphonia.
+- Analyzer micro-optimisation: per-worker cached mel filterbank and DCT tables,
+  one shared roll-off/spectral-spread pass, and sparse chroma-bin iteration for key
+  detection. Outputs remain bit-identical on 100 real files and a full 13,260-file
+  import matches the previous hash, BPM, key and duration on every row.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

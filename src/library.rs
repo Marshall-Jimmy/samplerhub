@@ -78,11 +78,24 @@ impl Sample {
         map.get(tag).copied()
     }
     pub fn prepare(&mut self) {
-        self.search = format!(
-            "{}\n{}\n{}\n{}",
-            self.name, self.tags, self.notes, self.auto_tags
-        )
-        .to_lowercase();
+        // One right-sized allocation and an ASCII fast path instead of
+        // format!+to_lowercase (two allocations and a Unicode pass per row).
+        let mut search = String::with_capacity(
+            self.name.len() + self.tags.len() + self.notes.len() + self.auto_tags.len() + 3,
+        );
+        search.push_str(&self.name);
+        search.push('\n');
+        search.push_str(&self.tags);
+        search.push('\n');
+        search.push_str(&self.notes);
+        search.push('\n');
+        search.push_str(&self.auto_tags);
+        if search.is_ascii() {
+            search.make_ascii_lowercase();
+        } else {
+            search = search.to_lowercase();
+        }
+        self.search = search;
     }
     /// Matches the pre-folded name, tags or notes without allocating per row.
     pub fn matches_text(&self, lowercase: &str) -> bool {
@@ -293,6 +306,7 @@ impl Summary {
         self.categories.get(&id).copied().unwrap_or(0)
     }
     pub fn summarize(&mut self, rows: &[Row]) {
+        self.categories.reserve(128);
         let mut hashes = HashMap::new();
         for row in rows {
             self.size += row.size;

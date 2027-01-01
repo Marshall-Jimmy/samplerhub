@@ -107,7 +107,17 @@ pub const AUTO_SCHEMA: &str = r#"
 /// Idempotently create the auto-classification tables (used by import and the
 /// background auto-tag job even when the caller only holds a raw connection).
 pub fn ensure_auto_schema(db: &Connection) -> Result<()> {
-    db.execute_batch(AUTO_SCHEMA)?;
+    let ready: bool = db.query_row(
+        "SELECT (SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN (
+            'descriptors','auto_media','auto_feedback','auto_suggest','auto_suggest_dismissed')) = 5
+         AND (SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name IN (
+            'auto_text_dirty_insert','auto_text_dirty_update','auto_text_dirty_delete')) = 3",
+        [],
+        |r| r.get(0),
+    )?;
+    if !ready {
+        db.execute_batch(AUTO_SCHEMA)?;
+    }
     reclaim_dead_blobs(db)?;
     Ok(())
 }
@@ -127,19 +137,44 @@ pub fn reclaim_dead_blobs(db: &Connection) -> Result<bool> {
     if !has_peaks_table {
         return Ok(false);
     }
+    // One-time marker: checking a 12k-row table for non-NULL peaks on every
+    // open cost several milliseconds. Existing cleaned libraries get the
+    // marker on their first open; legacy libraries are cleaned and marked.
+    let has_kv: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='kv')",
+        [],
+        |r| r.get(0),
+    )?;
+    if has_kv
+        && db
+            .query_row(
+                "SELECT 1 FROM kv WHERE key='peaks_cleared' LIMIT 1",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()?
+            .is_some()
+    {
+        return Ok(false);
+    }
     let stale: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM analysis WHERE peaks IS NOT NULL AND length(peaks)>0)",
         [],
         |r| r.get(0),
     )?;
-    if !stale {
-        return Ok(false);
+    if stale {
+        db.execute_batch(
+            "BEGIN IMMEDIATE; UPDATE analysis SET peaks=NULL WHERE peaks IS NOT NULL; COMMIT;",
+        )?;
+        let _ = db.execute_batch("VACUUM");
     }
-    db.execute_batch(
-        "BEGIN IMMEDIATE; UPDATE analysis SET peaks=NULL WHERE peaks IS NOT NULL; COMMIT;",
-    )?;
-    let _ = db.execute_batch("VACUUM");
-    Ok(true)
+    if has_kv {
+        let _ = db.execute(
+            "INSERT OR REPLACE INTO kv(key,value) VALUES('peaks_cleared','1')",
+            [],
+        );
+    }
+    Ok(stale)
 }
 
 /// Engine-facing descriptor projection. One narrow table that the listening
@@ -155,8 +190,30 @@ pub const DESC_RICH_FLOATS: usize = DESC_BASE_FLOATS + DESC_RICH;
 pub const DESC_BASE_BYTES: usize = DESC_BASE_FLOATS * 4;
 pub const DESC_RICH_BYTES: usize = DESC_RICH_FLOATS * 4;
 
+/// True when the full schema (tables, auto-classification tables and the
+/// vector invalidation triggers) is already installed. Re-running the DDL
+/// batch takes a write transaction and several milliseconds on every open;
+/// a fresh library still runs it once.
+fn schema_ready(db: &Connection) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT (SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN (
+            'media','analysis','descriptors','vectors','roots','labels','lists','members',
+            'kv','annotations','imported_lists','projects',
+            'auto_media','auto_feedback','auto_suggest','auto_suggest_dismissed')) = 16
+         AND (SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name IN (
+            'text_vector_dirty','auto_text_dirty_insert','auto_text_dirty_update',
+            'auto_text_dirty_delete')) = 4",
+        [],
+        |r| r.get(0),
+    )?)
+}
+
 pub fn schema(db: &Connection) -> Result<()> {
     validate_database(db)?;
+    if schema_ready(db)? {
+        reclaim_dead_blobs(db)?;
+        return Ok(());
+    }
     db.execute_batch(&format!("BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS media(
         id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
