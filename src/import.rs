@@ -81,8 +81,8 @@ struct Analysis {
     key: String,
     hash: String,
     wave: Vec<u8>,
-    peaks: Vec<u8>,
     features: Vec<u8>,
+    desc: Vec<u8>,
     meta: String,
     broken: bool,
 }
@@ -107,12 +107,24 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
                 path: file.path.clone(),
                 name: file.name.clone(),
             },
-            &AnalyzeConfig::default(),
+            &AnalyzeConfig {
+                // `analysis.peaks` is not read by the app; only the CLI
+                // analyzer still emits it, so skip computing it on import.
+                with_peaks: false,
+                ..Default::default()
+            },
         );
+        let waveform = r.waveform.unwrap_or_default();
+        // Compact engine descriptor blob (features + envelope + rich v2).
+        let desc = r
+            .features
+            .as_ref()
+            .and_then(|f| crate::analyze::descriptor_blob(f, &waveform))
+            .unwrap_or_default();
         let meta = if let Some(ref err) = r.error {
             err.clone()
         } else {
-            serde_json::to_string(&r.features)?
+            String::new()
         };
         Analysis {
             rate: r.sample_rate,
@@ -125,9 +137,9 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
                 .unwrap_or_default(),
             key: hints.1.or(r.tag_key).or(r.key).unwrap_or_default(),
             hash,
-            wave: bytes(&r.waveform.unwrap_or_default()),
-            peaks: bytes(&r.peaks.unwrap_or_default()),
+            wave: bytes(&waveform),
             features: bytes(&r.features.map(|f| f.feature_vector).unwrap_or_default()),
+            desc,
             meta,
             broken: r.corrupted || !r.ok,
         }
@@ -156,7 +168,7 @@ fn known(db: &Connection, files: &[ScanFile], all: bool) -> Result<HashMap<Strin
     // (audio details carry `"mfcc"`; MIDI rows carry their song metadata), so
     // libraries analysed by older builds upgrade automatically on the next
     // scan/import instead of silently staying on the 19-dim fallback.
-    let select = "SELECT path,size,modified,missing,removed!=0,broken,EXISTS(SELECT 1 FROM analysis a WHERE a.id=m.id AND length(wave)>0 AND (m.midi=1 OR a.details LIKE '%\"mfcc\"%')),custom&8!=0 FROM media m";
+    let select = "SELECT path,size,modified,missing,removed!=0,broken,EXISTS(SELECT 1 FROM analysis a WHERE a.id=m.id AND length(wave)>0 AND (m.midi=1 OR a.details LIKE '%\"mfcc\"%' OR EXISTS(SELECT 1 FROM descriptors d WHERE d.id=m.id))),custom&8!=0 FROM media m";
     let decode = |r: &rusqlite::Row<'_>| {
         Ok((
             r.get(0)?,
@@ -215,6 +227,7 @@ fn batch(
 ) -> Result<Progress> {
     let force = manual.unwrap_or_default();
     let mut db = connect(db_path)?;
+    crate::store::ensure_auto_schema(&db)?;
     let mut p = Progress::default();
     let mut seen = HashSet::new();
     let mut roots = vec![];
@@ -403,8 +416,11 @@ fn batch(
                 bpm=CASE WHEN custom&2=2 THEN bpm ELSE ?5 END,key=CASE WHEN custom&4=4 THEN key ELSE ?6 END,
                 hash=?7,broken=?8 WHERE path=?9 AND modified=?10 AND size=?11 RETURNING id")?;
             let mut write = tx.prepare(
-                "INSERT OR REPLACE INTO analysis(id,wave,peaks,features,details) VALUES(?,?,?,?,?)",
+                "INSERT OR REPLACE INTO analysis(id,wave,features,details) VALUES(?,?,?,?)",
             )?;
+            let mut write_desc =
+                tx.prepare("INSERT OR REPLACE INTO descriptors(id,data) VALUES(?,?)")?;
+            let mut delete_desc = tx.prepare("DELETE FROM descriptors WHERE id=?")?;
             for (file, result) in prepared.into_iter().flatten() {
                 let a = result.unwrap_or_else(|e| Analysis {
                     broken: true,
@@ -429,7 +445,13 @@ fn batch(
                 ])?;
                 if let Some(r) = ids.next()? {
                     let id: i64 = r.get(0)?;
-                    write.execute(params![id, a.wave, a.peaks, a.features, a.meta])?;
+                    write.execute(params![id, a.wave, a.features, a.meta])?;
+                    // MIDI files carry no audio descriptor; drop any stale row.
+                    if a.desc.is_empty() {
+                        delete_desc.execute([id])?;
+                    } else {
+                        write_desc.execute(params![id, a.desc])?;
+                    }
                 }
                 p.done += 1;
             }

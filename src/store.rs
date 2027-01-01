@@ -64,6 +64,10 @@ fn validate_database(db: &Connection) -> Result<()> {
 /// provenance, confidence and engine version stay inspectable. The tables are
 /// additive (no schema version bump): existing v1 libraries get them on open.
 pub const AUTO_SCHEMA: &str = r#"
+    CREATE TABLE IF NOT EXISTS descriptors(
+        id INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
+        data BLOB NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS auto_media(
         media INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
         category INTEGER NOT NULL DEFAULT 0,
@@ -104,8 +108,52 @@ pub const AUTO_SCHEMA: &str = r#"
 /// background auto-tag job even when the caller only holds a raw connection).
 pub fn ensure_auto_schema(db: &Connection) -> Result<()> {
     db.execute_batch(AUTO_SCHEMA)?;
+    reclaim_dead_blobs(db)?;
     Ok(())
 }
+
+/// Free legacy write-only blobs the Rust app never reads: `analysis.peaks`
+/// (2000 min/max pairs = 16 KB per row) was inherited from the Electron
+/// sidecar cache and made up ~80% of a large library's file. Clears them once
+/// and compacts the file, so opening an older library shrinks it dramatically.
+/// Returns true when rows were cleared. A busy VACUUM is left for a later
+/// open; correctness does not depend on it.
+pub fn reclaim_dead_blobs(db: &Connection) -> Result<bool> {
+    let has_peaks_table: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='analysis')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has_peaks_table {
+        return Ok(false);
+    }
+    let stale: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM analysis WHERE peaks IS NOT NULL AND length(peaks)>0)",
+        [],
+        |r| r.get(0),
+    )?;
+    if !stale {
+        return Ok(false);
+    }
+    db.execute_batch(
+        "BEGIN IMMEDIATE; UPDATE analysis SET peaks=NULL WHERE peaks IS NOT NULL; COMMIT;",
+    )?;
+    let _ = db.execute_batch("VACUUM");
+    Ok(true)
+}
+
+/// Engine-facing descriptor projection. One narrow table that the listening
+/// layer scans instead of `analysis`, whose rows also carry the bulky peaks
+/// and waveform blobs. Layout of `descriptors.data` (little-endian f32):
+///   12 stored features + 6 envelope + optional 87 rich descriptors.
+/// 18 floats = base descriptor (legacy analysis), 105 floats = rich v2.
+pub const DESC_FEATURES: usize = 12;
+pub const DESC_ENV: usize = 6;
+pub const DESC_RICH: usize = 87;
+pub const DESC_BASE_FLOATS: usize = DESC_FEATURES + DESC_ENV;
+pub const DESC_RICH_FLOATS: usize = DESC_BASE_FLOATS + DESC_RICH;
+pub const DESC_BASE_BYTES: usize = DESC_BASE_FLOATS * 4;
+pub const DESC_RICH_BYTES: usize = DESC_RICH_FLOATS * 4;
 
 pub fn schema(db: &Connection) -> Result<()> {
     validate_database(db)?;
@@ -125,6 +173,10 @@ pub fn schema(db: &Connection) -> Result<()> {
     CREATE INDEX IF NOT EXISTS media_hash ON media(hash) WHERE hash!='';
     CREATE TABLE IF NOT EXISTS analysis(
         id INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,wave BLOB,peaks BLOB,features BLOB,details TEXT
+    );
+    CREATE TABLE IF NOT EXISTS descriptors(
+        id INTEGER PRIMARY KEY REFERENCES media ON DELETE CASCADE,
+        data BLOB NOT NULL
     );
     CREATE TABLE IF NOT EXISTS vectors(
         id INTEGER NOT NULL REFERENCES media ON DELETE CASCADE,model TEXT NOT NULL,data BLOB NOT NULL,PRIMARY KEY(model,id)
@@ -150,6 +202,7 @@ pub fn schema(db: &Connection) -> Result<()> {
     CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY,title TEXT NOT NULL,kind TEXT NOT NULL,updated INTEGER NOT NULL,data TEXT NOT NULL);
     {AUTO_SCHEMA}
     PRAGMA application_id={APPLICATION_ID}; PRAGMA user_version={VERSION}; COMMIT;"))?;
+    reclaim_dead_blobs(db)?;
     Ok(())
 }
 pub struct Store {

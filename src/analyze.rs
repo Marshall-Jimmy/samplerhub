@@ -1,5 +1,6 @@
 use crate::decode::decode_mono;
 use crate::dsp::{feature_plan, pitch_plan, tempo_plan};
+use crate::store;
 use crate::wav::decode_wav;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -109,6 +110,124 @@ pub struct Features {
     pub temporal_centroid: f32,
     pub attack_time: f32,
     pub decay_ratio: f32,
+}
+
+/// Counts of the compact rich-descriptor blob stored in `analysis.rich`.
+pub const RICH_DIM: usize = 87;
+pub const ENV_DIM: usize = 6;
+pub const RICH_BLOB_FLOATS: usize = RICH_DIM + ENV_DIM;
+
+/// Envelope descriptors from the stored 0..1 analysis waveform:
+/// attack position, tail/mid energy, active span, peak count and crest factor.
+/// Shared by the writer (packed into the rich blob) and the listener fallback
+/// for libraries that only carry the waveform blob.
+pub fn envelope(wave: &[f32]) -> [f32; ENV_DIM] {
+    const NEUTRAL: [f32; ENV_DIM] = [0.25, 0.15, 0.2, 0.5, 0.0, 0.1];
+    if wave.len() < 8 {
+        return NEUTRAL;
+    }
+    let n = wave.len();
+    let max = wave.iter().copied().fold(0.0f32, f32::max);
+    if max <= 1e-9 {
+        return NEUTRAL;
+    }
+    let mut peak = 0usize;
+    for i in 1..n {
+        if wave[i] > wave[peak] {
+            peak = i;
+        }
+    }
+    let avg = |a: usize, b: usize| -> f32 {
+        let a = a.min(n);
+        let b = b.min(n);
+        if b <= a {
+            0.0
+        } else {
+            wave[a..b].iter().sum::<f32>() / ((b - a) as f32 * max)
+        }
+    };
+    let tail = avg(n * 7 / 10, n);
+    let mid = avg(n / 5, n * 7 / 10);
+    let mut active = 1.0f32;
+    for i in (0..n).rev() {
+        if wave[i] / max >= 0.1 {
+            active = (i + 1) as f32 / n as f32;
+            break;
+        }
+    }
+    let mut peaks = 0usize;
+    for i in 1..n - 1 {
+        if wave[i] / max > 0.25 && wave[i] >= wave[i - 1] && wave[i] > wave[i + 1] {
+            peaks += 1;
+        }
+    }
+    let mean = wave.iter().sum::<f32>() / n as f32;
+    let crest = if mean > 1e-9 {
+        (max / mean).min(15.0) / 10.0
+    } else {
+        0.1
+    };
+    [
+        peak as f32 / n as f32,
+        tail,
+        mid,
+        active,
+        (peaks.min(20) as f32) / 10.0,
+        crest,
+    ]
+}
+
+impl Features {
+    /// Listening descriptors in the exact order the engine consumes them.
+    /// Non-finite values are preserved so callers can reject malformed rows.
+    pub fn listening_values(&self) -> Vec<f32> {
+        let mut v = Vec::with_capacity(RICH_DIM);
+        v.extend_from_slice(&self.mfcc);
+        v.extend_from_slice(&self.mfcc_std);
+        v.extend_from_slice(&self.log_mel);
+        v.extend_from_slice(&self.log_mel_std);
+        v.extend_from_slice(&self.spectral_contrast);
+        v.push(self.spectral_flux);
+        v.push(self.onset_rate);
+        v.push(self.harmonic_ratio);
+        v.push((self.pitch_hz / 1000.0).clamp(0.0, 2.0));
+        v.push(self.temporal_centroid);
+        v.push(self.attack_time);
+        v.push(self.decay_ratio);
+        v
+    }
+}
+
+/// Pack the engine-facing descriptor blob: 12 stored features, the 6-value
+/// envelope and (when valid) the 87 rich descriptors. Always returns a blob
+/// when the 12 base features exist, so the listener never needs to touch the
+/// `analysis` table again.
+pub fn descriptor_blob(features: &Features, waveform: &[f32]) -> Option<Vec<u8>> {
+    if features.feature_vector.len() != store::DESC_FEATURES {
+        return None;
+    }
+    let env = envelope(waveform);
+    let listening = features.listening_values();
+    let rich = (listening.len() == store::DESC_RICH
+        && listening.iter().all(|x| x.is_finite())
+        && env.iter().all(|x| x.is_finite()))
+    .then_some(listening);
+    let mut out = Vec::with_capacity(
+        if rich.is_some() {
+            store::DESC_RICH_FLOATS
+        } else {
+            store::DESC_BASE_FLOATS
+        } * 4,
+    );
+    for v in features
+        .feature_vector
+        .iter()
+        .chain(env.iter())
+        .chain(rich.iter().flatten())
+    {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    Some(out)
 }
 
 #[derive(Serialize)]

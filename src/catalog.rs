@@ -105,6 +105,30 @@ struct Matcher {
 
 fn keyword_text(text: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
+    // ASCII is NFKC-stable and the camelCase split is byte-local: skip the
+    // unicode normalizer and its extra allocation for the common case.
+    if text.is_ascii() {
+        let mut out = String::with_capacity(text.len() + 2);
+        out.push(' ');
+        let mut split = false;
+        let mut space = true;
+        for b in text.bytes() {
+            if split && b.is_ascii_uppercase() && !space {
+                out.push(' ');
+                space = true;
+            }
+            if b.is_ascii_alphanumeric() {
+                out.push(b.to_ascii_lowercase() as char);
+                space = false;
+            } else if !space {
+                out.push(' ');
+                space = true;
+            }
+            split = b.is_ascii_lowercase() || b.is_ascii_digit();
+        }
+        out.push(' ');
+        return out;
+    }
     let mut normalized = String::with_capacity(text.len());
     let mut split = false;
     for ch in text.nfkc() {
@@ -169,17 +193,65 @@ impl Classifier {
             .map(Self)
     }
     pub fn classify(&self, name: &str, folder: &str) -> i64 {
-        let midi = name.rsplit_once('.').is_some_and(|(_, ext)| {
-            ext.eq_ignore_ascii_case("mid") || ext.eq_ignore_ascii_case("midi")
-        });
+        let mut cache = FolderCache::default();
+        self.classify_cached(name, folder, &mut cache)
+    }
+    /// Variant that memoises everything depending only on the folder (rule
+    /// matches, directory classification and plural stems). Library scans see
+    /// many files per pack folder, so this removes most repeated regex and
+    /// substring work while returning exactly the same category as `classify`.
+    pub fn classify_cached(&self, name: &str, folder: &str, cache: &mut FolderCache) -> i64 {
+        let midi = is_midi_name(name);
+        let map = if midi {
+            &mut cache.midi
+        } else {
+            &mut cache.audio
+        };
+        if !map.contains_key(folder) {
+            let facts = self.folder_facts(folder, midi);
+            map.insert(folder.to_owned(), facts);
+        }
+        let facts = &map[folder];
+        // Rules run in order; the earliest matching rule wins. Folder-scoped
+        // matches are precomputed, so the name loop stops at that index.
+        let limit = facts.rule_match.map_or(usize::MAX, |(idx, _)| idx);
         let mut title = None;
-        let mut dirs = None;
-        for rule in &self.0 {
-            if midi != (108..=112).contains(&rule.category) {
+        for (idx, rule) in self.0.iter().enumerate() {
+            if idx >= limit {
+                break;
+            }
+            if rule.folder || midi != (108..=112).contains(&rule.category) {
                 continue;
             }
-            let matches = match (rule.keywords, rule.folder) {
-                (true, true) => dirs
+            let matched = match rule.keywords {
+                true => rule
+                    .re
+                    .is_match(title.get_or_insert_with(|| keyword_text(name))),
+                false => rule.re.is_match(name),
+            };
+            if matched {
+                return rule.category;
+            }
+        }
+        if let Some((_, category)) = facts.rule_match {
+            return category;
+        }
+        classify_one(name, midi)
+            .or(facts.category)
+            .or(facts.stems)
+            .unwrap_or(if midi { 108 } else { 106 })
+    }
+    /// Folder-scoped facts for one MIDI/non-MIDI flavour: earliest matching
+    /// folder rule, directory classification and plural-stem classification.
+    fn folder_facts(&self, folder: &str, midi: bool) -> FolderFacts {
+        let mut dirs = None;
+        let mut rule_match = None;
+        for (idx, rule) in self.0.iter().enumerate() {
+            if !rule.folder || midi != (108..=112).contains(&rule.category) {
+                continue;
+            }
+            let matched = match rule.keywords {
+                true => dirs
                     .get_or_insert_with(|| {
                         folder
                             .split(['/', '\\'])
@@ -188,28 +260,40 @@ impl Classifier {
                     })
                     .iter()
                     .any(|d| rule.re.is_match(d)),
-                (true, false) => rule
-                    .re
-                    .is_match(title.get_or_insert_with(|| keyword_text(name))),
-                (false, true) => rule.re.is_match(folder),
-                (false, false) => rule.re.is_match(name),
+                false => rule.re.is_match(folder),
             };
-            if matches {
-                return rule.category;
+            if matched {
+                rule_match = Some((idx, rule.category));
+                break;
             }
         }
-        classify_one(name, midi)
-            .or_else(|| classify_one(folder, midi))
-            .or_else(|| {
-                let stems = folder_stems(folder);
-                if stems.is_empty() {
-                    None
-                } else {
-                    classify_one(&stems, midi)
-                }
-            })
-            .unwrap_or(if midi { 108 } else { 106 })
+        let stems = folder_stems(folder);
+        FolderFacts {
+            rule_match,
+            category: classify_one(folder, midi),
+            stems: if stems.is_empty() {
+                None
+            } else {
+                classify_one(&stems, midi)
+            },
+        }
     }
+}
+/// Per-scan folder memo for `Classifier::classify_cached`.
+#[derive(Default)]
+pub struct FolderCache {
+    audio: std::collections::HashMap<String, FolderFacts>,
+    midi: std::collections::HashMap<String, FolderFacts>,
+}
+#[derive(Clone, Default)]
+struct FolderFacts {
+    rule_match: Option<(usize, i64)>,
+    category: Option<i64>,
+    stems: Option<i64>,
+}
+fn is_midi_name(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("mid") || ext.eq_ignore_ascii_case("midi"))
 }
 /// Singular forms of the folder's ASCII words (`Kicks` → `kick`, `RIMS` →
 /// `rim`, `Percussions` → `percussion`) so plural folder names still feed the
@@ -242,43 +326,107 @@ fn folder_stems(folder: &str) -> String {
     }
     out
 }
-fn classify_one(text: &str, midi: bool) -> Option<i64> {
-    let lowered = normalize(text);
-    let mut found = None;
-    let mut best = 0;
+struct AliasEntry {
+    text: &'static str,
+    category: i64,
+    /// Precomputed score exactly as the original per-match formula.
+    score: i64,
+    /// Category belongs to the MIDI subtree (parent 108).
+    midi_only: bool,
+    ascii: bool,
+    first: u8,
+}
+
+/// Flattened alias table compiled once: avoids splitting every category's
+/// alias string and re-scoring on each of the millions of classify calls.
+static ALIASES: LazyLock<Vec<AliasEntry>> = LazyLock::new(|| {
+    let mut out = Vec::new();
     for c in CATEGORIES {
-        if c.id == 108 || midi != (c.parent == 108) {
+        if c.id == 108 {
             continue;
         }
+        let midi_only = c.parent == 108;
         for a in c.aliases.split('|') {
-            if !lowered.contains(a) {
+            if a.is_empty() {
                 continue;
             }
-            if a.is_ascii()
-                && !lowered.match_indices(a).any(|(at, _)| {
-                    let bytes = lowered.as_bytes();
-                    (at == 0 || !bytes[at - 1].is_ascii_alphabetic())
-                        && bytes
-                            .get(at + a.len())
-                            .is_none_or(|b| !b.is_ascii_alphabetic())
-                })
-            {
-                continue;
-            }
-            if midi {
-                return Some(c.id);
-            }
-            let score = a.chars().count()
+            let score = a.chars().count() as i64
                 + if c.parent != 0 { 10 } else { 0 }
                 + match c.id {
                     13 | 14 | 42 | 43 => 40,
                     1..=5 if a != "hat" => 4,
-                    17 => 0,
                     _ => 0,
                 };
-            if score > best {
-                best = score;
-                found = Some(c.id);
+            let bytes = a.as_bytes();
+            out.push(AliasEntry {
+                text: a,
+                category: c.id,
+                score,
+                midi_only,
+                ascii: a.is_ascii(),
+                first: bytes[0],
+            });
+        }
+    }
+    out
+});
+
+/// Aliases bucketed by their first byte, in original alias order. A text can
+/// only contain aliases whose first byte occurs in it, so classify_one visits
+/// a small fraction of the table (typically 30-50 of 250+) while remaining
+/// bit-identical to the full scan: ties resolve by original alias index.
+static ALIAS_BUCKETS: LazyLock<[Vec<u32>; 256]> = LazyLock::new(|| {
+    let mut buckets: [Vec<u32>; 256] = std::array::from_fn(|_| Vec::new());
+    for (i, e) in ALIASES.iter().enumerate() {
+        buckets[e.first as usize].push(i as u32);
+    }
+    buckets
+});
+
+fn classify_one(text: &str, midi: bool) -> Option<i64> {
+    let lowered = normalize(text);
+    let bytes = lowered.as_bytes();
+    let mut present = [0u64; 4];
+    for &b in bytes {
+        present[(b >> 6) as usize] |= 1u64 << (b & 63);
+    }
+    let mut found = None;
+    let mut best_score = 0i64;
+    let mut best_idx = usize::MAX;
+    for (w, &word) in present.iter().enumerate() {
+        let mut bits = word;
+        while bits != 0 {
+            let byte = (w * 64 + bits.trailing_zeros() as usize) as u8;
+            bits &= bits - 1;
+            for &ai in &ALIAS_BUCKETS[byte as usize] {
+                let idx = ai as usize;
+                let e = &ALIASES[idx];
+                if midi != e.midi_only {
+                    continue;
+                }
+                if !lowered.contains(e.text) {
+                    continue;
+                }
+                if e.ascii
+                    && !lowered.match_indices(e.text).any(|(at, _)| {
+                        (at == 0 || !bytes[at - 1].is_ascii_alphabetic())
+                            && bytes
+                                .get(at + e.text.len())
+                                .is_none_or(|b| !b.is_ascii_alphabetic())
+                    })
+                {
+                    continue;
+                }
+                if midi {
+                    if idx < best_idx {
+                        best_idx = idx;
+                        found = Some(e.category);
+                    }
+                } else if e.score > best_score || (e.score == best_score && idx < best_idx) {
+                    best_score = e.score;
+                    best_idx = idx;
+                    found = Some(e.category);
+                }
             }
         }
     }
@@ -298,6 +446,20 @@ fn classify_one(text: &str, midi: bool) -> Option<i64> {
 fn normalize(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push(' ');
+    if text.is_ascii() {
+        let mut space = true;
+        for b in text.bytes() {
+            if b.is_ascii_alphanumeric() {
+                out.push(b.to_ascii_lowercase() as char);
+                space = false;
+            } else if !space {
+                out.push(' ');
+                space = true;
+            }
+        }
+        out.push(' ');
+        return out;
+    }
     for c in text.chars().flat_map(char::to_lowercase) {
         if c.is_alphanumeric() {
             out.push(c)

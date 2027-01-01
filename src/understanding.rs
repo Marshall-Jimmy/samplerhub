@@ -16,7 +16,8 @@
 //! local, deterministic and needs no model download. Provenance (engine,
 //! confidence, per-tag scores) lives in `auto_media` next to the manual fields.
 
-use crate::catalog::Classifier;
+use crate::analyze::envelope;
+use crate::catalog::{Classifier, FolderCache};
 use crate::prefs::Preferences;
 use crate::store;
 use anyhow::Result;
@@ -36,7 +37,7 @@ const BASE_DIM: usize = 19;
 /// Extra dimensions produced by the v2 descriptor extractor (MFCC mean/std,
 /// log-mel mean/std, spectral contrast, flux, onset rate, harmonic ratio,
 /// normalized pitch, temporal centroid, attack, decay).
-const RICH_DIM: usize = 87;
+const RICH_DIM: usize = store::DESC_RICH;
 /// Weight of one agreeing same-folder seed relative to one kNN vote.
 const PACK_WEIGHT: f32 = 3.0;
 const PACK_MIN_PEERS: usize = 2;
@@ -63,6 +64,19 @@ const COLD_ONLY_THRESHOLD: f32 = 0.80;
 /// neighbour vote, so distance is a second guard on top of confidence.
 const SOLO_MAX_NEAR: f32 = 0.55;
 const MAX_TAGS: usize = 5;
+/// Softmax temperature (in standardized Euclidean distance) for kNN votes.
+/// <= 0 or infinite falls back to uniform votes. Tunable during evaluation.
+const DEFAULT_KNN_TAU: f32 = 0.6;
+
+fn knn_tau() -> f32 {
+    static TAU: OnceLock<f32> = OnceLock::new();
+    *TAU.get_or_init(|| {
+        std::env::var("SH_KNN_TAU")
+            .ok()
+            .and_then(|s| s.parse::<f32>().ok())
+            .unwrap_or(DEFAULT_KNN_TAU)
+    })
+}
 
 /// Feature weights: 12 stored descriptors, then log duration, attack, tail,
 /// mid energy, active span, envelope peak count and crest factor.
@@ -140,61 +154,151 @@ fn parse_rich(details: &str) -> Option<Vec<f32>> {
     Some(v)
 }
 
-#[derive(serde::Deserialize)]
-struct ColdJson {
-    classes: Vec<i64>,
-    hidden: usize,
-    dim: usize,
-    mean: Vec<f32>,
-    std: Vec<f32>,
-    w1: Vec<f32>,
-    b1: Vec<f32>,
-    w2: Vec<f32>,
-    b2: Vec<f32>,
+type DescParts = ([f32; 12], [f32; 6], Option<Vec<f32>>);
+
+/// Parse the engine descriptor projection blob: 12 features + 6 envelope and,
+/// for rich v2 rows, 87 listening descriptors.
+fn parse_desc_blob(blob: &[u8]) -> Option<DescParts> {
+    let rich = blob.len() == store::DESC_RICH_BYTES;
+    if !rich && blob.len() != store::DESC_BASE_BYTES {
+        return None;
+    }
+    let mut vals = Vec::with_capacity(blob.len() / 4);
+    for chunk in blob.as_chunks::<4>().0 {
+        let v = f32::from_le_bytes(*chunk);
+        if !v.is_finite() {
+            return None;
+        }
+        vals.push(v);
+    }
+    let mut feat = [0f32; 12];
+    feat.copy_from_slice(&vals[..12]);
+    let mut env = [0f32; 6];
+    env.copy_from_slice(&vals[12..18]);
+    let rich_vec = rich.then(|| vals[18..].to_vec());
+    Some((feat, env, rich_vec))
+}
+
+/// Embedded cold-start classifier asset: a 32 KB binary (int8 weights with
+/// per-output-row scales) extracted from the trained model. The previous JSON
+/// text form was 280 KB and required parsing on every process start.
+const COLD_MODEL_BYTES: &[u8] = include_bytes!("../assets/audio_classifier.bin");
+
+struct ColdCursor<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+impl<'a> ColdCursor<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.at.checked_add(n)?;
+        let slice = self.bytes.get(self.at..end)?;
+        self.at = end;
+        Some(slice)
+    }
+    fn u8(&mut self) -> Option<u8> {
+        Some(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Option<u16> {
+        Some(u16::from_le_bytes(self.take(2)?.try_into().ok()?))
+    }
+    fn i32(&mut self) -> Option<i32> {
+        Some(i32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
+    fn f32(&mut self) -> Option<f32> {
+        Some(f32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
 }
 
 /// Small supervised classifier (one hidden layer, 24 classes) trained on the
 /// v2 rich descriptors. It provides zero-seed cold-start predictions and one
-/// more independent vote when seeds exist.
+/// more independent vote when seeds exist. Weights are stored int8 with
+/// per-row scales; the loader dequantises once into row-major f32 buffers so
+/// inference streams contiguous rows.
 struct ColdModel {
     classes: Vec<i64>,
     hidden: usize,
     dim: usize,
     mean: Vec<f32>,
     std: Vec<f32>,
+    /// Row-major `[hidden][dim]`, already dequantised.
     w1: Vec<f32>,
     b1: Vec<f32>,
+    /// Row-major `[classes][hidden]`, already dequantised.
     w2: Vec<f32>,
     b2: Vec<f32>,
 }
 
 impl ColdModel {
     fn load() -> Option<Self> {
-        let json: ColdJson =
-            serde_json::from_str(include_str!("../assets/audio_classifier.json")).ok()?;
-        let c = json.classes.len();
-        if json.dim == 0
-            || json.hidden == 0
-            || c == 0
-            || json.mean.len() != json.dim
-            || json.std.len() != json.dim
-            || json.w1.len() != json.dim * json.hidden
-            || json.b1.len() != json.hidden
-            || json.w2.len() != json.hidden * c
-            || json.b2.len() != c
+        let bytes = COLD_MODEL_BYTES;
+        if bytes.get(..4)? != b"SHDL" {
+            return None;
+        }
+        let mut c = ColdCursor { bytes, at: 4 };
+        let version = c.u8()?;
+        if version != 1 {
+            return None;
+        }
+        let dim = c.u16()? as usize;
+        let hidden = c.u16()? as usize;
+        let count = c.u16()? as usize;
+        let _reserved = c.u8()?;
+        if dim == 0 || hidden == 0 || count == 0 {
+            return None;
+        }
+        let mut classes = Vec::with_capacity(count);
+        for _ in 0..count {
+            classes.push(c.i32()? as i64);
+        }
+        let mut read_f32s = |n: usize| -> Option<Vec<f32>> {
+            let mut v = Vec::with_capacity(n);
+            for _ in 0..n {
+                v.push(c.f32()?);
+            }
+            Some(v)
+        };
+        let mean = read_f32s(dim)?;
+        let std = read_f32s(dim)?;
+        let b1 = read_f32s(hidden)?;
+        let b2 = read_f32s(count)?;
+        let scale1 = read_f32s(hidden)?;
+        let scale2 = read_f32s(count)?;
+        let q1 = c.take(hidden.checked_mul(dim)?)?;
+        let q2 = c.take(count.checked_mul(hidden)?)?;
+        if c.at != bytes.len() {
+            return None;
+        }
+        // Dequantise into row-major f32.
+        let mut w1 = Vec::with_capacity(hidden * dim);
+        for (k, &scale) in scale1.iter().enumerate() {
+            let row = &q1[k * dim..(k + 1) * dim];
+            w1.extend(row.iter().map(|&x| (x as i8) as f32 * scale));
+        }
+        let mut w2 = Vec::with_capacity(count * hidden);
+        for (i, &scale) in scale2.iter().enumerate() {
+            let row = &q2[i * hidden..(i + 1) * hidden];
+            w2.extend(row.iter().map(|&x| (x as i8) as f32 * scale));
+        }
+        if w1.iter().chain(&w2).any(|x| !x.is_finite())
+            || mean
+                .iter()
+                .chain(&std)
+                .chain(&b1)
+                .chain(&b2)
+                .any(|x| !x.is_finite())
         {
             return None;
         }
         Some(Self {
-            classes: json.classes,
-            hidden: json.hidden,
-            dim: json.dim,
-            mean: json.mean,
-            std: json.std,
-            w1: json.w1,
-            b1: json.b1,
-            w2: json.w2,
-            b2: json.b2,
+            classes,
+            hidden,
+            dim,
+            mean,
+            std,
+            w1,
+            b1,
+            w2,
+            b2,
         })
     }
 
@@ -204,22 +308,30 @@ impl ColdModel {
             return None;
         }
         let h = self.hidden;
-        let c = self.classes.len();
+        let dim = self.dim;
+        let count = self.classes.len();
+        // Normalise the input once (the previous loop did it per hidden unit).
+        let z: Vec<f32> = raw
+            .iter()
+            .enumerate()
+            .map(|(j, &value)| (value - self.mean[j]) / self.std[j].max(1e-6))
+            .collect();
         let mut hidden = vec![0f32; h];
         for (k, slot) in hidden.iter_mut().enumerate() {
+            let row = &self.w1[k * dim..(k + 1) * dim];
             let mut sum = self.b1[k];
-            for (j, &value) in raw.iter().enumerate() {
-                let z = (value - self.mean[j]) / self.std[j].max(1e-6);
-                sum += z * self.w1[j * h + k];
+            for (zv, wv) in z.iter().zip(row) {
+                sum += zv * wv;
             }
             *slot = sum.max(0.0);
         }
-        let mut logits = vec![0f32; c];
+        let mut logits = vec![0f32; count];
         let mut max = f32::NEG_INFINITY;
         for (i, slot) in logits.iter_mut().enumerate() {
+            let row = &self.w2[i * h..(i + 1) * h];
             let mut sum = self.b2[i];
-            for (k, &hv) in hidden.iter().enumerate() {
-                sum += hv * self.w2[k * c + i];
+            for (hv, wv) in hidden.iter().zip(row) {
+                sum += hv * wv;
             }
             *slot = sum;
             max = max.max(sum);
@@ -233,7 +345,7 @@ impl ColdModel {
             return None;
         }
         let mut best = 0usize;
-        for i in 1..c {
+        for i in 1..count {
             if logits[i] > logits[best] {
                 best = i;
             }
@@ -307,10 +419,49 @@ struct Obs {
     vec: Vec<f32>,
 }
 
-#[derive(Clone)]
-struct Seed {
-    label: i64,
-    vec: Vec<f32>,
+/// Contiguous seed matrix: one flat row-major buffer so the kNN distance loop
+/// streams memory and vectorises instead of chasing one allocation per seed.
+struct SeedSet {
+    labels: Vec<i64>,
+    data: Vec<f32>,
+    dim: usize,
+}
+
+impl SeedSet {
+    fn len(&self) -> usize {
+        self.labels.len()
+    }
+    fn is_empty(&self) -> bool {
+        self.labels.is_empty()
+    }
+    fn row(&self, i: usize) -> &[f32] {
+        let start = i * self.dim;
+        &self.data[start..start + self.dim]
+    }
+}
+
+/// Squared Euclidean distance with 8 independent accumulators, written so
+/// LLVM can vectorise the fixed-width inner loop without fast-math.
+fn dist_sq(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len().min(b.len());
+    let mut acc = [0f32; 8];
+    let (ca, ra) = a[..n].as_chunks::<8>();
+    let (cb, rb) = b[..n].as_chunks::<8>();
+    for (x, y) in ca.iter().zip(cb.iter()) {
+        for k in 0..8 {
+            let d = x[k] - y[k];
+            acc[k] += d * d;
+        }
+    }
+    let tail: f32 = ra
+        .iter()
+        .zip(rb)
+        .map(|(x, y)| {
+            let d = x - y;
+            d * d
+        })
+        .sum();
+    ((acc[0] + acc[1]) + (acc[2] + acc[3])) + ((acc[4] + acc[5]) + (acc[6] + acc[7])) + tail
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -343,131 +494,60 @@ fn holdout(id: i64) -> bool {
     x.is_multiple_of(5)
 }
 
-/// Envelope descriptors from the stored 0..1 analysis waveform:
-/// attack position, tail/mid energy, active span, peak count and crest factor.
-fn envelope(wave: &[f32]) -> [f32; 6] {
-    const NEUTRAL: [f32; 6] = [0.25, 0.15, 0.2, 0.5, 0.0, 0.1];
-    if wave.len() < 8 {
-        return NEUTRAL;
-    }
-    let n = wave.len();
-    let max = wave.iter().copied().fold(0.0f32, f32::max);
-    if max <= 1e-9 {
-        return NEUTRAL;
-    }
-    let mut peak = 0usize;
-    for i in 1..n {
-        if wave[i] > wave[peak] {
-            peak = i;
-        }
-    }
-    let avg = |a: usize, b: usize| -> f32 {
-        let a = a.min(n);
-        let b = b.min(n);
-        if b <= a {
-            0.0
-        } else {
-            wave[a..b].iter().sum::<f32>() / ((b - a) as f32 * max)
-        }
-    };
-    let tail = avg(n * 7 / 10, n);
-    let mid = avg(n / 5, n * 7 / 10);
-    let mut active = 1.0f32;
-    for i in (0..n).rev() {
-        if wave[i] / max >= 0.1 {
-            active = (i + 1) as f32 / n as f32;
-            break;
-        }
-    }
-    let mut peaks = 0usize;
-    for i in 1..n - 1 {
-        if wave[i] / max > 0.25 && wave[i] >= wave[i - 1] && wave[i] > wave[i + 1] {
-            peaks += 1;
-        }
-    }
-    let mean = wave.iter().sum::<f32>() / n as f32;
-    let crest = if mean > 1e-9 {
-        (max / mean).min(15.0) / 10.0
-    } else {
-        0.1
-    };
-    [
-        peak as f32 / n as f32,
-        tail,
-        mid,
-        active,
-        (peaks.min(20) as f32) / 10.0,
-        crest,
-    ]
-}
-
 fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
+    let profile = std::env::var_os("SH_PROFILE").is_some();
+    let t0 = Instant::now();
+    // Scan the narrow descriptor projection in rowid order (`NOT INDEXED`
+    // avoids both the name-index detour and a temp b-tree for ORDER BY). The
+    // bulky `analysis` row (peaks/wave) and JSON `details` are never touched.
     let mut q = db.prepare(
-        "SELECT m.id,m.path,m.name,m.category,m.duration,m.bpm,m.tags,m.custom,a.features,a.wave,a.details,
+        "SELECT m.id,m.path,m.name,m.category,m.duration,m.bpm,m.tags,m.custom,d.data,
                 COALESCE(am.category,0),COALESCE(am.confidence,0),COALESCE(am.tags,''),
                 COALESCE(am.scores,''),COALESCE(am.engine,''),
                 COALESCE(s.category,0),COALESCE(s.confidence,0)
-         FROM media m JOIN analysis a ON a.id=m.id
+         FROM media m NOT INDEXED JOIN descriptors d ON d.id=m.id
          LEFT JOIN auto_media am ON am.media=m.id
          LEFT JOIN auto_suggest s ON s.media=m.id
          WHERE m.removed=0 AND m.broken=0 ORDER BY m.id",
     )?;
     let mut rows = q.query([])?;
     let mut out = Vec::new();
-    while let Some(r) = rows.next()? {
-        let features: Vec<f32> = r
-            .get_ref(8)?
-            .as_blob()
-            .map(store::floats)
-            .unwrap_or_default();
-        if features.len() < 12 {
+    let mut folders = FolderCache::default();
+    let mut t_class = std::time::Duration::ZERO;
+    let mut t_step_total = std::time::Duration::ZERO;
+    loop {
+        let t_step = Instant::now();
+        let next = rows.next()?;
+        t_step_total += t_step.elapsed();
+        let Some(r) = next else { break };
+        let blob: Vec<u8> = match r.get_ref(8)?.as_blob() {
+            Ok(b) => b.to_vec(),
+            Err(_) => continue,
+        };
+        let Some((feat, env, rich)) = parse_desc_blob(&blob) else {
             continue;
-        }
-        let wave: Vec<f32> = r
-            .get_ref(9)?
-            .as_blob()
-            .map(store::floats)
-            .unwrap_or_default();
+        };
         let path: String = r.get(1)?;
         let name: String = r.get(2)?;
         let folder = folder_of(&path).to_owned();
         let category: i64 = r.get(3)?;
         let custom: i64 = r.get(7)?;
-        let details: String = r.get(10).unwrap_or_default();
-        let rich = parse_rich(&details);
         let manual = custom & 1 != 0;
-        let rule = classifier.classify(&name, &folder);
+        let tc = Instant::now();
+        let rule = classifier.classify_cached(&name, &folder, &mut folders);
+        t_class += tc.elapsed();
         let seed = if manual {
             (category != 106 && category != 108).then_some(category)
         } else {
             (rule != 106 && rule != 108).then_some(rule)
         };
-        let mut feat = [0f32; 12];
-        feat.copy_from_slice(&features[..12]);
-        let env = envelope(&wave);
         let duration: f32 = r.get(4)?;
         let bpm: f32 = r.get(5)?;
-        let raw = vec![
-            feat[0],
-            feat[1],
-            feat[2],
-            feat[3],
-            feat[4],
-            feat[5],
-            feat[6],
-            feat[7],
-            feat[8],
-            feat[9],
-            feat[10],
-            feat[11],
-            (duration.max(0.0) + 1.0).ln(),
-            env[0],
-            env[1],
-            env[2],
-            env[3],
-            env[4],
-            env[5],
-        ];
+        // Base 19 dims here; `standardize` appends the rich descriptors.
+        let mut raw = Vec::with_capacity(BASE_DIM);
+        raw.extend_from_slice(&feat);
+        raw.push((duration.max(0.0) + 1.0).ln());
+        raw.extend_from_slice(&env);
         out.push(Obs {
             id: r.get(0)?,
             folder,
@@ -481,20 +561,109 @@ fn load(db: &Connection, classifier: &Classifier) -> Result<Vec<Obs>> {
             feat,
             env,
             old: Old {
-                category: r.get(11)?,
-                confidence: r.get(12)?,
-                tags: r.get(13)?,
-                scores: r.get(14)?,
-                engine: r.get(15)?,
-                suggested: r.get(16)?,
-                suggested_confidence: r.get(17)?,
+                category: r.get(9)?,
+                confidence: r.get(10)?,
+                tags: r.get(11)?,
+                scores: r.get(12)?,
+                engine: r.get(13)?,
+                suggested: r.get(14)?,
+                suggested_confidence: r.get(15)?,
             },
             raw,
             rich,
             vec: Vec::new(),
         });
     }
+    if profile {
+        eprintln!(
+            "[profile] load rows={} total={:.1}ms step={:.1}ms classify={:.1}ms",
+            out.len(),
+            t0.elapsed().as_secs_f64() * 1000.0,
+            t_step_total.as_secs_f64() * 1000.0,
+            t_class.as_secs_f64() * 1000.0
+        );
+    }
     Ok(out)
+}
+
+/// Ensure the engine descriptor projection is populated for every analysed
+/// audio row. Libraries created before the projection existed are upgraded in
+/// one pass: legacy rich JSON from `analysis.details` is folded into the blob
+/// (and the bulky JSON cleared) while older base-only rows get the 18-float
+/// descriptor with their waveform envelope. Returns the number of rows filled.
+fn ensure_descriptors(db: &Connection) -> Result<usize> {
+    let missing: i64 = db.query_row(
+        "SELECT COUNT(*) FROM media m JOIN analysis a ON a.id=m.id
+         LEFT JOIN descriptors d ON d.id=m.id
+         WHERE m.removed=0 AND m.broken=0 AND m.midi=0 AND d.id IS NULL
+           AND length(a.features)>=48",
+        [],
+        |r| r.get(0),
+    )?;
+    if missing == 0 {
+        return Ok(0);
+    }
+    let mut q = db.prepare(
+        "SELECT m.id,a.features,a.wave,a.details FROM media m JOIN analysis a ON a.id=m.id
+         LEFT JOIN descriptors d ON d.id=m.id
+         WHERE m.removed=0 AND m.broken=0 AND m.midi=0 AND d.id IS NULL
+           AND length(a.features)>=48 ORDER BY m.id",
+    )?;
+    let mut rows = q.query([])?;
+    let mut updates: Vec<(i64, Vec<u8>, bool)> = Vec::new();
+    while let Some(r) = rows.next()? {
+        let id: i64 = r.get(0)?;
+        let features: Vec<f32> = r
+            .get_ref(1)?
+            .as_blob()
+            .map(store::floats)
+            .unwrap_or_default();
+        if features.len() < 12 {
+            continue;
+        }
+        let wave: Vec<f32> = r
+            .get_ref(2)?
+            .as_blob()
+            .map(store::floats)
+            .unwrap_or_default();
+        let env = envelope(&wave);
+        let details: String = r.get(3).unwrap_or_default();
+        let rich = parse_rich(&details);
+        let mut blob = Vec::with_capacity(store::DESC_RICH_BYTES);
+        for v in features[..12].iter().chain(env.iter()).chain(
+            rich.iter()
+                .flat_map(|v| v.iter())
+                .take(if rich.is_some() { RICH_DIM } else { 0 }),
+        ) {
+            blob.extend_from_slice(&v.to_le_bytes());
+        }
+        let clear_json = rich.is_some();
+        updates.push((id, blob, clear_json));
+    }
+    drop(rows);
+    drop(q);
+    if updates.is_empty() {
+        return Ok(0);
+    }
+    let cleared = updates.iter().filter(|u| u.2).count();
+    let tx = db.unchecked_transaction()?;
+    {
+        let mut ins = tx.prepare("INSERT OR REPLACE INTO descriptors(id,data) VALUES(?1,?2)")?;
+        let mut clear =
+            tx.prepare("UPDATE analysis SET details='' WHERE id=?1 AND details LIKE '%\"mfcc\"%'")?;
+        for (id, blob, clear_json) in &updates {
+            ins.execute(params![id, blob])?;
+            if *clear_json {
+                clear.execute([id])?;
+            }
+        }
+    }
+    tx.commit()?;
+    // Reclaim the freed JSON text so an upgraded library shrinks on disk.
+    if cleared > 256 {
+        let _ = db.execute_batch("VACUUM");
+    }
+    Ok(updates.len())
 }
 
 fn standardize(obs: &mut [Obs]) {
@@ -547,18 +716,18 @@ fn standardize(obs: &mut [Obs]) {
 
 type FolderCounts = HashMap<String, Vec<(i64, usize)>>;
 
-fn build_seeds(obs: &[Obs], exclude: &HashSet<i64>) -> (Vec<Seed>, FolderCounts) {
-    let mut seeds = Vec::new();
+fn build_seeds(obs: &[Obs], exclude: &HashSet<i64>) -> (SeedSet, FolderCounts) {
+    let dim = obs.first().map_or(0, |o| o.vec.len());
+    let mut labels = Vec::new();
+    let mut data = Vec::new();
     let mut folders: HashMap<String, HashMap<i64, usize>> = HashMap::new();
     for o in obs {
         let Some(label) = o.seed else { continue };
-        if exclude.contains(&o.id) {
+        if exclude.contains(&o.id) || dim == 0 || o.vec.len() != dim {
             continue;
         }
-        seeds.push(Seed {
-            label,
-            vec: o.vec.clone(),
-        });
+        labels.push(label);
+        data.extend_from_slice(&o.vec);
         *folders
             .entry(o.folder.clone())
             .or_default()
@@ -569,7 +738,7 @@ fn build_seeds(obs: &[Obs], exclude: &HashSet<i64>) -> (Vec<Seed>, FolderCounts)
         .into_iter()
         .map(|(k, m)| (k, m.into_iter().collect()))
         .collect();
-    (seeds, folders)
+    (SeedSet { labels, data, dim }, folders)
 }
 
 fn add_vote(votes: &mut Vec<(i64, f32)>, cat: i64, weight: f32) {
@@ -581,30 +750,20 @@ fn add_vote(votes: &mut Vec<(i64, f32)>, cat: i64, weight: f32) {
 }
 
 fn vote(
-    seeds: &[Seed],
+    seeds: &SeedSet,
     folders: &FolderCounts,
     folder: &str,
     vec: &[f32],
     cold: Option<(i64, f32)>,
+    dist: &mut Vec<(f32, u32)>,
 ) -> Option<Vote> {
     if seeds.is_empty() {
         return None;
     }
-    let mut dist: Vec<(f32, usize)> = seeds
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let sum: f32 = vec
-                .iter()
-                .zip(&s.vec)
-                .map(|(a, b)| {
-                    let d = a - b;
-                    d * d
-                })
-                .sum();
-            (sum, i)
-        })
-        .collect();
+    dist.clear();
+    for i in 0..seeds.len() {
+        dist.push((dist_sq(vec, seeds.row(i)), i as u32));
+    }
     let k = K.min(dist.len());
     if k < dist.len() {
         dist.select_nth_unstable_by(k - 1, |a, b| a.0.total_cmp(&b.0));
@@ -613,7 +772,7 @@ fn vote(
     let mut b0 = f32::MAX;
     let mut b1 = f32::MAX;
     let mut b2 = f32::MAX;
-    for &(d2, _) in &dist {
+    for &(d2, _) in dist.iter() {
         if d2 < b0 {
             b2 = b1;
             b1 = b0;
@@ -627,8 +786,23 @@ fn vote(
     }
     let near = ((b0.min(1e9) + b1.min(1e9) + b2.min(1e9)) / 3.0).sqrt();
     let mut votes: Vec<(i64, f32)> = Vec::new();
-    for &(_, idx) in &dist {
-        add_vote(&mut votes, seeds[idx].label, 1.0);
+    // Distance-weighted votes softmax-normalised to the same total mass as
+    // uniform votes, so pack/cold weights and gates keep their calibration.
+    let tau = knn_tau();
+    let mut weights = [0f32; K];
+    let mut sum_w = 0f32;
+    for (slot, &(d2, _)) in dist.iter().enumerate() {
+        let w = if tau <= 0.0 || !tau.is_finite() {
+            1.0
+        } else {
+            (-d2.max(0.0).sqrt() / tau).exp()
+        };
+        weights[slot] = w;
+        sum_w += w;
+    }
+    let norm = if sum_w > 0.0 { k as f32 / sum_w } else { 1.0 };
+    for (slot, &(_, idx)) in dist.iter().enumerate() {
+        add_vote(&mut votes, seeds.labels[idx as usize], weights[slot] * norm);
     }
     if let Some((cat, p)) = cold
         && p >= 0.55
@@ -954,10 +1128,28 @@ fn load_feedback(db: &Connection) -> Result<HashMap<i64, HashSet<String>>> {
 /// Run auto classification and tagging against a library database.
 pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
     let started = Instant::now();
+    let profile = std::env::var_os("SH_PROFILE").is_some();
+    let mut mark = Instant::now();
+    let mut lap = |label: &str| {
+        if profile {
+            eprintln!(
+                "[profile] {label}: {:.1}ms",
+                mark.elapsed().as_secs_f64() * 1000.0
+            );
+            mark = Instant::now();
+        }
+    };
     store::ensure_auto_schema(db)?;
+    let upgraded = ensure_descriptors(db)?;
+    if profile && upgraded > 0 {
+        eprintln!("[profile] populated {upgraded} descriptor rows");
+    }
     let classifier = Classifier::compile(&prefs.rules)?;
+    lap("compile classifier");
     let mut obs = load(db, &classifier)?;
+    lap("load+classify");
     standardize(&mut obs);
+    lap("standardize");
     let empty = HashSet::new();
     let (seeds, folders) = build_seeds(&obs, &empty);
     let rejected = load_feedback(db)?;
@@ -993,7 +1185,7 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
     }
     let prepared: Vec<Prepared> = obs
         .par_iter()
-        .map(|o| {
+        .map_init(Vec::new, |scratch: &mut Vec<(f32, u32)>, o| {
             let manual = o.custom & 1 != 0;
             let auto_owned = o.old.category != 0 && o.old.category == o.category;
             let candidate = !manual && o.seed.is_none() && (o.category == 106 || auto_owned);
@@ -1007,7 +1199,7 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
                 let vote_res = if seeds.is_empty() {
                     None
                 } else {
-                    vote(&seeds, &folders, &o.folder, &o.vec, cold)
+                    vote(&seeds, &folders, &o.folder, &o.vec, cold, scratch)
                 };
                 if seeds.is_empty() {
                     if let Some((cat, p)) = cold
@@ -1062,6 +1254,7 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
         })
         .collect();
 
+    lap("predict+tags");
     let tx = db.unchecked_transaction()?;
     {
         let mut upsert = tx.prepare(
@@ -1172,6 +1365,7 @@ pub fn run(db: &Connection, prefs: &Preferences) -> Result<Stats> {
         }
     }
     tx.commit()?;
+    lap("sql write");
     stats.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     Ok(stats)
 }
@@ -1227,6 +1421,7 @@ type SweepFn = Box<dyn Fn(&SweepRow) -> bool>;
 
 pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
     store::ensure_auto_schema(db)?;
+    ensure_descriptors(db)?;
     let classifier = Classifier::compile(&prefs.rules)?;
     let mut obs = load(db, &classifier)?;
     standardize(&mut obs);
@@ -1256,6 +1451,7 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
     let supported: HashSet<i64> = cold_model()
         .map(|m| m.classes.iter().copied().collect())
         .unwrap_or_default();
+    let mut eval_dist: Vec<(f32, u32)> = Vec::new();
     for o in &obs {
         let Some(label) = o.seed else { continue };
         if !test.contains(&o.id) {
@@ -1274,7 +1470,7 @@ pub fn evaluate(db: &Connection, prefs: &Preferences) -> Result<Evaluation> {
             }
             cold_confs.push((p, ok));
         }
-        let Some(v) = vote(&seeds, &folders, &o.folder, &o.vec, cold) else {
+        let Some(v) = vote(&seeds, &folders, &o.folder, &o.vec, cold, &mut eval_dist) else {
             continue;
         };
         let ok = v.category == label;

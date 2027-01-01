@@ -385,9 +385,8 @@ impl Store {
             let mut put=tx.prepare("INSERT INTO media(path,name,size,modified,created,duration,rate,channels,bitrate,bpm,key,category,
                 tags,favorite,plays,played,midi,broken,rating,notes,custom) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")?;
             let mut lookup = tx.prepare("SELECT id FROM media WHERE path=?")?;
-            let mut data = tx.prepare(
-                "INSERT INTO analysis(id,wave,peaks,features,details) VALUES(?,?,?,?,?)",
-            )?;
+            let mut data =
+                tx.prepare("INSERT INTO analysis(id,wave,features,details) VALUES(?,?,?,?)")?;
             let mut embedding =
                 tx.prepare("INSERT OR IGNORE INTO vectors(id,model,data) VALUES(?,?,?)")?;
             while let Some(r) = rows.next()? {
@@ -485,7 +484,7 @@ impl Store {
                     String::new()
                 };
                 if !wave.is_empty() || !features.is_empty() || midi {
-                    data.execute(params![id, wave, peaks, features, details])?;
+                    data.execute(params![id, wave, features, details])?;
                 }
                 for model in ["text", "clap"] {
                     let blob = vector(r, &format!("{model}_embedding"));
