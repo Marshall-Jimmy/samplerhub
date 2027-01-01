@@ -863,8 +863,8 @@ impl Hub {
         }
         // Continuously looping pattern tracks use dedicated slots and restart
         // when their assigned clip changes.
-        for n in 0..p.tracks.len().min(10) {
-            let desired = if p.tracks[n].looping {
+        for (n, track) in p.tracks.iter().take(10).enumerate() {
+            let desired = if track.looping {
                 clips
                     .get(n)
                     .and_then(|o| o.as_ref())
@@ -910,8 +910,7 @@ impl Hub {
                 0
             };
             let at = (seq.next_frame + swing).max(now);
-            for n in 0..p.tracks.len().min(10) {
-                let t = &p.tracks[n];
+            for (n, t) in p.tracks.iter().take(10).enumerate() {
                 if t.looping {
                     continue;
                 }
