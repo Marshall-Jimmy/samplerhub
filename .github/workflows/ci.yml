@@ -59,9 +59,18 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check all targets
+        shell: bash
         env:
           CARGO_BUILD_JOBS: ${{ runner.os == 'Linux' && '2' || '4' }}
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: |
+          if cargo clippy --locked --all-targets -- -D warnings > clippy.log 2>&1; then
+            exit 0
+          fi
+          sed 's/%/%25/g' clippy.log | fold -w 700 | head -120 | while IFS= read -r line; do
+            printf '::error::%s\n' "$line"
+          done
+          tail -60 clippy.log
+          exit 1
       - name: Run unit and integration tests
         run: cargo test --locked --all-targets
       - name: Query a disposable native library
