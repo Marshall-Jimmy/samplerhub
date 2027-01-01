@@ -338,10 +338,20 @@ struct LoftyMeta {
     tag_key: Option<String>,
 }
 
-fn probe_with_lofty(path: &str) -> Option<LoftyMeta> {
+fn probe_with_lofty(path: &str, prefetched: Option<&[u8]>) -> Option<LoftyMeta> {
     use lofty::prelude::*;
     use lofty::tag::ItemKey;
-    let tagged = lofty::read_from_path(path).ok()?;
+    let tagged = match prefetched {
+        // Parsing metadata from bytes already in memory avoids a second file
+        // open/seek pass for the dominant WAV path.
+        Some(bytes) => lofty::probe::Probe::with_file_type(
+            std::io::Cursor::new(bytes),
+            lofty::file::FileType::Wav,
+        )
+        .read()
+        .ok()?,
+        None => lofty::read_from_path(path).ok()?,
+    };
     let props = tagged.properties();
     let mut tag_bpm = None;
     let mut tag_key = None;
@@ -1093,15 +1103,7 @@ pub fn estimate_key_with_frames(
         };
         let base = frame_idx * hop;
         let frame = &samples[base..base + n];
-        plan.transform(frame, &mut re, &mut im);
-        for &(i, pc) in bins.iter() {
-            let i = i as usize;
-            let m2 = re[i] * re[i] + im[i] * im[i];
-            if m2 <= 0.0 {
-                continue;
-            }
-            chroma[pc as usize] += m2;
-        }
+        plan.sparse_power(frame, &mut re, &mut im, &bins, &mut chroma);
     }
     let total: f32 = chroma.iter().sum();
     if total <= 1e-9 {
@@ -1181,7 +1183,7 @@ fn analyze_one_inner(
                 samples = Some((wav.samples, wav.sample_rate));
             }
             Err(err) => {
-                if let Some(meta) = probe_with_lofty(&file.path) {
+                if let Some(meta) = probe_with_lofty(&file.path, prefetched) {
                     result.duration = meta.duration;
                     result.sample_rate = meta.sample_rate;
                     result.bit_rate = meta.bit_rate;
@@ -1200,13 +1202,13 @@ fn analyze_one_inner(
             && (cfg.want_bpm || cfg.want_key)
             && result.tag_bpm.is_none()
             && result.tag_key.is_none()
-            && let Some(meta) = probe_with_lofty(&file.path)
+            && let Some(meta) = probe_with_lofty(&file.path, prefetched)
         {
             result.tag_bpm = meta.tag_bpm;
             result.tag_key = meta.tag_key;
         }
     } else {
-        match probe_with_lofty(&file.path) {
+        match probe_with_lofty(&file.path, None) {
             Some(meta) => {
                 result.duration = meta.duration;
                 result.sample_rate = meta.sample_rate;

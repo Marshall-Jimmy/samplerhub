@@ -47,6 +47,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Cold/full import is 1.48x faster: a fresh import of the 13,260-file, 34.4 GB
+  test library drops from 76.7 s to 51.8 s. Extraction now runs on a
+  work-stealing worker queue that streams results into overlapping SQLite write
+  transactions instead of chunk barriers, the default worker count tracks the
+  machine's logical CPUs (up to 28), WAVs are read into a reused per-worker
+  buffer with blake3 hashing and metadata checks on the same open handle,
+  WAV tags are parsed from the already-read bytes, and analysis uses packed
+  real-input FFTs for features, tempo and key detection (key and BPM stay
+  identical on the sample; one rounded BPM out of 13,260 differs by 0.1) with
+  the classifier output unchanged.
+- Fixed the online page sort/key dropdowns growing wider while audio plays:
+  the egui popup content now has a fixed width (160 px for sort, 190 px for
+  key), so continuous playback repaints no longer accumulate width drift.
+  Added an offscreen regression test covering the open popup across 80 frames.
+
 - Faster open, import start and auto-tag warm-up: an already-initialised library
   skips the idempotent schema DDL and its write transaction, the auto-classification
   schema check reuses the same fast table/trigger probe, and the legacy `peaks`

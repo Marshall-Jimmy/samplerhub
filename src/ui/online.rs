@@ -973,6 +973,7 @@ impl Hub {
             .width(86.)
             .selected_text(tr(orders.get(q.order).unwrap_or(&orders[0])))
             .show_ui(&mut sub, |ui| {
+                ui.set_width(160.);
                 for (i, label) in orders.iter().enumerate() {
                     ui.selectable_value(&mut q.order, i, tr(label));
                 }
@@ -985,6 +986,7 @@ impl Hub {
                 &q.key
             })
             .show_ui(&mut sub, |ui| {
+                ui.set_width(190.);
                 ui.selectable_value(&mut q.key, String::new(), tr("全部调性"));
                 for key in NOTES {
                     ui.horizontal(|ui| {
@@ -2264,6 +2266,92 @@ impl Hub {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn order_popup_keeps_a_fixed_width_across_repaints() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let launch = crate::Launch {
+            profile: dir.path().to_path_buf(),
+            view: "online".into(),
+            ..Default::default()
+        };
+        let mut prefs = Preferences::default();
+        prefs.layout.sidebar = 256.;
+        let mut hub = Hub::create(&ctx, launch, prefs);
+        let mut raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280., 800.))),
+            focused: true,
+            ..Default::default()
+        };
+        for frame in 0..200 {
+            raw.time = Some(frame as f64 * 0.01);
+            let _ = ctx.run(raw.clone(), |ctx| hub.draw_frame(ctx, None));
+            if hub.loaded {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(hub.loaded);
+        let item = samplerhub::online::Item {
+            id: "layout-1".into(),
+            name: "Layout Kick".into(),
+            source: samplerhub::online::Source::Lots,
+            seconds: 3.,
+            ..Default::default()
+        };
+        hub.page = Page::Online;
+        hub.discover.q.source = samplerhub::online::Source::Lots;
+        hub.discover.q.order = 0;
+        hub.discover.show_local = false;
+        hub.discover.results.items = vec![item.clone()];
+        hub.discover.results.total = 1;
+        hub.discover.view = vec![0];
+        hub.discover.filtered = Some(hub.discover.q.clone());
+        hub.player.row = Some(item.row(std::path::Path::new("missing.mp3")));
+        hub.discover
+            .waves
+            .insert(item.uid(), Arc::from(vec![0.4f32; 200]));
+        let mut events = vec![];
+        let mut widths = vec![];
+        for frame in 0..80 {
+            raw.time = Some(frame as f64 * 0.02);
+            if frame == 8 {
+                events.push(Event::PointerButton {
+                    pos: pos2(518., 228.),
+                    button: PointerButton::Primary,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                });
+            } else if frame == 9 {
+                events.push(Event::PointerButton {
+                    pos: pos2(518., 228.),
+                    button: PointerButton::Primary,
+                    pressed: false,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            raw.events = std::mem::take(&mut events);
+            hub.player.progress = frame as f32 / 80.;
+            let out = ctx.run(raw.clone(), |ctx| hub.draw_frame(ctx, None));
+            if let Some(r) = out.shapes.iter().find_map(|cs| match &cs.shape {
+                egui::Shape::Rect(r)
+                    if (r.rect.min.x - 482.).abs() < 1. && r.rect.width() > 20. =>
+                {
+                    Some(r.rect)
+                }
+                _ => None,
+            }) {
+                widths.push(r.width());
+            }
+        }
+        assert!(widths.len() > 20, "popup did not open: {widths:?}");
+        let first = widths[0];
+        assert!(
+            widths.iter().all(|w| (w - first).abs() < 0.01),
+            "popup width drifted: {widths:?}"
+        );
+    }
+
     #[test]
     fn queue_preserves_stack_and_latest_seek() {
         let mut p = Pending::default();

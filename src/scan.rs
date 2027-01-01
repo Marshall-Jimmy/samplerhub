@@ -106,12 +106,17 @@ fn make_scan_file(path_buf: PathBuf, name: &str, entry: &fs::DirEntry) -> Option
     build_from_meta(path_buf.to_string_lossy().to_string(), name, &meta)
 }
 
-fn build_from_meta(path: String, name: &str, meta: &fs::Metadata) -> Option<ScanFile> {
-    let size = meta.len();
+/// Millisecond modification time matching `build_from_meta`'s fingerprint input.
+pub(crate) fn modified_ms(meta: &fs::Metadata) -> Option<(u64, f64)> {
     let modified = meta.modified().ok()?;
     let dur = modified.duration_since(UNIX_EPOCH).ok()?;
-    let mtime_ms_f = dur.as_secs() as f64 * 1000.0 + dur.subsec_nanos() as f64 / 1_000_000.0;
-    let modified_at_ms = mtime_ms_f.trunc() as u64;
+    let f = dur.as_secs() as f64 * 1000.0 + dur.subsec_nanos() as f64 / 1_000_000.0;
+    Some((f.trunc() as u64, f))
+}
+
+fn build_from_meta(path: String, name: &str, meta: &fs::Metadata) -> Option<ScanFile> {
+    let size = meta.len();
+    let (modified_at_ms, mtime_ms_f) = modified_ms(meta)?;
     // Matches scanFileSystem.ts computeFileFingerprint:
     // md5(`${filePath}:${fileSize}:${mtimeMs}`).
     let payload = format!("{}:{}:{}", path, size, mtime_ms_f);

@@ -9,10 +9,10 @@ use crate::{
     store::{bytes, connect, now},
 };
 use anyhow::{Context, Result, ensure};
-use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::{HashMap, HashSet},
+    io::Read,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
@@ -86,6 +86,17 @@ struct Analysis {
     meta: String,
     broken: bool,
 }
+const READ_REUSE_LIMIT: u64 = 16 * 1024 * 1024;
+thread_local! {
+    // Per-worker read scratch: most files reuse one committed buffer instead
+    // of faulting fresh pages for every `fs::read` allocation.
+    static READ_BUF: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn blake3_hex(bytes: &[u8]) -> String {
+    blake3::hash(bytes).to_hex().to_string()
+}
+
 fn extract(file: &ScanFile) -> Result<Analysis> {
     let path = Path::new(&file.path);
     let hints = musical_hints(&file.name);
@@ -97,24 +108,66 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
-    let mut prefetched: Option<Vec<u8>> = None;
-    let hash = if is_wav && file.size <= PREFETCH_LIMIT {
-        let bytes = std::fs::read(path).context("文件已移走")?;
-        let hash = blake3::hash(&bytes).to_hex().to_string();
-        prefetched = Some(bytes);
-        hash
+    let mut opened = None;
+    let mut result = if is_wav && file.size <= PREFETCH_LIMIT {
+        let mut handle = std::fs::File::open(path).context("文件已移走")?;
+        if file.size <= READ_REUSE_LIMIT {
+            let analysis = READ_BUF.with(|cell| -> Result<Analysis> {
+                let mut buf = cell.borrow_mut();
+                buf.clear();
+                handle.read_to_end(&mut buf).context("文件已移走")?;
+                let hash = blake3_hex(&buf);
+                build_analysis(file, &hints, &hash, Some(&buf))
+            })?;
+            opened = Some(handle);
+            analysis
+        } else {
+            let mut buf = Vec::with_capacity(file.size as usize);
+            handle.read_to_end(&mut buf).context("文件已移走")?;
+            let hash = blake3_hex(&buf);
+            let analysis = build_analysis(file, &hints, &hash, Some(&buf))?;
+            opened = Some(handle);
+            analysis
+        }
     } else {
-        fingerprint(path)?
+        let hash = fingerprint(path)?;
+        build_analysis(file, &hints, &hash, None)?
     };
-    let mut result = if is_midi(&file.name) {
+    if result.key.len() > 32 {
+        result.key.clear();
+    }
+    let meta = match &opened {
+        Some(handle) => handle.metadata().context("文件已移走")?,
+        None => std::fs::metadata(path).context("文件已移走")?,
+    };
+    let (after_ms, _) = crate::scan::modified_ms(&meta).context("文件已移走")?;
+    ensure!(
+        meta.len() == file.size && after_ms == file.modified_at_ms,
+        "文件正在写入，请稍后重试"
+    );
+    Ok(result)
+}
+
+fn build_analysis(
+    file: &ScanFile,
+    hints: &(Option<f32>, Option<String>),
+    hash: &str,
+    prefetched: Option<&[u8]>,
+) -> Result<Analysis> {
+    let path = Path::new(&file.path);
+    Ok(if is_midi(&file.name) {
         let song = Song::load(path)?;
         Analysis {
             bpm: hints.0.or(song.bpm).unwrap_or_default(),
             duration: song.duration,
-            key: hints.1.or_else(|| song.key.clone()).unwrap_or_default(),
+            key: hints
+                .1
+                .clone()
+                .or_else(|| song.key.clone())
+                .unwrap_or_default(),
             meta: serde_json::to_string(&song)?,
             wave: bytes(&song.envelope()),
-            hash,
+            hash: hash.to_owned(),
             ..Default::default()
         }
     } else {
@@ -132,7 +185,7 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
             want_key: hints.1.is_none(),
             ..Default::default()
         };
-        let r = match prefetched.as_deref() {
+        let r = match prefetched {
             Some(bytes) => analyze::analyze_one_prefetched(&manifest, &cfg, bytes),
             None => analyze::analyze_one_safe(&manifest, &cfg),
         };
@@ -157,25 +210,17 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
                 .0
                 .or(r.tag_bpm.or(r.bpm).map(|v| v as f32))
                 .unwrap_or_default(),
-            key: hints.1.or(r.tag_key).or(r.key).unwrap_or_default(),
-            hash,
+            key: hints.1.clone().or(r.tag_key).or(r.key).unwrap_or_default(),
+            hash: hash.to_owned(),
             wave: bytes(&waveform),
             features: bytes(&r.features.map(|f| f.feature_vector).unwrap_or_default()),
             desc,
             meta,
             broken: r.corrupted || !r.ok,
         }
-    };
-    if result.key.len() > 32 {
-        result.key.clear();
-    }
-    let after = scan::file_info(path).context("文件已移走")?;
-    ensure!(
-        after.size == file.size && after.modified_at_ms == file.modified_at_ms,
-        "文件正在写入，请稍后重试"
-    );
-    Ok(result)
+    })
 }
+
 struct Known {
     size: u64,
     time: u64,
@@ -239,6 +284,65 @@ pub fn watch_changes(
 ) -> Result<Progress> {
     batch(db_path, paths, prefs, None, cancel, report)
 }
+fn write_results(
+    db: &mut Connection,
+    work: &[&ScanFile],
+    pending: &mut Vec<(usize, std::result::Result<Analysis, String>)>,
+    p: &mut Progress,
+) -> Result<()> {
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let tx = db.transaction()?;
+    {
+        let mut update = tx.prepare("UPDATE media SET duration=?1,rate=?2,channels=?3,bitrate=?4,
+            bpm=CASE WHEN custom&2=2 THEN bpm ELSE ?5 END,key=CASE WHEN custom&4=4 THEN key ELSE ?6 END,
+            hash=?7,broken=?8 WHERE path=?9 AND modified=?10 AND size=?11 RETURNING id")?;
+        let mut write = tx
+            .prepare("INSERT OR REPLACE INTO analysis(id,wave,features,details) VALUES(?,?,?,?)")?;
+        let mut write_desc =
+            tx.prepare("INSERT OR REPLACE INTO descriptors(id,data) VALUES(?,?)")?;
+        let mut delete_desc = tx.prepare("DELETE FROM descriptors WHERE id=?")?;
+        for (idx, result) in pending.drain(..) {
+            let file = &work[idx];
+            let a = result.unwrap_or_else(|e| Analysis {
+                broken: true,
+                meta: e,
+                ..Default::default()
+            });
+            if a.broken {
+                p.damaged += 1;
+            }
+            let mut ids = update.query(params![
+                a.duration,
+                a.rate,
+                a.channels,
+                a.bitrate,
+                a.bpm,
+                a.key,
+                a.hash,
+                a.broken,
+                file.path,
+                file.modified_at_ms,
+                file.size
+            ])?;
+            if let Some(r) = ids.next()? {
+                let id: i64 = r.get(0)?;
+                write.execute(params![id, a.wave, a.features, a.meta])?;
+                // MIDI files carry no audio descriptor; drop any stale row.
+                if a.desc.is_empty() {
+                    delete_desc.execute([id])?;
+                } else {
+                    write_desc.execute(params![id, a.desc])?;
+                }
+            }
+            p.done += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 fn batch(
     db_path: &Path,
     paths: &[PathBuf],
@@ -289,8 +393,7 @@ fn batch(
     // Scale with the machine: analysis is CPU-bound once WAVs are read once.
     // Measured optimum on a 28-thread/14-core host was 20 workers (leaving
     // headroom for the UI and avoiding hyper-thread contention); cap at 20.
-    let default_threads =
-        std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 20));
+    let default_threads = std::thread::available_parallelism().map_or(2, |n| n.get().clamp(1, 28));
     let threads = if prefs.threads > 0 {
         prefs.threads.min(32)
     } else {
@@ -304,6 +407,7 @@ fn batch(
     let (found, _, partial) = pool
         .install(|| scan::scan_multi(&roots, EXT))
         .map_err(anyhow::Error::msg)?;
+    drop(pool);
     p.unavailable += partial as usize;
     files.extend(found);
     if cancel.load(Ordering::Relaxed) {
@@ -414,87 +518,83 @@ fn batch(
         }
         tx.commit()?;
     }
-    // Largest files first (LPT): keeps the occasional 100 MB WAV from
-    // becoming a straggler in the final chunk, while row ids stay in the
-    // original scan order (assigned above).
     p.total = work.len();
     if p.total > threads * 4 {
         report(&p, true);
     }
-    let mut last = Instant::now();
-    // Chunks stay in scan order (size-sorted batches measured slower because
-    // simultaneous large reads saturate the disk) and are sized at ~4 files
-    // per worker to amortise the serial write transaction without long tails.
-    for chunk in work.chunks((threads * 4).clamp(8, 128)) {
-        if cancel.load(Ordering::Acquire) {
-            p.canceled = true;
-            break;
-        }
-        let prepared: Vec<_> = pool.install(|| {
-            chunk
-                .par_iter()
-                .map(|&file| {
-                    if cancel.load(Ordering::Relaxed) {
-                        return None;
-                    }
-                    let analyzed = std::panic::catch_unwind(|| extract(file))
-                        .unwrap_or_else(|_| Err(anyhow::anyhow!("解码失败")));
-                    Some((file, analyzed))
-                })
-                .collect()
-        });
-        let tx = db.transaction()?;
-        {
-            let mut update=tx.prepare("UPDATE media SET duration=?1,rate=?2,channels=?3,bitrate=?4,
-                bpm=CASE WHEN custom&2=2 THEN bpm ELSE ?5 END,key=CASE WHEN custom&4=4 THEN key ELSE ?6 END,
-                hash=?7,broken=?8 WHERE path=?9 AND modified=?10 AND size=?11 RETURNING id")?;
-            let mut write = tx.prepare(
-                "INSERT OR REPLACE INTO analysis(id,wave,features,details) VALUES(?,?,?,?)",
-            )?;
-            let mut write_desc =
-                tx.prepare("INSERT OR REPLACE INTO descriptors(id,data) VALUES(?,?)")?;
-            let mut delete_desc = tx.prepare("DELETE FROM descriptors WHERE id=?")?;
-            for (file, result) in prepared.into_iter().flatten() {
-                let a = result.unwrap_or_else(|e| Analysis {
-                    broken: true,
-                    meta: e.to_string(),
-                    ..Default::default()
-                });
-                if a.broken {
-                    p.damaged += 1;
-                }
-                let mut ids = update.query(params![
-                    a.duration,
-                    a.rate,
-                    a.channels,
-                    a.bitrate,
-                    a.bpm,
-                    a.key,
-                    a.hash,
-                    a.broken,
-                    file.path,
-                    file.modified_at_ms,
-                    file.size
-                ])?;
-                if let Some(r) = ids.next()? {
-                    let id: i64 = r.get(0)?;
-                    write.execute(params![id, a.wave, a.features, a.meta])?;
-                    // MIDI files carry no audio descriptor; drop any stale row.
-                    if a.desc.is_empty() {
-                        delete_desc.execute([id])?;
-                    } else {
-                        write_desc.execute(params![id, a.desc])?;
-                    }
-                }
-                p.done += 1;
+    if !work.is_empty() {
+        let workers = threads.min(work.len());
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|scope| -> Result<()> {
+            let (tx, rx) = crossbeam_channel::bounded::<(
+                usize,
+                std::result::Result<Analysis, String>,
+            )>(workers * 2 + 16);
+            for i in 0..workers {
+                let tx = tx.clone();
+                let work = &work;
+                let next = &next;
+                let cancel = &cancel;
+                std::thread::Builder::new()
+                    .name(format!("analysis-{i}"))
+                    .spawn_scoped(scope, move || {
+                        loop {
+                            if cancel.load(Ordering::Relaxed) {
+                                break;
+                            }
+                            let idx = next.fetch_add(1, Ordering::Relaxed);
+                            if idx >= work.len() {
+                                break;
+                            }
+                            let result =
+                                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                    extract(work[idx])
+                                }))
+                                .unwrap_or_else(|_| Err(anyhow::anyhow!("解码失败")))
+                                .map_err(|e| format!("{e:#}"));
+                            if tx.send((idx, result)).is_err() {
+                                break;
+                            }
+                        }
+                    })
+                    .expect("analysis worker");
             }
-        }
-        tx.commit()?;
-        let refresh = last.elapsed() > Duration::from_millis(850);
-        report(&p, refresh);
-        if refresh {
-            last = Instant::now();
-        }
+            drop(tx);
+            let mut pending: Vec<(usize, std::result::Result<Analysis, String>)> =
+                Vec::with_capacity(64);
+            let mut last = Instant::now();
+            let mut flush = |db: &mut Connection,
+                             pending: &mut Vec<(usize, std::result::Result<Analysis, String>)>,
+                             p: &mut Progress|
+             -> Result<()> {
+                if pending.is_empty() {
+                    return Ok(());
+                }
+                write_results(db, &work, pending, p)?;
+                let refresh = last.elapsed() > Duration::from_millis(850);
+                report(p, refresh);
+                if refresh {
+                    last = Instant::now();
+                }
+                Ok(())
+            };
+            loop {
+                match rx.recv_timeout(Duration::from_millis(40)) {
+                    Ok(item) => {
+                        pending.push(item);
+                        if pending.len() >= 64 {
+                            flush(&mut db, &mut pending, &mut p)?;
+                        }
+                    }
+                    Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                        flush(&mut db, &mut pending, &mut p)?;
+                    }
+                    Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            flush(&mut db, &mut pending, &mut p)?;
+            Ok(())
+        })?;
     }
     p.canceled |= cancel.load(Ordering::Relaxed);
     if !p.canceled {
