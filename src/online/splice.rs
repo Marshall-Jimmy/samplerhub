@@ -293,12 +293,85 @@ impl Graphic {
         let key = format!("visual-{}", blake3::hash(url.path().as_bytes()).to_hex());
         Some(Self { url, cover, key })
     }
+    /// Cloudinary delivery URL asking for the 144px square thumbnail the UI
+    /// actually paints, instead of the 450px asset. Falls back to the original
+    /// URL if the CDN rejects the extra transformation.
+    fn thumb_url(&self) -> Option<Url> {
+        if !self.cover {
+            return None;
+        }
+        let rest = self.url.path().strip_prefix("/image/upload/")?;
+        let mut url = self.url.clone();
+        url.set_path(&format!(
+            "/image/upload/w_144,h_144,c_fill,q_auto,f_auto/{rest}"
+        ));
+        (url.host_str() == self.url.host_str()).then_some(url)
+    }
+
+    /// Cache file name for a graphic (key already hashes the URL path).
+    pub fn cache_name(&self) -> String {
+        format!("{}.{}", self.key, if self.cover { "cover" } else { "wave" })
+    }
+
     pub fn load(&self, consent: &str) -> Result<Pixels> {
-        use std::io::{Cursor, Read};
+        self.load_cached(consent, None)
+    }
+
+    /// Load a graphic, reusing a persistent on-disk cache directory when given.
+    /// Cache entries store the validated response bytes so a repeat view skips
+    /// the network entirely; misses download, validate, decode and only then
+    /// write the file (atomically) so failures are never cached.
+    pub fn load_cached(&self, consent: &str, cache: Option<&std::path::Path>) -> Result<Pixels> {
         ensure!(consent == CONSENT, "Splice 未开启");
+        let limit = if self.cover { 2_000_000 } else { 512_000 };
+        let cache_path = cache.map(|dir| dir.join(self.cache_name()));
+        if let Some(path) = &cache_path
+            && let Ok(bytes) = std::fs::read(path)
+            && !bytes.is_empty()
+            && bytes.len() <= limit
+            && let Ok(pixels) = self.decode(bytes)
+        {
+            return Ok(pixels);
+        }
+        let bytes = self.download(limit)?;
+        let pixels = self.decode(bytes.clone())?;
+        if let Some(path) = &cache_path {
+            let dir = path.parent().unwrap_or(std::path::Path::new("."));
+            let _ = std::fs::create_dir_all(dir);
+            static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let tmp = path.with_extension(format!(
+                "tmp{}-{}",
+                std::process::id(),
+                SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+            if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_err() {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            maybe_prune_cache(dir);
+        }
+        Ok(pixels)
+    }
+
+    fn download(&self, limit: usize) -> Result<Vec<u8>> {
+        let urls: Vec<Url> = match self.thumb_url() {
+            Some(thumb) => vec![thumb, self.url.clone()],
+            None => vec![self.url.clone()],
+        };
+        let mut last_error: Option<anyhow::Error> = None;
+        for url in urls {
+            match self.fetch_bytes(&url, limit) {
+                Ok(bytes) => return Ok(bytes),
+                Err(err) => last_error = Some(err),
+            }
+        }
+        Err(last_error.unwrap_or_else(|| anyhow::anyhow!("图像或波形暂不可用")))
+    }
+
+    fn fetch_bytes(&self, url: &Url, limit: usize) -> Result<Vec<u8>> {
+        use std::io::Read;
         static HTTP: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(client);
         let response = HTTP
-            .get(self.url.as_str())
+            .get(url.as_str())
             .header(
                 "Accept",
                 if self.cover {
@@ -322,7 +395,7 @@ impl Graphic {
                 },
             "来源类型不匹配"
         );
-        let limit = if self.cover { 2_000_000 } else { 512_000 };
+        let limit = limit as u64;
         let mut bytes = vec![];
         response
             .into_body()
@@ -330,17 +403,27 @@ impl Graphic {
             .take(limit + 1)
             .read_to_end(&mut bytes)?;
         ensure!(bytes.len() as u64 <= limit, "图像或波形过大");
+        Ok(bytes)
+    }
+
+    fn decode(&self, bytes: Vec<u8>) -> Result<Pixels> {
         if self.cover {
-            let mut img = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+            let mut img =
+                image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
             let mut limits = image::Limits::default();
             limits.max_image_width = Some(2048);
             limits.max_image_height = Some(2048);
             limits.max_alloc = Some(32 * 1024 * 1024);
             img.limits(limits);
-            let cover =
-                img.decode()?
-                    .resize_to_fill(144, 144, image::imageops::FilterType::Triangle);
-            Ok(Pixels::Cover(cover.into_rgba8()))
+            let decoded = img.decode()?;
+            let cover = if decoded.width() == 144 && decoded.height() == 144 {
+                decoded.into_rgba8()
+            } else {
+                decoded
+                    .resize_to_fill(144, 144, image::imageops::FilterType::Triangle)
+                    .into_rgba8()
+            };
+            Ok(Pixels::Cover(cover))
         } else {
             let mut peaks = serde_json::from_slice::<Vec<f32>>(&bytes)?;
             ensure!(
@@ -350,6 +433,46 @@ impl Graphic {
             let peak = peaks.iter().map(|n| n.abs()).fold(0.01f32, f32::max);
             peaks.iter_mut().for_each(|p| *p = p.abs() / peak);
             Ok(Pixels::Wave(peaks.into()))
+        }
+    }
+}
+
+/// Keep the visual cache bounded: prune oldest files once it grows past
+/// ~64 MB or 8000 entries. Runs every 64 writes so it costs nothing per load.
+fn maybe_prune_cache(dir: &std::path::Path) {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    if !WRITES.fetch_add(1, Ordering::Relaxed).is_multiple_of(64) {
+        return;
+    }
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<(std::time::SystemTime, u64, std::path::PathBuf)> = rd
+        .flatten()
+        .filter_map(|e| {
+            let meta = e.metadata().ok()?;
+            if !meta.is_file() {
+                return None;
+            }
+            Some((meta.modified().ok()?, meta.len(), e.path()))
+        })
+        .collect();
+    let mut total: u64 = entries.iter().map(|e| e.1).sum();
+    const MAX_BYTES: u64 = 64 * 1024 * 1024;
+    const MAX_FILES: usize = 8000;
+    if total <= MAX_BYTES && entries.len() <= MAX_FILES {
+        return;
+    }
+    entries.sort_by_key(|e| e.0);
+    let mut count = entries.len();
+    for (_, size, path) in entries {
+        if total <= MAX_BYTES && count <= MAX_FILES {
+            break;
+        }
+        if std::fs::remove_file(&path).is_ok() {
+            total = total.saturating_sub(size);
+            count -= 1;
         }
     }
 }
@@ -660,6 +783,55 @@ mod tests {
         };
         assert!(!serde_json::to_string(&item).unwrap().contains("hidden"));
     }
+    #[test]
+    fn cover_urls_request_small_thumbnails() {
+        let files = json!([{"asset_file_type_slug":"cover_image","url":"https://splice-res.cloudinary.com/image/upload/f_auto,q_auto,w_auto/c_limit,w_450/v1504041251/1504041251.jpg"}]);
+        let cover = Graphic::from_files(&files, "abc12345", true).unwrap();
+        let thumb = cover.thumb_url().expect("thumbnail url");
+        assert_eq!(thumb.scheme(), "https");
+        assert_eq!(thumb.host_str(), Some("splice-res.cloudinary.com"));
+        assert!(
+            thumb
+                .path()
+                .starts_with("/image/upload/w_144,h_144,c_fill,q_auto,f_auto/"),
+            "{}",
+            thumb.path()
+        );
+        assert!(thumb.path().ends_with("/v1504041251/1504041251.jpg"));
+
+        let wave_files = json!([{"asset_file_type_slug":"waveform","url":"https://spliceblob.splice.com/audio_samples/abc12345.wv.json"}]);
+        let wave = Graphic::from_files(&wave_files, "abc12345", false).unwrap();
+        assert!(wave.thumb_url().is_none());
+    }
+
+    #[test]
+    fn cached_graphics_load_without_network() {
+        let dir = tempfile::tempdir().unwrap();
+        let wave_files = json!([{"asset_file_type_slug":"waveform","url":"https://spliceblob.splice.com/audio_samples/abc12345.wv.json"}]);
+        let wave = Graphic::from_files(&wave_files, "abc12345", false).unwrap();
+        std::fs::write(dir.path().join(wave.cache_name()), b"[0.5,-0.25,0.25]").unwrap();
+        match wave.load_cached(CONSENT, Some(dir.path())).unwrap() {
+            Pixels::Wave(values) => assert_eq!(&*values, &[1.0, 0.5, 0.5]),
+            Pixels::Cover(_) => panic!("expected waveform peaks"),
+        }
+
+        let cover_files = json!([{"asset_file_type_slug":"cover_image","url":"https://splice-res.cloudinary.com/image/upload/f_auto,q_auto,w_auto/c_limit,w_450/v1504041251/1504041251.jpg"}]);
+        let cover = Graphic::from_files(&cover_files, "abc12345", true).unwrap();
+        let pixels = image::RgbaImage::from_pixel(144, 144, image::Rgba([220, 40, 30, 255]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(pixels)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(dir.path().join(cover.cache_name()), png.into_inner()).unwrap();
+        match cover.load_cached(CONSENT, Some(dir.path())).unwrap() {
+            Pixels::Cover(image) => {
+                assert_eq!((image.width(), image.height()), (144, 144));
+                assert_eq!(image.get_pixel(0, 0), &image::Rgba([220, 40, 30, 255]));
+            }
+            Pixels::Wave(_) => panic!("expected cover image"),
+        }
+    }
+
     #[test]
     fn search_filters_and_unique_local_files() {
         let b = Browse {

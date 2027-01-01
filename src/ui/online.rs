@@ -118,8 +118,8 @@ impl Discovery {
             queued: HashMap::new(),
             failed: HashSet::new(),
             waves: HashMap::new(),
-            covers: lru::LruCache::new(80.try_into().unwrap()),
-            peaks: lru::LruCache::new(300.try_into().unwrap()),
+            covers: lru::LruCache::new(200.try_into().unwrap()),
+            peaks: lru::LruCache::new(800.try_into().unwrap()),
             capture: test,
             root_generation: 0,
         }
@@ -1506,7 +1506,7 @@ impl Hub {
     fn load_visual(&mut self, file: &online::splice::Graphic) {
         let d = &mut self.discover;
         if self.prefs.online_license != CONSENT
-            || d.requests.len() >= 8
+            || d.requests.len() >= 24
             || d.failed.contains(&file.key)
             || !d.requests.insert(file.key.clone())
         {
@@ -1514,8 +1514,9 @@ impl Hub {
         }
         let f = file.clone();
         let consent = self.prefs.online_license.clone();
+        let cache = self.launch.profile.join("Visual Cache");
         self.backend.mail.background(move || {
-            let data = f.load(&consent).ok();
+            let data = f.load_cached(&consent, Some(&cache)).ok();
             Ok(Reply::Network(Box::new(Network::Visual(f.key, data))))
         });
     }

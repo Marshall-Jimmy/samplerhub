@@ -199,7 +199,13 @@ where
         .https_only(https_only)
         .max_redirects(redirects)
         .timeout_connect(Some(Duration::from_secs(connect_secs)))
-        .timeout_global(Some(Duration::from_secs(global_secs)));
+        .timeout_global(Some(Duration::from_secs(global_secs)))
+        // Visual bursts (covers/waveforms) hit one CDN host many times in a
+        // row; the default pool (3 idle per host, 15 s) forces most of them
+        // into fresh TLS handshakes.
+        .max_idle_connections(32)
+        .max_idle_connections_per_host(16)
+        .max_idle_age(Duration::from_secs(60));
     if read_secs > 0 {
         config = config.timeout_per_read(Some(Duration::from_secs(read_secs)));
     }
