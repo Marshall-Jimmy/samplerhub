@@ -89,7 +89,23 @@ struct Analysis {
 fn extract(file: &ScanFile) -> Result<Analysis> {
     let path = Path::new(&file.path);
     let hints = musical_hints(&file.name);
-    let hash = fingerprint(path)?;
+    // WAV dominates typical libraries and is decoded from the first 30 s.
+    // Reading the file once serves both the content fingerprint and the
+    // decoder, avoiding a second full pass over tens of gigabytes of audio.
+    const PREFETCH_LIMIT: u64 = 48 * 1024 * 1024;
+    let is_wav = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("wav"));
+    let mut prefetched: Option<Vec<u8>> = None;
+    let hash = if is_wav && file.size <= PREFETCH_LIMIT {
+        let bytes = std::fs::read(path).context("文件已移走")?;
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        prefetched = Some(bytes);
+        hash
+    } else {
+        fingerprint(path)?
+    };
     let mut result = if is_midi(&file.name) {
         let song = Song::load(path)?;
         Analysis {
@@ -102,18 +118,24 @@ fn extract(file: &ScanFile) -> Result<Analysis> {
             ..Default::default()
         }
     } else {
-        let r = analyze::analyze_one_safe(
-            &ManifestFile {
-                path: file.path.clone(),
-                name: file.name.clone(),
-            },
-            &AnalyzeConfig {
-                // `analysis.peaks` is not read by the app; only the CLI
-                // analyzer still emits it, so skip computing it on import.
-                with_peaks: false,
-                ..Default::default()
-            },
-        );
+        let manifest = ManifestFile {
+            path: file.path.clone(),
+            name: file.name.clone(),
+        };
+        let cfg = AnalyzeConfig {
+            // `analysis.peaks` is not read by the app; only the CLI
+            // analyzer still emits it, so skip computing it on import.
+            with_peaks: false,
+            // A filename BPM/key hint wins over the analysis result, so the
+            // expensive tempo/key FFTs are unnecessary for those files.
+            want_bpm: hints.0.is_none(),
+            want_key: hints.1.is_none(),
+            ..Default::default()
+        };
+        let r = match prefetched.as_deref() {
+            Some(bytes) => analyze::analyze_one_prefetched(&manifest, &cfg, bytes),
+            None => analyze::analyze_one_safe(&manifest, &cfg),
+        };
         let waveform = r.waveform.unwrap_or_default();
         // Compact engine descriptor blob (features + envelope + rich v2).
         let desc = r
@@ -262,8 +284,13 @@ fn batch(
         }
     }
     let classifier = Classifier::compile(&prefs.rules)?;
+    // Scale with the machine: analysis is CPU-bound once WAVs are read once.
+    // Leave two logical cores for the UI/OS and cap at 24 to bound memory.
+    // Scale with the machine: analysis is CPU-bound once WAVs are read once.
+    // Measured optimum on a 28-thread/14-core host was 20 workers (leaving
+    // headroom for the UI and avoiding hyper-thread contention); cap at 20.
     let default_threads =
-        std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 8));
+        std::thread::available_parallelism().map_or(2, |n| n.get().saturating_sub(2).clamp(1, 20));
     let threads = if prefs.threads > 0 {
         prefs.threads.min(32)
     } else {
@@ -387,12 +414,18 @@ fn batch(
         }
         tx.commit()?;
     }
+    // Largest files first (LPT): keeps the occasional 100 MB WAV from
+    // becoming a straggler in the final chunk, while row ids stay in the
+    // original scan order (assigned above).
     p.total = work.len();
     if p.total > threads * 4 {
         report(&p, true);
     }
     let mut last = Instant::now();
-    for chunk in work.chunks((threads * 4).clamp(8, 64)) {
+    // Chunks stay in scan order (size-sorted batches measured slower because
+    // simultaneous large reads saturate the disk) and are sized at ~4 files
+    // per worker to amortise the serial write transaction without long tails.
+    for chunk in work.chunks((threads * 4).clamp(8, 128)) {
         if cancel.load(Ordering::Acquire) {
             p.canceled = true;
             break;

@@ -11,6 +11,50 @@ pub struct Plan {
     reversed: Vec<usize>,
     stages: Vec<Stage>,
     size: usize,
+    /// Runtime-detected AVX2 support; the plan is built once per process.
+    avx2: bool,
+}
+
+macro_rules! transform_body {
+    ($self:ident, $frame:ident, $re:ident, $im:ident) => {{
+        assert_eq!($frame.len(), $self.window.len());
+        assert_eq!($re.len(), $self.size);
+        assert_eq!($im.len(), $self.size);
+        $im.fill(0.0);
+        let repeat = $self.size / $frame.len();
+        if repeat == 1 {
+            for (dst, &src) in $re.iter_mut().zip(&$self.reversed) {
+                *dst = $frame[src] * $self.window[src];
+            }
+        } else {
+            for (dst, &src) in $re.chunks_exact_mut(repeat).zip(&$self.reversed) {
+                dst.fill($frame[src] * $self.window[src]);
+            }
+        }
+        for stage in &$self.stages {
+            let half = stage.real.len();
+            let width = half * 2;
+            for (real, imag) in $re.chunks_exact_mut(width).zip($im.chunks_exact_mut(width)) {
+                let (lo_r, hi_r) = real.split_at_mut(half);
+                let (lo_i, hi_i) = imag.split_at_mut(half);
+                // Independent butterflies; iterator zips remove bounds checks so
+                // the AVX2 build vectorises the same per-element arithmetic.
+                for (((lr, hr), (li, hi)), (&wr, &wi)) in lo_r
+                    .iter_mut()
+                    .zip(hi_r.iter_mut())
+                    .zip(lo_i.iter_mut().zip(hi_i.iter_mut()))
+                    .zip(stage.real.iter().zip(stage.imag.iter()))
+                {
+                    let vr = *hr * wr - *hi * wi;
+                    let vi = *hr * wi + *hi * wr;
+                    *hr = *lr - vr;
+                    *hi = *li - vi;
+                    *lr += vr;
+                    *li += vi;
+                }
+            }
+        }
+    }};
 }
 
 impl Plan {
@@ -40,11 +84,16 @@ impl Plan {
             stages.push(Stage { real, imag });
             half *= 2;
         }
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        let avx2 = std::arch::is_x86_feature_detected!("avx2");
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        let avx2 = false;
         Self {
             window,
             reversed,
             stages,
             size,
+            avx2,
         }
     }
 
@@ -52,39 +101,23 @@ impl Plan {
     /// reversal a padded group starts as [x,0,0,0]; its first two stages yield
     /// [x,x,x,x]. Write that directly instead of padding, swapping and computing.
     pub fn transform(&self, frame: &[f32], re: &mut [f32], im: &mut [f32]) {
-        assert_eq!(frame.len(), self.window.len());
-        assert_eq!(re.len(), self.size);
-        assert_eq!(im.len(), self.size);
-        im.fill(0.0);
-        let repeat = self.size / frame.len();
-        if repeat == 1 {
-            for (dst, &src) in re.iter_mut().zip(&self.reversed) {
-                *dst = frame[src] * self.window[src];
-            }
-        } else {
-            for (dst, &src) in re.chunks_exact_mut(repeat).zip(&self.reversed) {
-                dst.fill(frame[src] * self.window[src]);
-            }
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        if self.avx2 {
+            // SAFETY: AVX2 availability was checked when the plan was built.
+            unsafe { self.transform_avx2(frame, re, im) };
+            return;
         }
-        for stage in &self.stages {
-            let half = stage.real.len();
-            let width = half * 2;
-            for (real, imag) in re.chunks_exact_mut(width).zip(im.chunks_exact_mut(width)) {
-                let (lo_r, hi_r) = real.split_at_mut(half);
-                let (lo_i, hi_i) = imag.split_at_mut(half);
-                // Independent butterflies. Contiguous twiddles allow LLVM to
-                // vectorize the loop on both arm64 and x86 without unsafe code.
-                for k in 0..half {
-                    let (wr, wi) = (stage.real[k], stage.imag[k]);
-                    let vr = hi_r[k] * wr - hi_i[k] * wi;
-                    let vi = hi_r[k] * wi + hi_i[k] * wr;
-                    hi_r[k] = lo_r[k] - vr;
-                    hi_i[k] = lo_i[k] - vi;
-                    lo_r[k] += vr;
-                    lo_i[k] += vi;
-                }
-            }
-        }
+        self.transform_scalar(frame, re, im);
+    }
+
+    fn transform_scalar(&self, frame: &[f32], re: &mut [f32], im: &mut [f32]) {
+        transform_body!(self, frame, re, im);
+    }
+
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[target_feature(enable = "avx2")]
+    unsafe fn transform_avx2(&self, frame: &[f32], re: &mut [f32], im: &mut [f32]) {
+        transform_body!(self, frame, re, im);
     }
 
     pub fn magnitude(&self, frame: &[f32], re: &mut [f32], im: &mut [f32], mag: &mut [f32]) {

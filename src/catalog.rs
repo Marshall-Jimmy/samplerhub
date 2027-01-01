@@ -654,6 +654,60 @@ mod tests {
         }
     }
     #[test]
+    fn cached_classification_matches_direct() {
+        let rules = vec![
+            Rule {
+                pattern: "kick|底鼓".into(),
+                category: 1,
+                directory: false,
+                keywords: true,
+                enabled: true,
+            },
+            Rule {
+                pattern: "loops".into(),
+                category: 42,
+                directory: true,
+                keywords: true,
+                enabled: true,
+            },
+            Rule {
+                pattern: "ab".into(),
+                category: 12,
+                directory: false,
+                keywords: false,
+                enabled: true,
+            },
+            Rule {
+                pattern: "chords".into(),
+                category: 110,
+                directory: true,
+                keywords: true,
+                enabled: true,
+            },
+        ];
+        let c = Classifier::compile(&rules).unwrap();
+        let cases = [
+            ("Kick_01.wav", "D:////Packs////DrumsLoops"),
+            ("snare_loops.wav", "D:////Packs////DrumsLoops"),
+            ("808_Chords.mid", "D:////Packs////Chords"),
+            ("x.wav", "D:////Packs////Percussions"),
+            ("clap.wav", "D:////Packs////Percussions"),
+            ("abc.wav", "D:////Packs////Misc"),
+            ("Guitar_Chord_01.wav", "D:////Packs////Guitar"),
+        ];
+        let mut cache = FolderCache::default();
+        for _ in 0..2 {
+            for (name, folder) in cases {
+                assert_eq!(
+                    c.classify_cached(name, folder, &mut cache),
+                    c.classify(name, folder),
+                    "{name} @ {folder}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn tempo_pitch() {
         assert_eq!(
             musical_hints("Club_125bpm_F#min.wav"),

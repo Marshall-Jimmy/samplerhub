@@ -48,6 +48,21 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let file_len = file.metadata().map_err(|e| e.to_string())?.len();
     let mut r = BufReader::new(file);
+    decode_wav_reader(&mut r, file_len, max_seconds)
+}
+
+/// Decode WAV bytes already loaded in memory. Produces exactly the same PCM
+/// as `decode_wav` so the importer can fingerprint and decode from one read.
+pub fn decode_wav_bytes(bytes: &[u8], max_seconds: f64) -> Result<WavData, String> {
+    let mut r = std::io::Cursor::new(bytes);
+    decode_wav_reader(&mut r, bytes.len() as u64, max_seconds)
+}
+
+fn decode_wav_reader<R: Read + Seek>(
+    r: &mut R,
+    file_len: u64,
+    max_seconds: f64,
+) -> Result<WavData, String> {
     let mut riff = [0u8; 12];
     r.read_exact(&mut riff).map_err(|e| e.to_string())?;
     if &riff[0..4] != b"RIFF" || &riff[8..12] != b"WAVE" {
@@ -55,7 +70,7 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
     }
 
     let (fmt_pos, fmt_size) =
-        find_chunk(&mut r, file_len, b"fmt ")?.ok_or_else(|| "missing fmt chunk".to_string())?;
+        find_chunk(r, file_len, b"fmt ")?.ok_or_else(|| "missing fmt chunk".to_string())?;
     if fmt_size < 16 {
         return Err("fmt chunk too small".into());
     }
@@ -102,7 +117,7 @@ pub fn decode_wav(path: &str, max_seconds: f64) -> Result<WavData, String> {
     }
 
     let (data_pos, data_size) =
-        find_chunk(&mut r, file_len, b"data")?.ok_or_else(|| "missing data chunk".to_string())?;
+        find_chunk(r, file_len, b"data")?.ok_or_else(|| "missing data chunk".to_string())?;
     let avail = file_len.saturating_sub(data_pos);
     let data_len = (data_size as u64).min(avail);
     let total_frames = data_len / block_align as u64;
@@ -285,6 +300,27 @@ mod tests {
         f.write_all(&(data.len() as u32).to_le_bytes()).unwrap();
         f.write_all(data).unwrap();
         path
+    }
+
+    #[test]
+    fn decoding_bytes_matches_decoding_the_file() {
+        // 16-bit stereo frames with a ramp so every conversion path is hit.
+        let mut data = Vec::new();
+        for i in 0..512u32 {
+            let l = ((i * 37) % 65536) as i16;
+            let r = ((i * 91 + 17) % 65536) as i16;
+            data.extend_from_slice(&l.to_le_bytes());
+            data.extend_from_slice(&r.to_le_bytes());
+        }
+        let path = write_temp_wav(1, 2, 44100, 4, 16, &data);
+        let bytes = std::fs::read(&path).unwrap();
+        let from_file = decode_wav(path.to_str().unwrap(), 5.0).expect("file decode");
+        let from_bytes = crate::wav::decode_wav_bytes(&bytes, 5.0).expect("bytes decode");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(from_file.sample_rate, from_bytes.sample_rate);
+        assert_eq!(from_file.channels, from_bytes.channels);
+        assert_eq!(from_file.duration, from_bytes.duration);
+        assert_eq!(from_file.samples, from_bytes.samples);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use crate::decode::decode_mono;
 use crate::dsp::{feature_plan, pitch_plan, tempo_plan};
 use crate::store;
-use crate::wav::decode_wav;
+use crate::wav::{decode_wav, decode_wav_bytes};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -22,6 +22,11 @@ pub struct AnalyzeConfig {
     pub max_key_frames: usize,
     pub with_peaks: bool,
     pub threads: usize,
+    /// Compute tempo estimate; import disables it when the filename already
+    /// carries a BPM hint (which wins over the analysis result anyway).
+    pub want_bpm: bool,
+    /// Compute key estimate; same hint rationale as `want_bpm`.
+    pub want_key: bool,
 }
 
 impl Default for AnalyzeConfig {
@@ -32,6 +37,8 @@ impl Default for AnalyzeConfig {
             max_key_frames: 400,
             with_peaks: true,
             threads: 0,
+            want_bpm: true,
+            want_key: true,
         }
     }
 }
@@ -389,16 +396,29 @@ fn mel_to_hz(mel: f32) -> f32 {
     700.0 * (10f32.powf(mel / 2595.0) - 1.0)
 }
 
-/// Sparse triangular mel filterbank transposed by FFT bin: each bin maps to
-/// the one or two mel bands whose triangles cover it, so the per-frame mel
-/// accumulation needs no full matrix multiply.
-fn mel_weights(sample_rate: u32, fft_bins: usize, bands: usize) -> Vec<Vec<(usize, f32)>> {
-    let mut out = vec![Vec::new(); fft_bins];
+/// Packed sparse triangular mel filterbank transposed by FFT bin: entries for
+/// bin `i` live in `band[off[i]..off[i+1]]` (at most two), so the per-frame
+/// mel accumulation walks contiguous arrays without per-bin Vec indirection.
+struct MelTable {
+    off: Vec<u32>,
+    band: Vec<u8>,
+    weight: Vec<f32>,
+}
+
+fn mel_weights(sample_rate: u32, fft_bins: usize, bands: usize) -> MelTable {
     let nyquist = sample_rate as f32 / 2.0;
     let f_min = 30.0f32.min(nyquist * 0.1).max(10.0);
     let f_max = 16000.0f32.min(nyquist * 0.95);
+    let mut off = Vec::with_capacity(fft_bins + 1);
+    let mut band_out = Vec::new();
+    let mut weight_out = Vec::new();
     if f_max <= f_min {
-        return out;
+        off.resize(fft_bins + 1, 0);
+        return MelTable {
+            off,
+            band: band_out,
+            weight: weight_out,
+        };
     }
     let mel_min = hz_to_mel(f_min);
     let mel_max = hz_to_mel(f_max);
@@ -409,34 +429,40 @@ fn mel_weights(sample_rate: u32, fft_bins: usize, bands: usize) -> Vec<Vec<(usiz
         .map(|i| mel_to_hz(mel_min + (mel_max - mel_min) * (i as f32 - 1.0) / (bands - 1) as f32))
         .collect();
     let bin_hz = 2.0 * nyquist / fft_bins as f32;
-    for (bin, slot) in out.iter_mut().enumerate() {
+    for bin in 0..fft_bins {
         let freq = bin as f32 * bin_hz;
-        if freq < f_min || freq > f_max {
-            continue;
-        }
-        let center_idx = centers.partition_point(|&c| c < freq).min(bands - 1);
-        for b in center_idx.saturating_sub(1)..=(center_idx + 1).min(bands - 1) {
-            let (left, center, right) = (edges[b], centers[b], edges[b + 2]);
-            if freq < left || freq > right {
-                continue;
-            }
-            let w = if freq <= center {
-                if center > left {
-                    (freq - left) / (center - left)
+        if freq >= f_min && freq <= f_max {
+            let center_idx = centers.partition_point(|&c| c < freq).min(bands - 1);
+            for b in center_idx.saturating_sub(1)..=(center_idx + 1).min(bands - 1) {
+                let (left, center, right) = (edges[b], centers[b], edges[b + 2]);
+                if freq < left || freq > right {
+                    continue;
+                }
+                let w = if freq <= center {
+                    if center > left {
+                        (freq - left) / (center - left)
+                    } else {
+                        0.0
+                    }
+                } else if right > center {
+                    (right - freq) / (right - center)
                 } else {
                     0.0
+                };
+                if w > 0.0 {
+                    band_out.push(b as u8);
+                    weight_out.push(w);
                 }
-            } else if right > center {
-                (right - freq) / (right - center)
-            } else {
-                0.0
-            };
-            if w > 0.0 {
-                slot.push((b, w));
             }
         }
+        off.push(weight_out.len() as u32);
     }
-    out
+    off.insert(0, 0);
+    MelTable {
+        off,
+        band: band_out,
+        weight: weight_out,
+    }
 }
 
 /// Autocorrelation pitch salience on the loudest window: returns
@@ -528,6 +554,36 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         })
         .collect();
     let contrast_edges = [0.0f32, 150.0, 400.0, 1000.0, 2500.0, 6000.0, sr / 2.0 + 1.0];
+    // Per-bin lookup tables computed once: bin centre frequency, spectral
+    // contrast band (-1 = outside) and energy band index. Replaces two
+    // per-frame passes and a six-way range scan per bin with table loads,
+    // while preserving the exact accumulation order of every sum.
+    let bin_freqs: Vec<f32> = (0..fft_bins).map(|i| i as f32 * bin_freq).collect();
+    let contrast_of: Vec<i8> = bin_freqs
+        .iter()
+        .map(|&freq| {
+            contrast_edges
+                .windows(2)
+                .position(|w| freq >= w[0] && freq < w[1])
+                .map_or(-1, |cb| cb as i8)
+        })
+        .collect();
+    let band_of: Vec<u8> = bin_freqs
+        .iter()
+        .map(|&freq| {
+            if freq < 250.0 {
+                0
+            } else if freq < 1000.0 {
+                1
+            } else if freq < 4000.0 {
+                2
+            } else if freq < 8000.0 {
+                3
+            } else {
+                4
+            }
+        })
+        .collect();
 
     let mut sum_centroid = 0.0f32;
     let mut sum_rolloff = 0.0f32;
@@ -575,24 +631,40 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         let mut band_min = [f32::MAX; CONTRAST_BANDS];
         let mut band_seen = [false; CONTRAST_BANDS];
         let mut flux_sum = 0.0f32;
+        let mut low = 0.0f32;
+        let mut low_mid = 0.0f32;
+        let mut mid = 0.0f32;
+        let mut high_mid = 0.0f32;
+        let mut high = 0.0f32;
         for (i, &m) in mag.iter().enumerate() {
-            let freq = i as f32 * bin_freq;
+            let freq = bin_freqs[i];
             mag_sum += m;
             mag_freq_sum += freq * m;
             let p = m * m;
             power_sum += p;
             log_sum += (p + 1e-20).ln();
             energy_total += p;
-            for &(b, w) in &mel[i] {
-                mel_energy[b] += w * p;
+            let (ms, me) = (mel.off[i] as usize, mel.off[i + 1] as usize);
+            for e in ms..me {
+                mel_energy[mel.band[e] as usize] += mel.weight[e] * p;
             }
-            if let Some(cb) = contrast_edges
-                .windows(2)
-                .position(|w| freq >= w[0] && freq < w[1])
-            {
+            let cb = contrast_of[i];
+            if cb >= 0 {
+                let cb = cb as usize;
                 band_seen[cb] = true;
-                band_max[cb] = band_max[cb].max(p);
-                band_min[cb] = band_min[cb].min(p);
+                if p > band_max[cb] {
+                    band_max[cb] = p;
+                }
+                if p < band_min[cb] {
+                    band_min[cb] = p;
+                }
+            }
+            match band_of[i] {
+                0 => low += p,
+                1 => low_mid += p,
+                2 => mid += p,
+                3 => high_mid += p,
+                _ => high += p,
             }
             if f > 0 {
                 let d = m - prev_mag[i];
@@ -616,7 +688,7 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
         for (i, &m) in mag.iter().enumerate() {
             cum += m * m;
             if cum >= roll_target {
-                rolloff = i as f32 * bin_freq;
+                rolloff = bin_freqs[i];
                 break;
             }
         }
@@ -632,7 +704,7 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
 
         let mut spread_num = 0.0f32;
         for (i, &m) in mag.iter().enumerate() {
-            let d = i as f32 * bin_freq - centroid;
+            let d = bin_freqs[i] - centroid;
             spread_num += d * d * m;
         }
         sum_spread += if mag_sum > 0.0 {
@@ -641,27 +713,6 @@ pub fn compute_features(samples: &[f32], sample_rate: u32) -> Features {
             0.0
         };
 
-        // Band ratios from the power spectrum.
-        let mut low = 0.0f32;
-        let mut low_mid = 0.0f32;
-        let mut mid = 0.0f32;
-        let mut high_mid = 0.0f32;
-        let mut high = 0.0f32;
-        for (i, &m) in mag.iter().enumerate() {
-            let freq = i as f32 * bin_freq;
-            let p = m * m;
-            if freq < 250.0 {
-                low += p;
-            } else if freq < 1000.0 {
-                low_mid += p;
-            } else if freq < 4000.0 {
-                mid += p;
-            } else if freq < 8000.0 {
-                high_mid += p;
-            } else {
-                high += p;
-            }
-        }
         sum_low += low;
         sum_low_mid += low_mid;
         sum_mid += mid;
@@ -1028,7 +1079,11 @@ pub fn estimate_key_with_frames(
     ))
 }
 
-fn analyze_one_inner(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult {
+fn analyze_one_inner(
+    file: &ManifestFile,
+    cfg: &AnalyzeConfig,
+    prefetched: Option<&[u8]>,
+) -> AnalyzeResult {
     let started = Instant::now();
     let mut result = AnalyzeResult {
         path: file.path.clone(),
@@ -1059,7 +1114,11 @@ fn analyze_one_inner(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult 
     let mut samples: Option<(Vec<f32>, u32)> = None;
 
     if ext == "wav" {
-        match decode_wav(&file.path, cfg.max_seconds) {
+        let decoded = match prefetched {
+            Some(bytes) => decode_wav_bytes(bytes, cfg.max_seconds),
+            None => decode_wav(&file.path, cfg.max_seconds),
+        };
+        match decoded {
             Ok(wav) => {
                 result.duration = wav.duration;
                 result.sample_rate = wav.sample_rate;
@@ -1081,8 +1140,10 @@ fn analyze_one_inner(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult 
                 }
             }
         }
-        // Tag metadata for WAV (LIST INFO / ID3 chunks) via lofty.
+        // Tag metadata for WAV (LIST INFO / ID3 chunks) via lofty; only
+        // needed when tempo/key are not already supplied by the filename.
         if result.ok
+            && (cfg.want_bpm || cfg.want_key)
             && result.tag_bpm.is_none()
             && result.tag_key.is_none()
             && let Some(meta) = probe_with_lofty(&file.path)
@@ -1159,8 +1220,12 @@ fn analyze_one_inner(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult 
             }
             let features = compute_features(feature_samples, *sr);
             if mono.len() >= 4096 {
-                result.bpm = estimate_bpm(feature_samples, *sr);
-                result.key = estimate_key_with_frames(feature_samples, *sr, cfg.max_key_frames);
+                if cfg.want_bpm {
+                    result.bpm = estimate_bpm(feature_samples, *sr);
+                }
+                if cfg.want_key {
+                    result.key = estimate_key_with_frames(feature_samples, *sr, cfg.max_key_frames);
+                }
             }
             result.features = Some(features);
         }
@@ -1182,8 +1247,28 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
 /// Analyze one file with panic isolation: a malformed file that triggers a decoder
 /// or DSP panic is reported as corrupted instead of killing the whole batch.
 pub fn analyze_one_safe(file: &ManifestFile, cfg: &AnalyzeConfig) -> AnalyzeResult {
+    analyze_one_guarded(file, cfg, None)
+}
+
+/// Variant for callers that already hold the whole file (the importer reads it
+/// once for hashing); WAV decoding then works from memory instead of re-opening.
+pub fn analyze_one_prefetched(
+    file: &ManifestFile,
+    cfg: &AnalyzeConfig,
+    bytes: &[u8],
+) -> AnalyzeResult {
+    analyze_one_guarded(file, cfg, Some(bytes))
+}
+
+fn analyze_one_guarded(
+    file: &ManifestFile,
+    cfg: &AnalyzeConfig,
+    prefetched: Option<&[u8]>,
+) -> AnalyzeResult {
     let started = Instant::now();
-    match catch_unwind(AssertUnwindSafe(|| analyze_one_inner(file, cfg))) {
+    match catch_unwind(AssertUnwindSafe(|| {
+        analyze_one_inner(file, cfg, prefetched)
+    })) {
         Ok(r) => r,
         Err(payload) => AnalyzeResult {
             path: file.path.clone(),
@@ -1340,6 +1425,51 @@ pub fn run_analyze_stream(cfg: &AnalyzeConfig) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::f32::consts::PI;
+
+    #[test]
+    fn prefetched_analysis_matches_path_analysis() {
+        // 1 second 16-bit mono sine, written to a temp file.
+        let sr = 44100u32;
+        let frames = sr as usize;
+        let mut data = Vec::with_capacity(frames * 2);
+        for i in 0..frames {
+            let v = ((i as f32 / sr as f32 * 2.0 * PI * 330.0).sin() * 12000.0) as i16;
+            data.extend_from_slice(&v.to_le_bytes());
+        }
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36u32 + data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&sr.to_le_bytes());
+        wav.extend_from_slice(&(sr * 2).to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        let path =
+            std::env::temp_dir().join(format!("samplerhub_prefetch_{}.wav", std::process::id()));
+        std::fs::write(&path, &wav).unwrap();
+        let file = ManifestFile {
+            path: path.to_string_lossy().into_owned(),
+            name: "prefetch_test.wav".into(),
+        };
+        let cfg = AnalyzeConfig::default();
+        let from_path = analyze_one_safe(&file, &cfg);
+        let from_bytes = analyze_one_prefetched(&file, &cfg, &wav);
+        let _ = std::fs::remove_file(&path);
+        let value = |r: &AnalyzeResult| {
+            serde_json::json!({
+                "duration": r.duration, "rate": r.sample_rate, "bitrate": r.bit_rate,
+                "channels": r.channels, "bpm": r.bpm, "key": r.key,
+                "waveform": r.waveform, "features": r.features,
+            })
+        };
+        assert_eq!(value(&from_path), value(&from_bytes));
+    }
 
     #[test]
     fn estimate_key_detects_a_minor_triad() {
