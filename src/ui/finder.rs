@@ -324,6 +324,7 @@ impl Hub {
                 .width(144.)
                 .selected_text(self.finder.provider.name())
                 .show_ui(&mut choice, |ui| {
+                    ui.set_width(204.);
                     for src in [Source::Splice, Source::Lots, Source::Freesound] {
                         ui.selectable_value(&mut self.finder.provider, src, src.name());
                     }

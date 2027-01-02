@@ -472,6 +472,7 @@ impl Hub {
                     .width(162.)
                     .selected_text(current)
                     .show_ui(ui, |ui| {
+                        ui.set_width(222.);
                         for (code, name) in LANGS {
                             ui.selectable_value(&mut self.prefs.lang, code.to_owned(), name);
                         }
@@ -631,6 +632,7 @@ impl Hub {
             .width(268.)
             .selected_text(label)
             .show_ui(ui, |ui| {
+                ui.set_width(328.);
                 ui.selectable_value(
                     &mut self.prefs.output_device,
                     String::new(),
@@ -770,6 +772,7 @@ impl Hub {
                         .width(125.)
                         .selected_text(category(rule.category).name)
                         .show_ui(ui, |ui| {
+                            ui.set_width(185.);
                             for cat in CATEGORIES {
                                 ui.selectable_value(&mut rule.category, cat.id, cat.name);
                             }

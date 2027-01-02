@@ -16,6 +16,7 @@ impl Hub {
                 .width(100.)
                 .selected_text(format!("{} fps", p.fps))
                 .show_ui(ui, |ui| {
+                    ui.set_width(160.);
                     for f in [23.976, 24., 25., 29.97, 30., 48., 50., 59.94, 60.] {
                         ui.selectable_value(&mut p.fps, f, format!("{f} fps"));
                     }
@@ -178,6 +179,7 @@ impl Hub {
                 .width(164.)
                 .selected_text(format!("{}  ·  {}", tag.role.title(), tag.role.code()))
                 .show_ui(ui, |ui| {
+                    ui.set_width(224.);
                     for role in Role::ALL {
                         ui.selectable_value(
                             &mut next.role,
@@ -207,6 +209,7 @@ impl Hub {
                     .width(164.)
                     .selected_text(label)
                     .show_ui(ui, |ui| {
+                        ui.set_width(224.);
                         ui.selectable_value(id, None, tr("未指定"));
                         for item in p.scene.labels(character) {
                             ui.selectable_value(id, Some(item.id), &item.name);
@@ -251,7 +254,7 @@ impl Hub {
         });
         p.tracks[index].at = p.cue_at(at);
         if secondary(ui, c, tr("管理场景与角色")).clicked() {
-            self.studio.panel(Drawer::Scene, index);
+            self.studio.panel_in(None, Drawer::Scene, index);
         }
     }
 }

@@ -42,6 +42,7 @@ pub struct FloatPrefs {
     pub y: f32,
     pub w: f32,
     pub h: f32,
+    pub pinned: bool,
 }
 impl Default for FloatPrefs {
     fn default() -> Self {
@@ -50,6 +51,7 @@ impl Default for FloatPrefs {
             y: 0.,
             w: 0.,
             h: 0.,
+            pinned: false,
         }
     }
 }

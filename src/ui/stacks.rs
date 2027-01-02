@@ -144,15 +144,15 @@ impl Hub {
                 match i {
                     0 => {
                         self.fetch_projects();
-                        self.studio.panel(Drawer::Projects, 0);
+                        self.studio.panel_in(None, Drawer::Projects, 0);
                     }
-                    1 => self.studio.panel(Drawer::Export, 0),
+                    1 => self.studio.panel_in(None, Drawer::Export, 0),
                     2 => {
                         let n = self.studio.p(k).tracks.len();
                         if n >= self.studio.p(k).max() {
                             self.notice(tr("轨道已满"));
                         } else {
-                            self.studio.panel(Drawer::Library, n);
+                            self.studio.panel_in(None, Drawer::Library, n);
                         }
                     }
                     3 => self.studio.get(k).undo(true),
@@ -195,6 +195,7 @@ impl Hub {
                 .width(63.)
                 .selected_text(key)
                 .show_ui(&mut pitch, |ui| {
+                    ui.set_width(123.);
                     for note in NOTES {
                         ui.horizontal(|ui| {
                             for mode in ["", "m"] {
@@ -307,7 +308,7 @@ impl Hub {
             )
             .clicked()
         {
-            self.studio.panel(Drawer::Scene, 0);
+            self.studio.panel_in(None, Drawer::Scene, 0);
         }
         let mut x2 = end - 145.;
         for (name, which, tip) in [
@@ -332,7 +333,7 @@ impl Hub {
                 if which == Drawer::Projects {
                     self.fetch_projects();
                 }
-                self.studio.panel(which, 0);
+                self.studio.panel_in(None, which, 0);
             }
             x2 -= 31.;
         }
@@ -510,6 +511,7 @@ impl Hub {
                 .flatten();
             if let Some(path) = drag_file {
                 self.drag_paths.push(path);
+                self.drag_internal = false;
             }
             if ww >= 30. {
                 let wr = rect(wx, mid - 19., ww - 13., 38.);
@@ -575,10 +577,10 @@ impl Hub {
                 }
             }
             if details.clicked() || choose.secondary_clicked() {
-                self.studio.panel(Drawer::Details, i);
+                self.studio.panel_in(None, Drawer::Details, i);
             }
             if choose.clicked() {
-                self.studio.panel(Drawer::Library, i);
+                self.studio.panel_in(None, Drawer::Library, i);
             }
             let step = if narrow { 26. } else { 34. };
             let mut xr = end - 14.;
@@ -696,7 +698,7 @@ impl Hub {
             if n >= self.studio.p(k).max() {
                 self.notice(tr("已达到轨道上限"));
             } else if scene {
-                self.studio.panel(Drawer::Library, n);
+                self.studio.panel_in(None, Drawer::Library, n);
             } else {
                 self.suggest(k, Some(n), n + 1);
             }
@@ -780,7 +782,7 @@ impl Hub {
         )
         .clicked()
         {
-            self.studio.panel(Drawer::Library, 0);
+            self.studio.panel_in(None, Drawer::Library, 0);
         }
         if s.button(
             ui,
@@ -799,7 +801,7 @@ impl Hub {
             if scene {
                 self.load_file(k, 0);
             } else {
-                self.studio.panel(Drawer::Template, 0);
+                self.studio.panel_in(None, Drawer::Template, 0);
             }
         }
     }

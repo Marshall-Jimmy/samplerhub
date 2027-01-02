@@ -59,7 +59,13 @@ impl Hub {
             14 => Some((620., 300.)),
             15 => Some((300., 740.)),
             16 => Some((1039., 162.)),
-            17 => Some((279., 225.)),
+            17 => {
+                let w = self.studio.float(Kind::Kit).rect;
+                let body_top = w.top() + 41.;
+                let h = if w.height() - 42. < 560. { 61. } else { 74. };
+                let switch_top = body_top + h;
+                Some((w.right() - 19. - 57., switch_top + 17.))
+            }
             20 => Some((185., 214.)),
             21 => None,
             22 => Some((92., 247.)),
@@ -143,8 +149,8 @@ impl Hub {
             });
         }
         if smoke.stage == 18 && smoke.ticks <= 8 {
-            let x = 450. + (smoke.ticks.clamp(3, 7) - 3) as f32 * 45.;
-            let pos = pos2(x, 336.);
+            let x = 481. + (smoke.ticks.clamp(3, 6) - 3) as f32 * 45.;
+            let pos = pos2(x, 335.);
             raw.events.push(Event::PointerMoved(pos));
             if matches!(smoke.ticks, 3 | 8) {
                 raw.events.push(Event::PointerButton {

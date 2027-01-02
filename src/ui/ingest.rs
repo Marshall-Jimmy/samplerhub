@@ -12,6 +12,7 @@ pub(super) struct Ingest {
     dirty: HashSet<PathBuf>,
     deadline: Option<Instant>,
     force: bool,
+    pub quiet: bool,
 }
 impl Drop for Ingest {
     fn drop(&mut self) {
@@ -156,6 +157,7 @@ impl Hub {
             return;
         }
         let force = std::mem::take(&mut self.ingest.force);
+        let quiet = std::mem::take(&mut self.ingest.quiet);
         let path = self.launch.profile.join(FILE);
         let prefs = self.prefs.clone();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -187,6 +189,9 @@ impl Hub {
                             + p.unavailable
                             == 0 =>
                 {
+                    String::new()
+                }
+                Ok(Ok(p)) if quiet && p.added == 0 && p.updated == 0 && p.recovered == 0 => {
                     String::new()
                 }
                 Ok(Ok(p)) => p.describe(),

@@ -368,6 +368,7 @@ impl Hub {
                     &o.ucs
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(276.);
                     ui.selectable_value(&mut o.ucs, String::new(), tr("按标签和文件名匹配"));
                     for cat in TAXONOMY.iter() {
                         ui.selectable_value(

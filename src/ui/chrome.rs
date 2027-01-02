@@ -236,9 +236,36 @@ impl Hub {
                     c.secondary,
                 );
             }
-            if h.on_hover_text(l.t(label)).clicked() {
+            let resp = h.on_hover_text(l.t(label));
+            if resp.clicked() {
                 self.toggle_float(kind);
             }
+            resp.context_menu(|ui| {
+                if ui.button(l.t(label)).clicked() {
+                    self.open_float(kind);
+                    ui.close();
+                }
+                if ui
+                    .checkbox(&mut self.studio.float_mut(kind).pinned, tr("置顶窗口"))
+                    .changed()
+                {
+                    self.save_float(kind);
+                    self.prefs_due = Some(Instant::now());
+                    let pinned = self.studio.float(kind).pinned;
+                    ui.ctx().send_viewport_cmd_to(
+                        super::studio::tool_viewport_id(kind),
+                        egui::ViewportCommand::WindowLevel(if pinned {
+                            egui::WindowLevel::AlwaysOnTop
+                        } else {
+                            egui::WindowLevel::Normal
+                        }),
+                    );
+                }
+                if self.studio.float(kind).open && ui.button(tr("关闭窗口")).clicked() {
+                    self.close_float(kind);
+                    ui.close();
+                }
+            });
             x += bw;
         }
         vline(&p, x + 9., 17., 35., c.stroke);

@@ -1079,22 +1079,35 @@ impl Renderer {
     fn pattern_clip(&mut self, p: &Project, t: &Track) -> Result<Clip> {
         let (source_key, clip) = self.source(p, t)?;
         let fx = t.fx;
-        if !fx.reverse && fx.delay <= 0. && fx.reverb <= 0. {
-            return Ok(clip);
-        }
         let key = format!(
-            "trigger:{}:{}:{}:{}:{}",
-            source_key, fx.reverse, fx.delay, fx.reverb, p.bpm
+            "trigger:{}:{}:{}:{}:{}:{}:{}",
+            source_key, fx.reverse, fx.delay, fx.reverb, p.bpm, t.fade_in, t.fade_out
         );
         if let Some(c) = self.triggers.get(&key) {
             return Ok(c);
         }
+        // Same order as `lane`: reverse -> fade on original length -> tail for
+        // delay/reverb -> fx, with gain/pan/mute left to the live level bus.
         let mut data = clip.data.as_ref().clone();
         if fx.reverse {
             data.reverse();
         }
+        let len = data.len();
+        let rate = RATE as f32;
+        let fade_in = (t.fade_in * rate) as usize;
+        let fade_out = (t.fade_out * rate) as usize;
+        for (n, frame) in data.iter_mut().take(fade_in).enumerate() {
+            for x in frame {
+                *x *= n as f32 / fade_in as f32;
+            }
+        }
+        for (n, frame) in data.iter_mut().rev().take(fade_out).enumerate() {
+            for x in frame {
+                *x *= n as f32 / fade_out as f32;
+            }
+        }
         if fx.delay > 0. || fx.reverb > 0. {
-            let want = (data.len() + RATE as usize * 2).min(LIMIT);
+            let want = (len + RATE as usize * 2).min(LIMIT);
             if data.len() < want {
                 data.resize(want, [0.; 2]);
             }

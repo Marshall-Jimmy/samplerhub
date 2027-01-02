@@ -6,6 +6,69 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 <!-- markdownlint-disable MD024 -->
 
+## [2.1.1] - 2027-01-02
+
+### Added
+
+- The Pad and Step Sequencer now run as genuine independent native OS windows (via
+  immediate viewports) with their own native title bars and app icon, minimize /
+  maximize / close, native edge resizing, cross-monitor placement and separate
+  Alt+Tab / taskbar entries. Geometry is stored in screen coordinates and is never
+  clamped to the main window. Closing a tool window from its native title bar (or
+  Escape inside it) leaves the library and the other tool window running.
+- **Always-on-top** pin toggle on both tool headers and toolbar context menus
+  (`置顶窗口`). Clicking a toolbar tool button opens the window if closed and
+  otherwise brings it to the front and focuses it instead of hiding it.
+- The Pad window's **步进音序器** bar expands an inline 16-step sequencer again
+  (classic Pad feature): left-click lights / erases with instant audition,
+  right-click cycles velocity, a write-velocity slider, and a real-time play/stop
+  loop with active step highlighting; pads remain scrollable below. The bar also
+  has a dedicated **到音序器** button that transfers both sounds and step pattern
+  to the Step Sequencer window, and `到鼓垫` transfers non-loop tracks and their
+  first 16 steps back.
+- Sequencer track headers gain quick **M / S** mute and solo pills plus a full
+  right-click context menu (audition, pick sample, track inspector, mute/solo,
+  lock, loop-track switch, clear steps, remove track). Right-clicking a step still
+  cycles velocity.
+- Project manager drawer gains **Rename** (inline edit, Enter to confirm) and
+  **Duplicate** (`副本`), plus clear Import recipe / Import MIDI / Export recipe to
+  file actions. **到 Stacks** header menu and export drawers offer *新建 Stack
+  并同步 BPM* (new project) vs *叠加到当前 Stacks* (merge) without closing the
+  sequencer window.
+
+### Fixed
+
+- Dragging a sample from the main library and releasing it inside the app no
+  longer re-imports it or pops up `新增 0 · 跳过 N` toasts. Library drags start as
+  internal drags (floating drag chip, drop-target highlight, assignment only on
+  explicit studio slots); releasing anywhere else is a silent no-op. Only when
+  the pointer leaves the main window does the drag hand off to OS drag-and-drop
+  (so dropping onto another independent tool window, Explorer or a DAW works),
+  guarded by an own-drag token so files from our own library are never imported
+  on drop. External files dropped onto tool windows are assigned directly and
+  never trigger library import, and dropped duplicate-only imports are quiet.
+- Removed the blue accent window border and aligned Pad / Sequencer window
+  surfaces, cards, tracks, switches and cells to the theme corner radius
+  (`prefs.layout.radius`) design language instead of hardcoded radii.
+- Fixed sequencer transport overlap: meter combos, swing and master volume now
+  advance by their measured widget widths instead of overlapping fixed offsets.
+- Fixed width drift on dropdown popups during continuous playback repaint across
+  the app (fixed content width on all `ComboBox` popups). Sequencer kit headers
+  reserve space for the title and switch to clean icon buttons with tooltips when
+  a docked drawer narrows the main column.
+- Pad cards always show `VOL` and `PAN` faders and action buttons at default
+  sizes without overlapping label text.
+- Drawers now belong to the window that opened them (`drawer_for`), so a drawer
+  opened in the Pad window cannot appear inside the Sequencer window or Stacks.
+- Pattern trigger clips now apply `fade_in` / `fade_out` identically to offline
+  rendering and include them in the cache key, so fade edits affect live pattern
+  playback; loop-track clip invalidation uses a content hash instead of buffer
+  addresses. Live pattern scheduling no longer rebuilds when only steps, BPM,
+  swing or meter change.
+- Shortcut handling inside tool windows respects text input focus (typing BPM or
+  names no longer triggers pads/steps), and Escape on the main window no longer
+  closes independent tool windows.
+
 ## [2.1.0] - 2027-01-01
 
 ### Added

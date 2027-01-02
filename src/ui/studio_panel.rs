@@ -42,6 +42,7 @@ impl Hub {
         .clicked()
         {
             self.studio.drawer = Drawer::None;
+            self.studio.drawer_for = None;
             return;
         }
         let view = rect(
@@ -162,6 +163,7 @@ impl Hub {
     fn track_inspector(&mut self, ui: &mut Ui, s: Skin<'_>, k: Kind, n: usize) {
         if n >= self.studio.p(k).tracks.len() {
             self.studio.drawer = Drawer::None;
+            self.studio.drawer_for = None;
             return;
         }
         let c = s.c;
@@ -298,6 +300,7 @@ impl Hub {
                 .width(127.)
                 .selected_text(text)
                 .show_ui(ui, |ui| {
+                    ui.set_width(187.);
                     for i in 0..count {
                         let name = format!("{} · {}", i + 1, self.studio.p(k).tracks[i].name);
                         if ui.selectable_label(n == i, name).clicked() {
@@ -343,6 +346,7 @@ impl Hub {
                     category(cat).name
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(198.);
                     ui.selectable_value(&mut self.studio.local_category, 0, tr("全部分类"));
                     for cat in CATEGORIES {
                         ui.selectable_value(&mut self.studio.local_category, cat.id, cat.name);
@@ -422,7 +426,11 @@ impl Hub {
                         ("asset", row.id),
                     );
                     if resp.hovered() || playing {
-                        p.rect_filled(r, 7, if playing { c.wash() } else { c.raised });
+                        p.rect_filled(
+                            r,
+                            s.radius.saturating_sub(1),
+                            if playing { c.wash() } else { c.raised },
+                        );
                     }
                     s.icon(
                         &p,
@@ -461,6 +469,7 @@ impl Hub {
                     }
                     if resp.drag_started() {
                         self.drag_paths.push(row.file().into());
+                        self.drag_internal = true;
                     }
                     if s.tool(
                         ui,
@@ -489,57 +498,38 @@ impl Hub {
         muted(ui, c, &self.studio.p(k).title);
         if k == Kind::Pattern {
             ui.horizontal_wrapped(|ui| {
-                if primary(ui, c, tr("发送至 Stacks")).clicked() {
-                    self.send_pattern_to_stacks();
+                if primary(ui, c, tr("新建 Stack 并同步 BPM")).clicked() {
+                    self.pattern_to_stacks(true);
                 }
-                if secondary(ui, c, tr("发送到鼓垫")).clicked() {
+                if secondary(ui, c, tr("叠加到当前 Stacks")).clicked() {
+                    self.pattern_to_stacks(false);
+                }
+                if secondary(ui, c, tr("到鼓垫")).clicked() {
                     self.pattern_to_kit();
                     self.open_float(Kind::Kit);
-                    self.notice(tr("前 9 轨音色已同步到鼓垫"));
                 }
             });
             muted(
                 ui,
                 c,
-                tr("追加有声轨道，保留力度和摇摆。若已有叠层，将跟随其速度。"),
+                tr(
+                    "新建 Stack 会使用音序器 BPM；叠加到当前 Stacks 会保留力度与摇摆并贴合现有律动。",
+                ),
             );
             sep(ui, c);
         }
         if k == Kind::Kit {
-            if primary(ui, c, tr("发送至 Stacks")).clicked() {
-                self.send_kit_to_stacks();
-            }
-            muted(ui, c, tr("把当前鼓组与步进节奏追加到 Stacks 叠层。"));
-            sep(ui, c);
-        }
-        if k == Kind::Scene {
-            let p = self.studio.p(k);
-            muted(
-                ui,
-                c,
-                format!(
-                    "{} fps · {} 轨 · {:.1} 秒",
-                    p.fps,
-                    p.tracks.len(),
-                    p.seconds
-                ),
-            );
-            if p.scene.match_loudness {
-                muted(
-                    ui,
-                    c,
-                    format!(
-                        "混音目标 {:.1} LUFS，真峰值不超过 −1 dBTP",
-                        p.scene.target_lufs
-                    ),
-                );
-            }
-            if p.scene.solo.is_some() {
-                ui.colored_label(c.orange, tr("当前混音只包含独奏的分组"));
-            }
-            if secondary(ui, c, tr("场景与交付设置")).clicked() {
-                self.studio.panel(Drawer::Scene, 0);
-            }
+            ui.horizontal_wrapped(|ui| {
+                if primary(ui, c, tr("新建 Stack 并同步 BPM")).clicked() {
+                    self.kit_to_pattern();
+                    self.pattern_to_stacks(true);
+                }
+                if secondary(ui, c, tr("叠加到当前 Stacks")).clicked() {
+                    self.kit_to_pattern();
+                    self.pattern_to_stacks(false);
+                }
+            });
+            muted(ui, c, tr("把当前鼓组音色与步进节奏导出为 Stacks 叠层。"));
             sep(ui, c);
         }
         for (kind, name, detail) in [
@@ -586,7 +576,7 @@ impl Hub {
             if primary(ui, c, tr("保存")).clicked() {
                 self.save_project(k, false);
             }
-            if secondary(ui, c, tr("另存为")).clicked() {
+            if secondary(ui, c, tr("另存为新工程")).clicked() {
                 self.save_project(k, true);
             }
             if secondary(ui, c, tr("新建")).clicked() {
@@ -595,10 +585,11 @@ impl Hub {
                 d.p = Project::new(k);
                 d.pos = 0.;
                 self.studio.drawer = Drawer::None;
+                self.studio.drawer_for = None;
             }
         });
         ui.horizontal_wrapped(|ui| {
-            if secondary(ui, c, tr("导入配方")).clicked()
+            if secondary(ui, c, tr("从文件导入…")).clicked()
                 && let Some(path) = offscreen::FileDialog::new()
                     .add_filter("JSON", &["json"])
                     .pick_file()
@@ -615,8 +606,8 @@ impl Hub {
             {
                 self.assign_path(k, 0, path);
             }
-            if secondary(ui, c, tr("导出")).clicked() {
-                self.studio.panel(Drawer::Export, 0);
+            if secondary(ui, c, tr("导出配方到文件…")).clicked() {
+                self.studio_export(k, Export::Recipe);
             }
         });
         sep(ui, c);
@@ -631,10 +622,39 @@ impl Hub {
                     ui.allocate_exact_size(vec2(ui.available_width(), 43.), Sense::hover());
                 let p = ui.painter().clone();
                 let active = id == self.studio.p(k).id;
-                frame(&p, r, 8, if active { c.wash() } else { c.raised }, c.border);
+                frame(
+                    &p,
+                    r,
+                    s.radius,
+                    if active { c.wash() } else { c.raised },
+                    c.border,
+                );
+                if self.studio.rename_id == id {
+                    let resp = ui.put(
+                        rect(r.left() + 8., r.top() + 5., r.width() - 92., 30.),
+                        TextEdit::singleline(&mut self.studio.rename_text)
+                            .desired_width(r.width() - 96.),
+                    );
+                    let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                    if ui
+                        .put(
+                            rect(r.right() - 78., r.top() + 8., 36., 26.),
+                            Button::new(RichText::new(tr("确定")).size(11.5)),
+                        )
+                        .clicked()
+                        || enter
+                    {
+                        let name = self.studio.rename_text.trim().to_owned();
+                        if !name.is_empty() {
+                            self.rename_saved_project(id, name);
+                        }
+                        self.studio.rename_id = 0;
+                    }
+                    return;
+                }
                 fit(
                     &p,
-                    rect(r.left() + 10., r.top() + 2., r.width() - 55., 23.),
+                    rect(r.left() + 10., r.top() + 2., r.width() - 112., 23.),
                     &title,
                     medium(13.),
                     c.text,
@@ -642,9 +662,10 @@ impl Hub {
                 left(&p, r.left() + 10., r.top() + 31., &kind, 10.5, c.muted);
                 if hit(
                     ui,
-                    rect(r.left(), r.top(), r.width() - 44., r.height()),
+                    rect(r.left(), r.top(), r.width() - 108., r.height()),
                     "load",
                 )
+                .on_hover_text(tr("载入此工程"))
                 .clicked()
                 {
                     self.backend.job(move |db| {
@@ -653,6 +674,33 @@ impl Hub {
                             0,
                         ))))
                     });
+                }
+                if s.tool(
+                    ui,
+                    "rename",
+                    rect(r.right() - 98., r.top() + 7., 26., 28.),
+                    "more",
+                    false,
+                    tr("重命名"),
+                )
+                .on_hover_text(tr("重命名"))
+                .clicked()
+                {
+                    self.studio.rename_id = id;
+                    self.studio.rename_text = title.clone();
+                }
+                if s.tool(
+                    ui,
+                    "copy",
+                    rect(r.right() - 68., r.top() + 7., 26., 28.),
+                    "stack",
+                    false,
+                    tr("创建副本"),
+                )
+                .on_hover_text(tr("创建副本"))
+                .clicked()
+                {
+                    self.duplicate_saved_project(id);
                 }
                 if s.tool(
                     ui,
@@ -781,6 +829,7 @@ impl Hub {
                 &self.studio.mic
             })
             .show_ui(ui, |ui| {
+                ui.set_width(170.);
                 ui.selectable_value(&mut self.studio.mic, String::new(), tr("系统默认输入"));
                 for name in recording::devices() {
                     ui.selectable_value(&mut self.studio.mic, name.clone(), name);

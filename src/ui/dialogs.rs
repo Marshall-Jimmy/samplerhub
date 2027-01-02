@@ -356,6 +356,7 @@ impl Hub {
                     &f.key
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(135.);
                     ui.selectable_value(&mut f.key, String::new(), tr("全部"));
                     for key in samplerhub::catalog::NOTES {
                         for suffix in ["", "m"] {
@@ -392,6 +393,7 @@ impl Hub {
                     format!("{} Hz", f.rate)
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(170.);
                     ui.selectable_value(&mut f.rate, 0, tr("全部"));
                     for hz in [
                         8000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400,
@@ -407,6 +409,7 @@ impl Hub {
                     _ => tr("全部声道"),
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(170.);
                     for (n, name) in [(0, tr("全部")), (1, tr("单声道")), (2, tr("立体声"))]
                     {
                         ui.selectable_value(&mut f.channels, n, name);
@@ -419,6 +422,7 @@ impl Hub {
                     &f.extension
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(170.);
                     ui.selectable_value(&mut f.extension, String::new(), tr("全部格式"));
                     for k in self.data.info.formats.keys() {
                         ui.selectable_value(&mut f.extension, k.clone(), k);
@@ -434,6 +438,7 @@ impl Hub {
                     &f.tag
                 })
                 .show_ui(ui, |ui| {
+                    ui.set_width(170.);
                     ui.selectable_value(&mut f.tag, String::new(), tr("全部标签"));
                     for k in self.data.info.tags.keys() {
                         ui.selectable_value(&mut f.tag, k.clone(), k);

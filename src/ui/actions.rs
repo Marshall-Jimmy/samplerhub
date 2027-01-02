@@ -54,31 +54,266 @@ impl Hub {
             .filter(|r| self.selected.contains(&r.id))
             .map(|r| PathBuf::from(&r.path))
             .collect();
+        self.drag_internal = true;
+        self.drag_ticks = 0;
     }
-    pub(super) fn native_drag(&mut self, frame: &eframe::Frame) {
+    fn native_drag_now(&mut self, frame: &eframe::Frame) {
         if self.drag_paths.is_empty() {
             return;
         }
-        let paths = std::mem::take(&mut self.drag_paths);
-        if paths.iter().any(|p| !p.is_file()) {
-            self.notice(tr("找不到原始文件，请检查文件路径"));
+        self.drag_internal = false;
+        self.drag_ticks = 0;
+        let paths: Vec<PathBuf> = std::mem::take(&mut self.drag_paths)
+            .into_iter()
+            .filter(|p| p.is_file())
+            .collect();
+        if paths.is_empty() {
             return;
         }
+        // Guard in-library files so releasing them back into our own windows is
+        // always treated as an internal drop, never as a new file import.
+        let in_lib: std::collections::HashSet<PathBuf> = self
+            .data
+            .all
+            .iter()
+            .map(|r| PathBuf::from(&r.path))
+            .collect();
+        let own: std::collections::HashSet<PathBuf> = paths
+            .iter()
+            .filter(|p| in_lib.contains(*p))
+            .cloned()
+            .collect();
+        if !own.is_empty() {
+            let guard = self
+                .own_drag_guard
+                .get_or_insert_with(|| (std::collections::HashSet::new(), Instant::now()));
+            guard.0.extend(own);
+            // Generous window covering the blocking OLE DoDragDrop call.
+            guard.1 = Instant::now() + Duration::from_secs(180);
+        }
         #[cfg(any(windows, target_os = "macos"))]
-        if let Err(e) = drag::start_drag(
-            frame,
-            drag::DragItem::Files(paths),
-            drag::Image::Raw(include_bytes!("../../assets/tray-32.png").to_vec()),
-            |_, _| {},
-            drag::Options::default(),
-        ) {
-            self.notice(e.to_string());
+        {
+            let r = drag::start_drag(
+                frame,
+                drag::DragItem::Files(paths),
+                drag::Image::Raw(include_bytes!("../../assets/tray-32.png").to_vec()),
+                |_, _| {},
+                drag::Options::default(),
+            );
+            if let Err(e) = r {
+                eprintln!("drag out: {e}");
+            }
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = frame;
             if let Err(e) = reveal(&paths[0]) {
                 self.notice(e.to_string());
+            }
+        }
+        if let Some(g) = &mut self.own_drag_guard {
+            g.1 = Instant::now() + Duration::from_secs(8);
+        }
+    }
+    fn split_own_drag(&mut self, paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        if self
+            .own_drag_guard
+            .as_ref()
+            .is_some_and(|(_, until)| Instant::now() > *until)
+        {
+            self.own_drag_guard = None;
+        }
+        let mut foreign = Vec::new();
+        let mut own = Vec::new();
+        for p in paths {
+            let is_own = self
+                .own_drag_guard
+                .as_mut()
+                .is_some_and(|(set, _)| set.remove(&p));
+            if is_own {
+                own.push(p);
+            } else {
+                foreign.push(p);
+            }
+        }
+        if self
+            .own_drag_guard
+            .as_ref()
+            .is_some_and(|(set, _)| set.is_empty())
+        {
+            self.own_drag_guard = None;
+        }
+        (foreign, own)
+    }
+    fn draw_drag_chip(&self, ctx: &Context, pos: Pos2) {
+        if self.drag_paths.is_empty() {
+            return;
+        }
+        let text = if self.drag_paths.len() == 1 {
+            self.drag_paths[0]
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default()
+        } else {
+            format!("{} 个采样", self.drag_paths.len())
+        };
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Tooltip,
+            egui::Id::new("internal_drag_chip"),
+        ));
+        let g = painter.layout_no_wrap(text.clone(), medium(12.), Color32::WHITE);
+        let w = g.size().x + 34.;
+        let r = rect(pos.x + 16., pos.y - 44., w, 30.);
+        painter.rect_filled(r.translate(vec2(0., 2.)), 8, Color32::from_black_alpha(40));
+        painter.rect_filled(r, 8, Color32::from_rgba_unmultiplied(38, 40, 48, 236));
+        painter.circle_filled(pos2(r.left() + 13., r.center().y), 3., self.colors.accent);
+        painter.galley(
+            r.min + vec2(23., (r.height() - g.size().y) * 0.5),
+            g,
+            Color32::WHITE,
+        );
+    }
+    pub(super) fn update_drag(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
+        if self.drag_internal {
+            self.drag_ticks += 1;
+            let root_r = ctx.content_rect();
+            let hover = ctx.input(|i| i.pointer.hover_pos());
+            // When the cursor leaves this HWND, winit sends PointerGone so
+            // `hover_pos()` becomes None (last_pos stays stale). Treat gone as
+            // outside once the drag has had a few frames to establish.
+            let outside = match hover {
+                Some(p) => !root_r.contains(p),
+                None => self.drag_ticks > 3,
+            };
+            if outside {
+                if let Some(frame) = frame {
+                    // Pointer left the main window (independent tool window or
+                    // external app): hand off to OS drag, guarded against self-import.
+                    self.drag_internal = false;
+                    self.drag_ticks = 0;
+                    self.native_drag_now(frame);
+                } else {
+                    self.drag_paths.clear();
+                    self.drag_internal = false;
+                    self.drag_ticks = 0;
+                }
+                return;
+            }
+            if let Some(p) = hover {
+                self.draw_drag_chip(ctx, p);
+                let painter = ctx.layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::new("internal_drag_highlight"),
+                ));
+                for k in [Kind::Kit, Kind::Pattern, Kind::Stack, Kind::Scene] {
+                    let show = if matches!(k, Kind::Kit | Kind::Pattern) {
+                        ctx.embed_viewports() && self.studio.float(k).open
+                    } else {
+                        self.page.kind() == Some(k)
+                    };
+                    if !show {
+                        continue;
+                    }
+                    for r in &self.studio.slot_rects[k as usize] {
+                        if r.contains(p) {
+                            painter.rect_stroke(
+                                *r,
+                                8,
+                                Stroke::new(2.0_f32, self.colors.accent),
+                                StrokeKind::Inside,
+                            );
+                        }
+                    }
+                }
+            }
+            let released = ctx.input(|i| i.pointer.any_released())
+                || (self.drag_ticks > 5 && !ctx.input(|i| i.pointer.primary_down()));
+            if released {
+                let paths = std::mem::take(&mut self.drag_paths);
+                self.drag_internal = false;
+                self.drag_ticks = 0;
+                let mut handled = false;
+                if !paths.is_empty()
+                    && let Some(p) = hover
+                {
+                    if ctx.embed_viewports() {
+                        for k in [Kind::Kit, Kind::Pattern] {
+                            if self.studio.float(k).open && self.studio.float(k).rect.contains(p) {
+                                self.studio_drop(k, ctx, paths.clone());
+                                handled = true;
+                                break;
+                            }
+                        }
+                    }
+                    if !handled && let Some(k) = self.page.kind() {
+                        let on_slot = self.studio.slot_rects[k as usize]
+                            .iter()
+                            .any(|r| r.contains(p));
+                        let on_lib_drawer = self.studio.drawer_for.is_none()
+                            && self.studio.drawer == studio::Drawer::Library;
+                        if on_slot || on_lib_drawer {
+                            self.studio_drop(k, ctx, paths);
+                            handled = true;
+                        }
+                    }
+                }
+                // Released elsewhere (library rows, search, empty space): silent
+                // no-op. Never import, never show a toast.
+                let _ = handled;
+                ctx.request_repaint();
+            }
+            return;
+        }
+        if !self.drag_paths.is_empty() {
+            if let Some(frame) = frame {
+                self.native_drag_now(frame);
+            } else {
+                self.drag_paths.clear();
+            }
+        }
+    }
+    pub(super) fn handle_root_drop(&mut self, ctx: &Context, dropped: Vec<PathBuf>) {
+        if dropped.is_empty() {
+            return;
+        }
+        let (foreign, own) = self.split_own_drag(dropped);
+        if !foreign.is_empty() {
+            if self.dialog == Dialog::Similar {
+                self.external_similar(foreign[0].clone());
+            } else if let Some(k) = self.drop_target(ctx) {
+                self.studio_drop(k, ctx, foreign);
+            } else {
+                self.ingest.quiet = true;
+                self.import(foreign);
+            }
+        }
+        if !own.is_empty() {
+            // Library samples dropped back onto our main window: never import and
+            // never prompt. Assign only when released on an explicit studio slot.
+            let at = ctx.input(|i| i.pointer.hover_pos().or_else(|| i.pointer.latest_pos()));
+            if let Some(p) = at {
+                if let Some(k) = self.page.kind() {
+                    let on_slot = self.studio.slot_rects[k as usize]
+                        .iter()
+                        .any(|r| r.contains(p));
+                    if on_slot {
+                        self.studio_drop(k, ctx, own);
+                        return;
+                    }
+                }
+                if ctx.embed_viewports() {
+                    for k in [Kind::Kit, Kind::Pattern] {
+                        if self.studio.float(k).open
+                            && self.studio.float(k).rect.contains(p)
+                            && self.studio.slot_rects[k as usize]
+                                .iter()
+                                .any(|r| r.contains(p))
+                        {
+                            self.studio_drop(k, ctx, own);
+                            return;
+                        }
+                    }
+                }
             }
         }
     }
@@ -293,12 +528,6 @@ impl Hub {
                 self.dialog = Dialog::None;
             } else if self.studio.drawer != studio::Drawer::None {
                 self.studio.drawer = studio::Drawer::None;
-            } else if let Some(k) = self
-                .studio
-                .front
-                .filter(|k| self.studio.float(*k).open && !self.studio.float(*k).minimized)
-            {
-                self.close_float(k);
             } else if self.page.kind().is_some() {
                 self.navigate(Page::Library);
             } else if self.detail.is_some() {
@@ -314,10 +543,11 @@ impl Hub {
         if self.dialog != Dialog::None || ctx.wants_keyboard_input() {
             return;
         }
-        if let Some(k) = self
-            .studio
-            .front
-            .filter(|k| self.studio.float(*k).open && !self.studio.float(*k).minimized)
+        if ctx.embed_viewports()
+            && let Some(k) = self
+                .studio
+                .front
+                .filter(|k| self.studio.float(*k).open && !self.studio.float(*k).minimized)
         {
             self.studio_keys(ctx, k);
             return;

@@ -112,7 +112,7 @@
       'nav.aria': '主导航',
       'nav.stacks': 'Stacks 叠层', 'nav.features': '核心能力', 'nav.modes': '三种模式',
       'nav.gallery': '界面实拍', 'nav.opensource': '开源与安全', 'nav.download': '免费下载',
-      'hero.badge': 'Rust 原生版 v2.1.0 现已发布',
+      'hero.badge': 'Rust 原生版 v2.1.1 现已发布',
       'hero.title1': '找到声音，', 'hero.title2': '留在律动里。',
       'hero.sub': 'Rust 极速索引、AI 选样、8 层 Stacks 与原生拖入 DAW，融进一块本地工作台。',
       'hero.tryStacks': '在线体验 Stacks',
@@ -162,7 +162,7 @@
       'features.eyebrow': 'CORE CAPABILITIES',
       'features.heading': '不止整理文件夹，而是把声音用起来。',
       'features.sub': '从找回多年乱库里的那一声鼓，到在 DAW 里听见刚好的调性——每一步都为音乐制作现场设计。',
-      'features.simBadge': 'v2.1.0 新能力', 'features.simTitle': '相似音检索：用声音找声音',
+      'features.simBadge': 'v2.1.1 新能力', 'features.simTitle': '相似音检索：用声音找声音',
       'features.simSub': '拖入音频、现场录 5 秒，或选中曲库任意采样当种子，用 12 维频谱特征离线比对全库。',
       'features.simOffline': '100% 本地计算',
       'features.dawBadge': '原生 OS 拖拽', 'features.dawTitle': '从波形，直接落进工程轨道。',
@@ -205,7 +205,7 @@
       'dl.sub': '没有订阅，没有积分，没有隐藏功能墙。选一个适合你的平台安装包，立刻开始整理你的声音。',
       'dl.yourOs': '你的系统', 'dl.winSetup': '下载 Windows 版 (.zip)',
       'dl.winPortable': '免安装便携版 · 解压即用', 'dl.winAll': '查看发布说明',
-      'dl.newTag': 'v2.1.0 最新', 'dl.linuxBtn': '下载 Linux 版 (.zip)',
+      'dl.newTag': 'v2.1.1 最新', 'dl.linuxBtn': '下载 Linux 版 (.zip)',
       'dl.noteTitle': '首次打开说明',
       'dl.noteDesc': '未使用商业签名证书。macOS 请在「隐私与安全性」点「仍要打开」；Windows 选择「更多信息 → 仍要运行」。',
       'dl.allReleases': '全部版本与 SHA512',
@@ -230,7 +230,7 @@
       'nav.aria': 'Primary navigation',
       'nav.stacks': 'Stacks', 'nav.features': 'Features', 'nav.modes': 'Modes',
       'nav.gallery': 'Screenshots', 'nav.opensource': 'Open Source', 'nav.download': 'Download',
-      'hero.badge': 'Native Rust build v2.1.0 is out now',
+      'hero.badge': 'Native Rust build v2.1.1 is out now',
       'hero.title1': 'Find the sound.', 'hero.title2': 'Stay in the groove.',
       'hero.sub': 'Rust-speed indexing, AI discovery, 8-layer beat-locked Stacks and native drag-to-DAW in one clean, local-first workspace.',
       'hero.tryStacks': 'Try Stacks live',
@@ -280,7 +280,7 @@
       'features.eyebrow': 'CORE CAPABILITIES',
       'features.heading': 'More than a folder tree. A place to make music.',
       'features.sub': 'From finding that one kick buried in years of messy drives to hearing it in key inside your DAW — every detail is built for the studio.',
-      'features.simBadge': 'New in v2.1.0', 'features.simTitle': 'Similar Sound: search by sound',
+      'features.simBadge': 'New in v2.1.1', 'features.simTitle': 'Similar Sound: search by sound',
       'features.simSub': 'Drop audio, record 5 seconds, or seed from any library sample — matched offline with 12 spectral features.',
       'features.simOffline': '100% on-device',
       'features.dawBadge': 'Native OS drag', 'features.dawTitle': 'From waveform straight into your track.',
@@ -323,7 +323,7 @@
       'dl.sub': 'No subscription, no credits, no feature walls. Grab the build for your platform and start organizing your sound.',
       'dl.yourOs': 'Your OS', 'dl.winSetup': 'Download for Windows (.zip)',
       'dl.winPortable': 'Portable · unzip and run', 'dl.winAll': 'Release notes',
-      'dl.newTag': 'Latest v2.1.0', 'dl.linuxBtn': 'Download for Linux (.zip)',
+      'dl.newTag': 'Latest v2.1.1', 'dl.linuxBtn': 'Download for Linux (.zip)',
       'dl.noteTitle': 'First launch note',
       'dl.noteDesc': 'No commercial code signing yet. On macOS choose Open Anyway in Privacy & Security; on Windows choose More info → Run anyway.',
       'dl.allReleases': 'All releases & SHA512',
@@ -2689,14 +2689,14 @@
       ['完全免费吗？有没有隐藏的功能墙？', '完全免费，采用 MIT 开源许可证。本地曲库索引、Stacks 叠层、打击垫、步进音序器、相似音检索、拖拽入 DAW 与游戏/后期导出都不设订阅与积分限制。'],
       ['Splice 直连安全吗？不用 Splice 能在线选样吗？', 'Splice 直连在 v1.2.0 起默认关闭，属于实验性功能：必须在设置中手动开启并单独阅读同意版本化协议。它不绕过订阅积分，只能获取公开 128 kbps 预览并封装为 WAV，仅限个人学习与试听评估，可能违反 Splice 服务条款并带来账号风险。不想承担风险完全可以不开——Freesound、Pixabay、SND.dev 和 LotsOfSounds 四个免费源开箱即用。'],
       ['AI 功能必须把音频上传到云端吗？', '不需要。本地扫描、BPM/调性、12 维频谱相似度都在本机计算，可选的 CLAP / PANNs 语义 sidecar 也只运行在本机回环地址 127.0.0.1。使用 AI 选样时，你也可以选择本地 Ollama 模型（免 Key、数据不出电脑），或填入自己的 OpenAI / DeepSeek / Kimi / 通义千问 Key——Key 只通过系统钥匙串（safeStorage）加密保存，只发给你配置的服务商。'],
-      ['macOS 能下载了吗？M 芯片和 Intel 芯片都有吗？', '可以。当前 v2.1.0 版本为纯 Rust 桌面版：GitHub Release 提供 Apple Silicon (arm64) 与 Intel (x64) 的便携 ZIP 包，解压后即可运行。Intel Mac 用户请选 macOS-x64，M1/M2/M3/M4 用户请选 macOS-arm64。'],
+      ['macOS 能下载了吗？M 芯片和 Intel 芯片都有吗？', '可以。当前 v2.1.1 版本为纯 Rust 桌面版：GitHub Release 提供 Apple Silicon (arm64) 与 Intel (x64) 的便携 ZIP 包，解压后即可运行。Intel Mac 用户请选 macOS-x64，M1/M2/M3/M4 用户请选 macOS-arm64。'],
       ['支持 Linux 吗？', '支持。当前版提供 x86_64 Linux 原生 ZIP 包，解压后运行 SamplerHub/SamplerHub 即可，无需安装。'],
       ['模组安全吗？怎么参与开发？', '模组运行在原生 ESM 沙箱里：零 eval、严格 CSP、DOM 只读净化、一次性能力令牌与独立 KV 存储，主进程还会校验权限令牌。你可以阅读 <a href="https://github.com/Marshall-Jimmy/samplerhub/blob/master/docs/modding-guide.md" target="_blank" rel="noopener">Modding Guide</a> 编写 .mod.js 模组，或在 <a href="https://github.com/Marshall-Jimmy/samplerhub/issues" target="_blank" rel="noopener">GitHub Issues</a> 提交想法与问题。'],
     ] : [
       ['Is it completely free? Any hidden feature walls?', 'Completely free and MIT licensed. Local indexing, Stacks, drum pads, step sequencer, similar-sound search, drag-to-DAW and game/post export have no subscription or credit limits.'],
       ['Is Splice direct safe? Can I browse online samples without it?', 'Splice direct is off by default since v1.2.0 and marked experimental: you must enable it manually in Settings and accept the versioned agreement. It does not bypass subscription credits — it fetches public 128 kbps previews into WAV containers for personal study/audition only, which may conflict with Splice terms and carry account risk. You can leave it off forever: Freesound, Pixabay, SND.dev and LotsOfSounds work out of the box.'],
       ['Do AI features upload my audio to the cloud?', 'No. Scanning, BPM/key detection and 12-d spectral similarity run on-device, and the optional CLAP/PANNs semantic sidecar binds only to 127.0.0.1. For AI Sample Finder you can use local Ollama (no key, prompts never leave your machine) or your own OpenAI / DeepSeek / Kimi / Qwen key — stored encrypted via OS safeStorage and sent only to your chosen provider.'],
-      ['Can I download for macOS now — both Apple Silicon and Intel?', 'Yes. v2.1.0 is a pure Rust desktop release: GitHub Releases ship portable ZIP archives for Apple Silicon (arm64) and Intel (x64); unzip and run. Pick macOS-x64 for Intel Macs and macOS-arm64 for M1/M2/M3/M4.'],
+      ['Can I download for macOS now — both Apple Silicon and Intel?', 'Yes. v2.1.1 is a pure Rust desktop release: GitHub Releases ship portable ZIP archives for Apple Silicon (arm64) and Intel (x64); unzip and run. Pick macOS-x64 for Intel Macs and macOS-arm64 for M1/M2/M3/M4.'],
       ['Is Linux supported?', 'Yes. Latest releases include an x86_64 Linux ZIP archive — unzip and run SamplerHub/SamplerHub directly, no installation needed.'],
       ['Are mods safe, and how can I contribute?', 'Mods run inside a native ESM sandbox: zero eval, strict CSP, sanitized DOM access, one-time capability tokens and isolated KV storage, with main-process permission checks. Read the <a href="https://github.com/Marshall-Jimmy/samplerhub/blob/master/docs/modding-guide.md" target="_blank" rel="noopener">Modding Guide</a> to write .mod.js mods, or open an issue on <a href="https://github.com/Marshall-Jimmy/samplerhub/issues" target="_blank" rel="noopener">GitHub Issues</a>.'],
     ];
@@ -2728,9 +2728,9 @@
     const os = detectOS();
     const btn = $('#hero-download-btn');
     const label = $('#hero-download-label');
-    const release = 'v2.1.0';
+    const release = 'v2.1.1';
     const base = `https://github.com/Marshall-Jimmy/samplerhub/releases/download/${release}/`;
-    const file = (platform) => `SamplerHub-2.1.0-Rust-${platform}.zip`;
+    const file = (platform) => `SamplerHub-2.1.1-Rust-${platform}.zip`;
     if (os === 'windows') { btn.href = base + file('Windows-x64'); label.textContent = t('hero.downloadWin'); }
     else if (os === 'mac') { btn.href = '#download'; label.textContent = t('hero.downloadMac'); }
     else if (os === 'linux') { btn.href = base + file('Linux-x64'); label.textContent = t('hero.downloadLinux'); }

@@ -370,6 +370,7 @@ impl Hub {
                             .width(148.)
                             .selected_text(d.category_name())
                             .show_ui(ui, |ui| {
+                                ui.set_width(208.);
                                 for cat in CATEGORIES {
                                     ui.selectable_value(&mut d.category, cat.id, cat.name);
                                 }

@@ -142,6 +142,9 @@ pub(crate) struct Hub {
     capture_sent: bool,
     output_written: bool,
     drag_paths: Vec<PathBuf>,
+    drag_internal: bool,
+    drag_ticks: u32,
+    own_drag_guard: Option<(std::collections::HashSet<PathBuf>, Instant)>,
     start: Instant,
     secrets: HashMap<String, String>,
     key_target: Option<String>,
@@ -179,11 +182,16 @@ impl Hub {
         colors.apply(ctx);
         let icons = Arc::new(Icons::new(ctx));
         let lang = activate_labels(&prefs.lang);
+        let padseq_view = launch.view == "padseq";
         let mut open_tool = None;
         let page = match launch.view.as_str() {
             "scene" | "board" | "cue" => Page::Scene,
             "stacks" => Page::Stacks,
             "pad" => {
+                open_tool = Some(Kind::Kit);
+                Page::Library
+            }
+            "padseq" => {
                 open_tool = Some(Kind::Kit);
                 Page::Library
             }
@@ -269,6 +277,9 @@ impl Hub {
             capture_sent: false,
             output_written: false,
             drag_paths: vec![],
+            drag_internal: false,
+            drag_ticks: 0,
+            own_drag_guard: None,
             start,
             secrets: HashMap::new(),
             key_target: None,
@@ -278,6 +289,9 @@ impl Hub {
         };
         if let Some(k) = open_tool {
             hub.open_float(k);
+            if padseq_view {
+                hub.studio.pad_seq_open = true;
+            }
         }
         hub
     }
@@ -440,10 +454,10 @@ impl Hub {
                         self.loaded = true;
                         self.init_studio_demo();
                         if self.launch.view == "board" {
-                            self.studio.panel(studio::Drawer::Scene, 0);
+                            self.studio.panel_in(None, studio::Drawer::Scene, 0);
                         }
                         if self.launch.view == "cue" {
-                            self.studio.panel(studio::Drawer::Details, 0);
+                            self.studio.panel_in(None, studio::Drawer::Details, 0);
                         }
                         if self.dialog == Dialog::Tools {
                             self.prepare_tools();
@@ -718,7 +732,11 @@ impl Hub {
         self.watch(ctx);
         self.semantic_tick(ctx);
         self.audio_tick(ctx);
-        if ctx.input(|i| i.pointer.any_pressed())
+        if !ctx.embed_viewports() {
+            if ctx.input(|i| i.viewport().focused).unwrap_or(false) {
+                self.studio.front = None;
+            }
+        } else if ctx.input(|i| i.pointer.any_pressed())
             && let Some(pos) = ctx.input(|i| i.pointer.interact_pos())
             && pos.y > 52.
             && !self
@@ -738,15 +756,7 @@ impl Hub {
                 .collect::<Vec<_>>()
         });
         if !dropped.is_empty() {
-            if self.dialog == Dialog::Similar {
-                self.external_similar(dropped[0].clone());
-            } else if let Some(k) = self.drop_target(ctx)
-                && dropped.iter().all(|p| p.is_file())
-            {
-                self.studio_drop(k, ctx, dropped);
-            } else {
-                self.import(dropped);
-            }
+            self.handle_root_drop(ctx, dropped);
         }
         let icons = self.icons.clone();
         let skin = Skin {
@@ -824,11 +834,7 @@ impl Hub {
         }
         self.studio_tick(ctx);
         self.requests();
-        if let Some(frame) = frame {
-            self.native_drag(frame);
-        } else {
-            self.drag_paths.clear();
-        }
+        self.update_drag(ctx, frame.as_deref());
         self.capture(ctx);
         self.verify_tick(ctx);
     }

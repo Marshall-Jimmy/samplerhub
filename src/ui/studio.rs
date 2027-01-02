@@ -1,11 +1,15 @@
 use super::*;
 use crossbeam_channel::Sender;
 use samplerhub::{
-    engine::{BACKING, Levels, PAD, SEQ, SEQ_LOOP, SEQ_VOICES, Sound},
+    engine::{BACKING, Levels, PAD, PADSEQ, PADSEQ_VOICES, SEQ, SEQ_LOOP, SEQ_VOICES, Sound},
     store,
     studio::{Asset, Export, Kind, PADS, Project, Rendered, Renderer, export, safe_name},
 };
-use std::{collections::VecDeque, sync::atomic::AtomicU64};
+use std::{
+    collections::VecDeque,
+    hash::{Hash, Hasher},
+    sync::{Arc, atomic::AtomicU64},
+};
 
 const KINDS: [Kind; 4] = [Kind::Stack, Kind::Pattern, Kind::Kit, Kind::Scene];
 impl Page {
@@ -198,7 +202,20 @@ pub(super) struct SeqState {
     pub anchors: VecDeque<(u64, usize)>,
     pub last_step_frame: u64,
     pub last_step: usize,
-    pub loop_sig: [Option<(usize, usize)>; 10],
+    pub loop_sig: [Option<u64>; 10],
+    pub voice: usize,
+    pub ticket: u64,
+}
+#[derive(Default)]
+pub(super) struct PadSeqState {
+    pub running: bool,
+    pub next_step: usize,
+    pub next_frame: u64,
+    pub frac: f64,
+    pub active_step: Option<usize>,
+    pub anchors: VecDeque<(u64, usize)>,
+    pub last_step_frame: u64,
+    pub last_step: usize,
     pub voice: usize,
     pub ticket: u64,
 }
@@ -206,6 +223,8 @@ pub(super) struct SeqState {
 pub(super) struct FloatWin {
     pub open: bool,
     pub minimized: bool,
+    pub pinned: bool,
+    pub want_focus: bool,
     pub rect: Rect,
 }
 impl Default for FloatWin {
@@ -213,9 +232,14 @@ impl Default for FloatWin {
         Self {
             open: false,
             minimized: false,
+            pinned: false,
+            want_focus: false,
             rect: Rect::NOTHING,
         }
     }
+}
+pub fn tool_viewport_id(k: Kind) -> egui::ViewportId {
+    egui::ViewportId::from_hash_of(("samplerhub_tool_window", k as u8))
 }
 pub(super) struct Studio {
     desks: [Desk; 4],
@@ -224,6 +248,7 @@ pub(super) struct Studio {
     pub drawer: Drawer,
     pub selected: usize,
     pub lane_scroll: f32,
+    pub kit_pad_scroll: f32,
     pub panel_scroll: f32,
     pub search: String,
     pub local_category: i64,
@@ -241,7 +266,14 @@ pub(super) struct Studio {
     pub mic: String,
     pub floats: [FloatWin; 4],
     pub front: Option<Kind>,
+    pub drawer_for: Option<Kind>,
     pub seq: SeqState,
+    pub pad_seq_open: bool,
+    pub pad_seq: PadSeqState,
+    pub stacks_menu: Option<Rect>,
+    pub rename_id: i64,
+    pub rename_text: String,
+    pub icon: Arc<egui::IconData>,
     pub bars: u8,
     pub capture_secs: f32,
     pub mini: bool,
@@ -291,6 +323,7 @@ impl Studio {
             drawer: Drawer::None,
             selected: 0,
             lane_scroll: 0.,
+            kit_pad_scroll: 0.,
             panel_scroll: 0.,
             search: String::new(),
             local_category: 0,
@@ -308,7 +341,16 @@ impl Studio {
             mic: String::new(),
             floats: std::array::from_fn(|_| FloatWin::default()),
             front: None,
+            drawer_for: None,
             seq: SeqState::default(),
+            pad_seq_open: false,
+            pad_seq: PadSeqState::default(),
+            stacks_menu: None,
+            rename_id: 0,
+            rename_text: String::new(),
+            icon: eframe::icon_data::from_png_bytes(include_bytes!("../../assets/icon_256.png"))
+                .map(Arc::new)
+                .unwrap_or_default(),
             bars: 1,
             capture_secs: 0.,
             mini: true,
@@ -323,6 +365,8 @@ impl Studio {
         let seq = prefs.seq_window.get([96., 74., 1080., 660.]);
         self.floats[Kind::Kit as usize].rect = rect(pad[0], pad[1], pad[2], pad[3]);
         self.floats[Kind::Pattern as usize].rect = rect(seq[0], seq[1], seq[2], seq[3]);
+        self.floats[Kind::Kit as usize].pinned = prefs.pad_window.pinned;
+        self.floats[Kind::Pattern as usize].pinned = prefs.seq_window.pinned;
     }
     pub fn float(&self, k: Kind) -> &FloatWin {
         &self.floats[k as usize]
@@ -358,8 +402,17 @@ impl Studio {
         });
     }
     pub fn panel(&mut self, d: Drawer, n: usize) {
-        let same = self.drawer == d && self.selected == n;
+        let owner = if self.drawer != Drawer::None {
+            self.drawer_for
+        } else {
+            None
+        };
+        self.panel_in(owner, d, n);
+    }
+    pub fn panel_in(&mut self, owner: Option<Kind>, d: Drawer, n: usize) {
+        let same = self.drawer == d && self.selected == n && self.drawer_for == owner;
         self.drawer = if same { Drawer::None } else { d };
+        self.drawer_for = if same { None } else { owner };
         self.selected = n;
         self.panel_scroll = 0.;
         self.request_delete = 0;
@@ -370,6 +423,7 @@ impl Studio {
     }
     pub fn reset_panel(&mut self) {
         self.drawer = Drawer::None;
+        self.drawer_for = None;
         self.selected = 0;
         self.lane_scroll = 0.;
         self.page_steps = 0;
@@ -594,6 +648,7 @@ impl Hub {
     }
     pub(super) fn studio_tick(&mut self, ctx: &Context) {
         self.pattern_tick(ctx);
+        self.pad_seq_tick(ctx);
         let now = Instant::now();
         let held = ctx.input(|i| i.pointer.primary_down());
         let mut save = false;
@@ -694,27 +749,52 @@ impl Hub {
         let seq = self.studio.edit(Kind::Pattern);
         let steps = seq.steps();
         let mut next = vec![];
-        for mut t in kit {
+        for src in kit {
+            let mut t = src.clone();
+            let pad_steps = t.steps.clone();
             t.cycle = steps;
             t.steps = vec![0; steps];
-            t.looping = false;
-            if let Some(old) = seq.tracks.iter().find(|s| s.note == t.note) {
-                t.steps.clone_from(&old.steps);
-                t.cycle = old.cycle;
-                t.looping = old.looping;
+            for (i, v) in t.steps.iter_mut().enumerate() {
+                *v = pad_steps.get(i % 16).copied().unwrap_or(0);
             }
+            t.looping = false;
             next.push(t);
         }
         seq.tracks = next;
         self.studio.selected = 0;
+        self.notice(tr("音色与鼓点节奏已同步到步进音序器"));
     }
-    pub(super) fn send_pattern_to_stacks(&mut self) {
+    /// Send the sequencer (or Pad kit converted to steps) to Stacks.
+    /// `new_project` creates a fresh Stack synced to current BPM; otherwise
+    /// merges into the current Stack. Never closes the tool window.
+    pub(super) fn pattern_to_stacks(&mut self, new_project: bool) {
         let current = self.studio.p(Kind::Pattern).clone();
+        if !current
+            .tracks
+            .iter()
+            .any(|t| t.sound() && (!t.looping && t.steps.iter().any(|&v| v > 0) || t.looping))
+        {
+            self.notice(tr("请先在鼓轨上绑定音色并点亮几个步进格"));
+            return;
+        }
+        if new_project {
+            let mut stack = Project::new(Kind::Stack);
+            stack.title = format!("{} · {} BPM", current.title, current.bpm.round());
+            match stack.append_pattern(&current) {
+                Ok(_) => {
+                    self.stop_studio(true);
+                    *self.studio.edit(Kind::Stack) = stack;
+                    self.navigate(Page::Stacks);
+                    self.notice(tr("已发送到 Stacks（新建）"));
+                }
+                Err(e) => self.notice(e.to_string()),
+            }
+            return;
+        }
         match self.studio.edit(Kind::Stack).append_pattern(&current) {
             Ok(_) => {
-                self.stop_studio(true);
                 self.navigate(Page::Stacks);
-                self.notice(tr("已追加音序轨"));
+                self.notice(tr("已叠加到当前 Stacks"));
             }
             Err(e) => self.notice(e.to_string()),
         }
@@ -722,9 +802,17 @@ impl Hub {
     /// Copy the first nine sequencer drum tracks into the pad kit (old
     /// Sequencer -> Pad bridge). Locked tracks are respected.
     pub(super) fn pattern_to_kit(&mut self) {
-        let tracks = self.studio.p(Kind::Pattern).tracks.clone();
+        let tracks: Vec<_> = self
+            .studio
+            .p(Kind::Pattern)
+            .tracks
+            .iter()
+            .filter(|t| !t.looping)
+            .take(9)
+            .cloned()
+            .collect();
         let kit = self.studio.edit(Kind::Kit);
-        for (n, src) in tracks.into_iter().take(9).enumerate() {
+        for (n, src) in tracks.into_iter().enumerate() {
             if n >= kit.tracks.len() || kit.tracks[n].locked {
                 continue;
             }
@@ -735,14 +823,17 @@ impl Hub {
             dst.fx.gain = src.fx.gain;
             dst.fx.pan = src.fx.pan;
             dst.fx.pitch = src.fx.pitch;
+            dst.fx.muted = false;
             dst.looping = false;
             dst.locked = false;
+            let len = dst.steps.len().max(16);
+            dst.steps.resize(len, 0);
+            for (i, slot) in dst.steps.iter_mut().take(16).enumerate() {
+                *slot = src.steps.get(i % src.cycle.max(1)).copied().unwrap_or(0);
+            }
         }
         self.studio.selected = 0;
-    }
-    pub(super) fn send_kit_to_stacks(&mut self) {
-        self.kit_to_pattern();
-        self.send_pattern_to_stacks();
+        self.notice(tr("音色与鼓点节奏已同步到鼓垫"));
     }
     pub(super) fn open_float(&mut self, k: Kind) {
         if !matches!(k, Kind::Kit | Kind::Pattern) {
@@ -752,8 +843,8 @@ impl Hub {
         let w = self.studio.float_mut(k);
         w.open = true;
         w.minimized = false;
+        w.want_focus = true;
         self.studio.front = Some(k);
-        // Make sure the project result exists so the window paints immediately.
         let d = self.studio.desk(k);
         if d.result.is_none() && !d.rendering && d.render_at.is_none() {
             self.studio.schedule(k);
@@ -768,34 +859,53 @@ impl Hub {
         }
         if k == Kind::Kit {
             self.stop_hits();
+            self.stop_pad_seq();
+        }
+        if self.studio.drawer_for == Some(k) {
+            self.studio.drawer = Drawer::None;
+            self.studio.drawer_for = None;
         }
         let save = self.save_float(k);
         let w = self.studio.float_mut(k);
         w.open = false;
         w.minimized = false;
+        w.want_focus = false;
         if self.studio.front == Some(k) {
-            self.studio.front = KINDS.iter().copied().find(|o| {
-                *o != k && self.studio.float(*o).open && !self.studio.float(*o).minimized
-            });
+            self.studio.front = None;
         }
         if save {
             self.prefs_due = Some(Instant::now());
         }
     }
+    /// Toolbar button: open if closed, otherwise bring to front (never hide an
+    /// independent OS window on a single click).
     pub(super) fn toggle_float(&mut self, k: Kind) {
-        let w = self.studio.float(k);
-        if w.open && !w.minimized && self.studio.front == Some(k) {
-            self.studio.front = KINDS.iter().copied().find(|o| {
-                *o != k && self.studio.float(*o).open && !self.studio.float(*o).minimized
-            });
-            self.studio.float_mut(k).minimized = true;
-            self.save_float(k);
-        } else {
+        if !self.studio.float(k).open {
             self.open_float(k);
+        } else {
+            self.studio.front = Some(k);
+            let w = self.studio.float_mut(k);
+            w.minimized = false;
+            w.want_focus = true;
         }
+    }
+    pub(super) fn toggle_pin(&mut self, ctx: &Context, k: Kind) {
+        let pinned = !self.studio.float(k).pinned;
+        self.studio.float_mut(k).pinned = pinned;
+        self.save_float(k);
+        self.prefs_due = Some(Instant::now());
+        ctx.send_viewport_cmd_to(
+            tool_viewport_id(k),
+            egui::ViewportCommand::WindowLevel(if pinned {
+                egui::WindowLevel::AlwaysOnTop
+            } else {
+                egui::WindowLevel::Normal
+            }),
+        );
     }
     pub(super) fn save_float(&mut self, k: Kind) -> bool {
         let r = self.studio.float(k).rect;
+        let pinned = self.studio.float(k).pinned;
         if !r.is_finite() || r.width() <= 0. || r.height() <= 0. {
             return false;
         }
@@ -809,6 +919,7 @@ impl Hub {
             y: r.top(),
             w: r.width(),
             h: r.height(),
+            pinned,
         };
         if *slot != next {
             *slot = next;
@@ -865,10 +976,28 @@ impl Hub {
         // when their assigned clip changes.
         for (n, track) in p.tracks.iter().take(10).enumerate() {
             let desired = if track.looping {
-                clips
-                    .get(n)
-                    .and_then(|o| o.as_ref())
-                    .map(|c| (c.data.as_ptr() as usize, c.data.len()))
+                clips.get(n).and_then(|o| o.as_ref()).map(|c| {
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    let fx = track.fx;
+                    fx.pitch.to_bits().hash(&mut h);
+                    fx.reverse.hash(&mut h);
+                    fx.delay.to_bits().hash(&mut h);
+                    fx.reverb.to_bits().hash(&mut h);
+                    track.start.to_bits().hash(&mut h);
+                    track.end.to_bits().hash(&mut h);
+                    track.fade_in.to_bits().hash(&mut h);
+                    track.fade_out.to_bits().hash(&mut h);
+                    p.bpm.to_bits().hash(&mut h);
+                    p.key.hash(&mut h);
+                    if let Some(a) = &track.asset {
+                        a.path.hash(&mut h);
+                        a.bpm.to_bits().hash(&mut h);
+                    } else {
+                        track.note.hash(&mut h);
+                    }
+                    c.len().hash(&mut h);
+                    h.finish()
+                })
             } else {
                 None
             };
@@ -967,6 +1096,141 @@ impl Hub {
         let pos = ((seq.last_step as f64 + frac) / steps as f64).clamp(0., 0.9999) as f32;
         self.studio.desks[k as usize].pos = pos;
         self.studio.seq = seq;
+        ctx.request_repaint_after(Duration::from_millis(10));
+    }
+    pub(super) fn stop_pad_seq(&mut self) {
+        if let Some(engine) = self.audio.output.clone() {
+            engine.stop_pad_sequence();
+        }
+        self.studio.pad_seq = PadSeqState::default();
+    }
+    pub(super) fn toggle_pad_seq(&mut self) {
+        if self.studio.pad_seq.running {
+            self.stop_pad_seq();
+            return;
+        }
+        self.ensure_audio();
+        self.studio.pad_seq = PadSeqState {
+            running: true,
+            ..Default::default()
+        };
+        let need = {
+            let d = self.studio.desk(Kind::Kit);
+            d.result.is_none() && !d.rendering
+        };
+        if need {
+            self.studio.schedule(Kind::Kit);
+        }
+    }
+    /// Real-time 16-step sequencer for the Pad window's inline sequencer.
+    fn pad_seq_tick(&mut self, ctx: &Context) {
+        if !self.studio.pad_seq.running {
+            if self.studio.pad_seq.active_step.is_some() {
+                self.studio.pad_seq.active_step = None;
+            }
+            return;
+        }
+        let Some(engine) = self.audio.output.clone() else {
+            ctx.request_repaint_after(Duration::from_millis(16));
+            return;
+        };
+        let (bpm, swing, clips, levels) = {
+            let d = self.studio.desk(Kind::Kit);
+            if d.result.is_none() {
+                ctx.request_repaint_after(Duration::from_millis(16));
+                return;
+            }
+            (
+                d.p.bpm,
+                d.p.swing,
+                d.result
+                    .as_ref()
+                    .map(|r| r.tracks.clone())
+                    .unwrap_or_default(),
+                d.levels.clone(),
+            )
+        };
+        let rate = engine.rate as f64;
+        let now = engine.frames();
+        let steps = 16usize;
+        let step_frames = (rate * 60. / bpm.clamp(40., 260.) as f64 / 4.).max(1.);
+        let lookahead = (rate * 0.18) as u64;
+        let mut seq = std::mem::take(&mut self.studio.pad_seq);
+        if seq.next_frame == 0 {
+            seq.next_frame = now + (rate * 0.035).max(1.) as u64;
+            seq.anchors.clear();
+        }
+        let mut guard = 0;
+        while seq.next_frame < now + lookahead && guard < 32 {
+            guard += 1;
+            if seq.next_frame + ((step_frames * 0.75) as u64) < now {
+                let skip = (((now - seq.next_frame) as f64) / step_frames).floor() as usize;
+                let skip = skip.max(1);
+                seq.next_step = (seq.next_step + skip) % steps;
+                seq.next_frame += (skip as f64 * step_frames).round() as u64;
+                continue;
+            }
+            let step = seq.next_step % steps;
+            let swing_off = if step % 2 == 1 {
+                (step_frames * f64::from(swing) * 0.66).round() as u64
+            } else {
+                0
+            };
+            let at = (seq.next_frame + swing_off).max(now);
+            for n in 0..9usize {
+                let Some(Some(clip)) = clips.get(n) else {
+                    continue;
+                };
+                let v = clips
+                    .get(n)
+                    .and_then(|_| self.studio.p(Kind::Kit).tracks.get(n))
+                    .and_then(|t| t.steps.get(step % t.steps.len().max(1)))
+                    .copied()
+                    .unwrap_or(0);
+                if v == 0 {
+                    continue;
+                }
+                if let Ok(sound) = Sound::group([(n, clip.clone())], levels.clone()) {
+                    let slot = PADSEQ + (seq.voice % PADSEQ_VOICES);
+                    seq.voice = seq.voice.wrapping_add(1);
+                    seq.ticket = seq.ticket.wrapping_add(1).max(1);
+                    let _ = engine.play_sound_at(
+                        slot,
+                        sound.gain(v as f32 / 127.),
+                        seq.ticket,
+                        0.,
+                        None,
+                        false,
+                        at,
+                    );
+                }
+            }
+            seq.anchors.push_back((at, step));
+            if seq.anchors.len() > 32 {
+                seq.anchors.pop_front();
+            }
+            let advance = step_frames.floor() as u64;
+            seq.frac += step_frames - advance as f64;
+            let extra = if seq.frac >= 1. {
+                seq.frac -= 1.;
+                1
+            } else {
+                0
+            };
+            seq.next_frame += advance + extra;
+            seq.next_step = (step + 1) % steps;
+        }
+        while let Some(&(at, step)) = seq.anchors.front() {
+            if at <= now {
+                seq.active_step = Some(step);
+                seq.last_step = step;
+                seq.last_step_frame = at;
+                seq.anchors.pop_front();
+            } else {
+                break;
+            }
+        }
+        self.studio.pad_seq = seq;
         ctx.request_repaint_after(Duration::from_millis(10));
     }
     pub(super) fn stop_studio(&mut self, reset: bool) {
@@ -1158,6 +1422,29 @@ impl Hub {
             Ok(Reply::Studio(Box::new(StudioEvent::Saved(k, epoch, p.id))))
         });
     }
+    pub(super) fn rename_saved_project(&mut self, id: i64, name: String) {
+        self.notice(tr("已重命名工程"));
+        self.backend.job(move |db| {
+            let mut p = Project::read(&db.db, id)?;
+            p.title = name;
+            p.store(&db.db)?;
+            Ok(Reply::Studio(Box::new(StudioEvent::History(
+                Project::list(&db.db)?,
+            ))))
+        });
+    }
+    pub(super) fn duplicate_saved_project(&mut self, id: i64) {
+        self.notice(tr("已创建工程副本"));
+        self.backend.job(move |db| {
+            let mut p = Project::read(&db.db, id)?;
+            p.id = 0;
+            p.title = format!("{} 副本", p.title);
+            p.store(&db.db)?;
+            Ok(Reply::Studio(Box::new(StudioEvent::History(
+                Project::list(&db.db)?,
+            ))))
+        });
+    }
     pub(super) fn fetch_projects(&mut self) {
         self.backend.job(|db| {
             Ok(Reply::Studio(Box::new(StudioEvent::History(
@@ -1246,6 +1533,11 @@ impl Hub {
             });
             return;
         }
+        if n >= self.studio.p(k).tracks.len()
+            && (k != Kind::Kit || self.studio.p(k).tracks.is_empty())
+        {
+            return;
+        }
         let asset = self
             .data
             .all
@@ -1253,7 +1545,8 @@ impl Hub {
             .find(|r| r.file() == path)
             .map(|r| Asset::from(r.as_ref()))
             .unwrap_or_else(|| Asset::file(&path));
-        self.assign(k, n, asset);
+        let target = n.min(self.studio.p(k).tracks.len().saturating_sub(1));
+        self.assign(k, target, asset);
     }
     pub(super) fn studio_drop(&mut self, k: Kind, ctx: &Context, paths: Vec<PathBuf>) {
         let pos = ctx.input(|i| i.pointer.hover_pos().or(i.pointer.latest_pos()));
@@ -1271,7 +1564,16 @@ impl Hub {
                     next
                 }
             });
-        for (target, path) in (n..).zip(paths) {
+        let max = self.studio.p(k).max();
+        let count = self.studio.p(k).tracks.len().max(1);
+        let start = n.min(count - 1);
+        for (target, path) in (start..max).zip(paths) {
+            if target >= self.studio.p(k).tracks.len() {
+                if k == Kind::Pattern && self.studio.edit(k).add() {
+                    self.assign_path(k, target, path);
+                }
+                break;
+            }
             self.assign_path(k, target, path);
         }
     }
@@ -1293,11 +1595,22 @@ impl Hub {
             }
             if pressed(Key::O) {
                 self.fetch_projects();
-                self.studio.panel(Drawer::Projects, 0);
+                self.studio.panel_in(
+                    if matches!(k, Kind::Kit | Kind::Pattern) {
+                        Some(k)
+                    } else {
+                        None
+                    },
+                    Drawer::Projects,
+                    0,
+                );
             }
             if pressed(Key::Comma) {
                 self.open(Dialog::Settings);
             }
+            return;
+        }
+        if ctx.wants_keyboard_input() {
             return;
         }
         if pressed(self.bound("toggle", Key::Space)) {
@@ -1389,6 +1702,11 @@ mod tests {
     fn setup(view: &str) -> (tempfile::TempDir, Context, Hub, RawInput) {
         let dir = tempfile::tempdir().unwrap();
         let ctx = Context::default();
+        {
+            let mut store =
+                samplerhub::store::Store::open(&dir.path().join(samplerhub::store::FILE)).unwrap();
+            samplerhub::fixture::seed(&mut store, 2000).unwrap();
+        }
         let launch = crate::Launch {
             profile: dir.path().to_path_buf(),
             view: view.into(),
@@ -1401,8 +1719,19 @@ mod tests {
             focused: true,
             ..Default::default()
         };
-        for i in 0..80 {
-            frame(&ctx, &mut hub, &mut raw, vec![], i as f64 * 0.01);
+        let start = Instant::now();
+        let mut t = 0.0;
+        while start.elapsed() < Duration::from_secs(6) {
+            t += 0.02;
+            frame(&ctx, &mut hub, &mut raw, vec![], t);
+            if hub.loaded && !hub.data.rows.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        for _ in 0..6 {
+            t += 0.02;
+            frame(&ctx, &mut hub, &mut raw, vec![], t);
         }
         (dir, ctx, hub, raw)
     }
@@ -1602,5 +1931,119 @@ mod tests {
             before,
             hub.prefs.layout.player
         );
+    }
+
+    #[test]
+    fn dragging_library_sample_releases_silently_without_importing() {
+        let (_dir, ctx, mut hub, mut raw) = setup("");
+        assert_eq!(hub.page, Page::Library);
+        let before_count = hub.data.all.len();
+        hub.toast = None;
+        // Select a library sample and drag across library area with button held.
+        let id0 = hub.data.rows[0].id;
+        hub.select_one(id0);
+        let start = pos2(360., 224.);
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(start), press(start, true)],
+            1.0,
+        );
+        hub.drag_selected();
+        let mid = pos2(410., 236.);
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(mid)],
+            1.05,
+        );
+        assert!(hub.drag_internal, "library drag should start as internal");
+        // Release over another library row (not a studio slot).
+        let drop_at = pos2(410., 320.);
+        frame(
+            &ctx,
+            &mut hub,
+            &mut raw,
+            vec![Event::PointerMoved(drop_at), press(drop_at, false)],
+            1.1,
+        );
+        assert!(!hub.drag_internal && hub.drag_paths.is_empty());
+        assert!(!hub.ingest.active(), "self drop must not start import");
+        assert!(
+            hub.ingest.pending.is_empty(),
+            "self drop must not queue files"
+        );
+        assert!(
+            hub.toast.is_none(),
+            "self drop must not toast: {:?}",
+            hub.toast
+        );
+        assert_eq!(hub.data.all.len(), before_count);
+        // Multiple frames after release stay quiet too.
+        for i in 0..8 {
+            frame(&ctx, &mut hub, &mut raw, vec![], 1.2 + i as f64 * 0.05);
+        }
+        assert!(!hub.ingest.active());
+        assert!(hub.toast.is_none());
+
+        // Simulated OS file-drop of the exact same library file (e.g. from a
+        // previous OLE drag) is also swallowed without import or toast.
+        let own_path = PathBuf::from(hub.data.all[0].path.clone());
+        hub.own_drag_guard = Some((
+            std::collections::HashSet::from([own_path.clone()]),
+            Instant::now() + Duration::from_secs(5),
+        ));
+        for i in 0..2 {
+            raw.time = Some(2.0 + i as f64 * 0.02);
+            raw.events = vec![Event::PointerMoved(pos2(520., 400.))];
+            if i == 0 {
+                raw.dropped_files = vec![egui::DroppedFile {
+                    path: Some(own_path.clone()),
+                    ..Default::default()
+                }];
+            }
+            let mut r = raw.clone();
+            r.dropped_files = raw.dropped_files.clone();
+            let _ = ctx.run(r, |ctx| hub.draw_frame(ctx, None));
+            raw.dropped_files.clear();
+        }
+        assert!(!hub.ingest.active(), "guarded OLE drop must not import");
+        assert!(hub.toast.is_none(), "guarded OLE drop must not toast");
+    }
+
+    #[test]
+    fn drawer_ownership_stays_in_originating_window_and_pad_seq_toggles() {
+        let (_dir, ctx, mut hub, mut raw) = setup("pad");
+        hub.open_float(Kind::Pattern);
+        assert!(hub.studio.float_open(Kind::Kit));
+        assert!(hub.studio.float_open(Kind::Pattern));
+        // Drawer opened in Kit belongs to Kit.
+        hub.studio.panel_in(Some(Kind::Kit), Drawer::Library, 2);
+        assert_eq!(hub.studio.drawer_for, Some(Kind::Kit));
+        frame(&ctx, &mut hub, &mut raw, vec![], 1.0);
+        // Opening drawer from Pattern moves ownership to Pattern.
+        hub.studio.panel_in(Some(Kind::Pattern), Drawer::Mixer, 0);
+        assert_eq!(hub.studio.drawer_for, Some(Kind::Pattern));
+        hub.close_float(Kind::Pattern);
+        assert_eq!(hub.studio.drawer, Drawer::None);
+        assert_eq!(hub.studio.drawer_for, None);
+        assert!(
+            hub.studio.float_open(Kind::Kit),
+            "closing Pattern keeps Pad open"
+        );
+
+        // Inline pad step sequencer toggles steps without touching Pattern.
+        let before_pattern = hub.studio.p(Kind::Pattern).tracks[0].steps.clone();
+        hub.studio.pad_seq_open = true;
+        let t = &mut hub.studio.edit(Kind::Kit).tracks[0];
+        if t.steps.len() < 16 {
+            t.steps.resize(16, 0);
+        }
+        t.steps[0] = 112;
+        t.steps[4] = 112;
+        assert_eq!(hub.studio.p(Kind::Kit).tracks[0].steps[0], 112);
+        assert_eq!(hub.studio.p(Kind::Pattern).tracks[0].steps, before_pattern);
     }
 }

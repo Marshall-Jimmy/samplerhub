@@ -22,7 +22,10 @@ pub const SEQ_VOICES: usize = 16;
 /// Dedicated slots for continuously looping pattern tracks.
 pub const SEQ_LOOP: usize = 32;
 pub const SEQ_LOOP_MAX: usize = 10;
-const SLOTS: usize = 48;
+/// Voices for the Pad window's inline step sequencer.
+pub const PADSEQ: usize = 48;
+pub const PADSEQ_VOICES: usize = 16;
+const SLOTS: usize = 64;
 pub const MAX_TRACKS: usize = 24;
 /// A left/right pair is published in one atomic store. UI edits cannot block the device.
 pub struct Levels([AtomicU64; MAX_TRACKS]);
@@ -208,6 +211,7 @@ enum Command {
     Repeat(usize, Option<(f32, f32)>),
     StopAll,
     StopSequence,
+    StopPadSequence,
 }
 struct Mixer {
     shared: Arc<Shared>,
@@ -275,7 +279,12 @@ impl Mixer {
                     }
                 }
                 Command::StopSequence => {
-                    for i in SEQ..SLOTS {
+                    for i in SEQ..PADSEQ {
+                        self.remove(i, false);
+                    }
+                }
+                Command::StopPadSequence => {
+                    for i in PADSEQ..SLOTS {
                         self.remove(i, false);
                     }
                 }
@@ -558,6 +567,10 @@ impl Engine {
     /// Stop every pattern voice and looping pattern track in one ordered command.
     pub fn stop_sequence(&self) {
         let _ = self.push(Command::StopSequence);
+    }
+    /// Stop only the Pad window's inline sequencer voices.
+    pub fn stop_pad_sequence(&self) {
+        let _ = self.push(Command::StopPadSequence);
     }
     pub fn volume(&self, gain: f32) {
         self.shared
